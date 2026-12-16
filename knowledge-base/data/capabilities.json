@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:37:28Z",
+  "updated_at_utc": "2026-12-16T23:43:12Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1947,14 +1947,20 @@
         "benchmarks/wlk/chrono_stream.py",
         "benchmarks/omniworld/chronolab_ledger.py",
         "benchmarks/omniworld/test_chronolab_ledger.py",
-        "benchmarks/wlk/chrono_book.py"
+        "benchmarks/wlk/chrono_book.py",
+        "benchmarks/omniworld/chronolab_env.py",
+        "benchmarks/omniworld/engine/src/chronolab/actions.rs",
+        "benchmarks/omniworld/test_chronolab_env.py",
+        "benchmarks/wlk/omni_trial.py",
+        "benchmarks/wlk/chrono_actions.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
         "records/RL-12a/02-experiment-and-benchmark.json",
-        "records/RL-12b/02-experiment-and-benchmark.json"
+        "records/RL-12b/02-experiment-and-benchmark.json",
+        "records/RL-12c/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The model and five financial tables now share a live transaction. Finish the fault and patch actions, independent verification and CPU LoRA post-training."
+      "gaps": "The public numeric interface covers all twelve actions. Procedural incidents, code changes, private grading and policy updates still need integrated checks."
     },
     {
       "id": "RL-13",
