@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:56:54Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:04:48Z`
 
 ## 1. Executive Summary by Status
 
@@ -118,7 +118,7 @@
 | `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
 | `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
 | `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/clients.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py` | Verified requests, urllib3, HTTPX, aiohttp and secure WebSockets inside WASIX. HTTPX and aiohttp also passed authenticated outbound requests to one allowed local host port, with a negative control. |
-| `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/images/guest_bridge.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge_apps.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json` | Real FastAPI and Flask byte handlers passed in WASIX. Host memory calls and the sub-20 microsecond target still need verification. |
+| `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/images/guest_bridge.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge_apps.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json` | FastAPI and Flask both run through checked guest memory. The first complete host measurements were 110.42 and 141.83 microseconds at the median. Neither framework met the required 20 microseconds across three comparisons. |
 | `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
 | `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Validated dash and Git with ripgrep, jq, sed, awk, patch, diff and tar in one offline WASIX toolset. Covered edits, archive recovery, binary input, indexing, commits, branches, diff, restore and fsck on macOS arm64. External remotes and optional scripting helpers are out of scope. |
 | `LNG-24` | External DB wire drivers | `P1` | **Not Implemented** | — | Test pure-Python pg8000/psycopg & redis-py over wlk-vnet. |

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:56:54Z",
+  "updated_at_utc": "2026-12-16T21:04:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1209,12 +1209,18 @@
         "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json",
         "vendor/wasmer-next/lib/sdk/rl-python/images/test_bridge_image.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.md",
-        "benchmarks/wlk/wasix_bridge.py"
+        "benchmarks/wlk/wasix_bridge.py",
+        "benchmarks/omniworld/engine/src/http.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py",
+        "benchmarks/wlk/omni_http.md",
+        "benchmarks/wlk/omni_http.py"
       ],
       "evidence": [
-        "records/LNG-21a/02-experiment-and-benchmark.json"
+        "records/LNG-21a/02-experiment-and-benchmark.json",
+        "records/LNG-21/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Real FastAPI and Flask byte handlers passed in WASIX. Host memory calls and the sub-20 microsecond target still need verification."
+      "gaps": "FastAPI and Flask both run through checked guest memory. The first complete host measurements were 110.42 and 141.83 microseconds at the median. Neither framework met the required 20 microseconds across three comparisons."
     },
     {
       "id": "LNG-22",
