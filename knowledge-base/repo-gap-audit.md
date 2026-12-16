@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:18:09Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:18:27Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `105` | `38.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `106` | `38.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `45` | `16.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `119` | `43.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 11 | 0 | 0 | 3 | 4 |
+| 11. Developer SDKs & APIs | **18** | 12 | 0 | 0 | 3 | 3 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -313,7 +313,7 @@
 | `SDK-15` | Resource configuration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `DynamicCowTunables 64 MiB + stack limits` | Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig. |
 | `SDK-16` | REST/gRPC APIs | `P1` | **Not Implemented** | — | Ship wasmer-rl-server with gRPC + REST endpoints. |
 | `SDK-17` | CLI | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/cli/`, `vendor/wasmer-next/lib/cli/src/commands/world.rs`, `vendor/wasmer-next/lib/cli/tests/world.rs` | All five subcommands verified using a local macOS arm64 debug build. No installed release was changed. |
-| `SDK-18` | Debugging tools | `P1` | **Not Implemented** | — | Pair with CHK-25 world.diff() inspector. |
+| `SDK-18` | Debugging tools | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py` | Private trajectory diagnostics verified on scalar episodes. Reports include raw global values. |
 
 ### 12. Ecosystem Integrations
 

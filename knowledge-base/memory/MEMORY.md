@@ -37,3 +37,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-031-persistence.md](mem-031-persistence.md) | **SDK-12** · Compare grown images against the configured page limit and module maximum. |
 | [mem-032-parity.md](mem-032-parity.md) | **INF-17** · Use an expected run count to detect truncated inputs with complete JSON lines. |
 | [mem-033-world-cli.md](mem-033-world-cli.md) | **SDK-17** · Publish new CLI checkpoints without clobbering an existing path. |
+| [mem-034-world-debug.md](mem-034-world-debug.md) | **SDK-18** · Guest bytes can repeat while the episode position changes. |

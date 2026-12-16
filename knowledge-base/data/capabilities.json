@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:18:09Z",
+  "updated_at_utc": "2026-12-16T19:18:27Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3410,10 +3410,17 @@
       "description": "Inspect snapshots, trajectories and execution failures.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Pair with CHK-25 world.diff() inspector."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py",
+        "benchmarks/wlk/world_trace.py"
+      ],
+      "evidence": [
+        "records/SDK-18/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Private trajectory diagnostics verified on scalar episodes. Reports include raw global values."
     },
     {
       "id": "INT-01",
