@@ -1,4 +1,5 @@
 mod eng06_bench;
+mod eng15_bench;
 mod eng16_bench;
 mod eng17_bench;
 mod py_vm;
@@ -432,10 +433,7 @@ fn run_stage2(
                 bar.wait();
                 while worlds.len() < target_local {
                     // Duplicate an independent CoW 64 MiB Mach VM map + VFS overlay + Wasm register set!
-                    let mem_fork = py_vm::CowMemBuffer::fork_cow_from(
-                        snap.mem_snap.addr,
-                        snap.mem_snap.used_pages,
-                    );
+                    let mem_fork = snap.mem_snap.fork_cow().expect("CowMemoryBuffer::fork_cow");
                     let mut kclone = snap.kernel_snap.clone();
                     kclone.rng_state ^= ((tid * 100_000 + worlds.len()) as u64).wrapping_add(1);
                     worlds.push(PythonWorldSnapshot {
@@ -1671,10 +1669,7 @@ fn run_chk02_benchmark(
             b.wait(); // baseline after 16 warm executors
             b.wait(); // start fork
             for i in 0..per_thread {
-                let mf = py_vm::CowMemBuffer::fork_cow_from(
-                    snap.mem_snap.addr,
-                    snap.mem_snap.used_pages,
-                );
+                let mf = snap.mem_snap.fork_cow().expect("CowMemoryBuffer::fork_cow");
                 let mut kc = snap.kernel_snap.clone();
                 kc.rng_state ^= ((tid * 10_000 + i) as u64).wrapping_add(1);
                 slots.push(PythonWorldSnapshot {
@@ -2566,10 +2561,7 @@ fn run_chk03_benchmark(
             b.wait(); // baseline after 16 warm multi-instance executors
             b.wait(); // start fork
             for i in 0..per_thread {
-                let mf = py_vm::CowMemBuffer::fork_cow_from(
-                    wsnap.mem_snap.addr,
-                    wsnap.mem_snap.used_pages,
-                );
+                let mf = wsnap.mem_snap.fork_cow().expect("CowMemoryBuffer::fork_cow");
                 let mut kc = wsnap.kernel_snap.clone();
                 kc.rng_state ^= ((tid * 10_000 + i) as u64).wrapping_add(1);
                 slots.push((
@@ -3342,10 +3334,7 @@ fn run_chk04_benchmark(
             b.wait(); // baseline measured after 16 warm 6-instance executors
             b.wait(); // start 1,024-world fork
             for i in 0..per_thread {
-                let mf = py_vm::CowMemBuffer::fork_cow_from(
-                    msnap.mem_snap.addr,
-                    msnap.mem_snap.used_pages,
-                );
+                let mf = msnap.mem_snap.fork_cow().expect("CowMemoryBuffer::fork_cow");
                 let mut kc = msnap.kernel_snap.clone();
                 kc.rng_state ^= ((tid * 10_000 + i) as u64).wrapping_add(1);
                 slots.push(MultiInstanceWorldSnapshot {
@@ -3770,6 +3759,27 @@ fn main() {
             &omniworld_raw,
             wasm_len_bytes,
             &wasm_sha256,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--eng15-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/ENG-15/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        eng15_bench::run_eng15_benchmark(
+            Path::new(out_arg),
+            &fixtures_dir,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
+            deser_cold_ms,
+            deser_warm_ms,
         );
         return;
     }

@@ -74,6 +74,57 @@ impl Memory {
         Self(BackendMemory::new_from_existing(new_store, memory.into()))
     }
 
+    /// Creates a hardware Copy-on-Write [`Memory`] and its companion [`wasmer_vm::CowLinearMemory`]
+    /// handle inside `store` (`ENG-15` / `ENG-02`), automatically honoring `store`'s compiled
+    /// [`wasmer_types::MemoryStyle`] (`Static` or `Dynamic`).
+    #[cfg(feature = "sys")]
+    pub fn new_cow(
+        store: &mut impl AsStoreMut,
+        ty: MemoryType,
+        reservation_pages: Pages,
+    ) -> Result<(Self, wasmer_vm::CowLinearMemory), MemoryError> {
+        match &store.as_store_mut().inner.store {
+            crate::BackendStore::Sys(_) => {
+                let (mem, cow) =
+                    crate::backend::sys::entities::memory::Memory::new_cow(
+                        store,
+                        ty,
+                        reservation_pages,
+                    )?;
+                Ok((Self(BackendMemory::Sys(mem)), cow))
+            }
+            _ => Err(MemoryError::UnsupportedOperation {
+                message: "CowLinearMemory is only supported on the native sys backend".to_string(),
+            }),
+        }
+    }
+
+    /// Attaches an existing [`wasmer_vm::CowLinearMemory`] to `store` as a [`Memory`].
+    #[cfg(feature = "sys")]
+    pub fn from_cow(
+        store: &mut impl AsStoreMut,
+        cow: wasmer_vm::CowLinearMemory,
+    ) -> Result<Self, MemoryError> {
+        match &store.as_store_mut().inner.store {
+            crate::BackendStore::Sys(_) => Ok(Self(BackendMemory::Sys(
+                crate::backend::sys::entities::memory::Memory::from_cow(store, cow),
+            ))),
+            _ => Err(MemoryError::UnsupportedOperation {
+                message: "CowLinearMemory is only supported on the native sys backend".to_string(),
+            }),
+        }
+    }
+
+    /// Extracts the underlying [`wasmer_vm::CowLinearMemory`] if this [`Memory`] belongs to
+    /// `store` and is Copy-on-Write backed.
+    #[cfg(feature = "sys")]
+    pub fn as_cow(&self, store: &impl AsStoreRef) -> Option<wasmer_vm::CowLinearMemory> {
+        match (&self.0, &store.as_store_ref().inner.store) {
+            (BackendMemory::Sys(mem), crate::BackendStore::Sys(_)) => mem.as_cow(store),
+            _ => None,
+        }
+    }
+
     /// Returns the [`MemoryType`] of the `Memory`.
     ///
     /// # Example

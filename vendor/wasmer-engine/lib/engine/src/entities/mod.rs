@@ -52,3 +52,8 @@ pub use exports::*;
 
 pub(crate) mod imports;
 pub use imports::*;
+
+#[cfg(feature = "sys")]
+pub(crate) mod world_slot;
+#[cfg(feature = "sys")]
+pub use world_slot::*;

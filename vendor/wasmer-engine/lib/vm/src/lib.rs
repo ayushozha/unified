@@ -14,6 +14,7 @@
 )]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+mod cow_memory;
 mod exception;
 mod export;
 mod extern_ref;
@@ -36,6 +37,7 @@ pub mod libcalls;
 
 use std::ptr::NonNull;
 
+pub use crate::cow_memory::{COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer};
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;
 pub use crate::extern_ref::{VMExternObj, VMExternRef};

@@ -9,20 +9,20 @@
 | ID | Capability | Requirement | Priority | Tier | Current Status |
 | --- | --- | --- | --- | --- | --- |
 | `ENG-01` | **Dynamic memory allocation** | Remove unnecessary virtual memory reservations for bounded workloads. | `P0` | `P0-Launch` | **Validated** |
-| `ENG-02` | **Lightweight instances** | Reduce memory overhead per execution environment. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `ENG-02` | **Lightweight instances** | Reduce memory overhead per execution environment. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-03` | **Shared runtime memory** | Share unchanged runtime and library memory across environments. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-04` | **Hardware Copy-on-Write** | Copy memory pages only when environments modify them. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `ENG-05` | **Fast initialization** | Optimize cold and warm environment startup. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-06` | **Compiler optimization** | Evaluate Cranelift, LLVM and Singlepass defaults by workload. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-07` | **Precompiled artifacts** | Load compiled applications without recompiling them. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-08` | **Pre-initialized runtime images** | Start Python and other runtimes with libraries already loaded. | `P0` | `P0-Launch` | **Partially Implemented** |
-| `ENG-09` | **Dynamic linking** | Support dynamically loaded native libraries and their dependencies. | `P0` | `P0-Launch` | **Implemented** |
+| `ENG-09` | **Dynamic linking** | Support dynamically loaded native libraries and their dependencies. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-10` | **Instance pooling** | Reuse execution instances across independent environments. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-11` | **Multithreading** | Support threaded applications and numerical libraries. | `P1` | `P1` | **Implemented** |
 | `ENG-12` | **SIMD optimization** | Accelerate numerical calculations, simulations and data processing. | `P1` | `P1` | **Validated** |
 | `ENG-13` | **Cross-platform execution** | Support Linux x86-64, Linux ARM64 and macOS ARM64. | `P0` | `P0-Launch` | **Implemented** |
 | `ENG-14` | **Memory reclamation** | Efficiently release unused memory and execution resources. | `P0` | `P0-Launch` | **Validated** |
-| `ENG-15` | **Decoupled code/table sharing (World-Slot Multiplexing)** | Share immutable VMCallerCheckedAnyfunc & table metadata across worlds. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `ENG-15` | **Decoupled code/table sharing (World-Slot Multiplexing)** | Share immutable VMCallerCheckedAnyfunc & table metadata across worlds. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-16` | **StoreObjects freelist & dynamic table budgets** | Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-17` | **Deterministic instruction-fuel metering** | Low-overhead Cranelift basic-block fuel counter (<5% overhead). | `P0` | `P0-Launch` | **Validated** |
 | `ENG-18` | **Tiered compilation (Cranelift -> LLVM)** | Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM. | `P1` | `P1` | **Not Implemented** |

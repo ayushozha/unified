@@ -90,6 +90,7 @@ impl Drop for InstanceHandle {
 /// A WebAssembly `instance` in the `v8` runtime.
 pub struct Instance {
     pub(crate) handle: Arc<InstanceHandle>,
+    pub(crate) store_id: wasmer_types::StoreId,
 }
 
 impl Instance {
@@ -136,12 +137,19 @@ impl Instance {
         })?;
         let exports = instance.get_exports(store, module);
 
+        let store_id = store.as_store_ref().objects().id();
         Ok((
             Self {
                 handle: Arc::new(instance),
+                store_id,
             },
             exports,
         ))
+    }
+
+    pub(crate) fn is_from_store(&self, store: &impl AsStoreRef) -> bool {
+        check_isolate(store);
+        self.store_id == store.as_store_ref().objects().id()
     }
 }
 

@@ -26,14 +26,18 @@
       "description": "Reduce memory overhead per execution environment.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/src/instance/allocator.rs"
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/instance/allocator.rs",
+        "vendor/wasmer-engine/lib/compiler/src/engine/tunables.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs"
       ],
       "evidence": [
-        "benchmarks/forge-1m (8.9 KiB/world compiled, 3.1 MB eager CPython)"
+        "benchmarks/forge-1m (8.9 KiB/world compiled small-module sandboxes)",
+        "PR #7 (ENG-15 / ENG-02): records/ENG-15/02-experiment-and-benchmark.json (large 31,593-fn python313.wasm reduced 3,030x from 5,314.39 KB/world eager Instance to 1.75 KB/world standby WorldSlot and 2.77 KB/world for 8-instance CPython + NumPy + scikit-learn)"
       ],
-      "gaps": "Pair with ENG-15 shared function/table metadata for large 26k-fn modules."
+      "gaps": ""
     },
     {
       "id": "ENG-03",
@@ -145,15 +149,18 @@
       "description": "Support dynamically loaded native libraries and their dependencies.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/abi.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/abi.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs"
       ],
       "evidence": [
-        "bench2_real_python_cliff.json (numpy 2.5.1, scipy 1.18, sklearn 1.8)"
+        "PR #3 (CHK-04 / LNG-17): records/CHK-04/02-experiment-and-benchmark.json (10 unmodified WASIX .so wheels: NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, MarkupSafe 3.0.3 dynamically linked & checkpointed)",
+        "PR #7 (ENG-15 / ENG-09): records/ENG-15/02-experiment-and-benchmark.json (bidirectional 10 -> 1 -> 8 dynamic-linking SciPy/NumPy dlopen unwind + relink on 1 warm WorldExecutor + 4,096 multiplexed 8-instance WorldSlots at 100% SHA-256 parity)"
       ],
-      "gaps": "Extend checkpointing across dlopen side-modules (CHK-04)."
+      "gaps": ""
     },
     {
       "id": "ENG-10",
@@ -245,15 +252,18 @@
       "description": "Share immutable VMCallerCheckedAnyfunc & table metadata across worlds.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
-        "benchmarks/omniworld/engine/src/main.rs"
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/memory/mod.rs",
+        "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs"
       ],
       "evidence": [
-        "Stage 2B 16-executor CoW multiplexer"
+        "PR #7 (ENG-15): records/ENG-15/02-experiment-and-benchmark.json (16,384 CPython 3.13 + SQLite 3.53 WorldSlots on 16 warm WorldExecutors at 1.75 KB/world standby ri_phys_footprint = 3,030x denser & 43.0x faster fork at 79,218.7 worlds/s than 5,314.39 KB/world eager Instance::new; 4,096 8-instance CPython + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WorldSlots = 32,768 virtual Wasm instances at 2.77 KB/world standby; 44.12 \u00b5s 1-mod and 76.08 \u00b5s 8-mod mount_slot p50; 100% SHA-256 parity)",
+        "5/5 world_slot_multiplexer integration tests passed on both Cranelift and Singlepass"
       ],
-      "gaps": "Move world-slot multiplexing directly into wasmer-engine / wlk-checkpoint."
+      "gaps": ""
     },
     {
       "id": "ENG-16",

@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37676` · **Functions:** `2169` (`1267` public)
+- **Source tree:** `wasmer-engine` · **Files:** `148` · **Lines:** `38425` · **Functions:** `2213` (`1308` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -51,9 +51,9 @@
 | `src/backend/sys/entities/function/mod.rs` | 1805 | 53 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 114 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
-| `src/backend/sys/entities/instance.rs` | 259 | 11 (7) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
+| `src/backend/sys/entities/instance.rs` | 263 | 12 (8) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
-| `src/backend/sys/entities/memory/mod.rs` | 429 | 34 (18) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
+| `src/backend/sys/entities/memory/mod.rs` | 463 | 37 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
 | `src/backend/sys/entities/mod.rs` | 12 | 0 (0) | — | — |
 | `src/backend/sys/entities/module.rs` | 315 | 24 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Module` implementation. |
@@ -75,7 +75,7 @@
 | `src/backend/v8/entities/function/mod.rs` | 872 | 24 (17) | `unsafe`, `panics` | Data types, functions and traits for `v8` runtime's `Function` implementation. |
 | `src/backend/v8/entities/function/typed.rs` | 152 | 3 (3) | `unsafe` | Native Functions. |
 | `src/backend/v8/entities/global.rs` | 145 | 7 (7) | `unsafe`, `globals` | Data types, functions and traits for `v8` runtime's `Global` implementation. |
-| `src/backend/v8/entities/instance.rs` | 157 | 6 (3) | `unsafe`, `panics` | Data types, functions and traits for `v8` runtime's `Function` implementation. |
+| `src/backend/v8/entities/instance.rs` | 165 | 7 (4) | `unsafe`, `panics` | Data types, functions and traits for `v8` runtime's `Function` implementation. |
 | `src/backend/v8/entities/memory/mod.rs` | 430 | 23 (18) | `unsafe`, `panics` | Data types, functions and traits for `v8` runtime's `Memory` implementation. |
 | `src/backend/v8/entities/memory/view.rs` | 226 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
 | `src/backend/v8/entities/mod.rs` | 44 | 2 (1) | `panics` | This thread, kept: asking the standard library takes longer than a |
@@ -112,16 +112,16 @@
 | `src/entities/global/inner.rs` | 168 | 7 (7) | `globals`, `panics` | Create a global with the initial [`Value`] and the provided [`Mutability`]. |
 | `src/entities/global/mod.rs` | 194 | 9 (8) | `globals`, `panics` | A WebAssembly `global` instance. |
 | `src/entities/imports.rs` | 475 | 21 (10) | `globals`, `panics` | The import module contains the implementation data structures and helper functions used to |
-| `src/entities/instance.rs` | 480 | 20 (19) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
+| `src/entities/instance.rs` | 493 | 21 (20) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
 | `src/entities/memory/buffer/inner.rs` | 78 | 6 (6) | `panics` | — |
 | `src/entities/memory/buffer/mod.rs` | 48 | 6 (6) | — | Underlying buffer for a memory. |
 | `src/entities/memory/inner.rs` | 275 | 13 (13) | `panics` | Creates a new host [`BackendMemory`] from the provided [`MemoryType`]. |
 | `src/entities/memory/location.rs` | 51 | 6 (1) | — | Location in a WebAssembly memory. |
-| `src/entities/memory/mod.rs` | 252 | 16 (15) | `panics` | — |
+| `src/entities/memory/mod.rs` | 303 | 19 (18) | `panics` | — |
 | `src/entities/memory/shared.rs` | 248 | 25 (17) | `panics` | A detached handle to shared linear memory, attachable to multiple stores and threads. |
 | `src/entities/memory/view/inner.rs` | 279 | 16 (16) | `unsafe` | — |
 | `src/entities/memory/view/mod.rs` | 171 | 16 (16) | `unsafe` | A WebAssembly `memory` view. |
-| `src/entities/mod.rs` | 55 | 0 (0) | — | This module defines data types, functions and traits used to describe and interact with |
+| `src/entities/mod.rs` | 60 | 0 (0) | — | This module defines data types, functions and traits used to describe and interact with |
 | `src/entities/module/inner.rs` | 618 | 20 (18) | `unsafe` | Defines the [`BackendModule`] data type and various useful traits and data types to interact with |
 | `src/entities/module/mod.rs` | 463 | 19 (17) | `unsafe` | Defines the [`Module`] data type and various useful traits and data types to interact with a |
 | `src/entities/store/async_.rs` | 887 | 49 (28) | `unsafe`, `panics` | How async calls reach their store. |
@@ -136,6 +136,7 @@
 | `src/entities/tag/mod.rs` | 72 | 6 (5) | — | A WebAssembly `tag` instance. |
 | `src/entities/trap.rs` | 112 | 8 (6) | `panics` | An enumeration of all the trap kinds supported by the runtimes. |
 | `src/entities/value.rs` | 633 | 41 (9) | `unsafe`, `panics` | WebAssembly computations manipulate values of basic value types: |
+| `src/entities/world_slot.rs` | 634 | 35 (32) | `mmap-cow`, `panics` | Engine-native Copy-on-Write [`WorldSlot`] and [`WorldExecutor`] multiplexer (`ENG-15` / `ENG-02`). |
 | `src/error.rs` | 543 | 29 (16) | `panics` | The WebAssembly.LinkError object indicates an error during |
 | `src/lib.rs` | 538 | 0 (0) | `panics` | — |
 | `src/utils/into_bytes.rs` | 64 | 9 (0) | — | Convert binary data into [`bytes::Bytes`]. |

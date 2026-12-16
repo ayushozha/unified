@@ -1,9 +1,10 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `16931` · **Functions:** `761` (`349` public)
+- **Source tree:** `wasmer-engine` · **Files:** `32` · **Lines:** `18199` · **Functions:** `839` (`386` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
+| `src/cow_memory.rs` | 1255 | 76 (37) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
 | `src/exception.rs` | 111 | 10 (10) | `unsafe`, `panics` | Underlying object referenced by a `VMExceptionRef`. |
 | `src/export.rs` | 66 | 1 (1) | `globals`, `tables` | The value of an export passed from one instance to another. |
 | `src/extern_ref.rs` | 46 | 4 (4) | `unsafe` | Underlying object referenced by a `VMExternRef`. |
@@ -16,13 +17,13 @@
 | `src/interrupt_registry/mod.rs` | 35 | 0 (0) | — | Tracks cooperative host interrupts for running and suspended Wasm calls. |
 | `src/interrupt_registry/unix.rs` | 380 | 26 (11) | `unsafe`, `locks`, `panics` | A stable poll address shared by all the instances in one store. |
 | `src/interrupt_registry/unsupported.rs` | 51 | 5 (4) | — | Tracks active Wasm call entries on platforms without signal-page interrupts. |
-| `src/lib.rs` | 153 | 5 (2) | `unsafe`, `mmap-cow`, `tables` | Runtime library support for Wasmer. |
+| `src/lib.rs` | 155 | 5 (2) | `unsafe`, `mmap-cow`, `tables` | Runtime library support for Wasmer. |
 | `src/libcalls/eh/dwarf/eh.rs` | 444 | 4 (1) | `unsafe`, `panics` | Parsing of GCC-style Language-Specific Data Area (LSDA) |
 | `src/libcalls/eh/dwarf/mod.rs` | 69 | 4 (4) | `unsafe` | Utilities for parsing DWARF-encoded data streams. |
 | `src/libcalls/eh/gcc.rs` | 326 | 5 (4) | `unsafe`, `panics` | Implementation of personality function and unwinding support for Wasmer. |
 | `src/libcalls/eh/mod.rs` | 80 | 6 (6) | `unsafe`, `panics` | The implementation of Wasmer's personality function. |
 | `src/libcalls.rs` | 1116 | 43 (1) | `unsafe`, `panics` | Runtime library calls. |
-| `src/memory.rs` | 1051 | 83 (20) | `unsafe`, `mmap-cow`, `locks`, `panics` | Memory management for linear memories. |
+| `src/memory.rs` | 1060 | 85 (20) | `unsafe`, `mmap-cow`, `locks`, `panics` | Memory management for linear memories. |
 | `src/mmap.rs` | 430 | 22 (17) | `unsafe`, `mmap-cow` | Low-level abstraction for allocating and managing zero-filled pages |
 | `src/probestack/compiler_builtins.rs` | 359 | 1 (1) | `unsafe` | This module defines the `__rust_probestack` intrinsic which is used in the |
 | `src/probestack/mod.rs` | 70 | 3 (3) | `unsafe` | This section defines the `PROBESTACK` intrinsic which is used in the |
@@ -32,6 +33,6 @@
 | `src/threadconditions.rs` | 481 | 21 (9) | `unsafe`, `locks`, `panics` | Error that can occur during wait/notify calls. |
 | `src/trap/mod.rs` | 64 | 1 (1) | `unsafe` | This is the module that facilitates the usage of Traps |
 | `src/trap/trap.rs` | 226 | 15 (12) | `panics` | Stores trace message with backtrace. |
-| `src/trap/traphandlers.rs` | 3561 | 129 (19) | `unsafe`, `mmap-cow`, `locks`, `panics` | WebAssembly trap handling, which is built on top of the lower-level |
-| `src/trap/traphandlers_baremetal.rs` | 207 | 17 (14) | `unsafe`, `locks`, `panics` | Signal-free trap handling (`baremetal` feature). |
+| `src/trap/traphandlers.rs` | 3562 | 129 (19) | `unsafe`, `mmap-cow`, `locks`, `panics` | WebAssembly trap handling, which is built on top of the lower-level |
+| `src/trap/traphandlers_baremetal.rs` | 208 | 17 (14) | `unsafe`, `locks`, `panics` | Signal-free trap handling (`baremetal` feature). |
 | `src/vmcontext.rs` | 969 | 35 (18) | `unsafe`, `globals`, `tables`, `panics` | This file declares `VMContext` and several related structs which contain |
