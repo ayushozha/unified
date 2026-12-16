@@ -29,10 +29,17 @@ class _Payload(RunCodeRequest):
         allow_inf_nan = False
 
 
-def create_app(runner: PythonRunner, *, concurrency: int = 1) -> Starlette:
+def create_app(runner: PythonRunner, *, concurrency: int = 1, metrics: bool = False) -> Starlette:
     if type(concurrency) is not int or concurrency < 1:
         raise ValueError("concurrency must be a positive integer")
     available = BoundedSemaphore(concurrency)
+    if type(metrics) is not bool:
+        raise TypeError("metrics must be a boolean")
+    monitor = None
+    if metrics:
+        from ._metrics import WorkerMetrics
+
+        monitor = WorkerMetrics(concurrency)
 
     def execute(body):
         if not available.acquire(blocking=False):
@@ -55,7 +62,7 @@ def create_app(runner: PythonRunner, *, concurrency: int = 1) -> Starlette:
                 if not isinstance(fetch, list) or not all(isinstance(path, str) for path in fetch):
                     raise TypeError("invalid downloads")
                 request = _Payload(**data)
-                response = runner.run(request)
+                response = monitor.run(runner.run, request) if monitor else runner.run(request)
             except (ValueError, TypeError, OverflowError, RecursionError):
                 return JSONResponse({"detail": "invalid Python run request"}, status_code=422)
             return JSONResponse(response.dict())
@@ -79,8 +86,12 @@ def create_app(runner: PythonRunner, *, concurrency: int = 1) -> Starlette:
             return JSONResponse({"detail": "request timed out"}, status_code=408)
         return await run_in_threadpool(execute, body)
 
+    handle = monitor.observe(run_code) if monitor else run_code
+    routes = [Route("/run_code", handle, methods=["POST"])]
+    if monitor:
+        routes.append(Route("/metrics", monitor.scrape, methods=["GET"]))
     return Starlette(
-        routes=[Route("/run_code", run_code, methods=["POST"])],
+        routes=routes,
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],
     )
 
@@ -91,9 +102,12 @@ def main():
     parser.add_argument("--sha256", required=True, help="trusted image digest")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--concurrency", type=int, default=1)
+    parser.add_argument(
+        "--metrics", action="store_true", help="expose Prometheus metrics on this loopback listener"
+    )
     args = parser.parse_args()
     runner = PythonRunner(args.package.read_bytes(), args.sha256)
-    app = create_app(runner, concurrency=args.concurrency)
+    app = create_app(runner, concurrency=args.concurrency, metrics=args.metrics)
     uvicorn.run(app, host=HOST, port=args.port, proxy_headers=False, ws="none", access_log=False)
 
 

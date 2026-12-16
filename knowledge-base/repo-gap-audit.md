@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:52:22Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T23:01:21Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `132` | `47.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `133` | `48.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `37` | `13.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `36` | `13.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `101` | `36.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -29,7 +29,7 @@
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
-| 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
+| 13. Production Infrastructure & Commercialization | **18** | 2 | 0 | 0 | 3 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
 | 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
@@ -350,7 +350,7 @@
 | `INF-06` | Worker supervisor | `P1` | **Not Implemented** | — | Build crash-recovering multi-process supervisor daemon. |
 | `INF-07` | Managed Execution Cloud | `P1` | **Not Implemented** | — | Multi-tenant Wasmer Edge RL/Episode cloud API. |
 | `INF-08` | Persistent storage | `P1` | **Not Implemented** | — | S3 / GCS / local NVMe checkpoint backend. |
-| `INF-09` | Monitoring | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/live_load.rs`, `benchmarks/omniworld/engine/src/live_load/tests.rs` | Report live CPU, memory, latency and failures through a metrics endpoint. Recheck high load in isolation. |
+| `INF-09` | Monitoring | `P0-Scale` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/live_load.rs`, `benchmarks/omniworld/engine/src/live_load/tests.rs` | Live metrics are available on the local worker. Fleet-wide aggregation is separate. |
 | `INF-10` | Distributed tracing | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/trace/` | Propagate traceparent across rollout requests. |
 | `INF-11` | Usage metering | `P1` | **Not Implemented** | — | Meter episode-hours, completed grades, and dirty-page RAM-seconds. |
 | `INF-12` | Billing | `P1` | **Not Implemented** | — | Emit signed usage rollups for BYOC & Managed Cloud billing. |

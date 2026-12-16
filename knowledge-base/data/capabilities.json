@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:52:22Z",
+  "updated_at_utc": "2026-12-16T23:01:21Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -4063,20 +4063,27 @@
       "description": "CPU, memory, latency and failure metrics.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/main.rs",
         "benchmarks/omniworld/engine/src/live_load.rs",
         "benchmarks/omniworld/engine/src/live_load/tests.rs",
         "benchmarks/omniworld/LiveLoad.md",
         "benchmarks/wlk/test_live_density.py",
-        "benchmarks/wlk/live_density.py"
+        "benchmarks/wlk/live_density.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_metrics.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+        "benchmarks/wlk/worker_metrics.py"
       ],
       "evidence": [
         "phys_footprint, RSS, p50/p95/p99 logged",
-        "records/INF-09a/02-experiment-and-benchmark.json"
+        "records/INF-09a/02-experiment-and-benchmark.json",
+        "records/INF-09b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Report live CPU, memory, latency and failures through a metrics endpoint. Recheck high load in isolation."
+      "gaps": "Live metrics are available on the local worker. Fleet-wide aggregation is separate."
     },
     {
       "id": "INF-10",
