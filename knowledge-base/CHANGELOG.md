@@ -19,3 +19,4 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 | 2026-12-16 | Local `feat/det-05-event-log` | `DET-05` | Verified bounded event recording across 81,925 pipe and trajectory events in five byte-identical exports. Median overhead was 375 ns per step. |
 | 2026-12-16 | Local `feat/det-11-callback-replay` | `DET-11` | Five matching tapes replayed 81,925 tool replies with zero repeat invocations. Cancellation and independent branch cursors passed on macOS arm64 and Linux x86-64. |
 | 2026-12-16 | Local `feat/det-08-socket-replay` | `DET-08` | Five fresh playback processes reproduced 163,860 mixed socket operations with no live calls. All 18 recorder tests passed on macOS arm64 and x86-64 Linux. |
+| 2026-12-16 | Local `feat/chk-17a-namespace-queues` | `CHK-17a` | Two restores across 1,024 kernels preserved TCP and UDP payloads. Five two-machine trials per mode matched SHA-256. Backend traffic remains separate. |

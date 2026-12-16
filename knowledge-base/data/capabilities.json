@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:11:50Z",
+  "updated_at_utc": "2026-12-16T18:17:00Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -676,12 +676,16 @@
       "description": "Preserve virtual connections and pending messages.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Partially Implemented",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+        "vendor/wasmer-next/wlk/crates/vnet-switch/",
+        "vendor/wasmer-next/wlk/crates/vnet/src/queues.rs",
+        "benchmarks/wlk/namespace_queues.py"
       ],
-      "evidence": [],
-      "gaps": "Snapshot in-flight virtual TCP/UDP ring buffers in wlk-vnet-switch."
+      "evidence": [
+        "records/CHK-17a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Namespace queues restore across 1,024 paused kernels. Direct backend endpoints still need capture by the owning switch."
     },
     {
       "id": "CHK-18",
