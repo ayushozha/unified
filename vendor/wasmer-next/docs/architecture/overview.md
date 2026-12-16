@@ -70,7 +70,8 @@ embedding API, and the CLI runs programs through it.
 | `wlk-vnet` and `wlk-vnet-*` | `wlk/crates/vnet*` | Socket-level network, host backend, virtual switch, browser relay ([networking.md](networking.md)) |
 | `wlk-stdio-web` | `wlk/crates/stdio-web` | Bounded browser stdio transports |
 | `wlk-trace` | `wlk/crates/trace` | Syscall tracing layer |
-| `wlk-record`, `wlk-policy`, `wlk-checkpoint` | `wlk/crates/{record,policy,checkpoint}` | Reserved crate names ([abi-and-codegen.md](abi-and-codegen.md)) |
+| `wlk-record` | `wlk/crates/record` | Bounded syscall and trajectory recording |
+| `wlk-policy`, `wlk-checkpoint` | `wlk/crates/{policy,checkpoint}` | Reserved crate names ([abi-and-codegen.md](abi-and-codegen.md)) |
 | `wlk-native` | `wlk/crates/native` | Experimental runner for Linux x86-64 ELF programs over WLK ([native-runner.md](native-runner.md)) |
 | `wasix-runtime` | `lib/wasix/runtime` | Embedding facade: assembles kernel, drivers, layers and exec, and boots a `Machine` |
 | `wasix-exec` | `lib/wasix/exec` | Import shims, instances, suspension, asyncify, fork, return-to-guest ([execution.md](execution.md)) |

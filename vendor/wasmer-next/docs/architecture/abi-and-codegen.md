@@ -245,13 +245,21 @@ The stack the facade builds is
 
 ### Recording, replay and checkpointing
 
-These are not implemented. `wlk-record`, `wlk-policy` and
-`wlk-checkpoint` in `wlk/crates/` are empty crates that reserve the names.
-WASIX v2 has no checkpoint import: a designed one (flags, a target, journal
-semantics) would be a new import; see
-[Compatibility](compatibility.md#recording-snapshots-and-journals). Reaching
-guest memory only through the caller's `UserMemory` keeps a recording layer
-possible: it could capture every byte the kernel copies out to the guest.
+The optional `wlk-record` layer records syscall entries and completions in
+dispatch order, including restarts and cancellations. Wrap a syscall provider
+with `Layered::new(Recorder::new(limits)?, provider)`. Use one recorder per
+machine. The standard runtime does not enable recording by default.
+
+Only scalar arguments are read, including pointers as numbers. To include
+application data, call `layer.step(task, input, output, delta)` with the bytes
+permitted for export. A full recorder leaves syscall results alone and fails
+export. Wait until pending calls finish or are dropped before exporting.
+Treat the tape as private. The versioned format checks SHA-256 for corruption.
+It does not authenticate a sender. Apply byte and event limits on both sides.
+
+A scalar log cannot replay arbitrary guest memory, restore a running process
+or authorize host lookups. WASIX v2 has no checkpoint import. See
+[Compatibility](compatibility.md#recording-snapshots-and-journals).
 
 ## Canonical WIT and the generator
 

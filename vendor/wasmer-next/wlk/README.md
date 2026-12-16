@@ -26,7 +26,7 @@ The workspace contains 22 crates under `crates/`:
 | [wlk-vnet-web](crates/vnet-web) | Browser socket backend with bounded queues and frame transports. |
 | [wlk-stdio-web](crates/stdio-web) | Bounded browser stdin, stdout, and stderr transports with session lifecycle. |
 | [wlk-trace](crates/trace) | Syscall tracing layer that emits each call and its result. |
-| [wlk-record](crates/record) | Empty placeholder (doc comment only) for syscall record and replay. |
+| [wlk-record](crates/record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](crates/policy) | Empty placeholder (doc comment only) for syscall filtering. |
 | [wlk-checkpoint](crates/checkpoint) | Empty placeholder (doc comment only) for kernel checkpoint/restore. |
 | [wlk-native](crates/native) | Linux x86_64 ELF runner with seccomp/ptrace, WLK filesystem, process, volume, and socket bridges. |

@@ -24,7 +24,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-vnet-web](https://docs.rs/wlk-vnet-web) | Browser socket backend with bounded queues and frame transports. |
 | [wlk-stdio-web](https://docs.rs/wlk-stdio-web) | Bounded browser stdin, stdout, and stderr transports with session lifecycle. |
 | [wlk-trace](https://docs.rs/wlk-trace) | Syscall tracing layer that emits each call and its result. |
-| [wlk-record](https://docs.rs/wlk-record) | Empty placeholder (doc comment only) for syscall record and replay. |
+| [wlk-record](https://docs.rs/wlk-record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](https://docs.rs/wlk-policy) | Empty placeholder (doc comment only) for syscall filtering. |
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Empty placeholder (doc comment only) for kernel checkpoint/restore. |
 

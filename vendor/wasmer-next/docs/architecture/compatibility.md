@@ -65,7 +65,8 @@ detailed in [kernel.md](kernel.md#memory); fork and signals in
 
 ## Recording, snapshots and journals
 
-Checkpoint and restore, and record and replay, are not implemented; WASIX v2
+Embedders can export syscall and application events through `wlk-record`.
+Whole-machine replay and restore remain unavailable. WASIX v2
 has no checkpoint import, and the v1 adapter's `proc_snapshot` returns
 `NOTSUP` (see
 [Guest ABI](abi-and-codegen.md#recording-replay-and-checkpointing)). The legacy
