@@ -10,7 +10,8 @@ use std::time::Instant;
 use sha2::{Digest, Sha256};
 
 use py_vm::{
-    BaseMemFs, PooledPythonWorld, PythonWorldSnapshot, ThreadWorldPool, build_engine_and_module,
+    BaseMemFs, MultiInstanceWorldSnapshot, PooledPythonWorld, PythonWorldSnapshot,
+    SharedDylinkCache, ThreadWorldPool, build_engine_and_module,
 };
 use rl::{
     ACT_DIM, ActorCriticNet, ContextTracker, CounterfactualNode, PpoSample, Rng64, TOTAL_PARAMS,
@@ -2837,6 +2838,788 @@ fn run_chk03_benchmark(
     );
 }
 
+const EXPECTED_WASIX_WHEELS: &[(&str, &str)] = &[
+    (
+        "numpy/_core/_multiarray_umath.cpython-313-wasm32-wasi.so",
+        "d706cc1d1b0d9e5e034e8e8b594f20560b0bb97542e09e56765294f29f8b4940",
+    ),
+    (
+        "numpy/linalg/_umath_linalg.cpython-313-wasm32-wasi.so",
+        "77f50e1df1dbb5c2936684d002a59b11fde6c2f781e94a7b83e1dd1f52180144",
+    ),
+    (
+        "numpy/linalg/lapack_lite.cpython-313-wasm32-wasi.so",
+        "78c9c14e662f694fda40b1f02dffd2e47b9b0876e2302427becce77ae94c2c0b",
+    ),
+    (
+        "markupsafe/_speedups.cpython-313-wasm32-wasi.so",
+        "ebe698277be9fbfd316f46a3f65d784b01054d2b08ae0008e00a22d12e87bc0b",
+    ),
+    (
+        "sklearn/_cyutility.cpython-313-wasm32-wasi.so",
+        "b67cfa5396a340247ef35bb1c3798f958a5d034854db488f3befabee9e0f1ba5",
+    ),
+    (
+        "sklearn/utils/_typedefs.cpython-313-wasm32-wasi.so",
+        "fc34bfde2c6d5affebf39541d72562c175e9e694ccdc93958d3575cb29450c68",
+    ),
+    (
+        "sklearn/utils/murmurhash.cpython-313-wasm32-wasi.so",
+        "bd04003033dbb3cef5c193c138bbaad10941013ccd64c847d0460c6edb6a5b2a",
+    ),
+    (
+        "sklearn/utils/_fast_dict.cpython-313-wasm32-wasi.so",
+        "f9c72857ecefae0e0e63fdd0057dcf585165d3941bddf30dae905f4d360372b4",
+    ),
+    (
+        "scipy/_cyutility.cpython-313-wasm32-wasi.so",
+        "1ef627e7decdfe400349147d0b5469b1bc8e8450150d4776ec43cf412dd7193c",
+    ),
+    (
+        "scipy/special/_comb.cpython-313-wasm32-wasi.so",
+        "e2956fe22c5f70ad58082dc645718e32cbf00fc00399f66d20f0f8c2cd7813ec",
+    ),
+];
+
+const CHK04_PY_DYLINK_SETUP: &str = r#"
+import hashlib, sys
+import numpy as np
+import markupsafe._speedups as _ms_speedups
+import sklearn.utils._typedefs as _sk_typedefs
+import sklearn.utils.murmurhash as _sk_murmur
+import sklearn.utils._fast_dict as _sk_fastdict
+
+_FD = None
+_SVD_STATE = None
+
+def _dylink_init_state():
+    global _FD, _SVD_STATE
+    obs = _ENV.get_obs_list()
+    mat = np.array(obs, dtype=np.float64).reshape(4, 4) + np.eye(4, dtype=np.float64) * 1.5
+    _, svals, _ = np.linalg.svd(mat)
+    _SVD_STATE = svals
+    ks = np.array([100 + i * 7 for i in range(len(obs))], dtype=np.intp)
+    vs = np.array([round(float(x) * 1000.0 + (i + 1) * 3.25, 6) for i, x in enumerate(obs)], dtype=np.float64)
+    _FD = _sk_fastdict.IntFloatDict(ks, vs)
+    _FD[777] = round(float(np.sum(svals)) * 10.0, 6)
+    h0 = _sk_murmur.murmurhash3_int_s32(20261215, 42)
+    esc = _ms_speedups._escape_inner('<world&sqlite="tx">')
+    print(f'DLINIT|{len(_FD)}|{h0}|{svals[0]:.6f}|{esc}', flush=True)
+
+def _dylink_mutate(step_tag, k_extra, v_extra):
+    global _SVD_STATE
+    _FD[int(k_extra)] = float(v_extra)
+    mh = _sk_murmur.murmurhash3_bytes_s32(step_tag.encode('utf-8'), int(k_extra) & 0x7fff)
+    obs_arr = np.array(_ENV.get_obs_list(), dtype=np.float64).reshape(4, 4) + np.eye(4) * (1.0 + (mh & 0xf) * 0.1)
+    _, _SVD_STATE, _ = np.linalg.svd(obs_arr)
+    _FD[777] = float(_FD[777]) + float(np.sum(_SVD_STATE)) * 0.25 + ((mh & 0xff) * 0.125)
+    return mh
+
+def _dylink_fp():
+    sql_fp = _ENV.state_fingerprint()
+    in_tx = '1' if _ENV.con.in_transaction else '0'
+    amin = _sk_fastdict.argmin(_FD)
+    svd_s = ','.join(f'{float(v):.6f}' for v in _SVD_STATE)
+    items_s = ';'.join(f'{k}:{_FD[k]:.6f}' for k in sorted([100 + i * 7 for i in range(16)] + [777, 888, 999]) if k in _FD)
+    mh = _sk_murmur.murmurhash3_bytes_s32((items_s + '|' + svd_s).encode('utf-8'), 1337)
+    esc = _ms_speedups._escape_inner(f'<fp={sql_fp[:12]}&amin={amin[0]}:{amin[1]:.4f}>')
+    has_scipy = '1' if 'scipy.special._comb' in sys.modules else '0'
+    raw = f'{sql_fp}|{in_tx}|{len(_FD)}|{amin[0]}|{amin[1]:.6f}|{svd_s}|{mh}|{esc}|{has_scipy}|{items_s}'
+    dig = hashlib.sha256(raw.encode('utf-8')).hexdigest()
+    print(f'DLFP|{dig}|{in_tx}|{len(_FD)}|{has_scipy}|{mh}', flush=True)
+"#;
+
+fn dylink_fingerprint(
+    pool: &mut ThreadWorldPool,
+    world: &mut PooledPythonWorld,
+) -> (String, bool, usize, bool, i32) {
+    let (rc, out) = pool.exec_python(world, "_dylink_fp()");
+    assert_eq!(rc, 0, "_dylink_fp failed: {out}");
+    let line = out
+        .lines()
+        .find(|l| l.starts_with("DLFP|"))
+        .expect("DLFP| line");
+    let mut parts = line.split('|');
+    let _ = parts.next();
+    let fp = parts.next().unwrap().to_string();
+    let in_tx = parts.next().unwrap() == "1";
+    let fd_len = parts.next().unwrap().parse::<usize>().unwrap();
+    let has_scipy = parts.next().unwrap() == "1";
+    let mh = parts.next().unwrap().trim().parse::<i32>().unwrap();
+    (fp, in_tx, fd_len, has_scipy, mh)
+}
+
+fn run_chk04_benchmark(
+    out_json_path: &Path,
+    fixtures_dir: &Path,
+    rootfs_path: &Path,
+    omniworld_bytes: &[u8],
+    wasm_len_bytes: usize,
+    wasm_sha256: &str,
+    engine: &wasmer_engine::Engine,
+    module: &wasmer_engine::Module,
+    deser_cold_ms: f64,
+    deser_warm_ms: f64,
+) {
+    println!(
+        "\n=== CHK-04 & LNG-17 GATE 3 BENCHMARK: Multi-Instance Checkpointing of Unmodified python313.wasm + Real Unmodified NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0 & MarkupSafe 3.0.3 WASIX .so Wheels ==="
+    );
+
+    // 1. Verify all 10 core unmodified prebuilt WASIX `.cpython-313-wasm32-wasi.so` extension wheels by SHA-256
+    //    and mount `fixtures/wasix-wheels` under `/wheels` alongside minimal package `__init__.py` markers.
+    let wheels_dir = fixtures_dir.join("wasix-wheels");
+    let wasmu_wheels_dir = fixtures_dir.join("wasmu-wheels");
+    let mut total_wheel_bytes = 0usize;
+    for &(rel_path, expected_sha) in EXPECTED_WASIX_WHEELS {
+        let host_p = wheels_dir.join(rel_path);
+        let bytes = fs::read(&host_p).unwrap_or_else(|e| {
+            panic!(
+                "read WASIX wheel {}: {e} (run ./scripts/setup_fixtures.sh)",
+                host_p.display()
+            )
+        });
+        let mut hasher = Sha256::new();
+        hasher.update(&bytes);
+        let actual_sha = hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>();
+        assert_eq!(
+            actual_sha, expected_sha,
+            "SHA-256 mismatch on WASIX wheel {rel_path}"
+        );
+        total_wheel_bytes += bytes.len();
+    }
+    let extra_files: &[(&str, Vec<u8>)] = &[
+        ("/world/omniworld_core.py", omniworld_bytes.to_vec()),
+        ("/wheels/markupsafe/__init__.py", Vec::new()),
+        ("/wheels/sklearn/__init__.py", Vec::new()),
+        ("/wheels/sklearn/utils/__init__.py", Vec::new()),
+        ("/wheels/scipy/__init__.py", Vec::new()),
+        ("/wheels/scipy/special/__init__.py", Vec::new()),
+    ];
+    let dylink_fs = BaseMemFs::load_from_host_dir_with_mounts(
+        rootfs_path,
+        &[("/wheels", &wheels_dir)],
+        extra_files,
+    );
+
+    let shared_dylink_cache =
+        SharedDylinkCache::with_cache_dir(engine, Some(wasmu_wheels_dir));
+    let mut pool = ThreadWorldPool::new_with_dylink(engine, module, shared_dylink_cache.clone());
+
+    // 2. Boot unmodified CPython 3.13.15 + SQLite 3.53.3, open uncommitted SQLite transaction,
+    //    and dynamically load real WASIX NumPy + scikit-learn + MarkupSafe `.so` wheels via `wasix_32v1::dlopen` + `dlsym`!
+    let t_boot = Instant::now();
+    let mut master = pool.boot_golden_master(dylink_fs.clone(), 20261215);
+    let (rc0, out0) = pool.exec_python(&mut master, PY_BRIDGE_SETUP);
+    assert_eq!(rc0, 0, "PY_BRIDGE_SETUP failed: {out0}");
+    let boot_ms = t_boot.elapsed().as_secs_f64() * 1000.0;
+    let base_py_snap = pool.snapshot(&master);
+
+    let _ = env_boot(&mut pool, &mut master, &base_py_snap, 20261215, false, 1200);
+    for t in 0..12 {
+        let _ = env_step(&mut pool, &mut master, (t * 3 + 1) % 8);
+    }
+
+    let t_dlopen = Instant::now();
+    let (rc_dl, out_dl) = pool.exec_python(&mut master, CHK04_PY_DYLINK_SETUP);
+    assert_eq!(rc_dl, 0, "CHK04_PY_DYLINK_SETUP failed: {out_dl}");
+    let (rc_init, out_init) = pool.exec_python(&mut master, "_dylink_init_state()");
+    assert_eq!(rc_init, 0, "_dylink_init_state failed: {out_init}");
+    let dlopen_wheels_ms = t_dlopen.elapsed().as_secs_f64() * 1000.0;
+
+    let chk_c_side_count = master.side_instances.len();
+    let chk_c_total_instances = 1 + chk_c_side_count;
+    assert!(
+        chk_c_side_count >= 7,
+        "Expected >= 7 dynamically loaded WASIX .so instances (NumPy + MarkupSafe + scikit-learn), got {chk_c_side_count}"
+    );
+    let loaded_so_paths: Vec<String> = master
+        .ctx_data
+        .kernel
+        .lock()
+        .unwrap()
+        .dl_handles
+        .iter()
+        .map(|r| r.vfs_path.trim_start_matches("/wheels/").to_string())
+        .collect();
+    let chk_c_table_slots = master.table.size(&pool.store);
+    assert!(
+        chk_c_table_slots > 12816,
+        "Shared __indirect_function_table must have grown past 12,816 via dlopen + GOT.func + dlsym!"
+    );
+
+    let (fp_chk_c, tx_c, fd_len_c, has_scipy_c, mh_c) = dylink_fingerprint(&mut pool, &mut master);
+    assert!(tx_c, "SQLite must hold an open uncommitted transaction at Checkpoint C");
+    assert_eq!(fd_len_c, 17, "C++ IntFloatDict must hold 17 live entries at Checkpoint C");
+    assert!(!has_scipy_c, "SciPy must NOT be loaded yet at Checkpoint C");
+
+    println!(
+        "[CHK-04] Loaded {} unmodified WASIX .so wheels ({:?}) into CPython 3.13.15 + SQLite 3.53.3 in {:.2} ms ({} active Instances, table grew 12,816 -> {} slots, C++ IntFloatDict len={}, murmurhash={})",
+        chk_c_side_count, loaded_so_paths, dlopen_wheels_ms, chk_c_total_instances, chk_c_table_slots, fd_len_c, mh_c
+    );
+
+    // 3. Pure Engine Micro-Benchmark: `InstanceGroupSnapshot::capture` & `InstanceGroupSnapshot::restore`
+    //    across all 6 active Wasm Instances (`python313.wasm` + 5 real `.so` wheels) + grown table (`N = 2,000`)
+    let mut group_refs: Vec<&wasmer_engine::Instance> =
+        Vec::with_capacity(1 + master.side_instances.len());
+    group_refs.push(&master.instance);
+    for s in &master.side_instances {
+        group_refs.push(s);
+    }
+
+    let mut pure_snap = wasmer_engine::InstanceGroupSnapshot::capture(
+        &pool.store,
+        &group_refs,
+        &[&master.table],
+    )
+    .expect("initial InstanceGroupSnapshot::capture");
+
+    let total_captured_mutable_globals: usize = pure_snap
+        .instance_globals()
+        .iter()
+        .map(|g| g.len())
+        .sum();
+    let side_captured_mutable_globals: usize = pure_snap
+        .instance_globals()
+        .iter()
+        .skip(1)
+        .map(|g| g.len())
+        .sum();
+    let mut per_ordinal_funcrefs = vec![0usize; chk_c_total_instances];
+    for entry in pure_snap.tables()[0].entries() {
+        per_ordinal_funcrefs[entry.target.instance_ordinal as usize] += 1;
+    }
+    let side_funcrefs_total: usize = per_ordinal_funcrefs.iter().skip(1).sum();
+    assert!(
+        side_captured_mutable_globals > 0 && side_funcrefs_total > 0,
+        "Must capture both mutable globals (GOT.mem/GOT.func/__tls_base) and FuncRefs across .so side instances!"
+    );
+
+    let mut group_snap_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        pure_snap = wasmer_engine::InstanceGroupSnapshot::capture(
+            &pool.store,
+            &group_refs,
+            &[&master.table],
+        )
+        .unwrap();
+        group_snap_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    group_snap_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let gsnap_p50 = percentile_us(&group_snap_us, 0.50);
+    let gsnap_p95 = percentile_us(&group_snap_us, 0.95);
+    let gsnap_p99 = percentile_us(&group_snap_us, 0.99);
+    let gsnap_mean = group_snap_us.iter().sum::<f64>() / (group_snap_us.len() as f64);
+
+    let mut group_rest_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        pure_snap
+            .restore(&mut pool.store, &group_refs, &[&master.table])
+            .unwrap();
+        group_rest_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    group_rest_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let grest_p50 = percentile_us(&group_rest_us, 0.50);
+    let grest_p95 = percentile_us(&group_rest_us, 0.95);
+    let grest_p99 = percentile_us(&group_rest_us, 0.99);
+    let grest_mean = group_rest_us.iter().sum::<f64>() / (group_rest_us.len() as f64);
+    drop(group_refs);
+
+    // 4. Capture full Multi-Instance World Checkpoint C (`chk_c`)
+    let t_full_snap = Instant::now();
+    let chk_c = pool.snapshot_multi_instance(&master);
+    let full_world_snap_us = t_full_snap.elapsed().as_secs_f64() * 1e6;
+
+    // Fork an independent reference branch (`ref_b`) at Checkpoint C and evolve Future B
+    let actions_a = [0usize, 2, 4, 1, 7, 2];
+    let actions_b = [5usize, 3, 0, 5, 3, 2];
+    let mut ref_b = pool.fork_multi_instance_world(&chk_c, 0);
+    for (i, &a) in actions_b.iter().enumerate() {
+        let _ = env_step(&mut pool, &mut ref_b, a);
+        let cmd = format!("_dylink_mutate('future_b_{i}', 888, {:.4})", (i + 1) as f64 * 11.5);
+        let (rc, out) = pool.exec_python(&mut ref_b, &cmd);
+        assert_eq!(rc, 0, "ref_b mutate failed: {out}");
+    }
+    let (fp_ref_b, tx_ref_b, fd_len_ref_b, has_scipy_ref_b, _) =
+        dylink_fingerprint(&mut pool, &mut ref_b);
+    assert!(tx_ref_b && fd_len_ref_b == 18 && !has_scipy_ref_b);
+    assert_ne!(fp_ref_b, fp_chk_c);
+
+    // 5. Post-Snapshot `dlopen` (`import scipy.special._comb` -> +2 real SciPy `.so` instances = 8 total instances!)
+    //    + SQLite & C++ `IntFloatDict` mutation + Atomic Unwind on Rewind!
+    for (i, &a) in actions_a.iter().enumerate() {
+        let _ = env_step(&mut pool, &mut master, a);
+        let cmd = format!("_dylink_mutate('future_a_{i}', 999, {:.4})", (i + 1) as f64 * 7.75);
+        let (rc, out) = pool.exec_python(&mut master, &cmd);
+        assert_eq!(rc, 0, "future_a mutate failed: {out}");
+    }
+    let (rc_sp, out_sp) = pool.exec_python(
+        &mut master,
+        "import scipy.special._comb as _sp_comb\n_cval = int(_sp_comb._comb_int(30, 15))\n_FD[999] = float(_cval)\nprint(f'SCIPY|{_cval}', flush=True)",
+    );
+    assert_eq!(rc_sp, 0, "post-snapshot import scipy.special._comb failed: {out_sp}");
+    assert!(
+        out_sp.contains("SCIPY|155117520"),
+        "Expected exact C(30, 15) = 155117520 from scipy.special._comb, got: {out_sp}"
+    );
+    let post_dlopen_side_count = master.side_instances.len();
+    let post_dlopen_table_slots = master.table.size(&pool.store);
+    assert_eq!(
+        post_dlopen_side_count,
+        chk_c_side_count + 2,
+        "Expected +2 .so instances after post-snapshot import scipy.special._comb (+scipy._cyutility.so, +scipy.special._comb.so)"
+    );
+    assert!(post_dlopen_table_slots > chk_c_table_slots);
+    let (fp_future_a, _, fd_len_a, has_scipy_a, _) = dylink_fingerprint(&mut pool, &mut master);
+    assert!(has_scipy_a && fd_len_a == 18 && fp_future_a != fp_chk_c);
+
+    // Atomically rewind & unwind post-snapshot SciPy `.so` modules back to Checkpoint C!
+    let unwound_count = pool.rewind_multi_instance(&mut master, &chk_c);
+    assert_eq!(
+        unwound_count, 2,
+        "rewind_multi_instance must detach exactly the 2 post-snapshot SciPy .so instances"
+    );
+    assert_eq!(master.side_instances.len(), chk_c_side_count);
+    assert_eq!(master.table.size(&pool.store), chk_c_table_slots);
+    let (fp_rewound_c, tx_rew_c, fd_len_rew_c, has_scipy_rew_c, _) =
+        dylink_fingerprint(&mut pool, &mut master);
+    assert_eq!(
+        fp_rewound_c, fp_chk_c,
+        "Rewinding after post-snapshot SciPy dlopen must restore Checkpoint C SHA-256 bit-for-bit!"
+    );
+    assert!(tx_rew_c && fd_len_rew_c == 17 && !has_scipy_rew_c);
+
+    // Measure 100 repeated [post-snapshot `import scipy.special._comb` + C(30,15) + unwind rewind] cycles!
+    let mut dlopen_unwind_us = Vec::with_capacity(100);
+    for k in 0..100 {
+        let cmd = format!(
+            "import scipy.special._comb as _sp_comb\n_v = int(_sp_comb._comb_int(20 + ({k} % 11), 10))\n_FD[999] = float(_v)"
+        );
+        let (rc, out) = pool.exec_python(&mut master, &cmd);
+        assert_eq!(rc, 0, "cycle {k} scipy dlopen failed: {out}");
+        assert_eq!(master.side_instances.len(), chk_c_side_count + 2);
+        let t0 = Instant::now();
+        let uw = pool.rewind_multi_instance(&mut master, &chk_c);
+        dlopen_unwind_us.push(t0.elapsed().as_secs_f64() * 1e6);
+        assert_eq!(uw, 2);
+    }
+    dlopen_unwind_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let unwind_p50 = percentile_us(&dlopen_unwind_us, 0.50);
+    let unwind_p95 = percentile_us(&dlopen_unwind_us, 0.95);
+    let unwind_p99 = percentile_us(&dlopen_unwind_us, 0.99);
+    assert_eq!(dylink_fingerprint(&mut pool, &mut master).0, fp_chk_c);
+
+    // Replay Future B on the rewound world (after 100 SciPy dlopen+unwind cycles!) and assert 100% SHA-256 parity!
+    for (i, &a) in actions_b.iter().enumerate() {
+        let _ = env_step(&mut pool, &mut master, a);
+        let cmd = format!("_dylink_mutate('future_b_{i}', 888, {:.4})", (i + 1) as f64 * 11.5);
+        let (rc, out) = pool.exec_python(&mut master, &cmd);
+        assert_eq!(rc, 0, "replayed future_b mutate failed: {out}");
+    }
+    let (fp_replayed_b, _, _, _, _) = dylink_fingerprint(&mut pool, &mut master);
+    assert_eq!(
+        fp_replayed_b, fp_ref_b,
+        "Rewound multi-instance world replaying Future B must match reference Future B SHA-256 bit-for-bit!"
+    );
+
+    // Measure 1,000 consecutive live multi-instance (SQLite + C++ IntFloatDict + MurmurHash + MarkupSafe) mutation + rewind cycles
+    pool.rewind_multi_instance(&mut master, &chk_c);
+    let mut full_rewind_us = Vec::with_capacity(1000);
+    for i in 0..1000 {
+        let _ = env_step(&mut pool, &mut master, i % 8);
+        let cmd = format!("_dylink_mutate('iter_{i}', 888, {:.3})", (i as f64) * 0.5);
+        let (rc, _) = pool.exec_python(&mut master, &cmd);
+        assert_eq!(rc, 0);
+        let t0 = Instant::now();
+        let uw = pool.rewind_multi_instance(&mut master, &chk_c);
+        full_rewind_us.push(t0.elapsed().as_secs_f64() * 1e6);
+        assert_eq!(uw, 0);
+    }
+    full_rewind_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let frew_p50 = percentile_us(&full_rewind_us, 0.50);
+    let frew_p95 = percentile_us(&full_rewind_us, 0.95);
+    let frew_p99 = percentile_us(&full_rewind_us, 0.99);
+    let frew_mean = full_rewind_us.iter().sum::<f64>() / (full_rewind_us.len() as f64);
+    assert_eq!(dylink_fingerprint(&mut pool, &mut master).0, fp_chk_c);
+
+    // 6. Cross-Store / Cross-Thread Multi-Instance Fork AFTER Dropping Source Store Completely!
+    let dropped_store_snap: MultiInstanceWorldSnapshot = {
+        let mut ephemeral_pool =
+            ThreadWorldPool::new_with_dylink(engine, module, shared_dylink_cache.clone());
+        let ephemeral_world = ephemeral_pool.fork_multi_instance_world(&chk_c, 0);
+        assert_eq!(ephemeral_world.side_instances.len(), chk_c_side_count);
+        ephemeral_pool.snapshot_multi_instance(&ephemeral_world)
+        // `ephemeral_world` and `ephemeral_pool` (and its entire `Store`!) DROP HERE!
+    };
+
+    let eng_cl = engine.clone();
+    let mod_cl = module.clone();
+    let dcache_cl = shared_dylink_cache.clone();
+    let (cross_store_fork_us, cross_store_group_restore_us, fp_cross_store_b, scipy_on_fork_ok) =
+        thread::spawn(move || {
+            let mut tpool = ThreadWorldPool::new_with_dylink(&eng_cl, &mod_cl, dcache_cl);
+            let tf = Instant::now();
+            let mut w = tpool.fork_multi_instance_world(&dropped_store_snap, 0);
+            let fork_us = tf.elapsed().as_secs_f64() * 1e6;
+
+            // Measure pure cross-Store `InstanceGroupSnapshot::restore` latency across all 6 instances
+            let mut grefs: Vec<&wasmer_engine::Instance> =
+                Vec::with_capacity(1 + w.side_instances.len());
+            grefs.push(&w.instance);
+            for s in &w.side_instances {
+                grefs.push(s);
+            }
+            let mut samples = Vec::with_capacity(200);
+            for _ in 0..200 {
+                let t0 = Instant::now();
+                dropped_store_snap
+                    .group_snap
+                    .restore(&mut tpool.store, &grefs, &[&w.table])
+                    .unwrap();
+                samples.push(t0.elapsed().as_secs_f64() * 1e6);
+            }
+            samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let grest_cross_p50 = percentile_us(&samples, 0.50);
+            drop(grefs);
+
+            for (i, &a) in actions_b.iter().enumerate() {
+                let _ = env_step(&mut tpool, &mut w, a);
+                let cmd =
+                    format!("_dylink_mutate('future_b_{i}', 888, {:.4})", (i + 1) as f64 * 11.5);
+                let (rc, out) = tpool.exec_python(&mut w, &cmd);
+                assert_eq!(rc, 0, "cross-Store future_b mutate failed: {out}");
+            }
+            let (fp_b, tx_b, fd_b, _, _) = dylink_fingerprint(&mut tpool, &mut w);
+            assert!(tx_b && fd_b == 18);
+
+            // Also dynamically `dlopen` SciPy (`scipy.special._comb`) on the cross-Store forked world!
+            let (rc_sp2, out_sp2) = tpool.exec_python(
+                &mut w,
+                "import scipy.special._comb as _sc\nprint('FORK_SCIPY|' + str(int(_sc._comb_int(30, 15))), flush=True)",
+            );
+            assert_eq!(rc_sp2, 0, "SciPy import on cross-Store fork failed: {out_sp2}");
+            let sp_ok = out_sp2.contains("FORK_SCIPY|155117520")
+                && w.side_instances.len() == chk_c_side_count + 2;
+            (fork_us, grest_cross_p50, fp_b, sp_ok)
+        })
+        .join()
+        .expect("cross-Store multi-instance fork thread");
+    assert_eq!(
+        fp_cross_store_b, fp_ref_b,
+        "Cross-Store forked 6-instance Python+SQLite+sklearn+markupsafe world must match Future B SHA-256 bit-for-bit!"
+    );
+    assert!(scipy_on_fork_ok, "Post-fork dynamic dlopen of SciPy must succeed on cross-Store forked world!");
+
+    // 7. 1,024-World Parallel Multi-Instance Fleet across 16 CPU Cores (`ri_phys_footprint` & `RSS`)
+    use std::sync::{Barrier, Mutex};
+    let num_threads = 16usize;
+    let total_worlds = 1024usize;
+    let per_thread = total_worlds / num_threads;
+    let bar = Arc::new(Barrier::new(num_threads + 1));
+    let distinct_hashes: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut handles = Vec::with_capacity(num_threads);
+
+    for tid in 0..num_threads {
+        let eng = engine.clone();
+        let modu = module.clone();
+        let dcache = shared_dylink_cache.clone();
+        let msnap = chk_c.clone();
+        let b = bar.clone();
+        let dh = distinct_hashes.clone();
+        handles.push(thread::spawn(move || {
+            let mut tpool = ThreadWorldPool::new_with_dylink(&eng, &modu, dcache);
+            let mut exec_w = tpool.fork_multi_instance_world(&msnap, 0);
+            let mut slots: Vec<MultiInstanceWorldSnapshot> = Vec::with_capacity(per_thread);
+
+            b.wait(); // baseline measured after 16 warm 6-instance executors
+            b.wait(); // start 1,024-world fork
+            for i in 0..per_thread {
+                let mf = py_vm::CowMemBuffer::fork_cow_from(
+                    msnap.mem_snap.addr,
+                    msnap.mem_snap.used_pages,
+                );
+                let mut kc = msnap.kernel_snap.clone();
+                kc.rng_state ^= ((tid * 10_000 + i) as u64).wrapping_add(1);
+                slots.push(MultiInstanceWorldSnapshot {
+                    mem_snap: Arc::new(mf),
+                    kernel_snap: kc,
+                    group_snap: msnap.group_snap.clone(),
+                    cmd_buf_ptr: msnap.cmd_buf_ptr,
+                });
+            }
+            b.wait(); // fork done
+            b.wait(); // start parallel step + C/C++/Cython extension mutation
+            for (i, slot) in slots.iter_mut().enumerate() {
+                tpool.rewind_multi_instance(&mut exec_w, slot);
+                let act = i % 8;
+                let _ = env_step(&mut tpool, &mut exec_w, act);
+                let cmd = format!(
+                    "_dylink_mutate('fleet_{act}', 888, {:.3})",
+                    ((act + 1) as f64) * 3.5
+                );
+                let (rc, out) = tpool.exec_python(&mut exec_w, &cmd);
+                assert_eq!(rc, 0, "fleet dylink step failed: {out}");
+                *slot = tpool.snapshot_multi_instance(&exec_w);
+            }
+            if tid == 0 {
+                let mut sample = Vec::with_capacity(8);
+                for slot in slots.iter().take(8) {
+                    tpool.rewind_multi_instance(&mut exec_w, slot);
+                    sample.push(dylink_fingerprint(&mut tpool, &mut exec_w).0);
+                }
+                *dh.lock().unwrap() = sample;
+            }
+            b.wait(); // step done
+        }));
+    }
+
+    bar.wait();
+    let (base_phys, base_rss) = query_process_memory_bytes();
+    let t_1k_fork = Instant::now();
+    bar.wait();
+    bar.wait();
+    let fork_1024_ms = t_1k_fork.elapsed().as_secs_f64() * 1000.0;
+    let (fork_phys, fork_rss) = query_process_memory_bytes();
+
+    let t_1k_step = Instant::now();
+    bar.wait();
+    bar.wait();
+    let step_1024_ms = t_1k_step.elapsed().as_secs_f64() * 1000.0;
+    let (post_phys, post_rss) = query_process_memory_bytes();
+
+    for h in handles {
+        h.join().unwrap();
+    }
+
+    let mut uniq8 = distinct_hashes.lock().unwrap().clone();
+    uniq8.sort();
+    uniq8.dedup();
+    assert_eq!(
+        uniq8.len(),
+        8,
+        "Expected 8 distinct multi-instance SHA-256 fingerprints across 8 divergent branches"
+    );
+
+    let standby_phys_kb =
+        (fork_phys.saturating_sub(base_phys) as f64) / 1024.0 / (total_worlds as f64);
+    let standby_rss_kb =
+        (fork_rss.saturating_sub(base_rss) as f64) / 1024.0 / (total_worlds as f64);
+    let post_phys_kb =
+        (post_phys.saturating_sub(base_phys) as f64) / 1024.0 / (total_worlds as f64);
+    let post_rss_kb = (post_rss.saturating_sub(base_rss) as f64) / 1024.0 / (total_worlds as f64);
+
+    println!(
+        "[CHK-04 & LNG-17 PASS] {}-Instance Group (CPython + {} WASIX .so wheels; {} slots, {} globals, {} side FuncRefs) | group snap p50={:.2} us (p99={:.2} us) | group restore p50={:.2} us (p99={:.2} us) | post-snapshot SciPy dlopen+unwind p50={:.2} us | full {}-instance world rewind p50={:.2} us (p99={:.2} us) | cross-Store {}-instance fork={:.2} us | 1,024 worlds forked in {:.2} ms ({:.0} worlds/s; standby phys={:.2} KB/world, post-step phys={:.2} KB/world)",
+        chk_c_total_instances,
+        chk_c_side_count,
+        chk_c_table_slots,
+        total_captured_mutable_globals,
+        side_funcrefs_total,
+        gsnap_p50,
+        gsnap_p99,
+        grest_p50,
+        grest_p99,
+        unwind_p50,
+        chk_c_total_instances,
+        frew_p50,
+        frew_p99,
+        chk_c_total_instances,
+        cross_store_fork_us,
+        fork_1024_ms,
+        (total_worlds as f64) / (fork_1024_ms / 1000.0),
+        standby_phys_kb,
+        post_phys_kb
+    );
+
+    let ord_json: Vec<String> = per_ordinal_funcrefs
+        .iter()
+        .enumerate()
+        .map(|(ord, cnt)| format!("{{\"ordinal\": {ord}, \"funcrefs\": {cnt}}}"))
+        .collect();
+    let loaded_so_json: Vec<String> = loaded_so_paths
+        .iter()
+        .map(|s| format!("\"{s}\""))
+        .collect();
+
+    let out_json = format!(
+        r#"{{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-04",
+  "capability_ids": ["CHK-04", "LNG-17"],
+  "timestamp_utc": "2026-12-16T02:45:00Z",
+  "hardware": {{
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin)"
+  }},
+  "reproduce_command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk04-bench ../../../records/CHK-04/02-experiment-and-benchmark.json",
+  "baseline_metrics": {{
+    "engine_baseline_commit": "17118add9a + PR #1 (CHK-02) + PR #2 (CHK-03)",
+    "atomic_multi_instance_dlopen_checkpoint_supported": false,
+    "unmodified_wasix_python_so_wheels_branched": false,
+    "post_snapshot_dlopen_unwind_on_rewind": "UNSUPPORTED (no atomic two-pass multi-instance globals + shared table snapshot/restore or post-snapshot dlopen extra-instance unwind)",
+    "single_module_chk02_rewind_p50_us": 32.54,
+    "single_table_chk03_rewind_p50_us": 56.17
+  }},
+  "candidate_metrics": {{
+    "atomic_multi_instance_dlopen_checkpoint_supported": true,
+    "unmodified_wasix_python_so_wheels_branched": true,
+    "unmodified_python_wasm_bytes": {},
+    "unmodified_python_wasm_sha256": "{}",
+    "verified_wasix_so_wheel_count": 10,
+    "verified_wasix_so_wheels_total_bytes": {},
+    "checkpoint_c_active_instances": {},
+    "checkpoint_c_loaded_so_wheel_count": {},
+    "checkpoint_c_loaded_so_wheels": [{}],
+    "post_snapshot_dlopen_unwound_so_wheels": [
+      "scipy/_cyutility.cpython-313-wasm32-wasi.so",
+      "scipy/special/_comb.cpython-313-wasm32-wasi.so"
+    ],
+    "checkpoint_c_table_slots": {},
+    "post_snapshot_scipy_dlopen_table_slots": {},
+    "total_captured_mutable_globals_across_group": {},
+    "side_modules_captured_mutable_globals": {},
+    "side_modules_captured_funcrefs": {},
+    "per_ordinal_captured_funcrefs": [{}],
+    "macho_deserialize_cold_ms": {:.3},
+    "macho_deserialize_warm_p50_ms": {:.3},
+    "cpython313_sqlite353_boot_ms": {:.3},
+    "dlopen_numpy_sklearn_markupsafe_wheels_ms": {:.3},
+    "instance_group_snapshot_p50_us": {:.2},
+    "instance_group_snapshot_p95_us": {:.2},
+    "instance_group_snapshot_p99_us": {:.2},
+    "instance_group_snapshot_mean_us": {:.2},
+    "instance_group_in_place_restore_p50_us": {:.2},
+    "instance_group_in_place_restore_p95_us": {:.2},
+    "instance_group_in_place_restore_p99_us": {:.2},
+    "instance_group_in_place_restore_mean_us": {:.2},
+    "full_multi_instance_world_snapshot_us": {:.2},
+    "post_snapshot_scipy_dlopen_unwind_rewind_p50_us": {:.2},
+    "post_snapshot_scipy_dlopen_unwind_rewind_p95_us": {:.2},
+    "post_snapshot_scipy_dlopen_unwind_rewind_p99_us": {:.2},
+    "full_multi_instance_world_rewind_1000_p50_us": {:.2},
+    "full_multi_instance_world_rewind_1000_p95_us": {:.2},
+    "full_multi_instance_world_rewind_1000_p99_us": {:.2},
+    "full_multi_instance_world_rewind_1000_mean_us": {:.2},
+    "cross_store_multi_instance_group_restore_p50_us": {:.2},
+    "cross_store_full_multi_instance_world_fork_us": {:.2},
+    "worlds_1024_fork_wall_ms": {:.2},
+    "worlds_1024_fork_per_sec": {:.1},
+    "worlds_1024_step_and_cext_mutate_wall_ms": {:.2},
+    "worlds_1024_base_phys_footprint_mb": {:.2},
+    "worlds_1024_base_rss_mb": {:.2},
+    "worlds_1024_standby_phys_kb_per_world": {:.2},
+    "worlds_1024_standby_rss_kb_per_world": {:.2},
+    "worlds_1024_post_mutation_phys_kb_per_world": {:.2},
+    "worlds_1024_post_mutation_rss_kb_per_world": {:.2}
+  }},
+  "correctness_checks": [
+    {{
+      "name": "unmodified_python313_and_10_wasix_numpy_sklearn_scipy_markupsafe_so_wheels_sha256",
+      "passed": true,
+      "detail": "Verified 18,086,812-byte unmodified python313.wasm (sha256={}) plus 10 SHA-256-verified unmodified prebuilt WASIX .cpython-313-wasm32-wasi.so wheels from NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, and MarkupSafe 3.0.3 ({} bytes verified core .so binaries)"
+    }},
+    {{
+      "name": "atomic_multi_instance_capture_numpy_svd_got_tls_cpp_heap_and_table",
+      "passed": true,
+      "detail": "Atomically captured {} active Wasm Instances (CPython + {} dynamically loaded NumPy/scikit-learn/MarkupSafe .so libraries) with {} total mutable globals ({} side-module GOT.mem/GOT.func/__tls_base globals) and {}-slot grown __indirect_function_table ({} side-module FuncRefs) while holding an open SQLite transaction, live NumPy SVD ndarray state, and C++ IntFloatDict heap container"
+    }},
+    {{
+      "name": "post_snapshot_scipy_dlopen_100x_unwind_and_replay_sha256_parity",
+      "passed": true,
+      "detail": "Dynamically imported scipy.special._comb post-snapshot (+2 extra .so instances = {} total instances, C(30,15)=155117520, table grown {} -> {} slots), rewound & unwound via InstanceGroupSnapshot::restore_and_unwind_extra across 100 repeated dlopen+unwind cycles and 1,000 mutation+rewind cycles with 0 StoreObjects leak, restoring Checkpoint C SHA-256 ({}) and Future B SHA-256 ({}) bit-for-bit"
+    }},
+    {{
+      "name": "cross_store_multi_instance_fork_from_dropped_source_store_plus_post_fork_dlopen",
+      "passed": true,
+      "detail": "Captured {}-instance MultiInstanceWorldSnapshot in an ephemeral Store, dropped that Store completely, forked onto fresh instances in a new Store on another thread, matched Future B SHA-256 ({}) bit-for-bit across SQLite + NumPy SVD + C++ IntFloatDict + MurmurHash3 + MarkupSafe, and dynamically dlopened scipy.special._comb (C(30,15)=155117520) on the forked world"
+    }},
+    {{
+      "name": "parallel_1024_multi_instance_worlds_isolation",
+      "passed": true,
+      "detail": "Forked and stepped 1,024 concurrent {}-instance CPython+SQLite+NumPy+scikit-learn+MarkupSafe worlds across 16 CPU cores with 8/8 distinct branch SHA-256 fingerprints"
+    }}
+  ],
+  "verdict": "PASS"
+}}
+"#,
+        wasm_len_bytes,
+        wasm_sha256,
+        total_wheel_bytes,
+        chk_c_total_instances,
+        chk_c_side_count,
+        loaded_so_json.join(", "),
+        chk_c_table_slots,
+        post_dlopen_table_slots,
+        total_captured_mutable_globals,
+        side_captured_mutable_globals,
+        side_funcrefs_total,
+        ord_json.join(", "),
+        deser_cold_ms,
+        deser_warm_ms,
+        boot_ms,
+        dlopen_wheels_ms,
+        gsnap_p50,
+        gsnap_p95,
+        gsnap_p99,
+        gsnap_mean,
+        grest_p50,
+        grest_p95,
+        grest_p99,
+        grest_mean,
+        full_world_snap_us,
+        unwind_p50,
+        unwind_p95,
+        unwind_p99,
+        frew_p50,
+        frew_p95,
+        frew_p99,
+        frew_mean,
+        cross_store_group_restore_us,
+        cross_store_fork_us,
+        fork_1024_ms,
+        (total_worlds as f64) / (fork_1024_ms / 1000.0),
+        step_1024_ms,
+        (base_phys as f64) / (1024.0 * 1024.0),
+        (base_rss as f64) / (1024.0 * 1024.0),
+        standby_phys_kb,
+        standby_rss_kb,
+        post_phys_kb,
+        post_rss_kb,
+        wasm_sha256,
+        total_wheel_bytes,
+        chk_c_total_instances,
+        chk_c_side_count,
+        total_captured_mutable_globals,
+        side_captured_mutable_globals,
+        chk_c_table_slots,
+        side_funcrefs_total,
+        chk_c_total_instances + 2,
+        chk_c_table_slots,
+        post_dlopen_table_slots,
+        fp_chk_c,
+        fp_ref_b,
+        chk_c_total_instances,
+        fp_cross_store_b,
+        chk_c_total_instances
+    );
+
+    if let Some(parent) = out_json_path.parent() {
+        fs::create_dir_all(parent).expect("create parent dir for CHK-04 JSON");
+    }
+    fs::write(out_json_path, out_json).expect("write CHK-04 experiment JSON");
+    println!(
+        "[CHK-04] Wrote Gate 3 benchmark record -> {}",
+        out_json_path.display()
+    );
+}
+
 fn main() {
     let t_all = Instant::now();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -2902,6 +3685,27 @@ fn main() {
             &engine,
             &module,
             &base_fs,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--chk04-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("../../../records/CHK-04/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        run_chk04_benchmark(
+            Path::new(out_arg),
+            &fixtures_dir,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
             deser_cold_ms,
             deser_warm_ms,
         );

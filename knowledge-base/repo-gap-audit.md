@@ -6,11 +6,11 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `65` | `23.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `67` | `24.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `10` | `3.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `2` | `0.7%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `61` | `22.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `138` | `50.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `60` | `21.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `137` | `49.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -18,8 +18,8 @@
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 6 | 3 | 2 | 9 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 9 | 0 | 0 | 4 | 13 |
-| 3. Language & Library Compatibility | **25** | 4 | 0 | 0 | 9 | 12 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 10 | 0 | 0 | 4 | 12 |
+| 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -70,7 +70,7 @@
 | `CHK-01` | Complete memory snapshots | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `85.7 us CoW snapshot of 22 MiB CPython+SQLite` | Promote into vendor/wasmer-next/wlk/crates/checkpoint. |
 | `CHK-02` | Internal mutable globals | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/engine/src/backend/sys/entities/instance.rs` | Wire into multi-instance dlopen checkpoint bundle in CHK-04. |
 | `CHK-03` | Function table snapshots | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/table.rs`, `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs` | Wire into wasix-dylink multi-instance dlopen checkpoint bundle in CHK-04. |
-| `CHK-04` | Multi-instance checkpointing | `P0-Launch` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs` | Snapshot main Instance + all dlopen side-module Instances atomically. |
+| `CHK-04` | Multi-instance checkpointing | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/tests/multi_instance_snapshot.rs` | Engine-level two-pass atomic InstanceGroupSnapshot (capture, restore, restore_and_unwind_extra) validated across unmodified CPython + real WASIX .so wheels; async Fiber stack + wlk-checkpoint coordinator integration tracked under CHK-01/ENG-09. |
 | `CHK-05` | Filesystem snapshots | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `OmniWorld CoW VFS hedges.json + audit.jsonl rewind` | Wire wlk-vfs-overlay snapshot handles into wlk-checkpoint. |
 | `CHK-06` | File descriptor restoration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/wlk/crates/kernel/`, `OpenFd offset/flags restored in py_vm.rs` | Port full FD table restoration into wlk-kernel. |
 | `CHK-07` | Instant reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `31.6 us Python+SQLite reset; <1 us compiled reset` | Expose as world.reset() in unified SDK. |
@@ -114,7 +114,7 @@
 | `LNG-14` | Additional runtimes | `P2` | **Partially Implemented** | `WASIX PHP 8.x exists in Wasmer registry` | Benchmark PHP/WordPress & Lua CoW branching. |
 | `LNG-15` | Package distribution | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-next/lib/package/` | Publish curated RL/Data Science WASIX wheel bundle. |
 | `LNG-16` | Dependency compatibility | `P0-Scale` | **Not Implemented** | — | Build automated top-50 RL requirements.txt smoke matrix. |
-| `LNG-17` | Unmodified package branching | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `benchmarks/omniworld/engine/src/py_vm.rs`, `records/CHK-02/02-experiment-and-benchmark.json (100% unmodified python313.wasm sha256=3fc48792... forked & rewound)` | Single-module unmodified WASIX packages validated; extend across dlopen .so side-modules in CHK-03/CHK-04. |
+| `LNG-17` | Unmodified package branching | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
 | `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
 | `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `urllib.request over loopback validated` | Verify httpx/aiohttp + TLS over virtual and egress sockets. |

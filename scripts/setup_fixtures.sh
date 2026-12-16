@@ -53,3 +53,39 @@ PY
 if [[ ! -d "$FIX_DIR/python313-rootfs" && -d "$SCRATCH_FALLBACK/python313-rootfs" ]]; then
   rsync -a "$SCRATCH_FALLBACK/python313-rootfs/" "$FIX_DIR/python313-rootfs/"
 fi
+
+# Stage unmodified prebuilt WASIX CPython 3.13 `.so` C/C++/Cython extension wheels (CHK-04 / LNG-17)
+WASIX_PKGS_SRC="/Users/ayush/Desktop/01 Wasmer/examples/11-20-2026-sklearn-classifier/python-sklearn-classifier/pkgs"
+WHEELS_DIR="$FIX_DIR/wasix-wheels"
+if [[ -d "$WASIX_PKGS_SRC" ]]; then
+  mkdir -p "$WHEELS_DIR/markupsafe" "$WHEELS_DIR/sklearn/utils" "$WHEELS_DIR/scipy/special" "$WHEELS_DIR/numpy"
+  rsync -a --exclude='__pycache__' "$WASIX_PKGS_SRC/numpy/" "$WHEELS_DIR/numpy/"
+  cp -f "$WASIX_PKGS_SRC/markupsafe/_speedups.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/markupsafe/"
+  cp -f "$WASIX_PKGS_SRC/sklearn/_cyutility.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/sklearn/"
+  cp -f "$WASIX_PKGS_SRC/sklearn/utils/_typedefs.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/sklearn/utils/"
+  cp -f "$WASIX_PKGS_SRC/sklearn/utils/murmurhash.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/sklearn/utils/"
+  cp -f "$WASIX_PKGS_SRC/sklearn/utils/_fast_dict.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/sklearn/utils/"
+  cp -f "$WASIX_PKGS_SRC/scipy/_cyutility.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/scipy/"
+  cp -f "$WASIX_PKGS_SRC/scipy/special/_comb.cpython-313-wasm32-wasi.so" "$WHEELS_DIR/scipy/special/"
+  python3 - "$WHEELS_DIR" <<'PY'
+import hashlib, pathlib, sys
+wdir = pathlib.Path(sys.argv[1])
+expected = {
+    "numpy/_core/_multiarray_umath.cpython-313-wasm32-wasi.so": "d706cc1d1b0d9e5e034e8e8b594f20560b0bb97542e09e56765294f29f8b4940",
+    "numpy/linalg/_umath_linalg.cpython-313-wasm32-wasi.so": "77f50e1df1dbb5c2936684d002a59b11fde6c2f781e94a7b83e1dd1f52180144",
+    "numpy/linalg/lapack_lite.cpython-313-wasm32-wasi.so": "78c9c14e662f694fda40b1f02dffd2e47b9b0876e2302427becce77ae94c2c0b",
+    "markupsafe/_speedups.cpython-313-wasm32-wasi.so": "ebe698277be9fbfd316f46a3f65d784b01054d2b08ae0008e00a22d12e87bc0b",
+    "sklearn/_cyutility.cpython-313-wasm32-wasi.so": "b67cfa5396a340247ef35bb1c3798f958a5d034854db488f3befabee9e0f1ba5",
+    "sklearn/utils/_typedefs.cpython-313-wasm32-wasi.so": "fc34bfde2c6d5affebf39541d72562c175e9e694ccdc93958d3575cb29450c68",
+    "sklearn/utils/murmurhash.cpython-313-wasm32-wasi.so": "bd04003033dbb3cef5c193c138bbaad10941013ccd64c847d0460c6edb6a5b2a",
+    "sklearn/utils/_fast_dict.cpython-313-wasm32-wasi.so": "f9c72857ecefae0e0e63fdd0057dcf585165d3941bddf30dae905f4d360372b4",
+    "scipy/_cyutility.cpython-313-wasm32-wasi.so": "1ef627e7decdfe400349147d0b5469b1bc8e8450150d4776ec43cf412dd7193c",
+    "scipy/special/_comb.cpython-313-wasm32-wasi.so": "e2956fe22c5f70ad58082dc645718e32cbf00fc00399f66d20f0f8c2cd7813ec",
+}
+for rel, exp_sha in expected.items():
+    p = wdir / rel
+    h = hashlib.sha256(p.read_bytes()).hexdigest()
+    assert h == exp_sha, f"SHA-256 mismatch for {rel}: {h} != {exp_sha}"
+print(f"[fixtures] Verified {len(expected)} unmodified WASIX .cpython-313-wasm32-wasi.so extension wheels (NumPy 2.5.1 + scikit-learn 1.8.0 + SciPy 1.18.0 + MarkupSafe 3.0.3)")
+PY
+fi

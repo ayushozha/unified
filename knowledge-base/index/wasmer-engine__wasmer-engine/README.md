@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `36976` · **Functions:** `2123` (`1224` public)
+- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37358` · **Functions:** `2136` (`1237` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -51,7 +51,7 @@
 | `src/backend/sys/entities/function/mod.rs` | 1802 | 53 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 116 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
-| `src/backend/sys/entities/instance.rs` | 131 | 9 (5) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
+| `src/backend/sys/entities/instance.rs` | 259 | 11 (7) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
 | `src/backend/sys/entities/memory/mod.rs` | 431 | 34 (18) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
@@ -59,7 +59,7 @@
 | `src/backend/sys/entities/module.rs` | 315 | 24 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Module` implementation. |
 | `src/backend/sys/entities/store/mod.rs` | 121 | 13 (7) | `panics` | Data types, functions and traits for `sys` runtime's `Store` implementation. |
 | `src/backend/sys/entities/store/obj.rs` | 27 | 3 (3) | `panics` | Consume store objects into [`crate::backend::sys::store::StoreObjects`]. |
-| `src/backend/sys/entities/table.rs` | 406 | 26 (20) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
+| `src/backend/sys/entities/table.rs` | 410 | 27 (21) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
 | `src/backend/sys/entities/tag.rs` | 75 | 6 (5) | `unsafe` | Data types, functions and traits for `sys` runtime's `Tag` implementation. |
 | `src/backend/sys/error.rs` | 25 | 2 (0) | `panics` | — |
 | `src/backend/sys/mod.rs` | 32 | 0 (0) | — | Data types, functions and traits for the `sys` runtime. |
@@ -112,7 +112,7 @@
 | `src/entities/global/inner.rs` | 168 | 7 (7) | `globals`, `panics` | Create a global with the initial [`Value`] and the provided [`Mutability`]. |
 | `src/entities/global/mod.rs` | 194 | 9 (8) | `globals`, `panics` | A WebAssembly `global` instance. |
 | `src/entities/imports.rs` | 475 | 21 (10) | `globals`, `panics` | The import module contains the implementation data structures and helper functions used to |
-| `src/entities/instance.rs` | 230 | 10 (9) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
+| `src/entities/instance.rs` | 480 | 20 (19) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
 | `src/entities/memory/buffer/inner.rs` | 78 | 6 (6) | `panics` | — |
 | `src/entities/memory/buffer/mod.rs` | 48 | 6 (6) | — | Underlying buffer for a memory. |
 | `src/entities/memory/inner.rs` | 275 | 13 (13) | `panics` | Creates a new host [`BackendMemory`] from the provided [`MemoryType`]. |

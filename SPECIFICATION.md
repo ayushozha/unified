@@ -38,7 +38,7 @@
 | `CHK-01` | **Complete memory snapshots** | Save the entire application's memory state. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-02` | **Internal mutable globals** | Save and restore internal Wasm variables without modifying binaries. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-03` | **Function table snapshots** | Preserve function references and dynamically linked calls. | `P0` | `P0-Launch` | **Validated** |
-| `CHK-04` | **Multi-instance checkpointing** | Snapshot Python and all dynamically loaded libraries together. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CHK-04` | **Multi-instance checkpointing** | Snapshot Python and all dynamically loaded libraries together. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-05` | **Filesystem snapshots** | Preserve files, directories and pending changes. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-06` | **File descriptor restoration** | Preserve open files and supported resource handles. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `CHK-07` | **Instant reset** | Restore an environment to its initial state. | `P0` | `P0-Launch` | **Validated** |
@@ -82,7 +82,7 @@
 | `LNG-14` | **Additional runtimes** | Go, Lua and PHP. | `P2` | `P2` | **Partially Implemented** |
 | `LNG-15` | **Package distribution** | Precompiled WASIX wheels through Anybuild and Registry. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `LNG-16` | **Dependency compatibility** | Automated testing of complete dependency trees. | `P0` | `P0-Scale` | **Not Implemented** |
-| `LNG-17` | **Unmodified package branching** | Snapshot standard packages without binary patching. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `LNG-17` | **Unmodified package branching** | Snapshot standard packages without binary patching. | `P0` | `P0-Launch` | **Validated** |
 | `LNG-18` | **Automated Anybuild PyPI-to-WASIX wheel farm** | Compile customer requirements.txt C/Cython/Fortran/PyO3 wheels into pip index. | `P0` | `P0-Scale` | **Not Implemented** |
 | `LNG-19` | **Columnar dataframes (Polars, PyArrow)** | Polars and PyArrow WASIX support. | `P1` | `P1` | **Not Implemented** |
 | `LNG-20` | **Python HTTP & async client stack** | httpx, requests, urllib3, aiohttp, websockets + TLS. | `P0` | `P0-Launch` | **Partially Implemented** |

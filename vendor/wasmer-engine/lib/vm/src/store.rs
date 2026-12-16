@@ -563,6 +563,294 @@ impl StoreObjects {
 
         Ok(())
     }
+
+    /// Atomically snapshots an ordered dynamic-linking group of unique `VMInstance`s
+    /// (`[main, side_1, ..., side_k]`) together with zero or more shared `funcref` `VMTable`s (`CHK-04`).
+    ///
+    /// Returns `(instance_function_counts, instance_mutable_globals, table_snapshots)`.
+    #[allow(clippy::type_complexity)]
+    pub fn snapshot_instance_group(
+        &self,
+        instances: &[InternalStoreHandle<VMInstance>],
+        tables: &[InternalStoreHandle<VMTable>],
+    ) -> Result<
+        (
+            Box<[(u32, u32)]>,
+            Box<[(u32, Box<[(u32, wasmer_types::Type, u128)]>)]>,
+            Box<
+                [(
+                    u32,
+                    Box<[(u32, u32)]>,
+                    Box<[(u32, u32, wasmer_types::FunctionIndex)]>,
+                )],
+            >,
+        ),
+        String,
+    > {
+        if instances.is_empty() {
+            return Err("instance group must contain at least one Instance".to_string());
+        }
+        for i in 0..instances.len() {
+            for j in (i + 1)..instances.len() {
+                if instances[i] == instances[j] {
+                    return Err(format!(
+                        "duplicate Instance handle in group at ordinals {i} and {j}"
+                    ));
+                }
+            }
+        }
+        for i in 0..tables.len() {
+            for j in (i + 1)..tables.len() {
+                if tables[i] == tables[j] {
+                    return Err(format!(
+                        "duplicate Table handle in group at ordinals {i} and {j}"
+                    ));
+                }
+            }
+        }
+
+        let mut func_counts = Vec::with_capacity(instances.len());
+        let mut globals_snaps = Vec::with_capacity(instances.len());
+        for (ord, &inst_handle) in instances.iter().enumerate() {
+            let vm_inst = self
+                .instances
+                .get(inst_handle.index() - 1)
+                .ok_or_else(|| {
+                    format!("instance handle at ordinal {ord} out of range in StoreObjects")
+                })?;
+            func_counts.push(vm_inst.function_counts()?);
+            let g_snap = vm_inst
+                .snapshot_mutable_globals()
+                .map_err(|e| format!("instance ordinal {ord}: {e}"))?;
+            globals_snaps.push(g_snap);
+        }
+
+        let mut table_snaps = Vec::with_capacity(tables.len());
+        for (t_ord, &tbl_handle) in tables.iter().enumerate() {
+            let t_snap = self
+                .snapshot_function_table(tbl_handle, instances)
+                .map_err(|e| format!("table ordinal {t_ord}: {e}"))?;
+            table_snaps.push(t_snap);
+        }
+
+        Ok((
+            func_counts.into_boxed_slice(),
+            globals_snaps.into_boxed_slice(),
+            table_snaps.into_boxed_slice(),
+        ))
+    }
+
+    /// Atomically validates across ALL instances and tables in Pass 1 and restores all
+    /// mutable globals and symbolic `funcref` tables in Pass 2 (`CHK-04`).
+    ///
+    /// Guarantees zero partial state mutation if any instance or table fails validation.
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    pub fn restore_instance_group<'a, TblIter, EntryIter>(
+        &mut self,
+        instances: &[InternalStoreHandle<VMInstance>],
+        tables: &[InternalStoreHandle<VMTable>],
+        expected_instance_counts: &[(u32, u32)],
+        instance_globals: &[(u32, &'a [(u32, wasmer_types::Type, u128)])],
+        table_snapshots: TblIter,
+    ) -> Result<(), String>
+    where
+        TblIter: IntoIterator<Item = (u32, &'a [(u32, u32)], EntryIter)> + Clone,
+        EntryIter: IntoIterator<Item = (u32, u32, wasmer_types::FunctionIndex)> + Clone,
+    {
+        if instances.is_empty() {
+            return Err("instance group must contain at least one Instance".to_string());
+        }
+        if instances.len() != expected_instance_counts.len()
+            || instances.len() != instance_globals.len()
+        {
+            return Err(format!(
+                "instance group length mismatch: provided {}, snapshot expected {}",
+                instances.len(),
+                expected_instance_counts.len()
+            ));
+        }
+        for i in 0..instances.len() {
+            for j in (i + 1)..instances.len() {
+                if instances[i] == instances[j] {
+                    return Err(format!(
+                        "duplicate Instance handle in group at ordinals {i} and {j}"
+                    ));
+                }
+            }
+        }
+        for i in 0..tables.len() {
+            for j in (i + 1)..tables.len() {
+                if tables[i] == tables[j] {
+                    return Err(format!(
+                        "duplicate Table handle in group at ordinals {i} and {j}"
+                    ));
+                }
+            }
+        }
+
+        // Global Pass 1A: validate every Instance's function counts and mutable globals schema.
+        for (ord, &inst_handle) in instances.iter().enumerate() {
+            let Some(vm_inst) = self.instances.get(inst_handle.index() - 1) else {
+                return Err(format!(
+                    "instance handle at ordinal {ord} out of range in StoreObjects"
+                ));
+            };
+            let (act_imported, act_total) = vm_inst.function_counts()?;
+            let (exp_imported, exp_total) = expected_instance_counts[ord];
+            if act_imported != exp_imported || act_total != exp_total {
+                return Err(format!(
+                    "instance ordinal {ord} function count mismatch: instance has ({act_imported} imported, {act_total} total), snapshot expected ({exp_imported} imported, {exp_total} total)"
+                ));
+            }
+            let (exp_total_globals, glob_entries) = instance_globals[ord];
+            vm_inst
+                .validate_mutable_globals_restore(exp_total_globals, glob_entries)
+                .map_err(|e| format!("instance ordinal {ord}: {e}"))?;
+        }
+
+        // Global Pass 1B: validate every Table's type, bounds, entries, and aggregate Store budget.
+        let mut snap_table_count = 0usize;
+        let mut net_used = i64::from(self.table_elements.used);
+        let mut tbl_iter_check = table_snapshots.clone().into_iter();
+        for (t_ord, &tbl_handle) in tables.iter().enumerate() {
+            let Some((target_table_size, tbl_inst_counts, entries)) = tbl_iter_check.next() else {
+                return Err(format!(
+                    "table count mismatch: provided {}, snapshot expected {snap_table_count}",
+                    tables.len()
+                ));
+            };
+            snap_table_count += 1;
+
+            if tbl_inst_counts != expected_instance_counts {
+                return Err(format!(
+                    "table ordinal {t_ord} instance function counts do not match group snapshot"
+                ));
+            }
+            let Some(vm_table) = self.tables.get(tbl_handle.index() - 1) else {
+                return Err(format!(
+                    "table handle at ordinal {t_ord} out of range in StoreObjects"
+                ));
+            };
+            if vm_table.ty().ty() != wasmer_types::Type::FuncRef {
+                return Err(format!(
+                    "table ordinal {t_ord}: restore requires a funcref table, found {}",
+                    vm_table.ty().ty()
+                ));
+            }
+            if vm_table.style().is_readonly() {
+                return Err(format!(
+                    "table ordinal {t_ord}: cannot restore into a readonly fixed funcref table"
+                ));
+            }
+            let min_size = vm_table.ty().minimum();
+            if target_table_size < min_size {
+                return Err(format!(
+                    "table ordinal {t_ord}: snapshot table size ({target_table_size}) is smaller than target table minimum ({min_size})"
+                ));
+            }
+            if let Some(max_size) = vm_table.ty().maximum()
+                && target_table_size > max_size
+            {
+                return Err(format!(
+                    "table ordinal {t_ord}: snapshot table size ({target_table_size}) exceeds target table maximum ({max_size})"
+                ));
+            }
+
+            let mut prev_slot: Option<u32> = None;
+            for (slot_idx, inst_ord, func_idx) in entries {
+                if slot_idx >= target_table_size {
+                    return Err(format!(
+                        "table ordinal {t_ord}: snapshot slot {slot_idx} out of bounds for table size {target_table_size}"
+                    ));
+                }
+                if let Some(prev) = prev_slot
+                    && slot_idx <= prev
+                {
+                    return Err(format!(
+                        "table ordinal {t_ord}: snapshot slots must be strictly ascending: {slot_idx} after {prev}"
+                    ));
+                }
+                prev_slot = Some(slot_idx);
+                let Ok(ord_usize) = usize::try_from(inst_ord) else {
+                    return Err(format!(
+                        "table ordinal {t_ord}: instance ordinal exceeds usize"
+                    ));
+                };
+                let Some(&(_, exp_total)) = expected_instance_counts.get(ord_usize) else {
+                    return Err(format!(
+                        "table ordinal {t_ord}: slot {slot_idx} references out-of-bounds instance ordinal {inst_ord}"
+                    ));
+                };
+                if func_idx.as_u32() >= exp_total {
+                    return Err(format!(
+                        "table ordinal {t_ord}: slot {slot_idx} references out-of-bounds function index {} on instance ordinal {inst_ord} (total {exp_total})",
+                        func_idx.as_u32()
+                    ));
+                }
+            }
+
+            net_used += i64::from(target_table_size) - i64::from(vm_table.size());
+        }
+        let extra = tbl_iter_check.count();
+        if extra > 0 {
+            return Err(format!(
+                "table count mismatch: provided {}, snapshot expected {}",
+                tables.len(),
+                snap_table_count + extra
+            ));
+        }
+
+        if net_used > i64::from(self.table_elements.max) {
+            let needed = net_used - i64::from(self.table_elements.used);
+            let room = self.table_elements_room();
+            return Err(format!(
+                "Table elements ({needed}) exceed the room left in the store ({room})"
+            ));
+        }
+
+        // Global Pass 2: all instances and all tables passed validation; commit atomically!
+        for (ord, &inst_handle) in instances.iter().enumerate() {
+            self.instances[inst_handle.index() - 1]
+                .apply_mutable_globals_restore_unchecked(instance_globals[ord].1);
+        }
+
+        let instances_storage = &self.instances;
+        let tables_storage = &mut self.tables;
+        for (&tbl_handle, (target_table_size, _, entries)) in tables.iter().zip(table_snapshots) {
+            let vm_table_mut = &mut tables_storage[tbl_handle.index() - 1];
+            let (raw_slots, fixed_cache) =
+                vm_table_mut.reset_funcrefs_for_restore(target_table_size)?;
+            for (slot_idx, inst_ord, func_idx) in entries {
+                let inst_handle = instances[inst_ord as usize];
+                let vm_inst = &instances_storage[inst_handle.index() - 1];
+                let Some(funcref) = vm_inst.checked_func_ref(func_idx) else {
+                    return Err(format!(
+                        "failed to resolve function {} on instance ordinal {inst_ord}",
+                        func_idx.as_u32()
+                    ));
+                };
+                let slot_usize = slot_idx as usize;
+                raw_slots[slot_usize] = crate::table::RawTableElement {
+                    func_ref: Some(funcref),
+                };
+                if let Some(base) = fixed_cache {
+                    // SAFETY: `slot_usize < target_table_size` was validated in Pass 1B and
+                    // `base` points to `target_table_size` inline `VMCallerCheckedAnyfunc` records.
+                    unsafe {
+                        *base.as_ptr().add(slot_usize) =
+                            crate::table::anyfunc_from_funcref(Some(funcref));
+                    }
+                }
+            }
+        }
+        self.table_elements.used = if net_used <= 0 {
+            0
+        } else {
+            u32::try_from(net_used).unwrap_or(self.table_elements.max)
+        };
+
+        Ok(())
+    }
 }
 
 /// Handle to an object managed by a context.
