@@ -1,0 +1,19 @@
+# Domain 01 — Core Execution Engine (`ENG-01..22`)
+
+## 1. Read First
+- `vendor/wasmer-engine/lib/vm/src/store.rs` (`StoreObjects`, `TableElementBudget`)
+- `vendor/wasmer-engine/lib/vm/src/instance/mod.rs` & `allocator.rs` (`VMInstance`, `InstanceAllocator`, `VMOffsets`)
+- `vendor/wasmer-engine/lib/vm/src/memory.rs` (`LinearMemory`, `VMMemory`, `MemoryStyle`)
+- `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs` (PR `#196` `17118add9a` Mach-O file-backed deserialization)
+- `vendor/wasmer-engine/lib/engine/src/entities/instance.rs` & `store/mod.rs`
+- `vendor/wasmer-next/lib/cli/src/` (compiler default selection)
+
+## 2. Core Invariants & Data Layout
+- `VMInstance` ends with a dynamically sized `VMContext` buffer computed by `VMOffsets`. Changing `VMOffsets` changes machine-code offsets emitted by `Cranelift`, `LLVM`, and `Singlepass` simultaneously!
+- `StoreObjects` holds 1-based `InternalStoreHandle<T>` indices into per-type `Vec`s and retains `keep_alive: Vec<Arc<dyn Any + Send + Sync>>` for compiled code pages.
+- Bounded RL/agent modules (`<= 64 MiB`) must use `MemoryStyle::Dynamic { offset_guard_size: 0 }` (`ENG-01`) rather than `8 GiB` `Static` cages.
+
+## 3. Blast-Radius Checklist for Engine Edits
+- Touching `VMOffsets` or `VMContext`: MUST test `Cranelift`, `Singlepass`, and `c-api`.
+- Touching `StoreObjects`: MUST verify `keep_alive` drop ordering (code must outlive `instances`, `tables`, and `functions`).
+- Touching Mach-O / ELF artifact loading: MUST verify warm `deserialize_from_file` latency stays `<10 ms` on `python313.wasm`.

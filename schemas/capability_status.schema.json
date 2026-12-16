@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Unified Execution Capability Status Register",
+  "type": "object",
+  "required": ["schema_version", "updated_at_utc", "total_capabilities", "capabilities", "benchmarks"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0.0" },
+    "updated_at_utc": { "type": "string" },
+    "total_capabilities": { "type": "integer", "minimum": 273 },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "section", "title", "description", "priority", "tier", "status", "code_locations", "evidence", "gaps"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z]{2,3}-[0-9]{2}$" },
+          "section": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "priority": { "type": "string", "enum": ["P0", "P1", "P2"] },
+          "tier": { "type": "string", "enum": ["P0-Launch", "P0-Scale", "P1", "P2"] },
+          "status": {
+            "type": "string",
+            "enum": ["Not Implemented", "Partially Implemented", "Needs Fixing", "Implemented", "Validated"]
+          },
+          "code_locations": { "type": "array", "items": { "type": "string" } },
+          "evidence": { "type": "array", "items": { "type": "string" } },
+          "gaps": { "type": "string" }
+        }
+      }
+    },
+    "benchmarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "proves", "competitors", "status", "path"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "proves": { "type": "string" },
+          "competitors": { "type": "string" },
+          "status": { "type": "string", "enum": ["Not Implemented", "Partially Implemented", "Needs Fixing", "Implemented", "Validated"] },
+          "path": { "type": "string" }
+        }
+      }
+    }
+  }
+}

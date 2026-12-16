@@ -1,0 +1,11 @@
+# Domain 09 — Security, Fault Containment & Isolation (`SEC-01..23`)
+
+## 1. Read First
+- `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs` (`Store::interrupter()`)
+- `vendor/wasmer-engine/lib/vm/src/trap/` (signal & trap recovery)
+- `vendor/wasmer-next/wlk/crates/policy/`
+- `benchmarks/rl-bench/bench3_stability_and_cheating.py` & `bench4_locked_servers_and_crashes.py`
+
+## 2. Core Invariants
+- **Zero Neighbor Corruption (`SEC-01`, `SEC-07`, `SEC-11`):** Out-of-bounds pointers, stack overflows, `unreachable` panics, C-extension segfaults, and infinite loops inside one sandbox must trap cleanly without crashing the host worker or altering a single byte in sibling sandboxes or parent CoW snapshots.
+- **Unprivileged Host Execution (`SEC-12`, `SEC-22`):** Everything must operate inside non-root Slurm (`Apptainer`), restricted Kubernetes pods (`PodSecurity=restricted`), and macOS `sandbox-exec` without `/dev/kvm` or privileged Docker sockets.
