@@ -430,9 +430,7 @@ fn is_binfmt_interpreter() -> bool {
             };
             binary_path.file_name().and_then(|f| f.to_str()) == Some(Binfmt::FILENAME)
         }
-        _ => {
-            false
-        }
+        _ => false,
     }
 }
 
