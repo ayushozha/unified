@@ -109,3 +109,43 @@ were 464.17 and 418.69 MiB physical footprint, with RSS of 212.69 and
 301.23 MiB. These are two separate processes. The metrics moved in
 opposite directions. Cache state and compression were not controlled.
 Do not infer a per-branch memory cost from these readings.
+
+## Reusing a worker after dropping a model
+
+Some extension functions refer to exports of their own module. A strong
+reference from the callback to those exports kept 180 extra instances and
+48,151 table elements alive after dropping one branch. The loader now lets
+the world own each binding. A callback borrows a live binding for one call.
+
+With the wheel mount above, run the following from the repository root.
+
+```sh
+cargo +nightly test --release --locked \
+  --manifest-path benchmarks/omniworld/engine/Cargo.toml \
+  --bin wasmer8-omniworld -- --exact py_vm::reclaim::recycle --ignored --nocapture
+python3 -B benchmarks/wlk/chrono_reclaim.py
+```
+
+Each of five successive fork, update and release cycles returned all nine
+live object counts and the table charge to the original parent. The store
+recycled 48,832 objects per child. Slot capacity stopped growing after the
+first child. Dropping the parent left zero instances, memories, tables
+and charged table elements. Initial fingerprinting resolves 13 more
+functions on this image, so the test fingerprints the parent before
+recording its starting counts.
+
+The [reuse measurement](../../records/ENG-16a/02-experiment-and-benchmark.json)
+times one integer global allocation, read and release in a worker that
+just retired a model. The control keeps the previous references alive
+explicitly. Each process checks all 257 values and the next model update.
+The 256 warm samples exclude guest startup and the initial cleanup.
+
+| Ownership after dropping a child | Median import | p99 import | Physical footprint | RSS |
+| --- | ---: | ---: | ---: | ---: |
+| References retained by the control | 8.987 ms | 19.968 ms | 509.78 MiB | 389.09 MiB |
+| References released at drop | 125 ns | 209 ns | 483.25 MiB | 373.22 MiB |
+
+The small result measures a host allocation in isolation and is sensitive
+to timer resolution. Complete child cleanup still took 24.87–29.11 ms.
+The separate processes can experience different cache and compression
+conditions. Use their live object counts to check reclamation.
