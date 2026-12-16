@@ -68,7 +68,7 @@ impl Default for TableElement {
     }
 }
 
-fn anyfunc_from_funcref(funcref: Option<VMFuncRef>) -> VMCallerCheckedAnyfunc {
+pub(crate) fn anyfunc_from_funcref(funcref: Option<VMFuncRef>) -> VMCallerCheckedAnyfunc {
     match funcref {
         Some(funcref) => unsafe { *funcref.0.as_ptr() },
         None => VMCallerCheckedAnyfunc::null(),
@@ -417,6 +417,71 @@ impl VMTable {
         }
 
         Ok(())
+    }
+
+    /// Returns the live slice of `RawTableElement`s (`0..self.size()`) when this table
+    /// holds `funcref` values, or `Err` if the table is not a `funcref` table.
+    pub(crate) fn raw_funcref_slice(&self) -> Result<&[RawTableElement], String> {
+        if self.table.ty() != ValType::FuncRef {
+            return Err(format!(
+                "function table snapshot requires a funcref table, found {}",
+                self.table.ty()
+            ));
+        }
+        let len = usize::try_from(self.size())
+            .map_err(|_| "table size exceeds usize".to_string())?;
+        self.vec
+            .get(..len)
+            .ok_or_else(|| "VMTable current_elements exceeds backing vector length".to_string())
+    }
+
+    /// Resizes or truncates a mutable `funcref` table to `target_size`, clears all
+    /// slots (and any inline fixed-table `VMContext` cache) to `FuncRef(None)`, updates
+    /// `VMTableDefinition`, and returns mutable access to the table slots and optional
+    /// fixed inline cache for Pass-2 restoration.
+    pub(crate) fn reset_funcrefs_for_restore(
+        &mut self,
+        target_size: u32,
+    ) -> Result<
+        (
+            &mut [RawTableElement],
+            Option<NonNull<VMCallerCheckedAnyfunc>>,
+        ),
+        String,
+    > {
+        let target_len = usize::try_from(target_size)
+            .map_err(|_| "target table size exceeds usize".to_string())?;
+        if target_len < self.vec.len() {
+            self.vec.truncate(target_len);
+        } else if target_len > self.vec.len() {
+            self.vec
+                .resize(target_len, RawTableElement { func_ref: None });
+        }
+        self.vec.fill(RawTableElement { func_ref: None });
+
+        // SAFETY: `get_vm_table_definition()` points either to this table's host-owned
+        // `UnsafeCell<VMTableDefinition>` or its defining instance's inline `VMContext`
+        // slot, both exclusively borrowed via `&mut StoreObjects`.
+        unsafe {
+            let mut td_ptr = self.get_vm_table_definition();
+            let td = td_ptr.as_mut();
+            td.current_elements = target_size;
+            td.base = self.vec.as_mut_ptr().cast();
+        }
+
+        if let Some(base) = self.fixed_funcref_anyfuncs {
+            // SAFETY: For a fixed funcref table (`minimum == maximum`), Pass 1 validated
+            // `target_size == minimum == maximum`, and `base` points to `target_len`
+            // writable `VMCallerCheckedAnyfunc` records inside the defining `VMContext`.
+            let null_anyfunc = VMCallerCheckedAnyfunc::null();
+            for idx in 0..target_len {
+                unsafe {
+                    *base.as_ptr().add(idx) = null_anyfunc;
+                }
+            }
+        }
+
+        Ok((self.vec.as_mut_slice(), self.fixed_funcref_anyfuncs))
     }
 }
 

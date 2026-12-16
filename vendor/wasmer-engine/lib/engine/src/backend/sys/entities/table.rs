@@ -257,6 +257,91 @@ impl Table {
     pub(crate) fn to_vm_extern(&self) -> VMExtern {
         VMExtern::Sys(wasmer_vm::VMExtern::Table(self.handle.internal_handle()))
     }
+
+    pub(crate) fn snapshot_function_table(
+        &self,
+        store: &impl AsStoreRef,
+        instances: &[&crate::Instance],
+    ) -> Result<
+        (
+            u32,
+            Box<[(u32, u32)]>,
+            Box<[(u32, u32, wasmer_types::FunctionIndex)]>,
+        ),
+        String,
+    > {
+        let store_ref = store.as_store_ref();
+        let store_id = store_ref.objects().id();
+        if self.handle.store_id() != store_id {
+            return Err("Table does not belong to the provided Store".to_string());
+        }
+        let mut handles = Vec::with_capacity(instances.len());
+        for (ord, inst) in instances.iter().enumerate() {
+            let sys_inst = match &inst._inner {
+                crate::BackendInstance::Sys(sys_inst) => sys_inst,
+                _ => {
+                    return Err(format!(
+                        "Instance at ordinal {ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_inst.handle().store_id() != store_id {
+                return Err(format!(
+                    "Instance at ordinal {ord} does not belong to the provided Store"
+                ));
+            }
+            handles.push(sys_inst.handle().internal_handle());
+        }
+        store_ref
+            .objects()
+            .as_sys()
+            .snapshot_function_table(self.handle.internal_handle(), &handles)
+    }
+
+    pub(crate) fn restore_function_table<I>(
+        &self,
+        store: &mut impl AsStoreMut,
+        instances: &[&crate::Instance],
+        target_table_size: u32,
+        expected_instance_counts: &[(u32, u32)],
+        entries: I,
+    ) -> Result<(), String>
+    where
+        I: IntoIterator<Item = (u32, u32, wasmer_types::FunctionIndex)> + Clone,
+    {
+        let mut store_mut = store.as_store_mut();
+        let store_id = store_mut.objects_mut().id();
+        if self.handle.store_id() != store_id {
+            return Err("Table does not belong to the provided Store".to_string());
+        }
+        let mut handles = Vec::with_capacity(instances.len());
+        for (ord, inst) in instances.iter().enumerate() {
+            let sys_inst = match &inst._inner {
+                crate::BackendInstance::Sys(sys_inst) => sys_inst,
+                _ => {
+                    return Err(format!(
+                        "Instance at ordinal {ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_inst.handle().store_id() != store_id {
+                return Err(format!(
+                    "Instance at ordinal {ord} does not belong to the provided Store"
+                ));
+            }
+            handles.push(sys_inst.handle().internal_handle());
+        }
+        store_mut
+            .objects_mut()
+            .as_sys_mut()
+            .restore_function_table(
+                self.handle.internal_handle(),
+                &handles,
+                target_table_size,
+                expected_instance_counts,
+                entries,
+            )
+    }
 }
 
 impl std::cmp::PartialEq for Table {
