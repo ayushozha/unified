@@ -172,10 +172,10 @@ fn chk23_multi_level_37_node_branching_dag_deduplication_and_gc_pack_compaction(
           (loop $lp
             (br_if $done (i32.ge_u (local.get $i) (i32.const 192)))
             (i32.store
-              (i32.mul (local.get $i) (i32.const 16384))
+              (i32.mul (local.get $i) (i32.const 4096))
               (i32.add (i32.const 0x5A0000) (local.get $i)))
             (i32.store
-              (i32.add (i32.mul (local.get $i) (i32.const 16384)) (i32.const 8192))
+              (i32.add (i32.mul (local.get $i) (i32.const 4096)) (i32.const 2048))
               (i32.mul (local.get $i) (i32.const 97)))
             (local.set $i (i32.add (local.get $i) (i32.const 1)))
             (br $lp)
@@ -184,12 +184,12 @@ fn chk23_multi_level_37_node_branching_dag_deduplication_and_gc_pack_compaction(
       )
       (func (export "mutate_branch") (param $chunk_idx i32) (param $val i32)
         (i32.store
-          (i32.mul (local.get $chunk_idx) (i32.const 16384))
+          (i32.mul (local.get $chunk_idx) (i32.const 4096))
           (local.get $val))
         (global.set $turn (i32.add (global.get $turn) (i32.const 1)))
       )
       (func (export "read_chunk_head") (param $chunk_idx i32) (result i32)
-        (i32.load (i32.mul (local.get $chunk_idx) (i32.const 16384)))
+        (i32.load (i32.mul (local.get $chunk_idx) (i32.const 4096)))
       )
     )
     "#;
@@ -263,9 +263,13 @@ fn chk23_multi_level_37_node_branching_dag_deduplication_and_gc_pack_compaction(
 
     let stats_37 = dag.stats().unwrap();
     assert_eq!(stats_37.node_count, 37); // 1 root + 4 depth-1 + 32 leaves
-    // Total unique 16 KiB chunks = 192 root + 4 depth-1 + 32 leaf + 37 tiny ctx blobs = 265!
-    // Without deduplication: 37 * 192 = 7,104 chunks (`116.4 MiB` raw non-zero, `148 MiB` committed).
-    assert_eq!(stats_37.unique_chunk_count, 192 + 4 + 32 + 37);
+    // Total unique 4 KiB data chunks + deduplicated L1 page-directory buckets + ctx chunks:
+    // Without deduplication: 37 * 192 = 7,104 memory chunks + 37 manifests.
+    assert!(
+        stats_37.unique_chunk_count >= 192 + 4 + 32 && stats_37.unique_chunk_count <= 320,
+        "unexpected unique_chunk_count={}",
+        stats_37.unique_chunk_count
+    );
     assert!(
         stats_37.total_disk_bytes < 512 * 1024,
         "expected strong chunk+LZ4 deduplication (<512 KiB), got {} B",

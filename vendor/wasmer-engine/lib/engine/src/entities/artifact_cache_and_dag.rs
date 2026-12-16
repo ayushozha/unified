@@ -1,4 +1,4 @@
-//! Content-Addressed Multi-Process `.wasmu` Artifact Cache (`ENG-20`), `BLAKE3` `16 KiB`
+//! Content-Addressed Multi-Process `.wasmu` Artifact Cache (`ENG-20`), `BLAKE3` `4 KiB`
 //! Chunk-Deduplicated Checkpoint DAG Store (`CHK-23`), Portable Cross-Machine Worker Bundles
 //! (`CHK-16`), Ephemeral Secret & Socket Scrubbing Policies (`CHK-26`), and Per-Tenant
 //! Encrypt-then-MAC Snapshot Encryption (`SEC-14`).
@@ -29,9 +29,11 @@ pub const ENCRYPTED_SNAPSHOT_MAGIC: [u8; 8] = *b"WSNAPENC";
 /// Current wire format version for [`EncryptedSnapshotEnvelope`] (`SEC-14`).
 pub const ENCRYPTED_SNAPSHOT_VERSION: u16 = 1;
 
-/// `16 KiB` (`16,384` bytes = `1/4` WebAssembly page = `1` Apple Silicon `arm64` VM page)
-/// content-addressed chunk granularity used by [`CheckpointDagStore`] (`CHK-23`).
-pub const DAG_CHUNK_SIZE: usize = 16_384;
+/// `4 KiB` (`4,096` bytes = `1/16` WebAssembly page = `WORLD_CHECKPOINT_PAGE_SIZE`)
+/// content-addressed chunk granularity used by [`CheckpointDagStore`] (`CHK-23`), eliminating
+/// sub-page write amplification on scattered allocator arenas (`pymalloc`, SQLite WAL) while
+/// `.wpak` pack files amortize filesystem I/O to `O(1)` atomic writes per commit.
+pub const DAG_CHUNK_SIZE: usize = 4_096;
 
 /// 8-byte magic header for [`CheckpointDagStore`] immutable chunk pack files (`.wpak`).
 pub const DAG_PACK_MAGIC: [u8; 8] = *b"WDAGPAK1";
@@ -45,7 +47,9 @@ pub const PORTABLE_BUNDLE_MAGIC: [u8; 8] = *b"WCHKBUN1";
 const ENDIANNESS_LITTLE: u8 = b'L';
 const MAX_TENANT_ID_BYTES: usize = 1_024;
 const MAX_DAG_PARENTS: usize = 1_024;
-const MAX_DAG_CHUNKS_PER_NODE: usize = 262_144; // up to 4 GiB Wasm32 linear memory (`262,144 * 16 KiB`)
+const MAX_DAG_CHUNKS_PER_NODE: usize = 1_048_576; // up to 4 GiB Wasm32 linear memory (`1,048,576 * 4 KiB`)
+const L1_DIR_BUCKET_CHUNKS: u32 = 128; // `128 * 4 KiB = 512 KiB` VA per Merkle L1 page-table bucket
+const MAX_L1_BUCKETS_PER_NODE: usize = 8_192; // `8,192 * 512 KiB = 4 GiB` Wasm32 linear memory
 const MAX_STRING_FIELD_BYTES: usize = 4_096;
 
 static STAGING_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -107,11 +111,14 @@ fn atomic_write_file(staging_dir: &Path, target_path: &Path, data: &[u8]) -> Res
 }
 
 #[inline]
-fn is_all_zero_16k(chunk: &[u8]) -> bool {
-    let (prefix, words, suffix) = unsafe { chunk.align_to::<u64>() };
-    prefix.iter().all(|&b| b == 0)
-        && words.iter().all(|&w| w == 0)
-        && suffix.iter().all(|&b| b == 0)
+fn is_all_zero_chunk(chunk: &[u8]) -> bool {
+    let mut chunks = chunk.chunks_exact(8);
+    for w in &mut chunks {
+        if u64::from_ne_bytes([w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]]) != 0 {
+            return false;
+        }
+    }
+    chunks.remainder().iter().all(|&b| b == 0)
 }
 
 // ============================================================================
@@ -488,7 +495,9 @@ impl RestoreSanitizePolicy {
                 "/.env",
                 ".secret_token",
                 ".secret",
-                ".pem",
+                "_key.pem",
+                "-key.pem",
+                "/privkey.pem",
                 ".key",
                 "/id_rsa",
                 "/id_ed25519",
@@ -933,6 +942,11 @@ pub struct WorkerAbiDescriptor {
 }
 
 impl WorkerAbiDescriptor {
+    /// Computes the canonical 256-bit `BLAKE3` digest of a WebAssembly module binary (`CHK-16`).
+    pub fn hash_wasm_module(wasm_bytes: &[u8]) -> [u8; 32] {
+        *blake3::hash(wasm_bytes).as_bytes()
+    }
+
     /// Captures a [`WorkerAbiDescriptor`] for the current host and `engine`.
     pub fn for_engine(engine: &Engine, module_wasm_blake3_hashes: Vec<[u8; 32]>) -> Self {
         Self {
@@ -1016,12 +1030,15 @@ pub struct DagNodeManifest {
     pub engine_deterministic_id: String,
     /// Per-instance `(num_imported_functions, total_functions, module_global_count)` signatures.
     pub instance_signatures: Vec<CheckpointInstanceSignature>,
-    /// Sparse map of non-zero `16 KiB` linear-memory chunk indices -> `BLAKE3` chunk digest.
-    pub non_zero_16k_chunks: Vec<(u32, [u8; 32])>,
+    /// Two-level Merkle L1 page-directory buckets (`bucket_idx` covering `128 * 4 KiB = 512 KiB`
+    /// of linear memory -> `BLAKE3` hash of the deduplicated L1 bucket chunk).
+    pub l1_memory_dir_chunks: Vec<(u32, [u8; 32])>,
+    /// Total count of non-zero `4 KiB` linear-memory pages referenced across all L1 buckets.
+    pub non_zero_chunk_count: u32,
     /// Serialized [`InstanceGroupSnapshot`] (`CHK-02` globals + `CHK-03` symbolic function tables).
     pub encoded_group: Vec<u8>,
-    /// `BLAKE3` digest of the deduplicated embedder/VFS context blob.
-    pub context_blob_hash: [u8; 32],
+    /// Ordered `4 KiB` `BLAKE3` chunk hashes encoding the deduplicated embedder/VFS context.
+    pub context_chunk_hashes: Vec<[u8; 32]>,
     /// Uncompressed byte length of the embedder/VFS context blob.
     pub context_uncompressed_len: usize,
     /// Canonical 256-bit `BLAKE3` `(memory, InstanceGroupSnapshot)` digest.
@@ -1032,7 +1049,11 @@ pub struct DagNodeManifest {
 
 impl DagNodeManifest {
     fn encode_authenticated(&self) -> Result<Vec<u8>, String> {
-        let mut out = Vec::with_capacity(256 + self.non_zero_16k_chunks.len() * 36 + self.encoded_group.len());
+        let mut out = Vec::with_capacity(
+            256 + self.l1_memory_dir_chunks.len() * 36
+                + self.context_chunk_hashes.len() * 32
+                + self.encoded_group.len(),
+        );
         out.extend_from_slice(&DAG_NODE_MAGIC);
         out.extend_from_slice(&self.node_id);
         let par_cnt =
@@ -1055,16 +1076,22 @@ impl DagNodeManifest {
             out.extend_from_slice(&sig.module_global_count.to_le_bytes());
         }
 
-        let chk_cnt = u32::try_from(self.non_zero_16k_chunks.len())
-            .map_err(|_| "non_zero_16k_chunks overflow")?;
-        out.extend_from_slice(&chk_cnt.to_le_bytes());
-        for &(idx, ref h) in &self.non_zero_16k_chunks {
-            out.extend_from_slice(&idx.to_le_bytes());
+        out.extend_from_slice(&self.non_zero_chunk_count.to_le_bytes());
+        let l1_cnt = u32::try_from(self.l1_memory_dir_chunks.len())
+            .map_err(|_| "l1_memory_dir_chunks overflow")?;
+        out.extend_from_slice(&l1_cnt.to_le_bytes());
+        for &(bidx, ref h) in &self.l1_memory_dir_chunks {
+            out.extend_from_slice(&bidx.to_le_bytes());
             out.extend_from_slice(h);
         }
 
         put_bytes(&mut out, &self.encoded_group)?;
-        out.extend_from_slice(&self.context_blob_hash);
+        let ctx_chk_cnt = u32::try_from(self.context_chunk_hashes.len())
+            .map_err(|_| "context_chunk_hashes overflow")?;
+        out.extend_from_slice(&ctx_chk_cnt.to_le_bytes());
+        for ch in &self.context_chunk_hashes {
+            out.extend_from_slice(ch);
+        }
         let ctx_len_u64 =
             u64::try_from(self.context_uncompressed_len).map_err(|_| "ctx len overflow")?;
         out.extend_from_slice(&ctx_len_u64.to_le_bytes());
@@ -1123,31 +1150,48 @@ impl DagNodeManifest {
             });
         }
 
-        let chk_cnt = usize::try_from(r.read_u32()?).map_err(|_| "chk_cnt overflow")?;
-        if chk_cnt > MAX_DAG_CHUNKS_PER_NODE {
-            return Err(format!("DagNodeManifest chunk count {chk_cnt} exceeds cap"));
+        let non_zero_chunk_count = r.read_u32()?;
+        let chunks_per_wasm_page =
+            u32::try_from(WASM_PAGE_SIZE / DAG_CHUNK_SIZE).expect("16 fits in u32");
+        let max_chunks = used_pages.pages().saturating_mul(chunks_per_wasm_page);
+        if non_zero_chunk_count > max_chunks {
+            return Err(format!(
+                "DagNodeManifest non_zero_chunk_count {non_zero_chunk_count} exceeds max {max_chunks}"
+            ));
         }
-        r.ensure(chk_cnt * 36)?;
-        let max_chunks = used_pages.pages().saturating_mul(4);
-        let mut non_zero_16k_chunks = Vec::with_capacity(chk_cnt);
-        let mut prev_idx: Option<u32> = None;
-        for _ in 0..chk_cnt {
-            let idx = r.read_u32()?;
-            if idx >= max_chunks {
+        let max_buckets = max_chunks.div_ceil(L1_DIR_BUCKET_CHUNKS);
+        let l1_cnt = usize::try_from(r.read_u32()?).map_err(|_| "l1_cnt overflow")?;
+        if l1_cnt > MAX_L1_BUCKETS_PER_NODE {
+            return Err(format!("DagNodeManifest L1 bucket count {l1_cnt} exceeds cap"));
+        }
+        r.ensure(l1_cnt * 36)?;
+        let mut l1_memory_dir_chunks = Vec::with_capacity(l1_cnt);
+        let mut prev_bidx: Option<u32> = None;
+        for _ in 0..l1_cnt {
+            let bidx = r.read_u32()?;
+            if bidx >= max_buckets {
                 return Err(format!(
-                    "DagNodeManifest chunk index {idx} out of bounds for {max_chunks} chunks"
+                    "DagNodeManifest L1 bucket index {bidx} out of bounds for {max_buckets} buckets"
                 ));
             }
-            if prev_idx.is_some_and(|p| idx <= p) {
-                return Err("DagNodeManifest chunk indices are not strictly ascending".to_string());
+            if prev_bidx.is_some_and(|p| bidx <= p) {
+                return Err("DagNodeManifest L1 bucket indices are not strictly ascending".to_string());
             }
-            prev_idx = Some(idx);
+            prev_bidx = Some(bidx);
             let h = r.read_32()?;
-            non_zero_16k_chunks.push((idx, h));
+            l1_memory_dir_chunks.push((bidx, h));
         }
 
         let encoded_group = r.read_bytes()?;
-        let context_blob_hash = r.read_32()?;
+        let ctx_chk_cnt = usize::try_from(r.read_u32()?).map_err(|_| "ctx_chk_cnt overflow")?;
+        if ctx_chk_cnt > MAX_DAG_CHUNKS_PER_NODE {
+            return Err("DagNodeManifest context_chunk_hashes exceeds cap".to_string());
+        }
+        r.ensure(ctx_chk_cnt * 32)?;
+        let mut context_chunk_hashes = Vec::with_capacity(ctx_chk_cnt);
+        for _ in 0..ctx_chk_cnt {
+            context_chunk_hashes.push(r.read_32()?);
+        }
         let context_uncompressed_len = r.read_u64_usize()?;
         let memory_group_digest = r.read_32()?;
         let world_state_digest = r.read_32()?;
@@ -1162,9 +1206,10 @@ impl DagNodeManifest {
             arch,
             engine_deterministic_id,
             instance_signatures,
-            non_zero_16k_chunks,
+            l1_memory_dir_chunks,
+            non_zero_chunk_count,
             encoded_group,
-            context_blob_hash,
+            context_chunk_hashes,
             context_uncompressed_len,
             memory_group_digest,
             world_state_digest,
@@ -1674,36 +1719,87 @@ impl CheckpointDagStore {
     ) -> Result<WorldSlot<C>, String> {
         let manifest = self.get_manifest(node_id)?;
 
-        // Determine the exact set of `.wpak` files needed by `manifest` so each pack is read &
-        // decrypted at most ONCE per `restore_slot` call!
-        let needed_packs: BTreeSet<String> = {
+        let mut loaded_packs: BTreeSet<String> = BTreeSet::new();
+        let mut loaded_compressed: BTreeMap<[u8; 32], (u32, Vec<u8>)> = BTreeMap::new();
+
+        // Pass 1: Load packs containing the L1 page-directory chunks and VFS context chunks.
+        let l1_and_ctx_packs: Vec<String> = {
             let idx_guard = self.chunk_index.lock().unwrap();
             let mut packs = BTreeSet::new();
-            for &(_, ref h) in &manifest.non_zero_16k_chunks {
+            for &(_, ref h) in &manifest.l1_memory_dir_chunks {
                 let loc = idx_guard.get(h).ok_or_else(|| {
                     format!(
-                        "DAG store missing chunk `{}` required by node `{}`",
+                        "DAG store missing L1 directory chunk `{}` required by node `{}`",
                         hex_encode_32(h),
                         hex_encode_32(node_id)
                     )
                 })?;
                 packs.insert(loc.pack_filename.clone());
             }
-            let ctx_loc = idx_guard.get(&manifest.context_blob_hash).ok_or_else(|| {
-                format!(
-                    "DAG store missing context blob `{}` required by node `{}`",
-                    hex_encode_32(&manifest.context_blob_hash),
-                    hex_encode_32(node_id)
-                )
-            })?;
-            packs.insert(ctx_loc.pack_filename.clone());
-            packs
+            for ch in &manifest.context_chunk_hashes {
+                let loc = idx_guard.get(ch).ok_or_else(|| {
+                    format!(
+                        "DAG store missing context chunk `{}` required by node `{}`",
+                        hex_encode_32(ch),
+                        hex_encode_32(node_id)
+                    )
+                })?;
+                packs.insert(loc.pack_filename.clone());
+            }
+            packs.into_iter().collect()
         };
+        for pfname in l1_and_ctx_packs {
+            if loaded_packs.insert(pfname.clone()) {
+                for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
+                    loaded_compressed.entry(h).or_insert((ulen, lz4_bytes));
+                }
+            }
+        }
 
-        let mut loaded_compressed: BTreeMap<[u8; 32], (u32, Vec<u8>)> = BTreeMap::new();
-        for pfname in needed_packs {
-            for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
-                loaded_compressed.entry(h).or_insert((ulen, lz4_bytes));
+        // Decode L1 buckets to discover any remaining data-chunk `.wpak` files not yet loaded!
+        let mut data_hashes_needed = Vec::new();
+        for &(_, ref l1_hash) in &manifest.l1_memory_dir_chunks {
+            let (ulen, lz4_bytes) = loaded_compressed
+                .get(l1_hash)
+                .ok_or_else(|| format!("L1 chunk `{}` absent from pack", hex_encode_32(l1_hash)))?;
+            let raw_l1 = lz4_decompress_block(
+                lz4_bytes,
+                usize::try_from(*ulen).map_err(|_| "L1 len overflow")?,
+            )?;
+            if *blake3::hash(&raw_l1).as_bytes() != *l1_hash {
+                return Err("DAG L1 directory chunk failed BLAKE3 verification".to_string());
+            }
+            for (_off, dh) in decode_l1_dir_bucket(&raw_l1)? {
+                if !loaded_compressed.contains_key(&dh) {
+                    data_hashes_needed.push(dh);
+                }
+            }
+        }
+
+        if !data_hashes_needed.is_empty() {
+            let extra_packs: Vec<String> = {
+                let idx_guard = self.chunk_index.lock().unwrap();
+                let mut packs = BTreeSet::new();
+                for h in &data_hashes_needed {
+                    let loc = idx_guard.get(h).ok_or_else(|| {
+                        format!(
+                            "DAG store missing data chunk `{}` required by node `{}`",
+                            hex_encode_32(h),
+                            hex_encode_32(node_id)
+                        )
+                    })?;
+                    if !loaded_packs.contains(&loc.pack_filename) {
+                        packs.insert(loc.pack_filename.clone());
+                    }
+                }
+                packs.into_iter().collect()
+            };
+            for pfname in extra_packs {
+                if loaded_packs.insert(pfname.clone()) {
+                    for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
+                        loaded_compressed.entry(h).or_insert((ulen, lz4_bytes));
+                    }
+                }
             }
         }
 
@@ -1745,13 +1841,17 @@ impl CheckpointDagStore {
         }
 
         let mut required_hashes: BTreeSet<[u8; 32]> = manifest
-            .non_zero_16k_chunks
+            .l1_memory_dir_chunks
             .iter()
             .map(|&(_, h)| h)
             .collect();
-        required_hashes.insert(manifest.context_blob_hash);
+        for ch in &manifest.context_chunk_hashes {
+            required_hashes.insert(*ch);
+        }
 
-        let needed_packs: BTreeSet<String> = {
+        let mut loaded_packs: BTreeSet<String> = BTreeSet::new();
+        let mut all_loaded: BTreeMap<[u8; 32], (u32, Vec<u8>)> = BTreeMap::new();
+        let pass1_packs: Vec<String> = {
             let idx_guard = self.chunk_index.lock().unwrap();
             let mut packs = BTreeSet::new();
             for h in &required_hashes {
@@ -1760,19 +1860,61 @@ impl CheckpointDagStore {
                 })?;
                 packs.insert(loc.pack_filename.clone());
             }
-            packs
+            packs.into_iter().collect()
         };
-
-        let mut chunks = BTreeMap::new();
-        for pfname in needed_packs {
-            for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
-                if required_hashes.contains(&h) {
-                    chunks.insert(h, (ulen, lz4_bytes));
+        for pfname in pass1_packs {
+            if loaded_packs.insert(pfname.clone()) {
+                for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
+                    all_loaded.entry(h).or_insert((ulen, lz4_bytes));
                 }
             }
         }
-        if chunks.len() != required_hashes.len() {
-            return Err("incomplete chunk set during PortableWorkerBundle export".to_string());
+
+        for &(_, ref l1_hash) in &manifest.l1_memory_dir_chunks {
+            let (ulen, lz4_bytes) = all_loaded
+                .get(l1_hash)
+                .ok_or_else(|| "missing L1 chunk in pass1 packs".to_string())?;
+            let raw_l1 = lz4_decompress_block(
+                lz4_bytes,
+                usize::try_from(*ulen).map_err(|_| "L1 len overflow")?,
+            )?;
+            if *blake3::hash(&raw_l1).as_bytes() != *l1_hash {
+                return Err("DAG L1 directory chunk failed BLAKE3 verification".to_string());
+            }
+            for (_off, dh) in decode_l1_dir_bucket(&raw_l1)? {
+                required_hashes.insert(dh);
+            }
+        }
+
+        let pass2_packs: Vec<String> = {
+            let idx_guard = self.chunk_index.lock().unwrap();
+            let mut packs = BTreeSet::new();
+            for h in &required_hashes {
+                if !all_loaded.contains_key(h) {
+                    let loc = idx_guard.get(h).ok_or_else(|| {
+                        format!("DAG store missing chunk `{}` for bundle export", hex_encode_32(h))
+                    })?;
+                    if !loaded_packs.contains(&loc.pack_filename) {
+                        packs.insert(loc.pack_filename.clone());
+                    }
+                }
+            }
+            packs.into_iter().collect()
+        };
+        for pfname in pass2_packs {
+            if loaded_packs.insert(pfname.clone()) {
+                for (h, ulen, lz4_bytes) in self.read_pack_entries(&pfname)? {
+                    all_loaded.entry(h).or_insert((ulen, lz4_bytes));
+                }
+            }
+        }
+
+        let mut chunks = BTreeMap::new();
+        for h in &required_hashes {
+            let entry = all_loaded
+                .remove(h)
+                .ok_or_else(|| "incomplete chunk set during PortableWorkerBundle export".to_string())?;
+            chunks.insert(*h, entry);
         }
         Ok(PortableWorkerBundle {
             abi,
@@ -1925,12 +2067,16 @@ impl CheckpointDagStore {
         &self,
         live_manifests: impl Iterator<Item = &'a DagNodeManifest>,
     ) -> Result<usize, String> {
+        let mut live_l1_hashes: BTreeSet<[u8; 32]> = BTreeSet::new();
         let mut live_hashes: BTreeSet<[u8; 32]> = BTreeSet::new();
         for m in live_manifests {
-            for &(_, h) in &m.non_zero_16k_chunks {
+            for &(_, h) in &m.l1_memory_dir_chunks {
+                live_l1_hashes.insert(h);
                 live_hashes.insert(h);
             }
-            live_hashes.insert(m.context_blob_hash);
+            for &ch in &m.context_chunk_hashes {
+                live_hashes.insert(ch);
+            }
         }
 
         let mut idx_guard = self.chunk_index.lock().unwrap();
@@ -1945,9 +2091,8 @@ impl CheckpointDagStore {
             .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("wpak"))
             .collect();
 
-        let mut emitted_hashes: BTreeSet<[u8; 32]> = BTreeSet::new();
-        let mut new_index: BTreeMap<[u8; 32], PackChunkLoc> = BTreeMap::new();
-
+        let mut parsed_packs: Vec<(PathBuf, String, Vec<([u8; 32], u32, Vec<u8>)>)> =
+            Vec::with_capacity(pack_files.len());
         for pf in pack_files {
             let fname = pf
                 .file_name()
@@ -1955,6 +2100,24 @@ impl CheckpointDagStore {
                 .ok_or_else(|| "invalid pack filename".to_string())?
                 .to_string();
             let entries = self.read_pack_entries(&fname)?;
+            for (h, ulen, lz4_bytes) in &entries {
+                if live_l1_hashes.contains(h) {
+                    let raw_l1 = lz4_decompress_block(
+                        lz4_bytes,
+                        usize::try_from(*ulen).map_err(|_| "L1 len overflow")?,
+                    )?;
+                    for (_off, dh) in decode_l1_dir_bucket(&raw_l1)? {
+                        live_hashes.insert(dh);
+                    }
+                }
+            }
+            parsed_packs.push((pf, fname, entries));
+        }
+
+        let mut emitted_hashes: BTreeSet<[u8; 32]> = BTreeSet::new();
+        let mut new_index: BTreeMap<[u8; 32], PackChunkLoc> = BTreeMap::new();
+
+        for (pf, fname, entries) in parsed_packs {
             let all_live_and_unique = !entries.is_empty()
                 && entries
                     .iter()
@@ -2063,6 +2226,47 @@ fn extract_signatures(group: &InstanceGroupSnapshot) -> Vec<CheckpointInstanceSi
         .collect()
 }
 
+fn encode_l1_dir_bucket(entries: &[(u8, [u8; 32])]) -> Vec<u8> {
+    debug_assert!(!entries.is_empty() && entries.len() <= L1_DIR_BUCKET_CHUNKS as usize);
+    let mut out = Vec::with_capacity(4 + 1 + entries.len() * 33);
+    out.extend_from_slice(b"WL1B");
+    out.push(u8::try_from(entries.len()).expect("<= 128 fits in u8"));
+    for &(off, ref h) in entries {
+        out.push(off);
+        out.extend_from_slice(h);
+    }
+    out
+}
+
+fn decode_l1_dir_bucket(raw: &[u8]) -> Result<Vec<(u8, [u8; 32])>, String> {
+    if raw.len() < 5 || &raw[..4] != b"WL1B" {
+        return Err("invalid L1 page-directory bucket header".to_string());
+    }
+    let cnt = usize::from(raw[4]);
+    if cnt == 0 || cnt > L1_DIR_BUCKET_CHUNKS as usize || raw.len() != 5 + cnt * 33 {
+        return Err(format!(
+            "corrupted L1 page-directory bucket: count={cnt}, len={}",
+            raw.len()
+        ));
+    }
+    let mut out = Vec::with_capacity(cnt);
+    let mut prev: Option<u8> = None;
+    for i in 0..cnt {
+        let base = 5 + i * 33;
+        let off = raw[base];
+        if u32::from(off) >= L1_DIR_BUCKET_CHUNKS {
+            return Err(format!("L1 bucket local offset {off} >= {L1_DIR_BUCKET_CHUNKS}"));
+        }
+        if prev.is_some_and(|p| off <= p) {
+            return Err("L1 bucket local offsets not strictly ascending".to_string());
+        }
+        prev = Some(off);
+        let h: [u8; 32] = raw[base + 1..base + 33].try_into().expect("32-byte slice");
+        out.push((off, h));
+    }
+    Ok(out)
+}
+
 fn build_node_manifest_and_chunks<C>(
     slot: &WorldSlot<C>,
     engine: &Engine,
@@ -2083,30 +2287,53 @@ fn build_node_manifest_and_chunks<C>(
     let mem_bytes = slot.memory().as_slice();
     debug_assert_eq!(mem_bytes.len() % DAG_CHUNK_SIZE, 0);
 
-    let mut non_zero_16k_chunks = Vec::new();
     let mut new_chunks: Vec<([u8; 32], u32, Vec<u8>)> = Vec::new();
     let mut staged_in_batch: BTreeSet<[u8; 32]> = BTreeSet::new();
 
+    let mut non_zero_chunk_count = 0u32;
+    let mut l1_buckets_map: BTreeMap<u32, Vec<(u8, [u8; 32])>> = BTreeMap::new();
+
     for (idx, chunk) in mem_bytes.chunks_exact(DAG_CHUNK_SIZE).enumerate() {
-        if is_all_zero_16k(chunk) {
+        if is_all_zero_chunk(chunk) {
             continue;
         }
         let cidx = u32::try_from(idx).map_err(|_| "chunk index exceeds u32")?;
+        non_zero_chunk_count = non_zero_chunk_count
+            .checked_add(1)
+            .ok_or_else(|| "non_zero_chunk_count overflow".to_string())?;
         let h = *blake3::hash(chunk).as_bytes();
-        non_zero_16k_chunks.push((cidx, h));
+        let bidx = cidx / L1_DIR_BUCKET_CHUNKS;
+        let loff = u8::try_from(cidx % L1_DIR_BUCKET_CHUNKS).expect("< 128 fits in u8");
+        l1_buckets_map.entry(bidx).or_default().push((loff, h));
         if !already_stored(&h) && staged_in_batch.insert(h) {
             let lz4 = lz4_compress_block(chunk);
-            let ulen = u32::try_from(DAG_CHUNK_SIZE).expect("16384 fits in u32");
+            let ulen = u32::try_from(DAG_CHUNK_SIZE).expect("DAG_CHUNK_SIZE fits in u32");
             new_chunks.push((h, ulen, lz4));
         }
     }
 
-    let context_blob_hash = *blake3::hash(&encoded_ctx).as_bytes();
-    if !already_stored(&context_blob_hash) && staged_in_batch.insert(context_blob_hash) {
-        let ulen =
-            u32::try_from(encoded_ctx.len()).map_err(|_| "encoded_ctx exceeds u32::MAX")?;
-        let lz4 = lz4_compress_block(&encoded_ctx);
-        new_chunks.push((context_blob_hash, ulen, lz4));
+    let mut l1_memory_dir_chunks = Vec::with_capacity(l1_buckets_map.len());
+    for (bidx, entries) in l1_buckets_map {
+        let raw_l1 = encode_l1_dir_bucket(&entries);
+        let l1_hash = *blake3::hash(&raw_l1).as_bytes();
+        l1_memory_dir_chunks.push((bidx, l1_hash));
+        if !already_stored(&l1_hash) && staged_in_batch.insert(l1_hash) {
+            let ulen = u32::try_from(raw_l1.len()).expect("L1 bucket fits in u32");
+            let lz4 = lz4_compress_block(&raw_l1);
+            new_chunks.push((l1_hash, ulen, lz4));
+        }
+    }
+
+    let mut context_chunk_hashes =
+        Vec::with_capacity(encoded_ctx.len().div_ceil(DAG_CHUNK_SIZE));
+    for ctx_piece in encoded_ctx.chunks(DAG_CHUNK_SIZE) {
+        let ch = *blake3::hash(ctx_piece).as_bytes();
+        context_chunk_hashes.push(ch);
+        if !already_stored(&ch) && staged_in_batch.insert(ch) {
+            let ulen = u32::try_from(ctx_piece.len()).expect("<= DAG_CHUNK_SIZE fits in u32");
+            let lz4 = lz4_compress_block(ctx_piece);
+            new_chunks.push((ch, ulen, lz4));
+        }
     }
 
     let mut id_hasher = blake3::Hasher::new();
@@ -2127,9 +2354,10 @@ fn build_node_manifest_and_chunks<C>(
         arch: std::env::consts::ARCH.to_string(),
         engine_deterministic_id: engine.deterministic_id(),
         instance_signatures: extract_signatures(slot.group()),
-        non_zero_16k_chunks,
+        l1_memory_dir_chunks,
+        non_zero_chunk_count,
         encoded_group: encode_instance_group(slot.group()),
-        context_blob_hash,
+        context_chunk_hashes,
         context_uncompressed_len: encoded_ctx.len(),
         memory_group_digest,
         world_state_digest,
@@ -2171,24 +2399,44 @@ fn hydrate_slot_from_manifest_and_fetcher<C>(
     let mut mem_buf = CowMemoryBuffer::allocate(reservation, manifest.used_pages)
         .map_err(|e| format!("failed to allocate CowMemoryBuffer for DAG restore: {e}"))?;
 
-    for &(cidx, ref hash) in &manifest.non_zero_16k_chunks {
-        let raw = fetch_chunk(hash)?;
-        if raw.len() != DAG_CHUNK_SIZE {
-            return Err(format!(
-                "DAG memory chunk {cidx} decoded {} bytes, expected {DAG_CHUNK_SIZE}",
-                raw.len()
-            ));
+    let mut hydrated_chunks = 0u32;
+    for &(bidx, ref l1_hash) in &manifest.l1_memory_dir_chunks {
+        let raw_l1 = fetch_chunk(l1_hash)?;
+        let entries = decode_l1_dir_bucket(&raw_l1)?;
+        for (loff, hash) in entries {
+            let cidx = bidx
+                .checked_mul(L1_DIR_BUCKET_CHUNKS)
+                .and_then(|v| v.checked_add(u32::from(loff)))
+                .ok_or_else(|| "chunk index overflow in L1 bucket".to_string())?;
+            let raw = fetch_chunk(&hash)?;
+            if raw.len() != DAG_CHUNK_SIZE {
+                return Err(format!(
+                    "DAG memory chunk {cidx} decoded {} bytes, expected {DAG_CHUNK_SIZE}",
+                    raw.len()
+                ));
+            }
+            let dst_off = usize::try_from(cidx)
+                .map_err(|_| "chunk index overflow")?
+                .checked_mul(DAG_CHUNK_SIZE)
+                .ok_or_else(|| "chunk byte offset overflow")?;
+            mem_buf
+                .write_bytes(dst_off, &raw)
+                .map_err(|e| format!("write_bytes failed on DAG chunk {cidx}: {e}"))?;
+            hydrated_chunks += 1;
         }
-        let dst_off = usize::try_from(cidx)
-            .map_err(|_| "chunk index overflow")?
-            .checked_mul(DAG_CHUNK_SIZE)
-            .ok_or_else(|| "chunk byte offset overflow")?;
-        mem_buf
-            .write_bytes(dst_off, &raw)
-            .map_err(|e| format!("write_bytes failed on DAG chunk {cidx}: {e}"))?;
+    }
+    if hydrated_chunks != manifest.non_zero_chunk_count {
+        return Err(format!(
+            "DagNodeManifest non_zero_chunk_count mismatch: hydrated {hydrated_chunks}, expected {}",
+            manifest.non_zero_chunk_count
+        ));
     }
 
-    let raw_ctx = fetch_chunk(&manifest.context_blob_hash)?;
+    let mut raw_ctx = Vec::with_capacity(manifest.context_uncompressed_len);
+    for ch in &manifest.context_chunk_hashes {
+        let piece = fetch_chunk(ch)?;
+        raw_ctx.extend_from_slice(&piece);
+    }
     if raw_ctx.len() != manifest.context_uncompressed_len {
         return Err(format!(
             "DAG context blob length mismatch: got {}, expected {}",
