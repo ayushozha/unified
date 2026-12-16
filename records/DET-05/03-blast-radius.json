@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-05",
+  "timestamp_utc": "2026-12-16T17:57:37Z",
+  "touched_crates": [
+    "wlk-record",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/record.py",
+    "vendor/wasmer-next/docs/architecture/abi-and-codegen.md",
+    "vendor/wasmer-next/docs/architecture/compatibility.md",
+    "vendor/wasmer-next/docs/architecture/overview.md",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/README.md",
+    "vendor/wasmer-next/wlk/crates/kernel/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/record.rs",
+    "vendor/wasmer-next/wlk/crates/record/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/record/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/operation.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_record::Limits",
+    "wlk_record::Error",
+    "wlk_record::Recorder::{new,step,export}",
+    "wlk_record::{Event,Operation,Outcome,decode}",
+    "wlk_record::Recorder as wlk_syscalls::Layer"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The writer checks remaining bytes before copying a slice. Decoding borrows payloads and caps the count. Export takes a separate copy.",
+      "verification": "Tested exact budgets, short headers, oversize lengths, invalid digests and truncated inputs. Live footprint before export was 4,112,768 bytes versus 2,916,736 with recording off."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Each recorder owns one log. A ticket links a completion to its entry even when a later call finishes first. No lock is held over dispatch.",
+      "verification": "Overlapping tasks, cancellation, restarts and immediate results pass. The decoded state in 81,925 events matched five times."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Syscalls never dereference extra guest pointers. Export is explicit and includes only scalar values and caller-selected payloads. The tape may contain confidential data.",
+      "verification": "An invalid descriptor still wins over an invalid address. A bit flip fails verification. The digest does not establish who created a tape."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The wire format uses explicit integers and the pinned workspace codec. Darwin memory accounting is test-only.",
+      "verification": "The seven recorder tests ran on macOS arm64 and x86-64 Linux. Native Linux arm64 has not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The layer depends only on the syscall interface and existing encoding and hashing libraries.",
+      "verification": "The engine boundary script passed for all 22 WLK packages. No compiler backend is involved."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "All new types belong to the previously empty wlk-record. The generated guest ABI and default stack are unchanged.",
+      "verification": "The existing 31 syscall and 3 trace tests passed. Rustdoc built with warnings denied."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The optional recorder reduced throughput on this small pipe workload from 933,960 to 715,412 steps per second.",
+      "verification": "Warm p50 rose from 917 to 1,292 ns. Both p99 values were 1,833 ns. Median export took 508,834 ns, outside the per-step interval."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record -p wlk-trace -p wlk-syscalls",
+      "passed": true,
+      "summary": "41 tests passed across the recorder, tracing and syscall crates."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::record:: tests::net::switch",
+      "passed": true,
+      "summary": "Three kernel tests passed. Two benchmarks run separately."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record --lib (x86-64 Linux)",
+      "passed": true,
+      "summary": "All seven recorder tests passed in the isolated Linux guest."
+    },
+    {
+      "command": "python3 benchmarks/wlk/record.py",
+      "passed": true,
+      "summary": "All ten runs matched independent guest output hashes. The five recordings were byte-identical."
+    },
+    {
+      "command": "cargo +nightly check --locked --all-targets -p wlk-record -p wlk-trace -p wlk-syscalls",
+      "passed": true,
+      "summary": "The nightly check passed for all targets in the three crates."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked --all-targets -p wlk-record -p wlk-trace -p wlk-syscalls -- -D clippy::all",
+      "passed": true,
+      "summary": "Clippy passed for the recorder, tracing and syscall crates."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel test code passed Clippy."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-record",
+      "passed": true,
+      "summary": "The public recorder documentation built with warnings denied."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
