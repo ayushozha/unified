@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-11",
+  "capability_ids": [
+    "DET-11"
+  ],
+  "timestamp_utc": "2026-12-16T18:00:04Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/callback.py",
+  "method": "Each of five sequential trials records a local SHA-256 callback and then replays it in a new process. Replay setup includes reading the file, checking its digest and decoding. Latencies include request hashing and recording or matching, excluding final export and file writes. Throughput includes output hashing. Memory is measured before setup and after warm transfers. Compression is not tracked. These calls incur no remote service latency.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 5466.6,
+      "p50": 1250,
+      "p95": 17125,
+      "p99": 17125
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 27324.8,
+      "p50": 9666,
+      "p95": 93333,
+      "p99": 93333
+    },
+    "warm_step_ns": {
+      "n": 81920,
+      "mean": 136.36,
+      "p50": 125,
+      "p95": 167,
+      "p99": 250
+    },
+    "verified_steps_per_second": 5429630.8,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2228608,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 3867008,
+        "rss": 5472256
+      }
+    },
+    "invocations": 81925
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 1680725,
+      "p50": 1650750,
+      "p95": 1790334,
+      "p99": 1790334
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 366.6,
+      "p50": 333,
+      "p95": 500,
+      "p99": 500
+    },
+    "warm_step_ns": {
+      "n": 81920,
+      "mean": 48.46,
+      "p50": 42,
+      "p95": 84,
+      "p99": 84
+    },
+    "verified_steps_per_second": 13665573.13,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2228608,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 10060184,
+        "rss": 11583488
+      }
+    },
+    "invocations": 0
+  },
+  "correctness_checks": [
+    {
+      "name": "Replayed bytes",
+      "passed": true,
+      "detail": "The independent digest over the ordered results is 1178c2fe33a06d822be4dd8b3f90fce982a053f7d69899c3b4cc6990efad7192."
+    },
+    {
+      "name": "No reissue",
+      "passed": true,
+      "detail": "Every cursor reached the end and the replay process made zero provider calls."
+    },
+    {
+      "name": "Deterministic capture",
+      "passed": true,
+      "detail": "Distinct byte counts and file digests across all five tapes were [(1294200, '2a339a217cb5e909ba3bbd82831452a48d4a0ee922a88a47fce8cbf220231a1c')]."
+    }
+  ],
+  "verdict": "PASS"
+}
