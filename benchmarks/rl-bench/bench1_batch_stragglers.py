@@ -19,7 +19,6 @@ import sys
 import time
 
 import pydantic_monty as pm
-
 from task_latency import measured_ms, worker_latencies
 
 BASE = pathlib.Path(__file__).resolve().parent

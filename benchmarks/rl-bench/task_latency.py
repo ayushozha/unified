@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from wlk.latency import hdr_ns  # noqa: E402
+from wlk.latency import hdr_ns
 
 
 def measured_ms(values, expected):
