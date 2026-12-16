@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-09b",
+  "capability_ids": [
+    "PAR-09"
+  ],
+  "timestamp_utc": "2026-12-16T23:17:27Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/pool_admission.py",
+  "method": "Compare 3 fresh processes per mode in alternating order. Measure batches of 64 lanes on four workers with the same Wasm guest and input sequence. Every step writes a value to linear memory. One cold batch per process then 1024 measured batches. Compare no policy to a shared capacity equal to one batch plus a real memory sample with an open threshold. Times and throughput use complete batches. Throughput includes output checks. Report per-lane throughput separately. Measure initial and final process footprint and RSS. The OS may compress memory and other applications remain active.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 11907750.33,
+      "p50": 3751250,
+      "p95": 28727084,
+      "p99": 28727084,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 388458.33,
+      "p50": 464542,
+      "p95": 484833,
+      "p99": 484833,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3072,
+      "mean": 495551.57,
+      "p50": 453875,
+      "p95": 685750,
+      "p99": 1835458,
+      "p99.9": 8396799,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 2016.05,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2916352
+      },
+      "live": {
+        "ri_phys_footprint": 4129344,
+        "rss": 13680640
+      }
+    },
+    "sha256": [
+      "ff77240f56ff512b44d7f3da4563f8fe3673137df9860a88a873d7392871eaa4"
+    ],
+    "verified_lanes_per_second": 129027.04,
+    "ordered_batches_per_run": [
+      {
+        "n": 1024,
+        "mean": 441660.44,
+        "p50": 376916,
+        "p95": 632042,
+        "p99": 2165750,
+        "p99.9": 8396799,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 1024,
+        "mean": 509770.07,
+        "p50": 489750,
+        "p95": 725709,
+        "p99": 1596542,
+        "p99.9": 2557951,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 1024,
+        "mean": 535224.21,
+        "p50": 488667,
+        "p95": 681625,
+        "p99": 2000667,
+        "p99.9": 9986047,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 3518833,
+      "p50": 3282000,
+      "p95": 4396166,
+      "p99": 4396166,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 450639,
+      "p50": 460917,
+      "p95": 506167,
+      "p99": 506167,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3072,
+      "mean": 474749.07,
+      "p50": 449792,
+      "p95": 677042,
+      "p99": 1095666,
+      "p99.9": 5992447,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 2104.32,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2916352
+      },
+      "live": {
+        "ri_phys_footprint": 4129296,
+        "rss": 13713408
+      }
+    },
+    "sha256": [
+      "ff77240f56ff512b44d7f3da4563f8fe3673137df9860a88a873d7392871eaa4"
+    ],
+    "verified_lanes_per_second": 134676.63,
+    "ordered_batches_per_run": [
+      {
+        "n": 1024,
+        "mean": 399054.3,
+        "p50": 372083,
+        "p95": 528250,
+        "p99": 913417,
+        "p99.9": 4300799,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 1024,
+        "mean": 517961.78,
+        "p50": 489792,
+        "p95": 659917,
+        "p99": 1602542,
+        "p99.9": 6746111,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 1024,
+        "mean": 507231.13,
+        "p50": 495250,
+        "p95": 746292,
+        "p99": 1049833,
+        "p99.9": 1370111,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Active transitions in order",
+      "passed": true,
+      "detail": "Verified all 393,600 real lane updates, status flags, rewards, sequence numbers and the digest ff77240f56ff512b44d7f3da4563f8fe3673137df9860a88a873d7392871eaa4. Checked no outstanding reservations after each batch."
+    }
+  ],
+  "verdict": "PASS"
+}

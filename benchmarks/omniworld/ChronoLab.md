@@ -65,3 +65,87 @@ the median reset and training step took 101.08 ms when rebuilding and
 continuations. The first sample is separate. Twelve warm samples per
 mode are insufficient to characterize rare delays. Loading all packages
 took 15–18 seconds on this machine. Startup needs separate accounting.
+
+## Settle orders inside a branch
+
+`SettlementBook` creates accounts, inventory lots, orders, a journal and
+incident deadlines. Pass `book.db` to `open_stream(seed, book.db)` to add
+the model registry on the same connection. The `store`, `depot` and
+`wholesale` layouts use different physical columns for units, prices and
+invoice totals. Each order uses whole units and integer cents.
+
+An incorrect invoice prevents the entire settlement statement from
+completing. `book.reconcile()` repairs the open invoice and
+`book.settle(turn)` posts the sale, reduces inventory, records its cost
+and dates the incident. Each journal row names two distinct accounts and
+one positive amount. A trigger updates both signed balances. An already
+settled order is skipped. SQL rollback only reverses database changes.
+Use a VM snapshot to restore the fitted model and its input stream too.
+
+Run these checks from the repository root with the private fixtures prepared
+above. The standalone ledger tests need Python with SQLite 3.37 or newer
+and pytest. They do not import the numerical stack.
+
+```sh
+python3 -B -m pytest -p no:cacheprovider -q benchmarks/omniworld/test_chronolab_ledger.py
+cargo +nightly test --release --locked \
+  --manifest-path benchmarks/omniworld/engine/Cargo.toml \
+  --bin wasmer8-omniworld -- --ignored --exact chronolab::native_settlements
+python3 -B benchmarks/wlk/chrono_book.py
+```
+
+The guest uses the original pinned WASIX pandas 3.0.4 build. PyPI withdrew
+the host 3.0.4 release after reports of datetime crashes. The supplemental
+host check uses 3.0.6. This numeric workload exercises neither datetime
+conversion nor parity between those two builds. Keep host and guest results
+separate. Accounting here models a simulated store and supplies public
+observations. A score must come from a separate verifier.
+
+In the [order and model run](../../records/RL-12b/02-experiment-and-benchmark.json),
+the first update and all twelve subsequent updates had matching state
+digests. Median warm reconstruction and update took 109.61 ms, compared
+with 43.87 ms to restore and update. The respective final process readings
+were 464.17 and 418.69 MiB physical footprint, with RSS of 212.69 and
+301.23 MiB. These are two separate processes. The metrics moved in
+opposite directions. Cache state and compression were not controlled.
+Do not infer a per-branch memory cost from these readings.
+
+## Reusing a worker after dropping a model
+
+Some extension functions refer to exports of their own module. A strong
+reference from the callback to those exports kept 180 extra instances and
+48,151 table elements alive after dropping one branch. The loader now lets
+the world own each binding. A callback borrows a live binding for one call.
+
+With the wheel mount above, run the following from the repository root.
+
+```sh
+cargo +nightly test --release --locked \
+  --manifest-path benchmarks/omniworld/engine/Cargo.toml \
+  --bin wasmer8-omniworld -- --exact py_vm::reclaim::recycle --ignored --nocapture
+python3 -B benchmarks/wlk/chrono_reclaim.py
+```
+
+Each of five successive fork, update and release cycles returned all nine
+live object counts and the table charge to the original parent. The store
+recycled 48,832 objects per child. Slot capacity stopped growing after the
+first child. Dropping the parent left zero instances, memories, tables
+and charged table elements. Initial fingerprinting resolves 13 more
+functions on this image, so the test fingerprints the parent before
+recording its starting counts.
+
+The [reuse measurement](../../records/ENG-16a/02-experiment-and-benchmark.json)
+times one integer global allocation, read and release in a worker that
+just retired a model. The control keeps the previous references alive
+explicitly. Each process checks all 257 values and the next model update.
+The 256 warm samples exclude guest startup and the initial cleanup.
+
+| Ownership after dropping a child | Median import | p99 import | Physical footprint | RSS |
+| --- | ---: | ---: | ---: | ---: |
+| References retained by the control | 8.987 ms | 19.968 ms | 509.78 MiB | 389.09 MiB |
+| References released at drop | 125 ns | 209 ns | 483.25 MiB | 373.22 MiB |
+
+The small result measures a host allocation in isolation and is sensitive
+to timer resolution. Complete child cleanup still took 24.87–29.11 ms.
+The separate processes can experience different cache and compression
+conditions. Use their live object counts to check reclamation.

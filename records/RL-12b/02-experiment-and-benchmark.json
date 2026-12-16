@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12b",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-16T23:20:27Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_book.py",
+  "method": "Prepare the pinned wheel mount from benchmarks/omniworld/ChronoLab.md. Run the two optimized native guests sequentially. Both start with loaded Python libraries and an open sales and model database. Time reconstruction of the seeded order book and risk model or restoration of a single snapshot, then the same next 500 arrivals and order actions. Verification and hashing fall outside the timing window. Memory readings are from process start and after the last continuation. Background activity, host memory compression and cache state can affect both. Only twelve warm steps in each process.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 18919382541,
+      "p50": 18919382541,
+      "p95": 18919382541,
+      "p99": 18919382541,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 124057417,
+      "p50": 124057417,
+      "p95": 124057417,
+      "p99": 124057417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 12,
+      "mean": 111729406.08,
+      "p50": 109610250,
+      "p95": 139122791,
+      "p99": 139122791,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 8.95,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472,
+        "rss": 3129344
+      },
+      "live": {
+        "ri_phys_footprint": 486720568,
+        "rss": 223019008
+      }
+    },
+    "sha256": "39086bdbb1ecd5328ebc0736aeec37cddf1dcb416d58e2b89910dcd54c6af09b"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 12902008000,
+      "p50": 12902008000,
+      "p95": 12902008000,
+      "p99": 12902008000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 47599584,
+      "p50": 47599584,
+      "p95": 47599584,
+      "p99": 47599584,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 12,
+      "mean": 46457062.42,
+      "p50": 43867125,
+      "p95": 63898542,
+      "p99": 63898542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 21.53,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3145728
+      },
+      "live": {
+        "ri_phys_footprint": 439026744,
+        "rss": 315867136
+      }
+    },
+    "sha256": "39086bdbb1ecd5328ebc0736aeec37cddf1dcb416d58e2b89910dcd54c6af09b"
+  },
+  "correctness_checks": [
+    {
+      "name": "Replayed orders and stream agree",
+      "passed": true,
+      "detail": "All 13 continuations matched on every table, fitted model, frame and random generator. Seven settle all four orders at turn two. Six leave them unprocessed. The transaction stays open in both paths."
+    }
+  ],
+  "verdict": "PASS"
+}

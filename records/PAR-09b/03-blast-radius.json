@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-09b",
+  "timestamp_utc": "2026-12-16T23:17:42Z",
+  "touched_crates": [
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/pool_admission.py",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/admission.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/admission/tests.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/measure.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_world::PoolAdmission::new(max_lanes, max_memory_bytes)",
+    "wasmer_world::PoolAdmission::outstanding",
+    "wasmer_world::Pool::with_admission(template, size, workers, admission)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The guard releases the whole batch on return, including errors. Sampling on the boundary cannot enforce the peak after a batch begins. Darwin compares both RSS and physical footprint. Linux uses approximate process RSS. Final physical footprint and RSS were 4,129,344 and 13,680,640 bytes, then 4,129,296 and 13,713,408 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "A reservation does not move a Store between threads. Its atomic count is independent of guest state. A refused reset or step is free. An admitted trap still consumes execution credits."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Only the host sets limits. Queue overflow is checked and bad RSS samples return errors. No guest path or network access was added."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "The release suite ran on macOS arm64. A separate emulated Linux x86_64 guest ran the five admission tests. No Linux latency measurements. Linux arm64 remains untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The existing Cranelift compiler, memory policy and guest instruction metering are unchanged."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Pool::new is unchanged. The optional method returns an existing I/O error of kind WouldBlock when saturated. No guest layout or ABI changes."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Batch latency",
+      "verification": "Each sample measures a 64-lane batch on four threads. An enabled policy adds two atomic operations and one memory reading per batch. Results include scheduling noise and exclude client network delays. Per-run p99 varied from 0.91 ms to 2.17 ms across settings. A lower pooled p99 in this run does not establish a speedup. Warm p50 / p95 / p99 were 453,875 / 685,750 / 1,835,458 ns, then 449,792 / 677,042 / 1,095,666 ns. Throughput was 2016.05 and 2104.32 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test -p wasmer-world --offline --locked --release -- --test-threads=1",
+      "passed": true,
+      "summary": "Five policy tests, 28 existing tests, and two documentation examples passed. Two benchmark entry points require explicit invocation."
+    },
+    {
+      "command": "cargo +nightly check --locked --release --offline -p wasmer-world",
+      "passed": true,
+      "summary": "The release check passed."
+    },
+    {
+      "command": "cargo +nightly clippy -p wasmer-world --release --locked --offline --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "No Clippy findings in the changed crate."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check changed Rust sources",
+      "passed": true,
+      "summary": "Rustfmt passed."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/pool_admission.py",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check benchmarks/wlk/pool_admission.py",
+      "passed": true,
+      "summary": "Ruff formatting passed."
+    },
+    {
+      "command": "cargo +nightly test -p wasmer-world --release --lib admission:: on Linux x86_64",
+      "passed": true,
+      "summary": "All five checks passed in a private emulated Linux guest."
+    },
+    {
+      "command": "python3 benchmarks/wlk/pool_admission.py",
+      "passed": true,
+      "summary": "393,600 verified lane updates, zero mismatches."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

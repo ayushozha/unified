@@ -1,6 +1,26 @@
-//! Use the production linker's checked flags for unresolved GOT entries only.
+//! Resolve extension imports and late-bound self exports.
 use std::cell::OnceCell;
+use std::sync::{Mutex, Weak};
 use wasmer_engine::wasmparser::SymbolFlags;
+use wasmer_engine::{Function, FunctionEnvMut, RuntimeError, Value};
+
+/// The world owns each binding. A strong reference from the store-owned
+/// callback would keep its own extension alive after the world goes away.
+pub(super) fn call_export(
+    mut env: FunctionEnvMut<'_, Weak<Mutex<Option<Function>>>>,
+    args: &[Value],
+) -> Result<Vec<Value>, RuntimeError> {
+    let binding = env
+        .data()
+        .upgrade()
+        .ok_or_else(|| RuntimeError::new("extension unloaded"))?;
+    let target = binding
+        .lock()
+        .map_err(|_| RuntimeError::new("extension binding poisoned"))?
+        .clone()
+        .ok_or_else(|| RuntimeError::new("extension export unbound"))?;
+    target.call(&mut env, args).map(|results| results.to_vec())
+}
 
 pub(super) fn resolver(wasm: &[u8]) -> impl Fn(&str, &str) -> bool + '_ {
     let metadata = OnceCell::new();
@@ -21,6 +41,29 @@ pub(super) fn resolver(wasm: &[u8]) -> impl Fn(&str, &str) -> bool + '_ {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn callbacks_follow_the_owning_world() {
+        use std::sync::Arc;
+        use wasmer_engine::{FunctionEnv, FunctionType, Store, Type};
+
+        let mut store = Store::default();
+        let owner = Arc::new(Mutex::new(None));
+        let env = FunctionEnv::new(&mut store, Arc::downgrade(&owner));
+        let ty = FunctionType::new([Type::I32], [Type::I32]);
+        let callback = Function::new_with_env(&mut store, &env, ty, call_export);
+        let args = [Value::I32(7)];
+        let unbound = callback.call(&mut store, &args).unwrap_err();
+        assert!(unbound.to_string().contains("export unbound"));
+        *owner.lock().expect("owner") = Some(Function::new_typed(&mut store, |n: i32| n + 1));
+        assert_eq!(
+            &*callback.call(&mut store, &args).unwrap(),
+            &[Value::I32(8)]
+        );
+        drop(owner);
+        let unloaded = callback.call(&mut store, &args).unwrap_err();
+        assert!(unloaded.to_string().contains("extension unloaded"));
+    }
 
     // A dylink.0 memory section followed by import flags for env.f.
     fn image(flags: &str) -> Vec<u8> {
