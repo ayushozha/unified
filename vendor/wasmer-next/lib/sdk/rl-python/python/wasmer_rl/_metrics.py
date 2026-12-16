@@ -38,6 +38,10 @@ class WorkerMetrics:
         registry.register(_Process())
         Gauge("wasmer_rl_worker_capacity", "Maximum concurrent jobs.", registry=registry).set(capacity)
         self.active = Gauge("wasmer_rl_active_jobs", "Jobs currently inside the runner.", registry=registry)
+        self.waiting = Gauge("wasmer_rl_waiting_jobs", "Requests waiting for admission.", registry=registry)
+        self.rejections = Counter(
+            "wasmer_rl_rejections", "Requests declined by the worker.", ["reason"], registry=registry
+        )
         self.jobs = Counter("wasmer_rl_jobs", "Runner completions.", ["outcome"], registry=registry)
         self.requests = Counter(
             "wasmer_rl_requests", "Run requests by response status.", ["status"], registry=registry
