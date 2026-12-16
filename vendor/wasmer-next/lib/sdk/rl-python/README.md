@@ -112,3 +112,15 @@ vector seed selects consecutive seeds, starting with the supplied value.
 An unspecified seed selects zero in each lane. Automatic reset is disabled.
 After a stop, reset all finished lanes before the next step. These
 environments have no visual renderer.
+
+## Local checkpoints
+
+Call `world.save("turn.wchk")` to publish a sparse compressed file.
+Recreate the world with the same source bytes, limits, architecture and
+compatible engine, then call `world.restore("turn.wchk")`. The file contains
+guest memory and private globals, the current step and the stop state.
+Saving replaces the previous file after the write succeeds. An invalid
+checkpoint leaves the world unchanged.
+
+Keep these files private. Only restore trusted files. The archive checksum
+detects corruption and provides no encryption or proof of origin.

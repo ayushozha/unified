@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-12",
+  "timestamp_utc": "2026-12-16T19:07:46Z",
+  "touched_crates": [
+    "wasmer-world",
+    "wasmer-rl-python",
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/world_restore.py",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_world.py",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/persistence.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/world.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "World::{save,restore}",
+    "WorldCheckpointArchive::from_bytes_with_metadata_limit",
+    "wasmer_rl.World.{save,restore}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Bound the file and metadata before decompression, then check committed pages against configured and module limits.",
+      "verification": "The engine and SDK restored grown memory and rejected a sparse 1 GiB file. Median final physical footprint and RSS were 15,647,296 and 48,201,728 bytes, then 16,089,664 and 48,742,400 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Bind the identity to source bytes and limits. Commit the image and episode state only after validation.",
+      "verification": "A second interpreter restored and advanced an episode. A terminal checkpoint remained terminal."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Trusted local archives only. A checksum detects accidental corruption. Files may contain guest data and require a private directory.",
+      "verification": "Tested truncation, changed checksum, wrong program, different limits, missing file, excessive metadata and failed publication."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Engine version and architecture checks apply before restoring.",
+      "verification": "macOS arm64 passed on CPython 3.11, 3.12 and 3.14. Linux untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Recompile the original module. No compiled code is read from the checkpoint.",
+      "verification": "Cranelift passed. Other compilers untested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The original archive reader remains compatible. The SDK uses an additive bounded parser.",
+      "verification": "Four engine regressions and every SDK test passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Restoring from disk entails additional decoding. Use in-memory rewind inside hot loops.",
+      "verification": "The median read and step took 58 microseconds compared with 17 for an in-memory rewind and step. OS file caching may reduce the file cost. Warm p50 / p95 / p99 were 16,625 / 21,375 / 37,916 ns, then 58,292 / 71,584 / 127,875 ns. Throughput was 54,573.29 and 16,171.75 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -m pytest -q lib/sdk/rl-python/tests (CPython 3.12)",
+      "passed": true,
+      "summary": "25 tests passed against the installed CPython 3.12 wheel."
+    },
+    {
+      "command": "python3.11 -I -m pytest -q lib/sdk/rl-python/tests",
+      "passed": true,
+      "summary": "25 Python tests passed on the minimum version, CPython 3.11."
+    },
+    {
+      "command": "python3.14 -I -m pytest -q lib/sdk/rl-python/tests",
+      "passed": true,
+      "summary": "25 Python tests passed against the same wheel on CPython 3.14."
+    },
+    {
+      "command": "python -I guide.py (Python block from the packaged README)",
+      "passed": true,
+      "summary": "The Python guide ran against the installed package."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world",
+      "passed": true,
+      "summary": "All 17 Rust integration tests passed."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world --doc",
+      "passed": true,
+      "summary": "The Rust guide passed as executable documentation."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wasmer-world -p wasmer-rl-python --all-targets",
+      "passed": true,
+      "summary": "Both crates checked successfully."
+    },
+    {
+      "command": "cargo +nightly clippy --locked -p wasmer-world -p wasmer-rl-python --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Both crates passed lint with warnings denied."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +nightly doc --locked -p wasmer-world --no-deps",
+      "passed": true,
+      "summary": "Strict Rust documentation build passed."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-engine --test persistent_world_images",
+      "passed": true,
+      "summary": "Four engine checkpoint tests passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/world_restore.py",
+      "passed": true,
+      "summary": "10,250 restore-and-step operations matched the expected state digest."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -45,3 +45,10 @@ instruction budget is not a wall-clock deadline and does not bound
 compilation cost. Treat compilation inputs as trusted.
 
 Run `cargo +nightly test --locked -p wasmer-world` from the Wasmer workspace.
+
+Use `world.save(path)?` and `world.restore(path)?` for local disk recovery.
+Only restore trusted files made with the same source bytes, execution
+limits, architecture and compatible engine. A file contains the state of
+the guest in compressed form, without encryption or a producer signature.
+Saving atomically replaces the destination after syncing the new file.
+A failed restore preserves all state of the running world.
