@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:05:18Z",
+  "updated_at_utc": "2026-12-16T23:20:43Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1638,19 +1638,28 @@
       "description": "Prevent overloaded workers from accepting unlimited work.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
-        "benchmarks/wlk/worker_admission.py"
+        "benchmarks/wlk/worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/world/src/admission.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "benchmarks/wlk/pool_admission.py"
       ],
       "evidence": [
-        "records/PAR-09a/02-experiment-and-benchmark.json"
+        "records/PAR-09a/02-experiment-and-benchmark.json",
+        "records/PAR-09b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Local HTTP queue bounds and memory checks are verified. Add admission before forking and staging native SDK pool batches."
+      "gaps": "The local HTTP service and native Rust batch pools have admission controls. Host-level policies are opt-in. Distributed enforcement is separate."
     },
     {
       "id": "PAR-10",
@@ -1923,13 +1932,17 @@
         "benchmarks/omniworld/engine/Cargo.lock",
         "benchmarks/omniworld/engine/src/py_vm.rs",
         "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
-        "benchmarks/wlk/chrono_stream.py"
+        "benchmarks/wlk/chrono_stream.py",
+        "benchmarks/omniworld/chronolab_ledger.py",
+        "benchmarks/omniworld/test_chronolab_ledger.py",
+        "benchmarks/wlk/chrono_book.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
-        "records/RL-12a/02-experiment-and-benchmark.json"
+        "records/RL-12a/02-experiment-and-benchmark.json",
+        "records/RL-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The full streaming state is checked. Complete the SQL and patch actions, isolated scoring and Qwen2.5-0.5B CPU LoRA training."
+      "gaps": "The model and five financial tables now share a live transaction. Finish the fault and patch actions, independent verification and CPU LoRA post-training."
     },
     {
       "id": "RL-13",

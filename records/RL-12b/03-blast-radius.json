@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12b",
+  "timestamp_utc": "2026-12-16T23:20:42Z",
+  "touched_crates": [
+    "wasmer8-omniworld",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/ChronoLab.md",
+    "benchmarks/omniworld/chronolab.py",
+    "benchmarks/omniworld/chronolab_ledger.py",
+    "benchmarks/omniworld/engine/src/chronolab.rs",
+    "benchmarks/omniworld/test_chronolab_ledger.py",
+    "benchmarks/wlk/chrono_book.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_chronolab_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "SettlementBook(seed, layout='store', damaged=True)",
+    "SettlementBook.reconcile() and settle(turn)",
+    "open_stream(seed, connection=None)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "All six tables live on one guest-owned SQLite connection. The script creates a schema before starting the streaming transaction. The two paths sample whole-process memory after the same number of continuations. Final physical footprint and RSS were 486,720,568 and 223,019,008 bytes, then 439,026,744 and 315,867,136 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "A committed sale on one branch did not appear on its parent. Replaying both actions in opposite branches reproduced the original fingerprints. SQL rollback alone retained a changed model."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Only fixed internal layouts supply column names. Order values are bound parameters. The paired journal has no separate half-entry API. This public simulation is not the private grading authority."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "Tested the guest image and native release runtime on macOS arm64. Host pandas 3.0.6 was used only for an additional local check. The pinned WASIX build is 3.0.4. No datetime behavior is covered."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No change to engine code, package archives or compiler defaults. The real CPython guest loaded the same 179 extension modules."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Existing open_stream(seed) still supplies its own database. The optional caller connection must have no open transaction. Native SDK and Wasm ABIs are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Both workloads start with a loaded interpreter. Each measured update processes 500 new arrivals. Seven of 13 calls settle all orders. Only 12 warm results were captured per setting. Treat these as workload observations. Warm p50 / p95 / p99 were 109,610,250 / 139,122,791 / 139,122,791 ns, then 43,867,125 / 63,898,542 / 63,898,542 ns. Throughput was 8.95 and 21.53 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -q test_chronolab_ledger.py",
+      "passed": true,
+      "summary": "45 passed across physical schemas, insufficient stock, duplicate or invalid postings, late settlement, overpayment and transaction rollback."
+    },
+    {
+      "command": "Exercise all three layouts using the supplemental native Python stack",
+      "passed": true,
+      "summary": "Three host fixtures restored the expected SQL state."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -q test_chronolab_image.py test_prepare_bridge.py",
+      "passed": true,
+      "summary": "10 passed. The real WASIX guest handled all three layouts and verified SQLite integrity."
+    },
+    {
+      "command": "cargo +nightly test --bin wasmer8-omniworld --release --locked --offline -- chronolab::native_ --ignored --nocapture --test-threads=1",
+      "passed": true,
+      "summary": "Both native tests passed after committing one branch and rolling back another."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Seven unit tests and one fleet integration test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --all-targets --locked --no-deps and check changed lines",
+      "passed": true,
+      "summary": "No new warnings in the changed lines."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/chronolab.rs",
+      "passed": true,
+      "summary": "Rust formatting passed."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check changed Python files",
+      "passed": true,
+      "summary": "Ruff formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/chrono_book.py",
+      "passed": true,
+      "summary": "All 13 verified continuation digests matched in order."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
