@@ -36,6 +36,13 @@ impl Runner {
         config.registry.offline = true;
         config.cache.root = cache.path().to_path_buf();
         config.output_bytes = output_bytes;
+        // A WebC can depend on another supplied package (Bash uses coreutils).
+        // Index the whole set before resolving any entrypoint, regardless of order.
+        for (index, package) in packages.iter().enumerate() {
+            let path = cache.path().join(format!("package-{index}.webc"));
+            std::fs::write(&path, package)?;
+            config.registry.local_packages.push(path);
+        }
         let client = Wasmer::with_config(config).map_err(failure)?;
         let mut builder = client
             .sandboxes()
@@ -45,7 +52,7 @@ impl Runner {
         for data in packages {
             builder = builder.package(PackageSource::webc(data));
         }
-        let sandbox = match runtime.block_on(builder.start()) {
+        let sandbox = match runtime.block_on(builder.into_future()) {
             Ok(sandbox) => sandbox,
             Err(error) => {
                 let _ = runtime.block_on(client.shutdown());
