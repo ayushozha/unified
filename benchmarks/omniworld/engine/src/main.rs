@@ -24,6 +24,7 @@ mod chronolab;
 mod http;
 #[cfg(test)]
 mod latency_test;
+mod live_load;
 mod py_vm;
 mod rl;
 mod step_frame;
@@ -284,31 +285,8 @@ fn run_stage1(
     let rew_p99 = percentile_us(&rewind_samples_us, 0.99);
     let rew_mean = rewind_samples_us.iter().sum::<f64>() / (rewind_samples_us.len() as f64);
 
-    // 1,000-action long-horizon deterministic replay check (non-bankrupt stabilization policy)
-    let _ = env_boot(&mut pool, &mut master, &base_py_snap, 77777, false, 1050);
-    let snap_t0 = pool.snapshot(&master);
-    let safe_cycle = [0usize, 1, 4, 0, 2, 6, 0, 4];
-    let checkpoints = [100usize, 250, 500, 750, 1000];
-    let mut run1_fps = Vec::new();
-    let t_1k = Instant::now();
-    for step in 1..=1000 {
-        // Keep cash healthy on 1,000-step stress test via balanced hedge+patch+revenue cycle
-        let _ = env_step(&mut pool, &mut master, safe_cycle[step % safe_cycle.len()]);
-        if checkpoints.contains(&step) {
-            run1_fps.push((step, env_fingerprint(&mut pool, &mut master).0));
-        }
-    }
-    let long_1000_ms = t_1k.elapsed().as_secs_f64() * 1000.0;
-
-    pool.rewind(&mut master, &snap_t0);
-    let mut run2_fps = Vec::new();
-    for step in 1..=1000 {
-        let _ = env_step(&mut pool, &mut master, safe_cycle[step % safe_cycle.len()]);
-        if checkpoints.contains(&step) {
-            run2_fps.push((step, env_fingerprint(&mut pool, &mut master).0));
-        }
-    }
-    assert_eq!(run1_fps, run2_fps, "1,000-turn replay SHA-256 parity must be 100%");
+    let (run1_fps, long_1000_ms, active_turn_ns) =
+        live_load::replay(&mut pool, &mut master, &base_py_snap);
 
     println!(
         "[Stage 1] Mach-O load: {:.2} ms warm ({:.2} ms cold) | CPython 3.13+SQLite boot: {:.2} ms | Snapshot: {:.1} us | Fork: {:.1} us | Rewind p50: {:.1} us (p99: {:.1} us) | 1,000-turn SHA-256 match: 5/5 ({:.1} ms)",
@@ -345,6 +323,7 @@ fn run_stage1(
     "branch_b_equity_k": {:.2},
     "rewound_a_matches_turn12": true,
     "replayed_a_matches_branch_b": true,
+    "active_turn_ns": {active_turn_ns},
     "long_horizon_1000_steps_ms": {:.2},
     "long_horizon_1000_steps_per_sec_single_core": {:.1},
     "long_horizon_checkpoints": [{}]
@@ -1685,29 +1664,8 @@ fn run_chk02_benchmark(
     let rew_p95 = percentile_us(&rewind_samples_us, 0.95);
     let rew_p99 = percentile_us(&rewind_samples_us, 0.99);
 
-    // 6. 1,000-step long-horizon SHA-256 replay parity (5/5 checkpoints)
-    let _ = env_boot(&mut pool, &mut master, &base_py_snap, 77777, false, 1050);
-    let snap_t0 = pool.snapshot(&master);
-    let safe_cycle = [0usize, 1, 4, 0, 2, 6, 0, 4];
-    let checkpoints = [100usize, 250, 500, 750, 1000];
-    let mut run1_fps = Vec::new();
-    let t_1k = Instant::now();
-    for step in 1..=1000 {
-        let _ = env_step(&mut pool, &mut master, safe_cycle[step % safe_cycle.len()]);
-        if checkpoints.contains(&step) {
-            run1_fps.push((step, env_fingerprint(&mut pool, &mut master).0));
-        }
-    }
-    let long_1000_ms = t_1k.elapsed().as_secs_f64() * 1000.0;
-    pool.rewind(&mut master, &snap_t0);
-    let mut run2_fps = Vec::new();
-    for step in 1..=1000 {
-        let _ = env_step(&mut pool, &mut master, safe_cycle[step % safe_cycle.len()]);
-        if checkpoints.contains(&step) {
-            run2_fps.push((step, env_fingerprint(&mut pool, &mut master).0));
-        }
-    }
-    assert_eq!(run1_fps, run2_fps);
+    let (_, long_1000_ms, active_turn_ns) =
+        live_load::replay(&mut pool, &mut master, &base_py_snap);
 
     // 7. 4,096 concurrent unmodified live Python 3.13 + SQLite 3.53 worlds forked & stepped across 16 CPU cores
     let num_threads = 16usize;
@@ -1756,6 +1714,8 @@ fn run_chk02_benchmark(
                 *dh.lock().unwrap() = sample;
             }
             b.wait(); // step done
+            b.wait(); // keep slots alive until the coordinator samples memory
+            drop(slots);
         }));
     }
 
@@ -1772,6 +1732,7 @@ fn run_chk02_benchmark(
     bar.wait();
     let step_4096_ms = t_4k_step.elapsed().as_secs_f64() * 1000.0;
     let (post_phys, post_rss) = query_process_memory_bytes();
+    bar.wait(); // release slots
 
     for h in handles {
         h.join().unwrap();
@@ -1857,6 +1818,7 @@ fn run_chk02_benchmark(
     "rewind_1000_p50_us": {:.2},
     "rewind_1000_p95_us": {:.2},
     "rewind_1000_p99_us": {:.2},
+    "active_turn_ns": {active_turn_ns},
     "long_horizon_1000_steps_ms": {:.2},
     "long_horizon_steps_per_sec_single_core": {:.1},
     "worlds_4096_fork_wall_ms": {:.2},
@@ -2688,6 +2650,8 @@ fn run_chk03_benchmark(
                 *dh.lock().unwrap() = sample;
             }
             b.wait(); // step done
+            b.wait(); // keep slots alive until the coordinator samples memory
+            drop(slots);
         }));
     }
 
@@ -2704,6 +2668,7 @@ fn run_chk03_benchmark(
     bar.wait();
     let step_1024_ms = t_1k_step.elapsed().as_secs_f64() * 1000.0;
     let (post_phys, post_rss) = query_process_memory_bytes();
+    bar.wait(); // release slots
 
     for h in handles {
         h.join().unwrap();
@@ -3452,6 +3417,8 @@ fn run_chk04_benchmark(
                 *dh.lock().unwrap() = sample;
             }
             b.wait(); // step done
+            b.wait(); // keep slots alive until the coordinator samples memory
+            drop(slots);
         }));
     }
 
@@ -3468,6 +3435,7 @@ fn run_chk04_benchmark(
     bar.wait();
     let step_1024_ms = t_1k_step.elapsed().as_secs_f64() * 1000.0;
     let (post_phys, post_rss) = query_process_memory_bytes();
+    bar.wait(); // release slots
 
     for h in handles {
         h.join().unwrap();

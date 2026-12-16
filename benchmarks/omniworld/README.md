@@ -4,6 +4,10 @@ One unified experiment on **Wasmer 8 (`wasmer-engine` commit `17118add9a` — PR
 
 > **A sandboxed runtime that duplicates `32,768` complete live Python 3.13 + SQLite 3.53 worlds in one process (`141.5 ms`), explores deep alternative futures, rewinds live uncommitted SQLite + generator state in `31.6 µs`, and trains AI agents `3.18x` faster than `os.fork()` to `2.43x–4.26x` higher unseen-world profit.**
 
+## Active turns and resident memory
+
+Use [the verified workload](LiveLoad.md) for current latency and density checks. The original replay called a terminated environment after 23 turns. The archived 1,000-call timing cannot establish throughput for live turns.
+
 ## Quick Links
 
 - **Plain-English Report:** [Wasmer-8-OmniWorld-Report.md](Wasmer-8-OmniWorld-Report.md)

@@ -24,7 +24,7 @@ Using **Wasmer 8 (`17118add9a`)** with hardware Copy-on-Write (`mach_vm_remap`) 
 | **Duplicate complete live Python + SQLite worlds** | **`32,768` live worlds in `141.5 ms`** (`231,556` worlds/sec, `0` child OS PIDs) | `os.fork()`: **`976` forks/sec**, hard OS kernel crash wall at **`9,953` PIDs** | **`237x` faster duplication · `3.3x` past OS kernel limit** |
 | **Memory per standby branched Python world** | **`0.6 – 7.8 KB`** physical CoW RAM (`14.3 KB` after SQLite mutation at `4,096` worlds) | `os.fork()`: `~8.0 MB` child RSS · Pyodide: `~230 MB` | **`500x+` denser than OS processes** |
 | **Rewind a live Python + uncommitted SQLite world** | **`31.6 µs` median** (`101.3 µs` p99 across `1,000` live rewinds) | Re-running episode from Turn 0 or spawning new process (`1,000+ µs`) | **`~31,600` time-travel rewinds/sec/core** |
-| **1,000-step long-horizon replay accuracy** | **`100%` (`5/5`) SHA-256 match** across `1,000` SQLite+Python turns in `37.5 ms` | Raw `os.fork()` **corrupted parent JSON hedge file on disk** | **Bit-exact determinism + isolated CoW files** |
+| **Long-horizon replay** | Original timing withdrawn. Bankruptcy stopped progress at turn 23. | Unpaired | See [verified replay](LiveLoad.md). |
 | **End-to-end RL training speed (Branched RL)** | **`3.96 s` per seed** (`21,231` live rewinds/seed across 16 cores) | Native Python `os.fork()` Branched RL: **`12.60 s` per seed** (`17,374` forks/seed) | **`3.18x` faster wall-clock RL training** |
 | **Trained AI performance on 500 unseen 60-turn worlds** | **`+45.66` pure policy (`+80.03` & `95.2%` survival with 1-ply rewind guard)** | Standard Flat RL (no branching): **`+18.79` reward & `25.0%` survival** | **`2.43x – 4.26x` higher profit · `15.6x` fewer bankruptcies** |
 
@@ -63,7 +63,7 @@ We tested all four competitor approaches directly against `omniworld_core.py` on
 - **Mach-O artifact loading (`PR #196`):** Deserializing the precompiled `python313_cow.wasm` Mach-O artifact took **`8.33 ms` warm** (`26.06 ms` cold). Booting CPython `3.13.15`, initializing SQLite `3.53.3`, and importing `omniworld_core.py` took **`62.71 ms`** once for the golden master.
 - **Divergent SQLite transactions & bit-exact rewind:** From Turn 12 (`SHA-256 = ce53125101b57b78`, with `con.in_transaction == True`), we snapshotted the live world in **`85.7 µs`**, ran two conflicting 12-turn strategies (`Branch A -> 5dbffb781d5e9f2f` vs. `Branch B -> 995af566bf48aae5`), rewound `Branch A` back to Turn 12 (`ce53125101b57b78`), and replayed `Branch B`'s actions—landing on **`995af566bf48aae5` (`100%` bit-for-bit match)**.
 - **1,000-rewind latency:** Across `1,000` live SQLite+Python mutations and rewinds, median rewind time was **`31.58 µs`** (`65.12 µs` p95, **`101.33 µs` p99**, `35.96 µs` mean).
-- **1,000-step long-horizon replay:** Running `1,000` consecutive SQLite+Python turns took **`37.53 ms` on a single core (`26,643` turns/sec/core)**. Rewinding to Turn 0 and replaying all `1,000` turns matched SHA-256 hashes at steps `100, 250, 500, 750, 1000` **`5 / 5` times (`100%`)**.
+- **Replay correction, December 16.** The previous loop kept calling a terminated environment. Of its 1,000 calls, 977 returned without advancing. The [new replay check](LiveLoad.md) verifies the remaining horizon after each action and matches five saved fingerprints, each with an open transaction. Historical JSON preserves the original run.
 
 ### Stage 2 — Duplicating `32,768` Live Complete-Python Worlds in One Process
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:34:52Z",
+  "updated_at_utc": "2026-12-16T22:52:22Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1351,7 +1351,7 @@
         "benchmarks/omniworld/engine/src/main.rs"
       ],
       "evidence": [
-        "1,000-step 5/5 SHA-256 replay match (37.5 ms)"
+        "1,000 verified turns, 5 matching state fingerprints (INF-09a)"
       ],
       "gaps": "Extend replay verification across multi-sandbox virtual networks."
     },
@@ -1951,7 +1951,7 @@
         "benchmarks/omniworld/engine/src/main.rs"
       ],
       "evidence": [
-        "1,000-turn SQLite+Python episode in 37.5 ms single-core"
+        "1,000 live turns with the guest horizon checked at each step (INF-09a)"
       ],
       "gaps": "Stress-test 5,000-turn episodes for zero heap drift."
     },
@@ -2516,7 +2516,7 @@
         "benchmarks/forge-1m/"
       ],
       "evidence": [
-        "26,643 Python+SQLite turns/s/core; 91% bare-metal Python speed"
+        "records/INF-09a/02-experiment-and-benchmark.json"
       ],
       "gaps": "Eliminate remaining stdout string parsing via binary buffers."
     },
@@ -4065,12 +4065,18 @@
       "tier": "P0-Scale",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/live_load.rs",
+        "benchmarks/omniworld/engine/src/live_load/tests.rs",
+        "benchmarks/omniworld/LiveLoad.md",
+        "benchmarks/wlk/test_live_density.py",
+        "benchmarks/wlk/live_density.py"
       ],
       "evidence": [
-        "phys_footprint, RSS, p50/p95/p99 logged"
+        "phys_footprint, RSS, p50/p95/p99 logged",
+        "records/INF-09a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Export live /metrics Prometheus endpoint."
+      "gaps": "Report live CPU, memory, latency and failures through a metrics endpoint. Recheck high load in isolation."
     },
     {
       "id": "INF-10",
@@ -4406,7 +4412,7 @@
     {
       "id": "BENCH-02",
       "name": "Python Time Machine",
-      "proves": "32,768 live CPython 3.13 + uncommitted SQLite worlds in 141.5 ms, 31.6 us rewind, 1,000-step SHA-256 parity",
+      "proves": "4,096 resident CPython worlds, restored SQLite transactions and 1,000 active turns (INF-09a)",
       "competitors": "Native Python os.fork, pickle/deepcopy, Monty 1.7, Pyodide",
       "status": "Validated",
       "path": "benchmarks/omniworld/"

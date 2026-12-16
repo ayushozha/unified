@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:34:52Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:52:22Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -365,7 +365,7 @@
 | ID | Benchmark | What It Proves | Competitors | Status | Path |
 | --- | --- | --- | --- | --- | --- |
 | `BENCH-01` | **Forge-1M** | 1,000,000 live compiled 3D robotics sandboxes in <9.4 GiB RAM & deterministic SIMD RL | Wasmer 7, Singlepass, Native C, Docker | **Validated** | `benchmarks/forge-1m/` |
-| `BENCH-02` | **Python Time Machine** | 32,768 live CPython 3.13 + uncommitted SQLite worlds in 141.5 ms, 31.6 us rewind, 1,000-step SHA-256 parity | Native Python os.fork, pickle/deepcopy, Monty 1.7, Pyodide | **Validated** | `benchmarks/omniworld/` |
+| `BENCH-02` | **Python Time Machine** | 4,096 resident CPython worlds, restored SQLite transactions and 1,000 active turns (INF-09a) | Native Python os.fork, pickle/deepcopy, Monty 1.7, Pyodide | **Validated** | `benchmarks/omniworld/` |
 | `BENCH-03` | **ChronoLab (OmniWorld V2)** | Unmodified WASIX Python + NumPy, pandas, and online scikit-learn branching across 12+ recursive levels | Native Python, Docker, Pyodide | **Partially Implemented** | `benchmarks/omniworld/Wasmer-8-OmniWorld-v2-Frontier-Design.md` |
 | `BENCH-04` | **RLVR Bench** | 4,096 parallel tasks in 305 ms, 0.0% busy-server score flips, 25/25 reward hacks blocked | Pydantic Monty 1.7, Server Pyodide, Subprocesses, SandboxFusion | **Validated** | `benchmarks/rl-bench/` |
 | `BENCH-05` | **RL Training Bench** | 5-seed controlled 2x2 PPO AND real Qwen2.5-0.5B CPU LoRA GRPO convergence & OOD generalization | Native Python Pool, Native os.fork, Stateless Replay | **Partially Implemented** | `benchmarks/omniworld/` |
