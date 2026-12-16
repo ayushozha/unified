@@ -7969,6 +7969,8 @@ dependencies = [
  "wasmer-sdk",
  "wasmer-world",
  "wlk-policy",
+ "wlk-record",
+ "wlk-syscalls",
 ]
 
 [[package]]
@@ -8788,6 +8790,15 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "wlk-record"
+version = "0.0.2"
+dependencies = [
+ "bincode",
+ "sha2",
+ "wlk-syscalls",
 ]
 
 [[package]]

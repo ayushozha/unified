@@ -1,0 +1,234 @@
+//! One offline Python process, with a bounded request / reply pipe.
+//! The guest can request any tool in the supplied map. It never supplies host code.
+use super::{Runner, failure};
+use pyo3::{
+    exceptions::{PyPermissionError, PyRuntimeError, PyValueError},
+    prelude::*,
+    types::{PyBytes, PyDict},
+};
+use std::{collections::BTreeMap, time::Instant};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use wasmer_sdk::{ProcessStdin, ProcessStdout, Stdio};
+use wlk_record::{CallbackReplay, Limits, Recorder, Reply};
+use wlk_syscalls::TaskId;
+
+const MAX_CALLS: usize = 64;
+const MAX_FRAME: usize = 64 * 1024;
+const MAX_NAME: usize = 128;
+const LIMITS: Limits = Limits {
+    bytes: MAX_CALLS * (MAX_FRAME + MAX_NAME + 128),
+    events: (MAX_CALLS * 2) as u32,
+};
+const TASK: TaskId = TaskId(1);
+type Tools = BTreeMap<String, Py<PyAny>>;
+
+struct Exchange<'a> {
+    tools: Tools,
+    tape: Recorder,
+    replay: Option<CallbackReplay<'a>>,
+    max_calls: usize,
+    max_bytes: usize,
+}
+
+fn invoke(tool: Option<&Py<PyAny>>, data: &[u8], limit: usize) -> Reply<Vec<u8>> {
+    let Some(tool) = tool else {
+        return Reply::Missing;
+    };
+    // Do not send a host traceback, object representation or exception payload to the guest.
+    Python::attach(|py| {
+        let output = tool.call1(py, (PyBytes::new(py, data),)).ok()?;
+        let bytes = output.bind(py).cast::<PyBytes>().ok()?.as_bytes();
+        (bytes.len() <= limit).then(|| Reply::Value(bytes.to_vec()))
+    })
+    .unwrap_or_else(|| Reply::Exception(Vec::new()))
+}
+
+impl Exchange<'_> {
+    async fn pump(
+        &mut self,
+        mut input: ProcessStdin,
+        mut out: ProcessStdout,
+        deadline: Instant,
+    ) -> Result<Vec<u8>, &'static str> {
+        for index in 0..=self.max_calls {
+            let n = out.read_u32_le().await.map_err(|_| "missing frame")? as usize;
+            if n == 0 || n > self.max_bytes + MAX_NAME + 1 {
+                return Err("invalid frame size");
+            }
+            let mut frame = vec![0; n];
+            out.read_exact(&mut frame)
+                .await
+                .map_err(|_| "short frame")?;
+            let end = frame.iter().position(|b| *b == 0).ok_or("invalid frame")?;
+            let data = &frame[end + 1..];
+            if end > MAX_NAME || data.len() > self.max_bytes {
+                return Err("frame limit");
+            }
+            if end == 0 {
+                drop(input);
+                if self.replay.as_ref().is_some_and(|r| !r.is_finished()) {
+                    return Err("unused recorded calls");
+                }
+                if out.read(&mut [0]).await.map_err(|_| "output error")? != 0 {
+                    return Err("trailing data");
+                }
+                return Ok(data.to_vec());
+            }
+            if index >= self.max_calls {
+                return Err("call limit");
+            }
+            if Instant::now() >= deadline {
+                return Err("timeout");
+            }
+            let name = std::str::from_utf8(&frame[..end]).map_err(|_| "invalid name")?;
+            let live;
+            let reply = if let Some(cursor) = self.replay.as_mut() {
+                let id = cursor
+                    .start(TASK, name, data)
+                    .map_err(|_| "replay mismatch")?;
+                cursor.finish(id).map_err(|_| "incomplete replay")?
+            } else {
+                let tool = self.tools.get(name);
+                live = self
+                    .tape
+                    .external_lookup(TASK, name, data, || async {
+                        // A trusted tool may itself use a synchronous SDK backed by Tokio.
+                        tokio::task::block_in_place(|| invoke(tool, data, self.max_bytes))
+                    })
+                    .await
+                    .map_err(|_| "recording failed")?;
+                live.as_bytes()
+            };
+            let (tag, bytes) = match reply {
+                Reply::Value(v) if v.len() <= self.max_bytes => (b'v', v),
+                Reply::Missing => (b'm', &[][..]),
+                Reply::Exception(_) => (b'e', &[][..]),
+                _ => return Err("invalid replay result"),
+            };
+            if Instant::now() >= deadline {
+                return Err("timeout");
+            }
+            let mut encoded = Vec::with_capacity(bytes.len() + 5);
+            encoded.extend_from_slice(&(bytes.len() as u32 + 1).to_le_bytes());
+            encoded.push(tag);
+            encoded.extend_from_slice(bytes);
+            input
+                .write_all(&encoded)
+                .await
+                .map_err(|_| "reply pipe closed")?;
+        }
+        Err("missing result")
+    }
+}
+
+pub(super) fn execute(
+    py: Python<'_>,
+    runner: &Runner,
+    code: String,
+    tools: Option<Tools>,
+    replay: Option<&[u8]>,
+    max_calls: usize,
+) -> PyResult<Py<PyDict>> {
+    if runner
+        .policy
+        .as_ref()
+        .is_some_and(|p| !p.permits_launch("python", true))
+    {
+        return Err(PyPermissionError::new_err(
+            "Python and stdin grants required",
+        ));
+    }
+    if code.len() > MAX_FRAME || code.contains('\0') || max_calls > MAX_CALLS {
+        return Err(PyValueError::new_err("invalid source or call limit"));
+    }
+    if replay.is_some() && tools.is_some() {
+        return Err(PyValueError::new_err("replay cannot accept tools"));
+    }
+    let tools = tools.unwrap_or_default();
+    for (name, tool) in &tools {
+        if name.is_empty()
+            || name.len() > MAX_NAME
+            || name.contains('\0')
+            || !tool.bind(py).is_callable()
+        {
+            return Err(PyValueError::new_err("invalid tool binding"));
+        }
+    }
+    let mut channel = Exchange {
+        tools,
+        max_calls,
+        max_bytes: runner.output_bytes.min(MAX_FRAME),
+        tape: Recorder::new(LIMITS)
+            .map_err(|_| PyRuntimeError::new_err("recording unavailable"))?,
+        replay: replay
+            .map(|raw| CallbackReplay::new(raw, LIMITS))
+            .transpose()
+            .map_err(|_| PyValueError::new_err("invalid tool recording"))?,
+    };
+    let (result, output) = py.detach(|| {
+        runner.runtime.block_on(async {
+            let mut process = runner
+                .sandbox
+                .command("python")
+                .args(["-I", "-B", "-c", include_str!("guest_rpc.py"), &code])
+                .stdin(Stdio::Piped)
+                .stdout(Stdio::Piped)
+                .stderr(Stdio::Capture)
+                .timeout(runner.timeout)
+                .spawn()
+                .await
+                .map_err(failure)?;
+            let deadline = Instant::now()
+                .checked_add(runner.timeout)
+                .ok_or_else(|| PyValueError::new_err("invalid deadline"))?;
+            let result = match (process.take_stdin(), process.take_stdout()) {
+                (Some(input), Some(out)) => {
+                    tokio::time::timeout(runner.timeout, channel.pump(input, out, deadline))
+                        .await
+                        .unwrap_or(Err("timeout"))
+                }
+                _ => Err("missing command pipes"),
+            };
+            if result.is_err() {
+                let _ = process.kill();
+            }
+            let output = process.wait().await.map_err(failure)?;
+            Ok::<_, PyErr>((result, output))
+        })
+    })?;
+    let tape = match replay {
+        Some(data) => PyBytes::new(py, data),
+        None => PyBytes::new(
+            py,
+            &channel
+                .tape
+                .export()
+                .map_err(|_| PyRuntimeError::new_err("recording failed after call"))?,
+        ),
+    };
+    let reason = if output.reason.as_str() == "timeout" {
+        "timeout"
+    } else if result == Err("missing frame") && output.status.code() != 0 {
+        "guest failed"
+    } else if let Err(reason) = &result {
+        *reason
+    } else if output.status.code() != 0 || output.reason.as_str() != "exited" {
+        "guest failed"
+    } else {
+        "exited"
+    };
+    let report = PyDict::new(py);
+    report.set_item("reason", reason)?;
+    report.set_item("code", output.status.code())?;
+    report.set_item("tape", tape)?;
+    report.set_item("stderr", PyBytes::new(py, output.stderr.bytes()))?;
+    report.set_item("stderr_truncated", output.stderr.truncated())?;
+    report.set_item(
+        "result",
+        result
+            .ok()
+            .filter(|_| reason == "exited")
+            .map(|value| PyBytes::new(py, &value)),
+    )?;
+    Ok(report.unbind())
+}

@@ -1,3 +1,5 @@
+mod rpc;
+
 use pyo3::{
     exceptions::{PyPermissionError, PyRuntimeError, PyValueError},
     prelude::*,
@@ -47,6 +49,7 @@ struct Runner {
     client: Wasmer,
     sandbox: Sandbox,
     timeout: Duration,
+    output_bytes: usize,
     _cache: TempDir,
     policy: Option<Capabilities>,
 }
@@ -115,6 +118,7 @@ impl Runner {
             client,
             sandbox,
             timeout: Duration::from_millis(timeout_ms),
+            output_bytes,
             _cache: cache,
             policy,
         })
@@ -217,6 +221,24 @@ impl CommandWorld {
         result.set_item("stdout_truncated", output.stdout.truncated())?;
         result.set_item("stderr_truncated", output.stderr.truncated())?;
         Ok(result.unbind())
+    }
+
+    /// Run guest Python with named byte callbacks or replay a trusted recording.
+    /// Report the result and tape even when guest code fails after a host call.
+    #[pyo3(signature = (code, *, tools=None, replay=None, max_calls=32))]
+    fn exec_rpc(
+        &self,
+        py: Python<'_>,
+        code: String,
+        tools: Option<std::collections::BTreeMap<String, Py<PyAny>>>,
+        replay: Option<&[u8]>,
+        max_calls: usize,
+    ) -> PyResult<Py<PyDict>> {
+        let runner = self
+            .0
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
+        rpc::execute(py, runner, code, tools, replay, max_calls)
     }
 
     /// Run Python source through the supplied guest Python package.
