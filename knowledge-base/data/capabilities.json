@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:17:00Z",
+  "updated_at_utc": "2026-12-16T18:21:26Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -676,16 +676,19 @@
       "description": "Preserve virtual connections and pending messages.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/wlk/crates/vnet-switch/",
         "vendor/wasmer-next/wlk/crates/vnet/src/queues.rs",
-        "benchmarks/wlk/namespace_queues.py"
+        "benchmarks/wlk/namespace_queues.py",
+        "vendor/wasmer-next/wlk/crates/vnet-switch/src/checkpoint.rs",
+        "benchmarks/wlk/switch_checkpoint.py"
       ],
       "evidence": [
-        "records/CHK-17a/02-experiment-and-benchmark.json"
+        "records/CHK-17a/02-experiment-and-benchmark.json",
+        "records/CHK-17/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Namespace queues restore across 1,024 paused kernels. Direct backend endpoints still need capture by the owning switch."
+      "gaps": "In-flight TCP and UDP queues verified for guest and direct traffic on paused, fixed-topology switches. Reopening closed endpoints and cross-process migration are outside the queue contract."
     },
     {
       "id": "CHK-18",

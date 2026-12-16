@@ -1,6 +1,6 @@
 # Crate Index: `wlk-kernel` (`vendor/wasmer-next/wlk/crates/kernel`)
 
-- **Source tree:** `wasmer-next` · **Files:** `191` · **Lines:** `162588` · **Functions:** `7112` (`1929` public)
+- **Source tree:** `wasmer-next` · **Files:** `191` · **Lines:** `162676` · **Functions:** `7118` (`1929` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -150,7 +150,7 @@
 | `src/tests/mount.rs` | 1698 | 67 (0) | `panics` | Mount namespaces, the `mount` family of syscalls and `/proc/<pid>/mountinfo`. |
 | `src/tests/net/admission.rs` | 163 | 14 (0) | `locks`, `panics` | Optional native bind admission driven through actual kernel syscalls. |
 | `src/tests/net/readback.rs` | 443 | 26 (0) | `locks`, `panics` | Optional peer-only UDP readback through the actual kernel and canonical Net. |
-| `src/tests/net/switch.rs` | 471 | 15 (0) | `panics` | One kernel per machine on the same socket-level switch. No host uplink. |
+| `src/tests/net/switch.rs` | 559 | 21 (0) | `panics` | One kernel per machine on the same socket-level switch. No host uplink. |
 | `src/tests/net.rs` | 3152 | 114 (2) | `locks`, `panics` | The socket syscalls against a small in-test network implementing the vnet traits. |
 | `src/tests/ns.rs` | 2200 | 75 (1) | `locks`, `panics` | Namespaces: `/proc/<pid>/ns`, nsfs files and their `NS_GET_*` requests. |
 | `src/tests/pidns.rs` | 1175 | 52 (0) | `panics` | Pid namespaces: pids per namespace and their reuse, the namespace's init, signals and waits |

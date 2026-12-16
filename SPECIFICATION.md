@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:17:00Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:21:26Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -51,7 +51,7 @@
 | `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Validated** |
 | `CHK-15` | **Checkpoint compression** | Reduce storage and network transfer costs. | `P1` | `P1` | **Validated** |
 | `CHK-16` | **Cross-machine restoration** | Move supported environments between compatible machines. | `P1` | `P1` | **Validated** |
-| `CHK-17` | **Network snapshots** | Preserve virtual connections and pending messages. | `P1` | `P1` | **Partially Implemented** |
+| `CHK-17` | **Network snapshots** | Preserve virtual connections and pending messages. | `P1` | `P1` | **Validated** |
 | `CHK-18` | **Multi-environment snapshots** | Save and restore entire interconnected systems consistently. | `P1` | `P1` | **Not Implemented** |
 | `CHK-19` | **Snapshot versioning** | Manage compatibility between runtime and application versions. | `P1` | `P1` | **Validated** |
 | `CHK-20` | **Mid-execution checkpointing** | Snapshot applications beyond safe execution boundaries. | `P2` | `P2` | **Partially Implemented** |

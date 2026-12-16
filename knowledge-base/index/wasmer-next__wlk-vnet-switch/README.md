@@ -1,9 +1,10 @@
 # Crate Index: `wlk-vnet-switch` (`vendor/wasmer-next/wlk/crates/vnet-switch`)
 
-- **Source tree:** `wasmer-next` · **Files:** `3` · **Lines:** `768` · **Functions:** `52` (`6` public)
+- **Source tree:** `wasmer-next` · **Files:** `4` · **Lines:** `974` · **Functions:** `62` (`13` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
-| `src/datagram.rs` | 188 | 12 (1) | `locks`, `panics` | — |
-| `src/lib.rs` | 376 | 19 (4) | `locks`, `panics` | In-runtime socket switch. Each port owns one unicast address; Machines retain their |
-| `src/stream.rs` | 204 | 21 (1) | `locks`, `panics` | — |
+| `src/checkpoint.rs` | 140 | 6 (3) | — | Rewind in-flight data on an isolated switch without replacing endpoints. |
+| `src/datagram.rs` | 240 | 15 (4) | `locks`, `panics` | — |
+| `src/lib.rs` | 380 | 19 (4) | `locks`, `panics` | In-runtime socket switch. Each port owns one unicast address; Machines retain their |
+| `src/stream.rs` | 214 | 22 (2) | `locks`, `panics` | — |
