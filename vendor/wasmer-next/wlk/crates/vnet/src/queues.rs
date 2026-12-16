@@ -1,5 +1,5 @@
 //! In-process rollback of paused, fixed-topology virtual network namespaces.
-use crate::{Net, NetResult, TcpSocket, UdpSocket, stream, tcp, udp};
+use crate::{BackendStream, MemoryStream, Net, NetResult, TcpSocket, UdpSocket, stream, tcp, udp};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Weak},
@@ -52,13 +52,40 @@ impl NamespaceQueues {
     /// Limit queued payload, including held writes and UDP socket charges.
     /// Fixed metadata for the live sockets is outside this byte budget.
     pub fn capture(nets: &[Arc<Net>], limit: usize) -> NetResult<Self> {
+        Self::capture_with_links(nets, &[], limit)
+    }
+
+    /// Also save the in-memory links owned by a paused switch. Each entry
+    /// identifies its client wrapper and the accepted end of that same pair.
+    /// Remote transports outside this explicit set remain unsupported.
+    pub fn capture_with_links(
+        nets: &[Arc<Net>],
+        pairs: &[(Arc<dyn BackendStream>, Arc<MemoryStream>)],
+        limit: usize,
+    ) -> NetResult<Self> {
         let all = sockets(nets)?;
         let mut remaining = limit;
         let mut links = BTreeMap::new();
         let mut streams = Vec::new();
+        let mut backends = BTreeSet::new();
+        for (client, accepted) in pairs {
+            // Compare object identities only while the owning Arcs are alive.
+            if !backends.insert(Arc::as_ptr(client).cast::<()>())
+                || !backends.insert(Arc::as_ptr(accepted).cast::<()>())
+            {
+                return Err(Errno::EINVAL);
+            }
+            let conn = &accepted.conn;
+            streams.push((Arc::downgrade(conn), conn.capture(&mut remaining)?));
+        }
         let mut tcp = Vec::new();
         for socket in all.tcp {
             let saved = socket.save_queues()?;
+            if let Some(remote) = saved.remote()
+                && !backends.contains(&remote.as_ptr().cast::<()>())
+            {
+                return Err(Errno::EOPNOTSUPP);
+            }
             if let Some((conn, side)) = saved.link() {
                 let mask = links.entry(conn.as_ptr()).or_insert(0u8);
                 if *mask == 0 {
@@ -96,6 +123,13 @@ impl NamespaceQueues {
 
     /// Restore into the exact same ordered group. No endpoint is rebound.
     pub fn restore(&self, nets: &[Arc<Net>]) -> NetResult<()> {
+        self.restore_with(nets, || {})
+    }
+
+    /// After preflighting all identities and restoring the namespace data,
+    /// commit the owning switch's prevalidated state before waking anyone.
+    /// The callback must be infallible. No socket locks are held during it.
+    pub fn restore_with(&self, nets: &[Arc<Net>], commit: impl FnOnce()) -> NetResult<()> {
         if self.networks.len() != nets.len()
             || self
                 .networks
@@ -142,6 +176,7 @@ impl NamespaceQueues {
             .zip(&self.tcp)
             .filter_map(|(s, image)| s.rewind(image))
             .collect();
+        commit();
         for (arm, pending) in timers {
             arm(pending);
         }

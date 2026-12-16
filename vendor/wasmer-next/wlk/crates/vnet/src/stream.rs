@@ -527,7 +527,7 @@ fn split(sides: &mut [Side; 2], side: usize) -> (&mut Side, &mut Side) {
 ///
 /// Backends supply each socket's existing wait queue; this object never substitutes one.
 pub struct MemoryStream {
-    conn: Arc<Conn>,
+    pub(crate) conn: Arc<Conn>,
     side: usize,
     peer: SocketAddr,
     opts: Mutex<crate::opts::SockOpts>,

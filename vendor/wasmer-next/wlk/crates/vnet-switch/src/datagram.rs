@@ -2,7 +2,7 @@ use crate::SwitchBackend;
 use std::{
     collections::VecDeque,
     net::SocketAddr,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Weak},
 };
 use wlk_abi::Errno;
 use wlk_vnet::{
@@ -11,6 +11,7 @@ use wlk_vnet::{
 };
 
 struct State {
+    attachment: u64,
     queue: VecDeque<(Vec<u8>, SocketAddr)>,
     bytes: usize,
     peer: Option<SocketAddr>,
@@ -35,6 +36,7 @@ impl Datagram {
             address,
             published,
             state: Mutex::new(State {
+                attachment: 0,
                 queue: VecDeque::new(),
                 bytes: 0,
                 peer: None,
@@ -165,7 +167,9 @@ impl BackendDatagram for Datagram {
         if !self.published {
             return Err(Errno::EOPNOTSUPP);
         }
-        *self.state.lock().unwrap() = State {
+        let mut state = self.state.lock().map_err(|_| Errno::EIO)?;
+        *state = State {
+            attachment: state.attachment.checked_add(1).ok_or(Errno::EOVERFLOW)?,
             queue: VecDeque::new(),
             bytes: 0,
             peer: None,
@@ -183,5 +187,53 @@ impl Publication for PublicationHandle {
     fn host_addr(&self) -> SocketAddr {
         let _ = &self.endpoint;
         self.addr
+    }
+}
+
+/// Leave the attachment and waiters on the live endpoint.
+pub(super) struct Saved {
+    owner: Weak<Datagram>,
+    attachment: u64,
+    peer: Option<SocketAddr>,
+    bytes: usize,
+    queue: VecDeque<(Vec<u8>, SocketAddr)>,
+    errors: DatagramErrors,
+}
+
+impl Saved {
+    pub fn capture(ep: &Arc<Datagram>, remaining: &mut usize) -> NetResult<Self> {
+        let s = ep.state.lock().map_err(|_| Errno::EIO)?;
+        *remaining = remaining
+            .checked_sub(s.bytes)
+            .and_then(|n| n.checked_sub(s.errors.charged_bytes()))
+            .ok_or(Errno::ENOBUFS)?;
+        Ok(Self {
+            owner: Arc::downgrade(ep),
+            attachment: s.attachment,
+            peer: s.peer,
+            bytes: s.bytes,
+            queue: s.queue.clone(),
+            errors: s.errors.clone(),
+        })
+    }
+
+    pub fn matches(&self, ep: &Arc<Datagram>) -> bool {
+        self.owner.ptr_eq(&Arc::downgrade(ep))
+            && ep.state.lock().is_ok_and(|s| {
+                self.attachment == s.attachment
+                    && self.peer == s.peer
+                    && self.errors.same_options(&s.errors)
+            })
+    }
+
+    pub fn rewind(&self, ep: &Datagram) -> Option<WaitQueue> {
+        let mut s = ep
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        s.bytes = self.bytes;
+        s.queue.clone_from(&self.queue);
+        s.errors.clone_from(&self.errors);
+        s.wq.clone()
     }
 }

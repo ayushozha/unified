@@ -416,6 +416,7 @@ enum Role {
     Bound,
     Listener(Weak<Listener>),
     Local(Weak<Conn>, usize),
+    Remote(Weak<dyn BackendStream>),
 }
 
 pub(crate) struct Saved {
@@ -428,6 +429,13 @@ pub(crate) struct Saved {
 }
 
 impl Saved {
+    pub fn remote(&self) -> Option<&Weak<dyn BackendStream>> {
+        match &self.role {
+            Role::Remote(s) => Some(s),
+            _ => None,
+        }
+    }
+
     pub fn link(&self) -> Option<(&Weak<Conn>, usize)> {
         match &self.role {
             Role::Local(conn, side) => Some((conn, *side)),
@@ -445,6 +453,7 @@ impl Saved {
         match (&self.role, now.role) {
             (Role::Bound, Role::Bound) => true,
             (Role::Listener(a), Role::Listener(b)) => a.ptr_eq(&b),
+            (Role::Remote(a), Role::Remote(b)) => a.ptr_eq(&b),
             (Role::Local(a, i), Role::Local(b, j)) => a.ptr_eq(&b) && *i == j,
             _ => false,
         }
@@ -468,7 +477,7 @@ impl TcpSocket {
                 Role::Listener(Arc::downgrade(listener))
             }
             State::Connecting(..) => return Err(Errno::EBUSY),
-            State::Connected(Transport::Remote(_), _) => return Err(Errno::EOPNOTSUPP),
+            State::Connected(Transport::Remote(s), _) => Role::Remote(Arc::downgrade(s)),
             State::Connected(Transport::Local(conn, side), _) => {
                 Role::Local(Arc::downgrade(conn), *side)
             }

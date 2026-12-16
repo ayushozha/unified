@@ -7,7 +7,7 @@ use wlk_abi::{Errno, IpOption, Ipv6Option, SoEeOrigin, SocketLevel};
 
 /// Bounded ICMP port-unreachable reporting for socket backends. Connection matching is
 /// performed by the provider before reporting an error; queued errors retain their quote.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct DatagramErrors {
     receive: [bool; 2],
     pending: Option<Errno>,
@@ -15,6 +15,16 @@ pub struct DatagramErrors {
     bytes: usize,
 }
 impl DatagramErrors {
+    /// Bytes charged to the queued quotes, including per-message overhead.
+    pub fn charged_bytes(&self) -> usize {
+        self.bytes
+    }
+
+    /// Whether a paused endpoint still has the original error subscriptions.
+    pub fn same_options(&self, other: &Self) -> bool {
+        self.receive == other.receive
+    }
+
     pub fn set_option(&mut self, level: i32, name: i32, value: &[u8]) -> NetResult<()> {
         let index = if level == SocketLevel::SOL_IP.0 && name == IpOption::IP_RECVERR.0 {
             0

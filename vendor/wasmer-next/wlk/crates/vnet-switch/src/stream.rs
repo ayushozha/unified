@@ -29,6 +29,7 @@ struct State {
     pending: Option<Pending>,
 }
 pub(super) struct Stream {
+    accepted: Weak<MemoryStream>,
     inner: Arc<MemoryStream>,
     state: Mutex<State>,
     queue: WaitQueue,
@@ -46,6 +47,7 @@ impl Stream {
         let [inner, accepted] =
             MemoryStream::pair([source, peer], [queue.clone(), accepted_queue.clone()]);
         let stream = Arc::new(Self {
+            accepted: Arc::downgrade(&accepted),
             inner,
             queue,
             _lease: lease,
@@ -60,8 +62,16 @@ impl Stream {
                 }),
             }),
         });
+        stream._lease.stream.get_or_init(|| Arc::downgrade(&stream));
         stream.progress();
         stream
+    }
+
+    pub(super) fn accepted(&self) -> NetResult<Arc<MemoryStream>> {
+        if self.state.lock().map_err(|_| Errno::EIO)?.phase != StreamState::Established {
+            return Err(Errno::EBUSY);
+        }
+        self.accepted.upgrade().ok_or(Errno::ESTALE)
     }
     fn progress(&self) {
         let Some(mut pending) = self.state.lock().unwrap().pending.take() else {

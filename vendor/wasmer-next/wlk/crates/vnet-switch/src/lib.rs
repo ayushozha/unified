@@ -3,9 +3,11 @@
 //! TCP/UDP publication. No host sockets, worker messages or packet stack are involved.
 //! Machine peers reuse vnet's cross-namespace path and preserve guest source ports.
 //! Explicit Backend clients, like host transports, have backend-owned source ports.
+mod checkpoint;
 mod datagram;
 mod stream;
 
+pub use checkpoint::SwitchCheckpoint;
 use datagram::Datagram;
 use std::{
     collections::BTreeMap,
@@ -255,6 +257,7 @@ pub struct SwitchBackend {
     network: Mutex<Weak<Net>>,
 }
 struct Lease {
+    stream: std::sync::OnceLock<Weak<Stream>>,
     _port: Arc<SwitchBackend>,
 }
 struct Published {
@@ -322,6 +325,7 @@ impl Backend for SwitchBackend {
             state.room(self.switch.config)?;
             let port = state.port(0, false)?;
             let lease = Arc::new(Lease {
+                stream: std::sync::OnceLock::new(),
                 _port: self.me.upgrade().unwrap(),
             });
             state.streams.insert(port, Arc::downgrade(&lease));
