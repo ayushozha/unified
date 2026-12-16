@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-03",
+  "capability_ids": [
+    "RT-03"
+  ],
+  "timestamp_utc": "2026-12-16T23:56:44Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/snapshot_pool.py",
+  "method": "Two sequential native release processes. Hold eight immutable snapshots at steady state and change one of sixteen Wasm pages before each capture. The timer covers release of the oldest handle and capture of the current memory. Setup includes working memory and pool reservations. Outside the timer compare the entire captured prefix to the source, then check the full SHA-256 on retirement. Final memory sampled with all eight snapshots held. System page events include other applications. Does not time world metadata capture, page mutation, verification or guest code.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 339375,
+      "p50": 339375,
+      "p95": 339375,
+      "p99": 339375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 11542,
+      "p50": 11542,
+      "p95": 11542,
+      "p99": 11542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 44500.4,
+      "p50": 42083,
+      "p95": 79334,
+      "p99": 113792,
+      "p99.9": 311295,
+      "p99.99": 839167,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 22471.71,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3129344
+      },
+      "live": {
+        "ri_phys_footprint": 11403648,
+        "rss": 12976128
+      }
+    },
+    "sha256": "e487b90825ff57775e0294eff95e402ae176c0c4a18080b454978de73575fb0d",
+    "system_page_events": {
+      "Decompressions": 651298,
+      "Compressions": 766959,
+      "Swapins": 3409,
+      "Swapouts": 0
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 116459,
+      "p50": 116459,
+      "p95": 116459,
+      "p99": 116459,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 6584,
+      "p50": 6584,
+      "p95": 6584,
+      "p99": 6584,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 41644.04,
+      "p50": 37333,
+      "p95": 73666,
+      "p99": 107417,
+      "p99.9": 180095,
+      "p99.99": 1701887,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 24013.04,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3129344
+      },
+      "live": {
+        "ri_phys_footprint": 11403648,
+        "rss": 11763712
+      }
+    },
+    "sha256": "e487b90825ff57775e0294eff95e402ae176c0c4a18080b454978de73575fb0d",
+    "system_page_events": {
+      "Decompressions": 391938,
+      "Compressions": 291859,
+      "Swapins": 1457,
+      "Swapouts": 0
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Unchanged live replicas and identical snapshot stream",
+      "passed": true,
+      "detail": "10001 complete 1 MiB comparisons per path. Each snapshot was rehashed before retirement. The pooled path used exactly eight distinct addresses and reported busy with every slot held."
+    }
+  ],
+  "verdict": "PASS"
+}

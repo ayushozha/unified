@@ -206,9 +206,9 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/engine",
       "files": 151,
-      "lines": 46552,
-      "fns": 2488,
-      "pub_fns": 1474,
+      "lines": 46577,
+      "fns": 2490,
+      "pub_fns": 1475,
       "flag_file_counts": {
         "unsafe": 85,
         "mmap-cow": 1,
@@ -285,10 +285,10 @@
       "crate": "wasmer-vm",
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/vm",
-      "files": 32,
-      "lines": 18424,
-      "fns": 853,
-      "pub_fns": 399,
+      "files": 33,
+      "lines": 18604,
+      "fns": 862,
+      "pub_fns": 401,
       "flag_file_counts": {
         "unsafe": 26,
         "mmap-cow": 5,
@@ -297,7 +297,7 @@
         "dlopen": 0,
         "asyncify": 0,
         "locks": 8,
-        "panics": 19
+        "panics": 20
       }
     },
     {

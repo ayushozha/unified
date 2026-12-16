@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:43:12Z",
+  "updated_at_utc": "2026-12-16T23:57:09Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1952,15 +1952,22 @@
         "benchmarks/omniworld/engine/src/chronolab/actions.rs",
         "benchmarks/omniworld/test_chronolab_env.py",
         "benchmarks/wlk/omni_trial.py",
-        "benchmarks/wlk/chrono_actions.py"
+        "benchmarks/wlk/chrono_actions.py",
+        "benchmarks/omniworld/chronolab_scenarios.py",
+        "benchmarks/omniworld/test_chronolab_scenarios.py",
+        "benchmarks/omniworld/engine/src/chronolab/scenarios.rs",
+        "benchmarks/omniworld/Scenarios.md",
+        "benchmarks/omniworld/scenario_probe.py",
+        "benchmarks/wlk/chrono_scenarios.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
         "records/RL-12a/02-experiment-and-benchmark.json",
         "records/RL-12b/02-experiment-and-benchmark.json",
-        "records/RL-12c/02-experiment-and-benchmark.json"
+        "records/RL-12c/02-experiment-and-benchmark.json",
+        "records/RL-12d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The public numeric interface covers all twelve actions. Procedural incidents, code changes, private grading and policy updates still need integrated checks."
+      "gaps": "Verified both numerical case sets. Service repairs, private scoring and multi-turn policy updates are still pending."
     },
     {
       "id": "RL-13",
@@ -2598,14 +2605,24 @@
       "description": "Avoid expensive allocations during critical execution.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/lib.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+        "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs",
+        "benchmarks/omniworld/engine/src/snapshot_pool.rs",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/SnapshotPool.md",
+        "benchmarks/wlk/snapshot_pool.py"
       ],
       "evidence": [
-        "Preallocated cmd_buf_ptr & warm executor pool"
+        "Preallocated cmd_buf_ptr & warm executor pool",
+        "records/RT-03/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add preallocated CowMemBuffer slab pool."
+      "gaps": ""
     },
     {
       "id": "RT-04",
