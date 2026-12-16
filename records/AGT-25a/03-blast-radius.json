@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-25a",
+  "timestamp_utc": "2026-12-16T21:44:18Z",
+  "touched_crates": [
+    "wasmer-rl-python",
+    "wlk-policy"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/tool_grants.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_tool_grants.py",
+    "vendor/wasmer-next/wlk/crates/policy/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_policy::Capabilities::permits_tool",
+    "wlk_policy::valid_tool_name",
+    "wlk_policy::MAX_TOOL_NAME_BYTES",
+    "host_tools manifest field"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Store names in the manifest's ordered set. Borrow each decoded name during the exchange.",
+      "verification": "Tested the byte length boundary and overlong UTF-8 names. No new guest memory or memory mapping changes. Final physical footprint and RSS were 504,448,152 and 662,749,184 bytes, then 487,802,056 and 533,479,424 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Recorded data must not supply permission to a new session.",
+      "verification": "Replaying a formerly permitted name without the grant was rejected before its value reached the guest."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "A permitted command and stdin are insufficient to authorize external effects.",
+      "verification": "Proved exact case-sensitive matching, no implicit wildcard or Unicode folding and no dispatch when a binding was unauthorized. A valid first call does not authorize a different second tool."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The allowlist uses Rust standard library types.",
+      "verification": "Exercised on macOS arm64. Linux parity remains unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No compiler changes.",
+      "verification": "Clippy and the optimized Python binding passed with nightly Rust."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Restricted manifests must now list permitted host tools. Omitted manifests retain their previous behavior.",
+      "verification": "The SDK README and RPC guide include migration instructions. Prior command, replay and cancellation tests passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Check a set membership at each request, including replay.",
+      "verification": "Both series used a separate offline guest environment. The baseline omitted the manifest and the candidate allowed one function. Primary timings are for live callbacks. Warm p50 / p95 / p99 were 26,125 / 102,625 / 151,334 ns, then 23,375 / 76,541 / 144,625 ns. Throughput was 29388.8 and 29775.48 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --offline --locked -p wlk-policy",
+      "passed": true,
+      "summary": "All five native manifest tests passed."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_tool_grants.py",
+      "passed": true,
+      "summary": "Ten guest checks passed against the optimized binding."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_rpc.py tests/test_cancel.py tests/test_commands.py",
+      "passed": true,
+      "summary": "Thirty prior command, callback and cancellation cases passed."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --offline --no-deps -p wasmer-rl-python --lib -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed for the SDK binding."
+    },
+    {
+      "command": "cargo +nightly clippy --offline --locked --no-deps -p wlk-policy --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed for the manifest crate and its tests."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/tool_grants.py",
+      "passed": true,
+      "summary": "Each policy path matched 320 live host calls and 320 replayed replies. The guest used the same request sequence and produced one byte-identical recording across both configurations."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

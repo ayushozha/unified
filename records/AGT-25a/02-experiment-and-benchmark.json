@@ -1,0 +1,163 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-25a",
+  "capability_ids": [
+    "AGT-25"
+  ],
+  "timestamp_utc": "2026-12-16T21:44:09Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/tool_grants.py",
+  "method": "Install the optimized SDK and set WASMER_TEST_FILES. On macOS run the live RL-23 SHA-256 workload and replay each trace. Compare a default sandbox with a second one that grants only its Python WebC, the Python entrypoint, stdin and the hash tool. No network access. The primary metrics cover live calls and replay metrics are listed separately. Exclude startup and first calls from warm distributions. Memory is sampled around guest commands. Peak and compression effects were not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 618940534.4,
+      "p50": 201733167,
+      "p95": 2261059498,
+      "p99": 2261059498
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 809900,
+      "p50": 272250,
+      "p95": 2156208,
+      "p99": 2156208
+    },
+    "warm_step_ns": {
+      "n": 315,
+      "mean": 34026.57,
+      "p50": 26125,
+      "p95": 102625,
+      "p99": 151334
+    },
+    "verified_steps_per_second": 29388.8,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 503284888,
+        "rss": 650952704
+      },
+      "live": {
+        "ri_phys_footprint": 504448152,
+        "rss": 662749184
+      }
+    },
+    "replay": {
+      "setup_ns": {
+        "n": 5,
+        "mean": 211384172.8,
+        "p50": 209073834,
+        "p95": 232284045,
+        "p99": 232284045
+      },
+      "first_step_ns": {
+        "n": 5,
+        "mean": 167700.2,
+        "p50": 68667,
+        "p95": 577709,
+        "p99": 577709
+      },
+      "warm_step_ns": {
+        "n": 315,
+        "mean": 27495.14,
+        "p50": 21084,
+        "p95": 55875,
+        "p99": 116458
+      },
+      "verified_steps_per_second": 36370.07,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 504448152,
+          "rss": 662749184
+        },
+        "live": {
+          "ri_phys_footprint": 515998872,
+          "rss": 650952704
+        }
+      }
+    },
+    "sha256": "26d4652ae94904b7046b1c4e748cd34158192e60bdd89f2d2ea610ca421b479e"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 571240557,
+      "p50": 242445418,
+      "p95": 1886559205,
+      "p99": 1886559205
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 142566.8,
+      "p50": 143875,
+      "p95": 187959,
+      "p99": 187959
+    },
+    "warm_step_ns": {
+      "n": 315,
+      "mean": 33584.68,
+      "p50": 23375,
+      "p95": 76541,
+      "p99": 144625
+    },
+    "verified_steps_per_second": 29775.48,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 487900336,
+        "rss": 534822912
+      },
+      "live": {
+        "ri_phys_footprint": 487802056,
+        "rss": 533479424
+      }
+    },
+    "replay": {
+      "setup_ns": {
+        "n": 5,
+        "mean": 241336057.2,
+        "p50": 226407210,
+        "p95": 304706330,
+        "p99": 304706330
+      },
+      "first_step_ns": {
+        "n": 5,
+        "mean": 489783.4,
+        "p50": 84500,
+        "p95": 2117000,
+        "p99": 2117000
+      },
+      "warm_step_ns": {
+        "n": 315,
+        "mean": 37334.15,
+        "p50": 18958,
+        "p95": 56042,
+        "p99": 495916
+      },
+      "verified_steps_per_second": 26785.13,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 487802056,
+          "rss": 533479424
+        },
+        "live": {
+          "ri_phys_footprint": 487900336,
+          "rss": 489242624
+        }
+      }
+    },
+    "sha256": "26d4652ae94904b7046b1c4e748cd34158192e60bdd89f2d2ea610ca421b479e"
+  },
+  "correctness_checks": [
+    {
+      "name": "Exact service permission",
+      "passed": true,
+      "detail": "Each policy allowed 320 live calls and the same number of replays. All recordings and verified replies were identical."
+    }
+  ],
+  "verdict": "PASS"
+}
