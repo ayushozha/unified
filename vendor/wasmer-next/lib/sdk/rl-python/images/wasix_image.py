@@ -28,6 +28,17 @@ def run(guest, source, stdin=b""):
 @contextmanager
 def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
     """Yield a runner for trusted guest code and arbitrary binary stdin."""
+    with _session(bundle, fixtures, cache, timeout_ms, tools=False) as (_, execute):
+        yield execute
+
+
+def agent_image(fixtures, cache, *, timeout_ms=120_000):
+    """Open a shared private workspace and yield the command and Python runners."""
+    return _session("web", fixtures, cache, timeout_ms, tools=True)
+
+
+@contextmanager
+def _session(bundle, fixtures, cache, timeout_ms, *, tools):
     wheels = assets(bundle)
     runtimes = [name for name in wheels if name.endswith(".webc")]
     dependencies = {}
@@ -51,11 +62,20 @@ def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
         if Path(name).name != name:
             raise ValueError("invalid wheel name")
         payload.extend(verify(name, record, (Path(cache) / name).read_bytes()))
-    manifest = json.dumps(
-        {"package_sha256": digests, "commands": ["python"], "stdin": True, "workspace": True}
-    )
+    archives, commands = [package], ["python"]
+    if tools:
+        from shell_image import shell_packages
+
+        packages, deps, hashes, allowed = shell_packages(cache, ("dash",))
+        for key, data in deps.items():
+            if dependencies.setdefault(key, data) != data:
+                raise ValueError(f"conflicting dependency {key}")
+        archives.extend(packages)
+        commands.extend(allowed)
+        digests.extend(hashes)
+    manifest = json.dumps({"package_sha256": digests, "commands": commands, "stdin": True, "workspace": True})
     config = WorldConfig(timeout_ms=timeout_ms, manifest=manifest)
-    with config.sandbox([package], dependencies=dependencies) as guest:
+    with config.sandbox(archives, dependencies=dependencies) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
         site = "/workspace/site-packages" if any(name.endswith(NATIVE_SUFFIX) for name in wheels) else None
         # CPython cannot load WebAssembly extension modules via zipimport. Unpack
@@ -89,4 +109,4 @@ for path, size in {paths!r}.items():
         def execute(source, stdin=b""):
             return run(guest, prefix + source, stdin)
 
-        yield execute
+        yield guest, execute

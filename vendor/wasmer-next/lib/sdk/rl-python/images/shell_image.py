@@ -22,8 +22,8 @@ BUILT = {
 COMMANDS = ("bash", "sh", "cat", "pwd", "rg", "sed", "awk", "jq", "patch", "diff", "tar")
 
 
-def shell_image(cache, *, commands=(), timeout_ms=30_000, output_bytes=1 << 20):
-    """Create a private WASIX workspace for one coding session."""
+def shell_packages(cache, commands):
+    """Verify all local archives before adding any to a sandbox."""
     selected = tuple(commands)
     if len(set(selected)) != len(selected) or not set(selected) <= BUILT.keys():
         raise ValueError("expected distinct, supported extra commands")
@@ -46,10 +46,16 @@ def shell_image(cache, *, commands=(), timeout_ms=30_000, output_bytes=1 << 20):
         record = BUILT[command]
         archives.append(verify(filename, record, (Path(cache) / filename).read_bytes()))
         hashes.append(record["sha256"])
+    return archives, dependencies, hashes, COMMANDS + selected
+
+
+def shell_image(cache, *, commands=(), timeout_ms=30_000, output_bytes=1 << 20):
+    """Create a private WASIX workspace for one coding session."""
+    archives, dependencies, hashes, allowed = shell_packages(cache, commands)
     manifest = json.dumps(
         {
             "package_sha256": hashes,
-            "commands": COMMANDS + selected,
+            "commands": allowed,
             "workspace": True,
             "stdin": True,
         }
