@@ -82,13 +82,13 @@ class Monty:
         self._active = False
 
     @contextmanager
-    def checkout(self, *, script_name="main.py"):
+    def checkout(self, *, script_name="main.py", cancel=None):
         if not self._active:
             raise RuntimeError("pool is closed")
         if not isinstance(script_name, str) or not script_name or "\0" in script_name:
             raise ValueError("invalid script name")
         session = MontySession(script_name, self._timeout)
-        worker = Thread(target=session._run, args=(self._package,))
+        worker = Thread(target=session._run, args=(self._package, cancel))
         worker.start()
         try:
             if session._receive() != ("feed", b""):
@@ -119,12 +119,12 @@ class MontySession:
         self._events.put((kind, data))
         return self._replies.get(timeout=self._timeout)
 
-    def _run(self, package):
+    def _run(self, package, cancel):
         try:
             config = WorldConfig(timeout_ms=int(self._timeout * 1000), output_bytes=MAX_MESSAGE)
             tools = {kind: partial(self._exchange, kind) for kind in ("feed", "lookup")}
             with config.sandbox([package]) as world:
-                report = world.exec_rpc(GUEST, tools=tools, max_calls=64)
+                report = world.exec_rpc(GUEST, tools=tools, max_calls=64, cancel=cancel)
             self.tape = report["tape"]
             self._events.put(("end", report["reason"]))
         except BaseException as exc:  # noqa: BLE001 - re-raise worker failures on the caller

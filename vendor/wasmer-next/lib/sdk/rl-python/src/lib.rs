@@ -339,6 +339,7 @@ impl World {
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<CommandWorld>()?;
+    module.add_class::<commands::RpcCancellation>()?;
     module.add_class::<AgentBudget>()?;
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;

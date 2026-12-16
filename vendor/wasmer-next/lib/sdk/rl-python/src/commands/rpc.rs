@@ -22,7 +22,37 @@ const LIMITS: Limits = Limits {
 const TASK: TaskId = TaskId(1);
 type Tools = BTreeMap<String, Py<PyAny>>;
 
+/// A one-way stop signal. Share only between commands that should stop together.
+#[pyclass(module = "wasmer_rl", frozen)]
+pub(crate) struct RpcCancellation(tokio::sync::watch::Sender<bool>);
+
+#[pymethods]
+impl RpcCancellation {
+    #[new]
+    fn new() -> Self {
+        Self(tokio::sync::watch::channel(false).0)
+    }
+
+    fn cancel(&self) {
+        self.0.send_replace(true);
+    }
+
+    #[getter]
+    fn cancelled(&self) -> bool {
+        *self.0.borrow()
+    }
+}
+
+async fn wait_for_stop(cancel: Option<&RpcCancellation>) {
+    let Some(signal) = cancel else {
+        return std::future::pending().await;
+    };
+    let mut listener = signal.0.subscribe();
+    let _ = listener.wait_for(|stop| *stop).await;
+}
+
 struct Exchange<'a> {
+    cancel: Option<&'a RpcCancellation>,
     tools: Tools,
     tape: Recorder,
     replay: Option<CallbackReplay<'a>>,
@@ -77,6 +107,9 @@ impl Exchange<'_> {
             if index >= self.max_calls {
                 return Err("call limit");
             }
+            if self.cancel.is_some_and(RpcCancellation::cancelled) {
+                return Err("cancelled");
+            }
             if Instant::now() >= deadline {
                 return Err("timeout");
             }
@@ -105,6 +138,9 @@ impl Exchange<'_> {
                 Reply::Exception(_) => (b'e', &[][..]),
                 _ => return Err("invalid replay result"),
             };
+            if self.cancel.is_some_and(RpcCancellation::cancelled) {
+                return Err("cancelled");
+            }
             if Instant::now() >= deadline {
                 return Err("timeout");
             }
@@ -128,6 +164,7 @@ pub(super) fn execute(
     tools: Option<Tools>,
     replay: Option<&[u8]>,
     max_calls: usize,
+    cancel: Option<&RpcCancellation>,
 ) -> PyResult<Py<PyDict>> {
     if runner
         .policy
@@ -154,7 +191,11 @@ pub(super) fn execute(
             return Err(PyValueError::new_err("invalid tool binding"));
         }
     }
+    if cancel.is_some_and(RpcCancellation::cancelled) {
+        return Err(PyRuntimeError::new_err("cancelled before launch"));
+    }
     let mut channel = Exchange {
+        cancel,
         tools,
         max_calls,
         max_bytes: runner.output_bytes.min(MAX_FRAME),
@@ -183,9 +224,12 @@ pub(super) fn execute(
                 .ok_or_else(|| PyValueError::new_err("invalid deadline"))?;
             let result = match (process.take_stdin(), process.take_stdout()) {
                 (Some(input), Some(out)) => {
-                    tokio::time::timeout(runner.timeout, channel.pump(input, out, deadline))
-                        .await
-                        .unwrap_or(Err("timeout"))
+                    tokio::select! {
+                        biased;
+                        () = wait_for_stop(cancel) => Err("cancelled"),
+                        result = tokio::time::timeout(runner.timeout, channel.pump(input, out, deadline)) =>
+                            result.unwrap_or(Err("timeout")),
+                    }
                 }
                 _ => Err("missing command pipes"),
             };

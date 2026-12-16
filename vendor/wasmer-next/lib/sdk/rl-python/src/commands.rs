@@ -1,4 +1,5 @@
 mod rpc;
+pub(super) use rpc::RpcCancellation;
 
 use pyo3::{
     exceptions::{PyPermissionError, PyRuntimeError, PyValueError},
@@ -225,7 +226,7 @@ impl CommandWorld {
 
     /// Run guest Python with named byte callbacks or replay a trusted recording.
     /// Report the result and tape even when guest code fails after a host call.
-    #[pyo3(signature = (code, *, tools=None, replay=None, max_calls=32))]
+    #[pyo3(signature = (code, *, tools=None, replay=None, max_calls=32, cancel=None))]
     fn exec_rpc(
         &self,
         py: Python<'_>,
@@ -233,12 +234,13 @@ impl CommandWorld {
         tools: Option<std::collections::BTreeMap<String, Py<PyAny>>>,
         replay: Option<&[u8]>,
         max_calls: usize,
+        cancel: Option<&RpcCancellation>,
     ) -> PyResult<Py<PyDict>> {
         let runner = self
             .0
             .as_ref()
             .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
-        rpc::execute(py, runner, code, tools, replay, max_calls)
+        rpc::execute(py, runner, code, tools, replay, max_calls, cancel)
     }
 
     /// Run Python source through the supplied guest Python package.
