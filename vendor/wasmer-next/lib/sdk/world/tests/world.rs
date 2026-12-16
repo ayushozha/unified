@@ -501,3 +501,86 @@ fn concurrent_agent_branches_cannot_spend_the_same_call() {
     assert_eq!(succeeded, 1);
     assert_eq!(budget.remaining().unwrap().1, 0);
 }
+
+#[test]
+fn native_metering_preserves_guest_state_and_cost() {
+    use wasmer_world::AgentBudget;
+    let mut w = program().create();
+    let b = AgentBudget::new(3000, 3);
+    w.attach_budget(b.clone()).unwrap();
+    let original = w.snapshot();
+    assert_eq!(call(&mut w, "read", 0), 0);
+    assert!(w.diff(&original).unwrap().is_identical());
+    let after = b.remaining().unwrap().0;
+    assert!(after < 3000);
+    w.rewind(&original).unwrap();
+    assert_eq!(call(&mut w, "read", 0), 0);
+    assert_eq!(3000 - after, after - b.remaining().unwrap().0);
+    call(&mut w, "step", 3);
+    assert_eq!(w.diff(&original).unwrap().state.changed_globals.len(), 1);
+}
+
+#[test]
+fn resource_config_rejects_unsupported_bounds() {
+    use std::time::Duration;
+    assert!(matches!(
+        World::builder(SOURCE).timeout(Duration::ZERO).compile(),
+        Err(Error::Config(_))
+    ));
+    assert!(matches!(
+        World::builder(SOURCE).fuel(u64::MAX).compile(),
+        Err(Error::Config(_))
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn deadline_discards_writes_then_reuses_the_same_store() {
+    use std::time::{Duration, Instant};
+    use wasmer_world::AgentBudget;
+    const FUEL: u64 = 50_000_000_000;
+    let mut w = World::builder(SOURCE)
+        .timeout(Duration::from_millis(25))
+        .fuel(FUEL)
+        .create()
+        .unwrap();
+    let b = AgentBudget::new(FUEL * 4, 10);
+    w.attach_budget(b.clone()).unwrap();
+    for _ in 0..3 {
+        let before = w.snapshot();
+        let fuel = b.remaining().unwrap().0;
+        let now = Instant::now();
+        assert!(matches!(w.call("spin", &[]), Err(Error::Timeout)));
+        assert!(now.elapsed() < Duration::from_secs(5));
+        assert!(w.diff(&before).unwrap().is_identical());
+        assert_eq!(b.remaining().unwrap().0, fuel - FUEL);
+        assert_eq!(call(&mut w, "read", 0), 0);
+    }
+    assert_eq!(call(&mut w, "step", 2), 3);
+}
+
+#[cfg(unix)]
+#[test]
+fn disarmed_deadlines_do_not_cancel_the_next_call() {
+    use std::time::Duration;
+    let mut w = World::builder(SOURCE)
+        .timeout(Duration::from_millis(30))
+        .create()
+        .unwrap();
+    for i in 0..1000 {
+        assert_eq!(call(&mut w, "read", 0), 0);
+        if i % 250 == 0 {
+            std::thread::sleep(Duration::from_millis(35));
+        }
+    }
+    let file = tempfile::NamedTempFile::new().unwrap();
+    w.save(file.path()).unwrap();
+    let mut other = World::builder(SOURCE)
+        .timeout(Duration::from_millis(31))
+        .create()
+        .unwrap();
+    assert!(matches!(
+        other.restore(file.path()),
+        Err(Error::Checkpoint(_))
+    ));
+}
