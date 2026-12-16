@@ -810,3 +810,54 @@ fn failed_side_module_loader_rolls_back_partial_instances_cleanly() {
     assert_eq!(target.mount_slot(&base_slot).unwrap(), 0);
 }
 
+#[test]
+fn pooled_checkpoints_hold_full_world_state_until_the_last_copy_is_released() {
+    let mut store = Store::new(make_local_cow_engine(8));
+    let module = Module::new(&store, STANDALONE_WORLD_WAT).expect("fixture");
+    let instance = Instance::new(&mut store, &module, &imports! {}).expect("instance");
+    let seed = instance
+        .exports
+        .get_typed_function::<i32, ()>(&store, "seed_world")
+        .expect("seed");
+    let step = instance
+        .exports
+        .get_typed_function::<i32, i32>(&store, "step_world")
+        .expect("step");
+    let mut exec = WorldExecutor::from_single_instance(store, instance).expect("executor");
+    let mut pool = wasmer_engine::CowSnapshotPool::new(1, Pages::try_from_pages(8).expect("pages"))
+        .expect("pool");
+    seed.call(exec.store_mut(), 17).expect("initialize");
+    let slot = exec
+        .checkpoint_slot_in(&mut pool, 17_u32)
+        .expect("capture")
+        .expect("slot");
+    let addr = slot.memory().base_ptr();
+    let next = step.call(exec.store_mut(), 1).expect("step");
+    let branch = slot.clone();
+    drop(slot);
+    assert!(
+        exec.checkpoint_slot_in(&mut pool, 22_u32)
+            .expect("busy")
+            .is_none()
+    );
+    let branch = thread::spawn(move || {
+        assert_eq!(*branch.context(), 17);
+        assert_eq!(&branch.memory().as_slice()[0..4], &17_u32.to_le_bytes());
+        branch
+    })
+    .join()
+    .expect("worker");
+    exec.mount_slot(&branch).expect("restore");
+    assert_eq!(step.call(exec.store_mut(), 1).expect("step"), next);
+    drop(branch);
+    let updated = exec
+        .checkpoint_slot_in(&mut pool, 22_u32)
+        .expect("capture")
+        .expect("reuse");
+    assert_eq!(addr, updated.memory().base_ptr());
+    assert_eq!(*updated.context(), 22);
+    let again = step.call(exec.store_mut(), 2).expect("step");
+    drop(pool);
+    exec.mount_slot(&updated).expect("still live");
+    assert_eq!(step.call(exec.store_mut(), 2).expect("step"), again);
+}
