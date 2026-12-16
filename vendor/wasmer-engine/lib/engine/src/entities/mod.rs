@@ -62,3 +62,8 @@ pub use world_slot::*;
 pub(crate) mod world_checkpoint;
 #[cfg(feature = "sys")]
 pub use world_checkpoint::*;
+
+#[cfg(feature = "sys")]
+pub(crate) mod cow_vfs;
+#[cfg(feature = "sys")]
+pub use cow_vfs::*;
