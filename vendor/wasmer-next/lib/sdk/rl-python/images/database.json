@@ -1,0 +1,12 @@
+{
+  "sqlalchemy-2.1.10-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b0e032f322f2fa8088084717b5a1aa75432bd9496f2f58518/sqlalchemy-2.1.10-py3-none-any.whl",
+    "sha256": "36e0fa81c6913ea27d3d7785a9ee93e3d136563cb70b24b87286de3cd37cf12c",
+    "size": 2077325
+  },
+  "typing_extensions-4.16.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+    "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "size": 45571
+  }
+}
