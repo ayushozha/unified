@@ -431,6 +431,11 @@ impl World {
         self.episode = Episode::default();
     }
 
+    /// Current episode position and whether reset is required.
+    pub fn episode(&self) -> (u64, bool) {
+        (self.episode.number, self.episode.done)
+    }
+
     /// Currently committed WebAssembly pages.
     pub fn pages(&self) -> u32 {
         self.image.used_pages().pages()

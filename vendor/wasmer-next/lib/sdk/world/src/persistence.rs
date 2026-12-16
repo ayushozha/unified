@@ -16,6 +16,15 @@ impl World {
     /// Save a compressed WCHK archive to a trusted local directory.
     /// Publish by atomic replacement after syncing the temporary file.
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), Error> {
+        self.write_checkpoint(path.as_ref(), true)
+    }
+
+    /// Save a checkpoint without replacing an existing file.
+    pub fn save_new(&self, path: impl AsRef<Path>) -> Result<(), Error> {
+        self.write_checkpoint(path.as_ref(), false)
+    }
+
+    fn write_checkpoint(&self, path: &Path, replace: bool) -> Result<(), Error> {
         let runtime = &self.program.0;
         let archive = self
             .image
@@ -26,11 +35,15 @@ impl World {
                 Ok(ctx)
             })
             .map_err(Error::Checkpoint)?;
-        let path = path.as_ref();
         let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
         file.write_all(archive.as_bytes())?;
         file.as_file().sync_all()?;
-        file.persist(path).map_err(|e| e.error)?;
+        if replace {
+            file.persist(path)
+        } else {
+            file.persist_noclobber(path)
+        }
+        .map_err(|e| e.error)?;
         Ok(())
     }
 

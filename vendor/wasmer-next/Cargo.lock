@@ -7558,6 +7558,7 @@ dependencies = [
  "wasmer-vm",
  "wasmer-wast",
  "wasmer-webgpu",
+ "wasmer-world",
  "webc",
  "yaml-edit",
  "zip",

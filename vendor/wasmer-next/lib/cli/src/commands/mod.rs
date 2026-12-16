@@ -24,6 +24,8 @@ pub mod ssh;
 mod validate;
 #[cfg(feature = "wast")]
 mod wast;
+#[cfg(feature = "cranelift")]
+mod world;
 use itertools::Itertools;
 use std::io::IsTerminal as _;
 use tokio::task::JoinHandle;
@@ -168,6 +170,8 @@ impl WasmerCmd {
             Some(Cmd::Compile(compile)) => compile.execute(),
             Some(Cmd::Config(config)) => config.run(),
             Some(Cmd::Inspect(inspect)) => inspect.execute(),
+            #[cfg(feature = "cranelift")]
+            Some(Cmd::World(cmd)) => cmd.execute(),
             Some(Cmd::Init(init)) => init.run(),
             Some(Cmd::Login(login)) => login.run(),
             Some(Cmd::Auth(auth)) => auth.run(),
@@ -351,6 +355,10 @@ enum Cmd {
 
     /// Inspect a WebAssembly file
     Inspect(Inspect),
+
+    /// Create, run, inspect and verify local Wasm environments
+    #[cfg(feature = "cranelift")]
+    World(world::WorldCommand),
 
     /// Initializes a new wasmer.toml file
     #[clap(name = "init")]

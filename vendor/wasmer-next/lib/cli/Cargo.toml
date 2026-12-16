@@ -82,7 +82,7 @@ static-artifact-load = [
   "wasmer-compiler/static-artifact-load",
 ]
 singlepass = ["wasmer-compiler-singlepass", "compiler", "wasmer/singlepass"]
-cranelift = ["wasmer-compiler-cranelift", "compiler", "wasmer/cranelift"]
+cranelift = ["dep:wasmer-world", "wasmer-compiler-cranelift", "compiler", "wasmer/cranelift"]
 llvm = ["wasmer-compiler-llvm", "compiler", "wasmer/llvm"]
 disable-all-logging = [
   "tracing/release_max_level_off",
@@ -138,6 +138,7 @@ enable-serde = [
 tokio-subscriber = ["dep:console-subscriber", "tokio/tracing"]
 
 [dependencies]
+wasmer-world = { path = "../sdk/world", optional = true }
 # Repo-local dependencies.
 
 wasmer = { workspace = true, default-features = false, features = [
