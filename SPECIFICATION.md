@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:01:58Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:04:29Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -293,7 +293,7 @@
 | `INT-04` | **Hugging Face TRL** | PPO and GRPO training. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INT-05` | **OpenEnv** | Stateful RL environments. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INT-06` | **Prime Verifiers** | Reward verification and RL environments. | `P0` | `P0-Launch` | **Not Implemented** |
-| `INT-07` | **Gymnasium** | Standard RL environment interfaces. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `INT-07` | **Gymnasium** | Standard RL environment interfaces. | `P0` | `P0-Launch` | **Validated** |
 | `INT-08` | **SkyRL** | Distributed RL training. | `P1` | `P1` | **Not Implemented** |
 | `INT-09` | **OpenRLHF** | RLHF infrastructure. | `P1` | `P1` | **Not Implemented** |
 | `INT-10` | **NVIDIA NeMo Gym** | RL environment infrastructure. | `P1` | `P1` | **Not Implemented** |

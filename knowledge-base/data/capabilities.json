@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:01:58Z",
+  "updated_at_utc": "2026-12-16T19:04:29Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3482,14 +3482,18 @@
       "description": "Standard RL environment interfaces.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/omniworld_core.py"
+        "benchmarks/omniworld/omniworld_core.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/gymnasium.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_gymnasium.py",
+        "benchmarks/wlk/gymnasium_vector.py"
       ],
       "evidence": [
-        "step/obs/reward/done/info tuple matches Gym"
+        "step/obs/reward/done/info tuple matches Gym",
+        "records/INT-07/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Implement full gymnasium.Env & gymnasium.vector.VectorEnv subclasses."
+      "gaps": "Gymnasium scalar and vector interfaces verified for discrete integer guests with explicit reset and no renderer."
     },
     {
       "id": "INT-08",
