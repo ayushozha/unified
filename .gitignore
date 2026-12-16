@@ -16,7 +16,7 @@ node_modules/
 **/node_modules/
 
 # Large generated local benchmark fixtures (recreated by scripts/setup_fixtures.sh)
-fixtures/
+/fixtures/
 **/trades_50mb.csv
 *.zip
 .DS_Store
