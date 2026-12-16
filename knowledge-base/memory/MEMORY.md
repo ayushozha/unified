@@ -47,3 +47,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-041-guest-pytest.md](mem-041-guest-pytest.md) | **LNG-08** · Use pytest importlib mode for guest paths. Disable the unavailable Python native fault-handler plugin. Check pytest counts and exit code together. |
 | [mem-042-offline-coding-tools.md](mem-042-offline-coding-tools.md) | **LNG-23a** · Combine original command modules without competing /bin mounts. Verify the new digest at preparation and load time. |
 | [mem-043-wasix-dash.md](mem-043-wasix-dash.md) | **LNG-23b** · Use the WASIX compiler without exception handling for dash fork. Use explicit stdin with ripgrep and test shell error propagation. |
+| [mem-044-offline-git.md](mem-044-offline-git.md) | **LNG-23** · Read Git stdin to EOF. Use the packaged /bin/git for subcommands and keep maintenance in the foreground. |
