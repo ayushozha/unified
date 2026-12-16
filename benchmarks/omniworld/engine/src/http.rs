@@ -109,7 +109,7 @@ fn measure_http() {
                 assert_eq!(rc, 0, "{reply}");
                 let raw = reply.trim();
                 assert_eq!(raw.len(), output.len() * 2);
-                for (item, pair) in output.iter_mut().zip(raw.as_bytes().chunks_exact(2)) {
+                for (item, pair) in output.iter_mut().zip(raw.as_bytes().as_chunks::<2>().0) {
                     *item = u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap();
                 }
                 (u16::from_be_bytes([output[0], output[1]]), &output[2..])
