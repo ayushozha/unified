@@ -143,3 +143,17 @@ numbers. Step zero means reset. Exit status 0 means all exact comparisons
 passed, 1 means a mismatch or guest failure, and 2 means invalid input.
 The comparison covers visible episode outputs. It cannot prove equality
 of hidden state. No customer recordings are bundled.
+
+## Inspect changes and failed steps
+
+`world.diff(snapshot)` compares the saved and current state of the same
+compiled program. It reports memory changes at 4 KiB granularity, changes
+to private globals (including metering globals) and two pairs containing
+the step number and stop bit. Global values may contain private guest data.
+
+`wasmer_rl.trace(world, actions)` forks immediately, then consumes one action
+at a time as the iterator advances. Each frame contains the action, result,
+error and diff. A trap or invalid result yields a final error frame with
+the prior state intact. Either stop flag ends the trace after that frame.
+Tracing does a full memory comparison per step. Use plain `step` when
+diagnostics are unnecessary.
