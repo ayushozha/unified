@@ -834,6 +834,66 @@ mod tests {
         assert!(graph.function_definition(1, 1).is_err());
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    #[ignore = "run via benchmarks/wlk/wasix_imports.py"]
+    fn measure_function_imports() {
+        use std::{hint::black_box, io::Write, time::Instant};
+
+        let mode = std::env::var("UNIFIED_LOOKUP").ok();
+        let indexed = mode.as_deref() != Some("scan");
+        let mut source = String::from("(module");
+        for i in 0..1024 {
+            source.push_str(&format!(
+                r#"(import "env" "g{i}" (global i32))(import "env" "f{i}" (func))"#
+            ));
+        }
+        source.push_str(&"(func)".repeat(1024));
+        source.push(')');
+        let begin = Instant::now();
+        let mut library = lazy_library(&source);
+        library.fixups = (0..library.metadata.imports().len())
+            .map(|import| Fixup {
+                module: 0,
+                import,
+                kind: crate::FixupKind::Host,
+                target: BindingTarget::Host,
+            })
+            .collect();
+        let setup = begin.elapsed().as_nanos();
+        let mut results = vec![0; library.metadata.functions.len()];
+        let mut times = Vec::new();
+        for _ in 0..33 {
+            let start = Instant::now();
+            for (i, out) in results.iter_mut().enumerate() {
+                let lib = black_box(&library);
+                let fixup = if indexed {
+                    lib.function_imports.get(i).and_then(|n| lib.fixup(*n))
+                } else {
+                    lib.metadata
+                        .imports()
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, entry)| matches!(entry.ty, ExternType::Function(_)))
+                        .nth(i)
+                        .and_then(|(n, _)| lib.fixups.iter().find(|f| f.import == n))
+                };
+                *out = fixup.map_or(0, |f| f.import + 1);
+            }
+            times.push(start.elapsed().as_nanos());
+            for (i, value) in results.iter().enumerate() {
+                assert_eq!(*value, if i < 1024 { i * 2 + 2 } else { 0 });
+            }
+        }
+        println!("LOOKUP [{setup},{times:?},{results:?}]");
+        std::io::stdout().flush().unwrap();
+        // The driver samples this process while the library is resident.
+        if mode.is_some() {
+            std::io::stdin().read_line(&mut String::new()).unwrap();
+        }
+        black_box(library);
+    }
+
     fn missing_direct() -> Graph {
         Graph {
             closures: Default::default(),

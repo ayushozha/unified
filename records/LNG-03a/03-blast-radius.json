@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-03a",
+  "timestamp_utc": "2026-12-16T20:26:10Z",
+  "touched_crates": [
+    "wasix-dylink"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_imports.py",
+    "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Library::from_metadata",
+    "Library::fixup",
+    "Graph::function_definition"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Retained index",
+      "verification": "The shared array holds one usize per imported function. This adds 8 KiB of entries for 1,024 functions on arm64 plus fixed overhead. Both measurement paths retain it. Compression and peak memory were unmeasured. Final physical footprint and RSS were 4,719,000 and 8,568,832 bytes, then 4,669,836 and 8,527,872 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Branch behavior",
+      "verification": "Clones share immutable import positions. Fixups remain in their existing library. The mixed case checks every result against an independent expected ordinal."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Bounds and types",
+      "verification": "Invalid provider modules and missing functions return errors. Existing signature, cycle and visibility checks remain in place. Sparse weak imports still need a search."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Measured macOS arm64. Linux x86_64 and arm64 were not run. The timing driver samples Darwin process counters."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler coverage",
+      "verification": "The optimized Rust test uses nightly. Strict lint passed on pinned 1.99 for every target and nightly for the library. Nightly also flags five older boxed futures in the test suite. No cross-tier comparison was made."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Interface",
+      "verification": "Only the private library graph changes. Public WASIX, Rust, C and Python contracts stay unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Sweep latency",
+      "verification": "A warm step resolves 2,048 indices in the synthetic dense library. The result excludes compilation, alias chasing and Python execution. Warm p50 / p95 / p99 were 2,854,541 / 4,198,709 / 4,941,042 ns, then 1,958 / 2,208 / 3,708 ns. Throughput was 334.15 and 495396.3 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wasix-dylink --lib",
+      "passed": true,
+      "summary": "56 passed. The ignored timing test ran separately."
+    },
+    {
+      "command": "cargo +nightly clippy --locked -p wasix-dylink --lib --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Library strict lint passed."
+    },
+    {
+      "command": "cargo +1.99 clippy --locked -p wasix-dylink --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Strict lint passed on all targets on the pinned toolchain."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/wasix_imports.py",
+      "passed": true,
+      "summary": "Benchmark lint passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_imports.py",
+      "passed": true,
+      "summary": "All 264 sweeps passed."
+    },
+    {
+      "command": "cmp initial.log replay.log",
+      "passed": true,
+      "summary": "Matched the output from the pandas and DuckDB guest before and after rebuilding the local SDK."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

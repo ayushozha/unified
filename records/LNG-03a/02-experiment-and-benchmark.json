@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-03a",
+  "capability_ids": [
+    "LNG-03"
+  ],
+  "timestamp_utc": "2026-12-16T20:25:48Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_imports.py",
+  "method": "One step is one full lookup sweep over mixed function and global imports and local definitions. Four process pairs alternate order. The test crate is optimized at level 3. Both paths retain the index, so memory totals describe the same library layout. Sample live Darwin physical footprint and RSS after the sweeps. Compression and peak memory are unmeasured. This measures just import lookup, excluding compilation, alias chasing and guest execution.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 22732479,
+      "p50": 21594167,
+      "p95": 26508833,
+      "p99": 26508833
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 3295906,
+      "p50": 2894291,
+      "p95": 4212917,
+      "p99": 4212917
+    },
+    "warm_step_ns": {
+      "n": 128,
+      "mean": 2992704.78,
+      "p50": 2854541,
+      "p95": 4198709,
+      "p99": 4941042
+    },
+    "verified_steps_per_second": 334.15,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 81992.0,
+        "rss": 106496.0
+      },
+      "live": {
+        "ri_phys_footprint": 4719000.0,
+        "rss": 8568832.0
+      }
+    },
+    "sha256": [
+      "693106d00911010f582449530c904c7ddfd5b85dc916a0a669f206912e56c0a1"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 21445864.25,
+      "p50": 20611208,
+      "p95": 23158000,
+      "p99": 23158000
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 4312.75,
+      "p50": 4292,
+      "p95": 4917,
+      "p99": 4917
+    },
+    "warm_step_ns": {
+      "n": 128,
+      "mean": 2018.59,
+      "p50": 1958,
+      "p95": 2208,
+      "p99": 3708
+    },
+    "verified_steps_per_second": 495396.3,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 196692.0,
+        "rss": 466944.0
+      },
+      "live": {
+        "ri_phys_footprint": 4669836.0,
+        "rss": 8527872.0
+      }
+    },
+    "sha256": [
+      "693106d00911010f582449530c904c7ddfd5b85dc916a0a669f206912e56c0a1"
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Mixed imports",
+      "passed": true,
+      "detail": "Each of 264 sweeps checked all 2,048 ordinals, including 1,024 local definitions."
+    }
+  ],
+  "verdict": "PASS"
+}
