@@ -3,9 +3,10 @@
 ## 1. Read First
 - `vendor/wasmer-engine/lib/vm/src/global.rs` & `instance/mod.rs` (local vs imported mutable `VMGlobal` storage)
 - `vendor/wasmer-engine/lib/vm/src/table.rs` (`VMTable`, `RawTableElement`)
-- `vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs` (public checkpoint crate target)
+- `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` (`CowMemoryBuffer`, `CowLinearMemory`, zero-fault sparse hydration & `fork_cow_resized`)
+- `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs` & `world_checkpoint.rs` (`WorldSlot<C>`, `WorldExecutor`, `WorldCheckpointArchive` `.wchk`, `IncrementalWorldDelta` `.wdlt`)
 - `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `memory_image.rs`, `pagemap.rs`, `fork.rs`, `asyncify.rs`, `dynamic.rs`
-- `benchmarks/omniworld/engine/src/py_vm.rs` (reference `MachCowSharedMemory` + `ThreadWorldPool` turn-boundary CoW engine)
+- `benchmarks/omniworld/engine/src/py_vm.rs` (`PySlotContext` binary kernel state codec + `PyWorldExecutor`)
 
 ## 2. Core Invariants & Data Layout
 - A complete unmodified WASIX process checkpoint (`CHK-01..06`) consists of **five coupled pieces**:

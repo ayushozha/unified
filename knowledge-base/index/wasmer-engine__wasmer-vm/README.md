@@ -1,10 +1,10 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `32` · **Lines:** `18199` · **Functions:** `839` (`386` public)
+- **Source tree:** `wasmer-engine` · **Files:** `32` · **Lines:** `18337` · **Functions:** `845` (`392` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
-| `src/cow_memory.rs` | 1255 | 76 (37) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
+| `src/cow_memory.rs` | 1393 | 82 (43) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
 | `src/exception.rs` | 111 | 10 (10) | `unsafe`, `panics` | Underlying object referenced by a `VMExceptionRef`. |
 | `src/export.rs` | 66 | 1 (1) | `globals`, `tables` | The value of an export passed from one instance to another. |
 | `src/extern_ref.rs` | 46 | 4 (4) | `unsafe` | Underlying object referenced by a `VMExternRef`. |

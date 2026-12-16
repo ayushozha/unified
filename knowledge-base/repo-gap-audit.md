@@ -6,19 +6,19 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `75` | `27.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `80` | `29.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `8` | `2.9%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `56` | `20.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `137` | `49.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `55` | `19.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `133` | `48.2%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 13 | 2 | 0 | 5 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 10 | 0 | 0 | 4 | 12 |
+| 1. Core Execution Engine | **22** | 14 | 2 | 0 | 4 | 2 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 14 | 0 | 0 | 4 | 8 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
@@ -47,7 +47,7 @@
 | `ENG-05` | Fast initialization | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `bench1_batch_stragglers.json (0.12 ms median)`, `OmniWorld Stage 1 (8.33 ms CPython Mach-O load)` | Add pre-frozen Wizer disk snapshots (ENG-08) for <3 ms cold Python CLI startup. |
 | `ENG-06` | Compiler optimization | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/cli/Cargo.toml`, `vendor/wasmer-next/lib/cli/src/backend.rs`, `vendor/wasmer-engine/lib/engine/src/backend/mod.rs` |  |
 | `ENG-07` | Precompiled artifacts | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `PR #196 (17118add9a): 8.33 ms warm deserialize_from_file` | Wrap in multi-process content-addressed disk cache (ENG-20). |
-| `ENG-08` | Pre-initialized runtime images | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory golden master snapshot working` | Persist pre-warmed Python+numpy/pandas/sklearn heap images to disk (.wasmu + mem image). |
+| `ENG-08` | Pre-initialized runtime images | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` |  |
 | `ENG-09` | Dynamic linking | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs`, `vendor/wasmer-next/lib/wasix/exec/src/abi.rs`, `vendor/wasmer-engine/lib/engine/src/entities/instance.rs` |  |
 | `ENG-10` | Instance pooling | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `ThreadWorldPool (32,768 worlds across 16 warm executors)` | Package into reusable wasmer-rl Rust & Python SDK crate. |
 | `ENG-11` | Multithreading | `P1` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs`, `bench2 live threaded HTTP+SQLite web app (110.4 ms)` | Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22). |
@@ -79,13 +79,13 @@
 | `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 nested live snapshots (6,502 branches/s)` | Validate Depth 12-16 with pandas + fitted scikit-learn models. |
 | `CHK-11` | Dirty-page tracking | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `Linux /proc/self/pagemap reader implemented in wasix/exec` | Add soft-dirty / UFFDIO_WP write-protect fast reset loop. |
 | `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `Linux sealed memfd Base implemented` | Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64. |
-| `CHK-13` | Persistent checkpoints | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs` | Serialize memory + globals + VFS overlay + FDs to portable archive. |
-| `CHK-14` | Incremental checkpoints | `P1` | **Not Implemented** | — | Emit sparse dirty-page delta frames relative to parent snapshot. |
-| `CHK-15` | Checkpoint compression | `P1` | **Not Implemented** | — | Add zstd / LZ4 streaming compression over sparse page runs. |
+| `CHK-13` | Persistent checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
+| `CHK-14` | Incremental checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
+| `CHK-15` | Checkpoint compression | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-16` | Cross-machine restoration | `P1` | **Not Implemented** | — | Restore serialized checkpoint onto compatible CPU/ABI worker node. |
 | `CHK-17` | Network snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Snapshot in-flight virtual TCP/UDP ring buffers in wlk-vnet-switch. |
 | `CHK-18` | Multi-environment snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Coordinated barrier checkpoint across N sandboxes + virtual switch. |
-| `CHK-19` | Snapshot versioning | `P1` | **Not Implemented** | — | Embed engine + artifact + ABI fingerprint header in checkpoint format. |
+| `CHK-19` | Snapshot versioning | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs`, `PR #8 (ENG-08 / CHK-19): Self-identifying binary headers (WCHKIMG\0 / WCHKDLT\0, format_version=1, endianness, CPU arch, Engine::deterministic_id(), per-instance function/global schema signatures, compression-invariant 256-bit BLAKE3 Merkle world_state_digest, and pre-allocation BLAKE3 envelope MAC); verified across 25+ corruption, truncation, version, fuel/Singlepass engine-mismatch, and wrong-parent adversarial checks with 0 panics` |  |
 | `CHK-20` | Mid-execution checkpointing | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs`, `vendor/wasmer-next/lib/wasix/exec/src/fork.rs`, `stack_save / stack_restore & asyncify unwind exist in wasix/exec` | Unify asyncify stack snapshots with CoW memory checkpoints. |
 | `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Not Implemented** | — | Test multi-file SQLite WAL + DuckDB storage over OverlayFs branches. |
 | `CHK-22` | Multi-thread barrier quiescence | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs` | Add cooperative safepoint barrier for spawned guest threads. |
