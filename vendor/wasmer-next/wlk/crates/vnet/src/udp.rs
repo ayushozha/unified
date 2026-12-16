@@ -53,6 +53,7 @@ const RECVERR: [(i32, i32); 2] = [
     (SocketLevel::SOL_IPV6.0, Ipv6Option::IPV6_RECVERR.0),
 ];
 
+#[derive(Clone)]
 struct Datagram {
     data: Vec<u8>,
     /// Canonical sender.
@@ -361,6 +362,95 @@ impl DatagramReadbackAdmission for ReadbackSubscription {
     fn complete_result(&self) -> Option<NetResult<DatagramReadbackValue>> {
         self.0.drive();
         self.0.result()
+    }
+}
+
+#[derive(PartialEq, Eq)]
+struct Binding {
+    local: Option<SocketAddr>,
+    peer: Option<SocketAddr>,
+    rcvbuf: usize,
+    cork: bool,
+    errors: [bool; 2],
+}
+
+impl Binding {
+    fn current(g: &Inner) -> Self {
+        Self {
+            local: g.local,
+            peer: g.peer,
+            rcvbuf: g.opts.rcvbuf,
+            cork: g.cork,
+            errors: RECVERR.map(|(l, k)| g.opts.flag(l, k)),
+        }
+    }
+}
+
+pub(crate) struct Saved {
+    socket: Weak<UdpSocket>,
+    binding: Binding,
+    queue: VecDeque<Datagram>,
+    queued: usize,
+    pending: Option<Pending>,
+    err: Option<Errno>,
+    errors: VecDeque<QueuedError>,
+    mtu: Option<crate::opts::PathMtu>,
+    rd_shut: bool,
+    wr_shut: bool,
+}
+
+impl Saved {
+    pub fn matches(&self, s: &Arc<UdpSocket>) -> bool {
+        self.socket.ptr_eq(&s.me)
+            && s.inner.lock().is_ok_and(|g| {
+                g.bind_pending.is_none()
+                    && !g.endpoint_opening
+                    && self.binding == Binding::current(&g)
+            })
+    }
+}
+
+impl UdpSocket {
+    pub(crate) fn save_queues(&self, remaining: &mut usize) -> NetResult<Saved> {
+        let g = self.inner.lock().map_err(|_| Errno::EIO)?;
+        if g.bind_pending.is_some() || g.endpoint_opening {
+            return Err(Errno::EBUSY);
+        }
+        if g.endpoint_bound.is_some() || g.endpoint_tx.is_some() {
+            return Err(Errno::EOPNOTSUPP);
+        }
+        crate::queues::charge(remaining, g.queued)?;
+        if let Some(p) = &g.pending {
+            crate::queues::charge(remaining, p.data.len())?;
+        }
+        Ok(Saved {
+            socket: self.me.clone(),
+            binding: Binding::current(&g),
+            queue: g.queue.clone(),
+            queued: g.queued,
+            pending: g.pending.clone(),
+            err: g.err,
+            errors: g.errqueue.clone(),
+            mtu: g.opts.rxpmtu,
+            rd_shut: g.rd_shut,
+            wr_shut: g.wr_shut,
+        })
+    }
+
+    pub(crate) fn rewind(&self, saved: &Saved) {
+        let mut g = self.lock();
+        g.queue.clone_from(&saved.queue);
+        g.queued = saved.queued;
+        g.pending.clone_from(&saved.pending);
+        g.err = saved.err;
+        g.errqueue.clone_from(&saved.errors);
+        g.opts.rxpmtu = saved.mtu;
+        g.rd_shut = saved.rd_shut;
+        g.wr_shut = saved.wr_shut;
+    }
+
+    pub(crate) fn notify(&self) {
+        self.wq.wake(PollMask::empty());
     }
 }
 

@@ -25,7 +25,7 @@ enum Urg {
 }
 
 /// The bytes queued for one side of a TCP connection and its urgent mark.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct RecvQueue {
     data: VecDeque<u8>,
     /// `copied_seq`: where `data[0]` is in the stream.

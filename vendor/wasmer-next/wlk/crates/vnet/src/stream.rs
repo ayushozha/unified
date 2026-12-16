@@ -25,7 +25,7 @@ use wlk_wait::{PollMask, WaitQueue};
 
 use crate::{NetResult, RecvQueue, Shutdown};
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Side {
     /// `RCV_SHUTDOWN` set by `shutdown(SHUT_RD)`.
     rd_shut: bool,
@@ -45,7 +45,7 @@ struct Side {
     urginline: bool,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Inner {
     /// False while the connection waits in a full listener's SYN queue.
     established: bool,
@@ -54,6 +54,45 @@ struct Inner {
     /// Partial TCP segments withheld by MSG_MORE/TCP_CORK, charged to their sender.
     tx: [std::collections::VecDeque<u8>; 2],
     side: [Side; 2],
+}
+
+/// Both directions belong to one link. Wait registrations stay with the live sockets.
+pub(crate) struct Queues(Inner);
+
+impl Conn {
+    pub(crate) fn capture(&self, remaining: &mut usize) -> NetResult<Queues> {
+        let g = self.inner.lock().map_err(|_| Errno::EIO)?;
+        if !g.established || g.side.iter().any(|s| s.closed) {
+            return Err(Errno::EBUSY);
+        }
+        for i in 0..2 {
+            crate::queues::charge(remaining, g.rx[i].len())?;
+            crate::queues::charge(remaining, g.tx[i].len())?;
+        }
+        Ok(Queues(g.clone()))
+    }
+
+    pub(crate) fn matches(&self, saved: &Queues) -> bool {
+        let g = self.lock();
+        g.established
+            && g.side.iter().zip(&saved.0.side).all(|(a, b)| {
+                !a.closed
+                    && a.rcvbuf == b.rcvbuf
+                    && a.sndbuf == b.sndbuf
+                    && a.rcvlowat == b.rcvlowat
+                    && a.urginline == b.urginline
+            })
+    }
+
+    pub(crate) fn rewind(&self, saved: &Queues) {
+        self.lock().clone_from(&saved.0);
+    }
+
+    pub(crate) fn notify(&self) {
+        for q in &self.wq {
+            q.wake(ALL);
+        }
+    }
 }
 
 /// What one side's options make of the connection: buffer sizes, the receive low-water mark,

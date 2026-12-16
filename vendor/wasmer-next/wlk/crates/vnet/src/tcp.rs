@@ -234,9 +234,11 @@ enum State {
     Connected(Transport, SocketAddr),
 }
 
+type CorkTimer = Arc<dyn Fn(bool) + Send + Sync>;
+
 struct Inner {
     opts: SockOpts,
-    cork_timer: Option<Box<dyn Fn(bool) + Send + Sync>>,
+    cork_timer: Option<CorkTimer>,
     cork_armed: bool,
     connect_timer: Option<ConnectTimer>,
     connect_attempt: u64,
@@ -408,6 +410,93 @@ fn backend_option(opts: &SockOpts, level: i32, name: i32) -> Option<(i32, i32, V
     opts.backend_options()
         .into_iter()
         .find(|(l, n, _)| (*l, *n) == (level, name))
+}
+
+enum Role {
+    Bound,
+    Listener(Weak<Listener>),
+    Local(Weak<Conn>, usize),
+}
+
+pub(crate) struct Saved {
+    socket: Weak<TcpSocket>,
+    role: Role,
+    err: Option<Errno>,
+    armed: bool,
+    shut: (bool, bool),
+    failed: bool,
+}
+
+impl Saved {
+    pub fn link(&self) -> Option<(&Weak<Conn>, usize)> {
+        match &self.role {
+            Role::Local(conn, side) => Some((conn, *side)),
+            _ => None,
+        }
+    }
+
+    pub fn matches(&self, socket: &Arc<TcpSocket>) -> bool {
+        if !self.socket.ptr_eq(&socket.me) {
+            return false;
+        }
+        let Ok(now) = socket.save_queues() else {
+            return false;
+        };
+        match (&self.role, now.role) {
+            (Role::Bound, Role::Bound) => true,
+            (Role::Listener(a), Role::Listener(b)) => a.ptr_eq(&b),
+            (Role::Local(a, i), Role::Local(b, j)) => a.ptr_eq(&b) && *i == j,
+            _ => false,
+        }
+    }
+}
+
+impl TcpSocket {
+    pub(crate) fn save_queues(&self) -> NetResult<Saved> {
+        // Do not refresh a pending connect just to inspect it.
+        let g = self.inner.lock().map_err(|_| Errno::EIO)?;
+        if g.option_active.is_some() || g.option_startup || g.bind_pending.is_some() {
+            return Err(Errno::EBUSY);
+        }
+        let role = match &g.state {
+            State::Closed => Role::Bound,
+            State::Listening(listener) => {
+                let li = listener.inner.lock().map_err(|_| Errno::EIO)?;
+                if li.closed || !li.syn.is_empty() || !li.ready.is_empty() {
+                    return Err(Errno::EBUSY);
+                }
+                Role::Listener(Arc::downgrade(listener))
+            }
+            State::Connecting(..) => return Err(Errno::EBUSY),
+            State::Connected(Transport::Remote(_), _) => return Err(Errno::EOPNOTSUPP),
+            State::Connected(Transport::Local(conn, side), _) => {
+                Role::Local(Arc::downgrade(conn), *side)
+            }
+        };
+        Ok(Saved {
+            socket: self.me.clone(),
+            role,
+            err: g.err,
+            armed: g.cork_armed,
+            shut: (g.rd_shut, g.wr_shut),
+            failed: g.failed,
+        })
+    }
+
+    pub(crate) fn rewind(&self, saved: &Saved) -> Option<(CorkTimer, bool)> {
+        let mut g = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        g.err = saved.err;
+        (g.rd_shut, g.wr_shut) = saved.shut;
+        g.failed = saved.failed;
+        if g.cork_armed == saved.armed {
+            return None;
+        }
+        g.cork_armed = saved.armed;
+        Some((g.cork_timer.clone()?, saved.armed))
+    }
 }
 
 impl TcpSocket {
@@ -1591,7 +1680,7 @@ impl Pollable for TcpSocket {
 
 impl Socket for TcpSocket {
     fn set_cork_timer(&self, arm: Box<dyn Fn(bool) + Send + Sync>) {
-        self.lock().cork_timer = Some(arm);
+        self.lock().cork_timer = Some(arm.into());
     }
 
     fn cork_expire(&self) {
