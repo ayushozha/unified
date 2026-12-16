@@ -69,6 +69,6 @@ with Session(engine) as session:
 engine.dispose()
 """
     )
-    assert json.loads(database(nested)) == ["2.1.10", "3.50.4", ["outer", "after"]]
+    assert json.loads(database(nested)) == ["2.1.10", "3.53.3", ["outer", "after"]]
     with python_image("database", fixtures, cache) as run:
         assert json.loads(run(SOURCE, b"[]")) == []

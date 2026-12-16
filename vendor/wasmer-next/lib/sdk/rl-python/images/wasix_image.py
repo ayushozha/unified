@@ -28,20 +28,34 @@ def run(guest, source, stdin=b""):
 @contextmanager
 def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
     """Yield a runner for trusted guest code and arbitrary binary stdin."""
-    package = (Path(fixtures) / PYTHON_FILE).read_bytes()
-    if hashlib.sha256(package).hexdigest() != PYTHON_SHA256:
-        raise ValueError("unexpected Python WebC digest")
     wheels = assets(bundle)
+    runtimes = [name for name in wheels if name.endswith(".webc")]
+    dependencies = {}
+    digests = []
+    if runtimes:
+        [name] = runtimes
+        runtime = wheels.pop(name)
+        package = verify(name, runtime, (Path(cache) / name).read_bytes())
+        digests.append(runtime["sha256"])
+        for key, spec in runtime["dependencies"].items():
+            content = (Path(fixtures) / spec["fixture"]).read_bytes()
+            dependencies[key] = verify(key, spec, content)
+            digests.append(spec["sha256"])
+    else:
+        package = (Path(fixtures) / PYTHON_FILE).read_bytes()
+        if hashlib.sha256(package).hexdigest() != PYTHON_SHA256:
+            raise ValueError("unexpected Python WebC digest")
+        digests.append(PYTHON_SHA256)
     payload = bytearray()
     for name, record in wheels.items():
         if Path(name).name != name:
             raise ValueError("invalid wheel name")
         payload.extend(verify(name, record, (Path(cache) / name).read_bytes()))
     manifest = json.dumps(
-        {"package_sha256": [PYTHON_SHA256], "commands": ["python"], "stdin": True, "workspace": True}
+        {"package_sha256": digests, "commands": ["python"], "stdin": True, "workspace": True}
     )
     config = WorldConfig(timeout_ms=timeout_ms, manifest=manifest)
-    with config.sandbox([package]) as guest:
+    with config.sandbox([package], dependencies=dependencies) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
         setup = f"""import sys
 for path, size in {paths!r}.items():

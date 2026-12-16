@@ -1,4 +1,4 @@
-"""Prepare pinned pure Python wheels before a run. Guest execution stays offline."""
+"""Prepare pinned WASIX Python packages before a run. Guest execution stays offline."""
 
 import argparse
 import hashlib
@@ -6,13 +6,21 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 
-def assets(name):
+def manifest(name):
     if not name.isidentifier():
         raise ValueError("invalid bundle name")
     return json.loads(Path(__file__).with_name(f"{name}.json").read_text())
+
+
+def assets(name):
+    files = manifest(name)
+    runtime = files.pop("runtime", None)
+    if runtime is not None:
+        files.update(manifest(runtime))
+    return files
 
 
 def verify(name, record, data):
@@ -25,18 +33,26 @@ def prepare(bundle, cache):
     cache.mkdir(exist_ok=True, parents=True)
     for name, record in assets(bundle).items():
         url = record["url"]
-        if (
-            Path(name).name != name
-            or not name.endswith("-none-any.whl")
-            or not url.startswith("https://files.pythonhosted.org/packages/")
-            or not url.endswith("/" + name)
-        ):
-            raise ValueError(f"unexpected wheel source for {name}")
+        wheel = (
+            name.endswith("-none-any.whl")
+            and url.startswith("https://files.pythonhosted.org/packages/")
+            and url.endswith("/" + name)
+        )
+        webc = name.endswith(".webc") and url == f"https://cdn.wasmer.io/webcimages/{record['sha256']}.webc"
+        if Path(name).name != name or not (wheel or webc):
+            raise ValueError(f"unexpected source for {name}")
         dest = cache / name
         if dest.exists():
             verify(name, record, dest.read_bytes())
         else:
-            with urlopen(url, timeout=30) as response:
+            request = Request(
+                url,
+                headers={
+                    "User-Agent": "Unified-WASIX-Images/1.0",
+                    "Accept": "application/webc" if webc else "application/octet-stream",
+                },
+            )
+            with urlopen(request, timeout=60) as response:
                 data = verify(name, record, response.read(record["size"] + 1))
             with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
                 tmp.write(data)
