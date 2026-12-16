@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15e",
+  "capability_ids": [
+    "RT-15"
+  ],
+  "timestamp_utc": "2026-12-16T22:33:06Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_latency.py",
+  "method": "Compare seeded and restored runs of the same debug CLI. Use seven new processes per path with 10,000 verified rewinds each. The last_step_hdr field holds the final run on each path. Process timing includes setup. Sample each child's physical footprint and RSS every two milliseconds. Short peaks may be missed. Compression is unknown.",
+  "baseline_metrics": {
+    "sha256": [
+      "4dc3f99f01599c5275fd1e1b118807145e1b503568f6d9ce24c01c07960e38bc"
+    ],
+    "last_step_hdr": {
+      "max": 7663083,
+      "n": 10000,
+      "p50": 16543,
+      "p95": 21375,
+      "p99": 68031,
+      "p99.9": 374015,
+      "p99.99": 4784127,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "median_sampled_peak_bytes": {
+      "ri_phys_footprint": 9208408,
+      "rss": 50053120
+    },
+    "process_ns": {
+      "n": 7,
+      "mean": 237187154.86,
+      "p50": 234587167,
+      "p95": 259445750,
+      "p99": 259445750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "median_steps_per_second": 50773.25535427841
+  },
+  "candidate_metrics": {
+    "sha256": [
+      "4dc3f99f01599c5275fd1e1b118807145e1b503568f6d9ce24c01c07960e38bc"
+    ],
+    "last_step_hdr": {
+      "max": 130125,
+      "n": 10000,
+      "p50": 13295,
+      "p95": 16335,
+      "p99": 31679,
+      "p99.9": 85055,
+      "p99.99": 117503,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "median_sampled_peak_bytes": {
+      "ri_phys_footprint": 9011872,
+      "rss": 50446336
+    },
+    "process_ns": {
+      "n": 7,
+      "mean": 165379607,
+      "p50": 169299458,
+      "p95": 177504208,
+      "p99": 177504208,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "median_steps_per_second": 71244.41733198562
+  },
+  "correctness_checks": [
+    {
+      "name": "Guest and rank checks",
+      "passed": true,
+      "detail": "Both paths verified 70000 steps. All five estimates were checked against exact ranks from the same samples."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -79,3 +79,17 @@ clang -Wall -Wextra -Werror test_latency.c "$hdr" -o "$CARGO_TARGET_DIR/check"
 clang -O3 -Iguest -I"$WASMER_INC" capi_bench.c "$hdr" -L"$WASMER_LIB" -Wl,-rpath,"$WASMER_LIB" -lwasmer -o "$CARGO_TARGET_DIR/forge-c"
 "$CARGO_TARGET_DIR/forge-c" guest/forge_arm.wasm
 ```
+
+## Native world command
+
+`wasmer world bench` includes a `latency_hdr` object with the number of verified steps and estimates in nanoseconds. It covers both restoring the checkpoint and executing the chosen action. The old `rewind_step_ns` values remain exact order statistics for existing clients. Those legacy fields can equal the maximum for small runs. Use `latency_hdr` to distinguish a measured tail from an insufficient sample. The histogram and sorting run after the throughput timer stops.
+
+The computation is in the private `wasmer-latency` SDK crate. The standalone JSON and C entry points link that crate. Run the following from the repository root with Rust nightly on macOS.
+
+```sh
+(cd vendor/wasmer-next && cargo +nightly test --locked -p wasmer-latency)
+(cd vendor/wasmer-next && cargo +nightly test --locked -p wasmer-cli --test world)
+python3 benchmarks/wlk/world_latency.py
+```
+
+The last check runs the debug CLI seven times from a seed and seven times from a serialized checkpoint. Each run verifies the same 10,000 rewind-and-step operations. It compares each estimate with its exact order statistic and checks the returned observation, reward, flags and step number.
