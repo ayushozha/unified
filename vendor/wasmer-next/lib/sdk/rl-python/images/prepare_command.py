@@ -50,7 +50,82 @@ def build_dash(root, env):
     return src / "src/dash", "0.5.13-5", {"dash-COPYING": src / "COPYING"}
 
 
-BUILDERS = {"dash": build_dash}
+def adapt(path, original, replacement):
+    text = path.read_text()
+    if text.count(original) != 1:
+        raise ValueError(f"unexpected source layout in {path.name}")
+    notice = "/* Unified, 2026-12-16: adapted for WASIX. See prepare_command.py. */\n"
+    path.write_text(text.replace(original, replacement + " " + notice.rstrip()))
+
+
+def build_git(root, env):
+    extract(
+        root,
+        "https://zlib.net/zlib-1.4.tar.gz",
+        1507140,
+        "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+    )
+    extract(
+        root,
+        "https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz",
+        8494608,
+        "f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f",
+    )
+    zlib = root / "zlib-1.4"
+    git = root / "git-2.56.1"
+    # Build just the static library. zlib configure otherwise adds -fPIC for the host.
+    tools = [f"{key}={env[key]}" for key in ("CC", "AR", "RANLIB")]
+    subprocess.run(
+        [
+            "make",
+            "-f",
+            "Makefile.in",
+            "-j2",
+            "libz.a",
+            *tools,
+            f"CFLAGS=-O2 -DHAVE_UNISTD_H=1 -ffile-prefix-map={zlib}=.",
+        ],
+        cwd=zlib,
+        env=env,
+        check=True,
+    )
+    # WASIX v1 reports pipes on fd 0 as zero-length regular files. Read stdin to EOF.
+    adapt(
+        git / "object-file.c",
+        "else if (!S_ISREG(st->st_mode)) {",
+        "else if (fd == STDIN_FILENO || !S_ISREG(st->st_mode)) {",
+    )
+    # The WASIX libc stat mode lacks the executable bit Git's PATH lookup requires.
+    # Internal commands can call the known package location without that lookup.
+    adapt(git / "exec-cmd.c", 'strvec_push(out, "git");', 'strvec_push(out, "/bin/git");')
+    # Keep maintenance in the foreground. WASIX does not support setsid.
+    disabled = (
+        "RUST OPENSSL CURL EXPAT ICONV GETTEXT TCLTK PERL PYTHON MMAP PTHREADS "
+        "UNIX_SOCKETS REGEX STRLCPY INSTALL_HARDLINKS GITWEB POSIX_GOODIES"
+    )
+    subprocess.run(
+        [
+            "make",
+            "-j3",
+            "git",
+            "uname_S=WASIX",
+            "uname_M=wasm32",
+            "uname_O=WASIX",
+            *tools,
+            "prefix=/usr",
+            *(f"NO_{key}=1" for key in disabled.split()),
+            "CSPRNG_METHOD=getrandom",
+            f"CFLAGS=-O2 -ffile-prefix-map={git}=. -I{zlib}",
+            f"LDFLAGS=-L{zlib}",
+        ],
+        cwd=git,
+        env=dict(env, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull),
+        check=True,
+    )
+    return git / "git", "2.56.1", {"git-COPYING": git / "COPYING", "zlib-LICENSE": zlib / "LICENSE"}
+
+
+BUILDERS = {"dash": build_dash, "git": build_git}
 
 
 def prepare(name, cache, wasmer):

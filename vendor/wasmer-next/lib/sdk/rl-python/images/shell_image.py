@@ -10,6 +10,10 @@ from wheels import assets, verify
 TOOLS = "shell-tools.webc"
 TOOLS_SHA256 = "7a99d49f90eb1b82660a251bf3bd8993970026312e785a22725142aa9a555aff"
 BUILT = {
+    "git": {
+        "size": 7014492,
+        "sha256": "cdf1d80f4b0fba2bb7fd537b3649de9875abfcda41e8f944ca828bca633fb000",
+    },
     "dash": {
         "size": 388644,
         "sha256": "e7b515fd7184c4f7f5ffa69e30893b8b924ac1a53d556488879be03399a88cb3",
