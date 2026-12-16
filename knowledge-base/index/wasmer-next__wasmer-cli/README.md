@@ -1,10 +1,10 @@
 # Crate Index: `wasmer-cli` (`vendor/wasmer-next/lib/cli`)
 
-- **Source tree:** `wasmer-next` · **Files:** `120` · **Lines:** `22345` · **Functions:** `640` (`191` public)
+- **Source tree:** `wasmer-next` · **Files:** `120` · **Lines:** `22415` · **Functions:** `643` (`191` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
-| `src/backend.rs` | 806 | 19 (16) | `panics` | Common module with common used structures across different |
+| `src/backend.rs` | 876 | 22 (16) | `panics` | Common module with common used structures across different |
 | `src/bin/wasmer.rs` | 9 | 1 (0) | — | — |
 | `src/bin/wasmer_headless.rs` | 4 | 1 (0) | — | — |
 | `src/commands/add.rs` | 213 | 6 (0) | `panics` | Add a Wasmer package's bindings to your application. |

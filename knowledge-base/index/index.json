@@ -166,8 +166,8 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/compiler-singlepass",
       "files": 20,
-      "lines": 41647,
-      "fns": 1974,
+      "lines": 41664,
+      "fns": 1975,
       "pub_fns": 45,
       "flag_file_counts": {
         "unsafe": 0,
@@ -206,8 +206,8 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/engine",
       "files": 147,
-      "lines": 37358,
-      "fns": 2136,
+      "lines": 37395,
+      "fns": 2139,
       "pub_fns": 1237,
       "flag_file_counts": {
         "unsafe": 83,
@@ -486,8 +486,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/cli",
       "files": 120,
-      "lines": 22345,
-      "fns": 640,
+      "lines": 22415,
+      "fns": 643,
       "pub_fns": 191,
       "flag_file_counts": {
         "unsafe": 3,
