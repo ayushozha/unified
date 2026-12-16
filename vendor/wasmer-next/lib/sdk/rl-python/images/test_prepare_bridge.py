@@ -41,3 +41,13 @@ def test_reject_corrupt_wheel(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="digest mismatch"):
         prepare_bridge.install(tmp_path, tmp_path)
     assert not (tmp_path / "bridge-wheels").exists()
+
+
+def test_bundle_mounts_are_separate(tmp_path, monkeypatch):
+    archive(tmp_path, monkeypatch, "model/stream.py")
+    first = prepare_bridge.install(tmp_path, tmp_path)
+    second = prepare_bridge.install(tmp_path, tmp_path, "chronolab")
+    assert first != second
+    assert (second / "model/stream.py").read_bytes() == b"sample"
+    with pytest.raises(ValueError, match="bundle name"):
+        prepare_bridge.install(tmp_path, tmp_path, "../elsewhere")
