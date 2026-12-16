@@ -11,6 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from latency import hdr_ns
+
 ROOT = Path(__file__).resolve().parents[2]
 WLK = ROOT / "vendor/wasmer-next/wlk"
 
@@ -33,8 +35,11 @@ def trial(package, test, *, integration=None, **variables):
 
 def distribution(values):
     samples = sorted(values)
+    hdr = hdr_ns(samples)
     return {"n": len(samples), "mean": round(statistics.mean(samples), 2),
-            **{f"p{p}": samples[math.ceil(len(samples) * p / 100) - 1] for p in (50, 95, 99)}}
+            **{f"p{p}": samples[math.ceil(len(samples) * p / 100) - 1] for p in (50, 95, 99)},
+            "p99.9": hdr["p99.9"], "p99.99": hdr["p99.99"],
+            "hdr_significant_digits": hdr["significant_digits"]}
 
 
 def save(ident, script, before, after, checks, method, *, capability=None, toolchain="+nightly"):

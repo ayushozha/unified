@@ -1,0 +1,38 @@
+//! Shared latency summaries. Construct these only after timed work finishes.
+
+use hdrhistogram::Histogram;
+use serde_json::{Value, json};
+
+const PRECISION: u8 = 3;
+
+/// Report nanoseconds. A quantile is unavailable when its tail has fewer than one sample.
+pub fn nanoseconds(samples: &[u64]) -> Result<Value, &'static str> {
+    let max = *samples.iter().max().ok_or("empty latency sample")?;
+    let mut histogram = Histogram::<u64>::new_with_bounds(1, max.max(2), PRECISION)
+        .map_err(|_| "invalid histogram range")?;
+    for &value in samples {
+        histogram
+            .record(value)
+            .map_err(|_| "unrecordable latency")?;
+    }
+    let n = histogram.len();
+    // Integer denominators avoid a floating point threshold at exactly 1,000 or 10,000.
+    let quantile = |denominator| {
+        (n >= denominator).then(|| {
+            histogram
+                .value_at_quantile(1.0 - 1.0 / denominator as f64)
+                .min(max)
+        })
+    };
+    Ok(json!({
+        "unit": "ns",
+        "n": n,
+        "significant_digits": PRECISION,
+        "p50": quantile(2),
+        "p95": quantile(20),
+        "p99": quantile(100),
+        "p99.9": quantile(1_000),
+        "p99.99": quantile(10_000),
+        "max": max
+    }))
+}
