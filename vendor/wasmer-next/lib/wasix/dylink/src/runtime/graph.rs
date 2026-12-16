@@ -794,6 +794,46 @@ mod tests {
     fn lazy_library(wat: &str) -> Library {
         Library::new(crate::tests::bytes(wat, [0; 4], &[], &[], &[]), None).unwrap()
     }
+    #[test]
+    fn mixed_import_indices_include_only_functions_and_preserve_sparse_fixups() {
+        let mut graph = missing_direct();
+        let library = lazy_library(
+            r#"(module
+            (import "env" "g" (global i32))
+            (import "env" "a" (func))
+            (import "env" "mem" (memory 1))
+            (import "env" "b" (func))
+            (func))"#,
+        );
+        assert_eq!(&*library.function_imports, &[1, 3]);
+        assert!(Arc::ptr_eq(
+            &library.function_imports,
+            &library.clone().function_imports
+        ));
+        graph.libraries[1] = library;
+        assert!(graph.function_definition(1, 0).is_err());
+        assert_eq!(graph.function_definition(1, 2).unwrap(), (1, 2));
+        assert!(graph.function_definition(1, 3).is_err());
+        assert!(graph.function_definition(usize::MAX, 0).is_err());
+        let host = |import| Fixup {
+            module: 1,
+            import,
+            kind: crate::FixupKind::Host,
+            target: BindingTarget::Host,
+        };
+        graph.libraries[1].fixups = vec![host(3)];
+        assert_eq!(graph.function_definition(1, 1).unwrap(), (1, 1));
+        assert!(graph.function_definition(1, 0).is_err());
+        graph.libraries[1].fixups = (0..4).map(host).collect();
+        assert_eq!(graph.function_definition(1, 0).unwrap(), (1, 0));
+        graph.libraries[1].fixups[3].target = BindingTarget::Function {
+            module: 2,
+            index: 0,
+            slot: None,
+        };
+        assert!(graph.function_definition(1, 1).is_err());
+    }
+
     fn missing_direct() -> Graph {
         Graph {
             closures: Default::default(),
