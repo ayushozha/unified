@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-21a",
+  "timestamp_utc": "2026-12-16T20:56:54Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_bridge.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/bridge_apps.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_bridge.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_bridge_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "asgi_post",
+    "wsgi_post"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Transfer size",
+      "verification": "Bound requests and framed results to 32 KiB each. Server and app allocations remain subject to the world limits. Host samples include shared caches. Compression and peak usage are unmeasured. Final physical footprint and RSS were 585,467,104 and 640,860,160 bytes, then 585,975,008 and 641,531,904 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Request state",
+      "verification": "Each call builds a new request and isolates context variable assignments. App globals persist by design. The example uses stateless routes."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Sandbox",
+      "verification": "Use literal paths, private request streams and verified wheels. The guest needs no network grant. The handler may change state before failing, so do not retry side effects automatically."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "Measured on macOS arm64 with WASIX wasm32 CPython. Linux hosts are untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Reused the installed release Wasmer Python SDK. No compiler changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Support synchronous POST, including multiple response chunks. Status and body are returned. No streaming, query parsing, header forwarding, lifespan execution or asynchronous waiting."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Timing",
+      "verification": "Each sample covers a pair of requests to actual routes. Median in-guest latency improved. The 99th percentile worsened and represents one slow sample among 64 warm pairs. Warm p50 / p95 / p99 were 1,119,458 / 2,238,000 / 3,272,125 ns, then 178,208 / 464,042 / 4,159,375 ns. Throughput was 779.07 and 3497.03 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_bridge_image.py",
+      "passed": true,
+      "summary": "20 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_bridge.py",
+      "passed": true,
+      "summary": "Each mode returned 130 correct status and binary body pairs. Both sets matched the independent expected digest."
+    },
+    {
+      "command": "Run the Python example in images/bridge.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
