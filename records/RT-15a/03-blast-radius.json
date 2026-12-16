@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15a",
+  "timestamp_utc": "2026-12-16T22:12:29Z",
+  "touched_crates": [
+    "benchmark-latency"
+  ],
+  "touched_files": [
+    "benchmarks/latency/Cargo.lock",
+    "benchmarks/latency/Cargo.toml",
+    "benchmarks/latency/README.md",
+    "benchmarks/latency/src/lib.rs",
+    "benchmarks/latency/src/main.rs",
+    "benchmarks/wlk/latency.py",
+    "benchmarks/wlk/latency_cost.py",
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/test_latency.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "benchmark_latency::nanoseconds",
+    "latency.hdr_ns"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The bounded histogram is allocated after sampling. The Python process includes the working array. The short-lived helper's memory is excluded. Final physical footprint and RSS were 18,006,640 and 40,599,552 bytes, then 18,973,296 and 41,566,208 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "The same 20,000 values were replayed eleven times per path. Hashes of all original summary fields matched."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Input handling",
+      "verification": "Only unsigned samples are accepted. Invalid JSON, zero-length lists, booleans and overflows are rejected."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "macOS arm64 with system Python and SDK Python. Linux x86_64 and arm64 remain unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The shared helper is built with locked nightly Cargo dependencies. No engine compiler changed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "The two new keys carry a number or null for insufficient observations. Existing exact columns are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Postprocessing time",
+      "verification": "Summarizing the 20,000 samples cost 12.882 ms at the median versus 3.635 ms before. This cost is outside the guest timing. The following timings refer to complete reports. Warm p50 / p95 / p99 were 3,634,667 / 3,911,917 / 3,911,917 ns, then 12,881,958 / 33,903,541 / 33,903,541 ns. Throughput was 270.16 and 59.86 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path \"$HDR_MANIFEST\" --locked --release",
+      "passed": true,
+      "summary": "Three Rust tests passed."
+    },
+    {
+      "command": "python3 -B -m unittest -v test_measure test_latency",
+      "passed": true,
+      "summary": "Five system Python tests passed."
+    },
+    {
+      "command": "Python 3.12 unittest test_measure test_latency",
+      "passed": true,
+      "summary": "The same five tests passed on Python 3.12."
+    },
+    {
+      "command": "cargo +nightly clippy --release --locked --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed with warnings denied."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/measure.py",
+      "passed": true,
+      "summary": "The existing runner passed Ruff."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/latency_cost.py",
+      "passed": true,
+      "summary": "20,000 live steps were measured and verified. Both tail estimates met the precision check."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15a",
+  "capability_ids": [
+    "RT-15"
+  ],
+  "timestamp_utc": "2026-12-16T22:12:01Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/latency_cost.py",
+  "method": "Use the release SDK on macOS. Generate a single real trace and validate every turn before comparing the original exact reporting algorithm to exact plus HDR with the same input. Each timed operation summarizes the entire trace. Exclude compilation of the shared helper. The additional Python to Rust process and JSON cost is included. Host memory covers the parent only. Child peaks and compression were not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1333,
+      "p50": 1333,
+      "p95": 1333,
+      "p99": 1333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 3726417,
+      "p50": 3726417,
+      "p95": 3726417,
+      "p99": 3726417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 3701454.1,
+      "p50": 3634667,
+      "p95": 3911917,
+      "p99": 3911917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 270.16,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 17826416,
+        "rss": 40353792
+      },
+      "live": {
+        "ri_phys_footprint": 18006640,
+        "rss": 40599552
+      }
+    },
+    "sha256": "ded8137d82ff022abacbcf021029a735e85e23aa73140a60df3a212c3cc02a4c",
+    "turns_ns": {
+      "n": 20000,
+      "mean": 13263.28,
+      "p50": 9084,
+      "p95": 19416,
+      "p99": 84792
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2542,
+      "p50": 2542,
+      "p95": 2542,
+      "p99": 2542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 15979958,
+      "p50": 15979958,
+      "p95": 15979958,
+      "p99": 15979958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 16704562.4,
+      "p50": 12881958,
+      "p95": 33903541,
+      "p99": 33903541,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 59.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 18006640,
+        "rss": 40599552
+      },
+      "live": {
+        "ri_phys_footprint": 18973296,
+        "rss": 41566208
+      }
+    },
+    "sha256": "ded8137d82ff022abacbcf021029a735e85e23aa73140a60df3a212c3cc02a4c",
+    "turns_ns": {
+      "n": 20000,
+      "mean": 13263.28,
+      "p50": 9084,
+      "p95": 19416,
+      "p99": 84792,
+      "p99.9": 503039,
+      "p99.99": 2684927,
+      "hdr_significant_digits": 3
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Exact aggregates preserved",
+      "passed": true,
+      "detail": "All 11 summaries of 20000 verified steps per path matched on count, mean and p50/p95/p99."
+    },
+    {
+      "name": "HDR precision",
+      "passed": true,
+      "detail": "Compared with the exact ranks in ns {'p99.9': 502792, 'p99.99': 2683000}."
+    }
+  ],
+  "verdict": "PASS"
+}
