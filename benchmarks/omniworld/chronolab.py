@@ -124,8 +124,9 @@ class RiskStream:
         }
 
 
-def open_stream(seed):
-    connection = sqlite3.connect(":memory:")
+def open_stream(seed, connection=None):
+    if connection is None:
+        connection = sqlite3.connect(":memory:")
     connection.execute("BEGIN")
     stream = RiskStream(seed, connection)
     stream.advance(clean=True)
