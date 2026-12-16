@@ -1,0 +1,20 @@
+[package]
+name = "wlk-vfs-mem"
+version.workspace = true
+description = "In-memory filesystem driver for the WASIX VFS"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-vfs = { version = "=0.0.2", path = "../vfs" }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-pages = { version = "=0.0.2", path = "../pages" }
+async-trait.workspace = true
+
+[dev-dependencies]
+futures.workspace = true

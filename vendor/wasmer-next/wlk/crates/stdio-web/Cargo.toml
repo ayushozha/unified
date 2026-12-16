@@ -1,0 +1,23 @@
+[package]
+name = "wlk-stdio-web"
+version.workspace = true
+description = "Bounded browser stdio adapters for WASIX"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-host = { version = "=0.0.2", path = "../host" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }
+futures-util.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+futures.workspace = true
+wlk-kernel = { path = "../kernel" }
+wlk-abi = { path = "../abi" }
+wlk-syscalls = { path = "../syscalls" }
+wlk-vfs = { path = "../vfs" }
+wlk-vfs-mem = { path = "../vfs-mem" }

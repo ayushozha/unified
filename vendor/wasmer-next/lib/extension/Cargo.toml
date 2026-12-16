@@ -1,0 +1,20 @@
+[package]
+name = "wasmer-extension"
+description = "Instance extensions: host bindings that extend whatever instantiates a WebAssembly module"
+categories = ["wasm"]
+keywords = ["webassembly", "wasm", "extensions"]
+readme = "README.md"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer = { workspace = true, default-features = false }
+
+[package.metadata.docs.rs]
+features = ["wasmer/sys", "wasmer/compiler", "wasmer/cranelift"]
+rustc-args = ["--cfg", "docsrs"]

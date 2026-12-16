@@ -1,0 +1,22 @@
+[package]
+name = "wlk-vnet-host"
+version.workspace = true
+description = "Host-socket network backend for WASIX"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-vnet = { version = "=0.0.2", path = "../vnet" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }
+tracing = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true, features = ["std"] }
+mio = { workspace = true, features = ["net", "os-ext", "os-poll"] }
+socket2 = { workspace = true }

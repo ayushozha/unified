@@ -1,0 +1,107 @@
+name: CI
+on:
+  push:
+    # Branches get their run from the pull_request trigger.
+    branches: [main]
+    paths: ["wlk/**", ".github/workflows/wlk.yml"]
+  pull_request:
+    paths: ["wlk/**", ".github/workflows/wlk.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: wlk-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: wlk
+jobs:
+  native:
+    name: Native check, lint, and tests
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wlk
+      - name: Cache sealed WLK workspace
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            wlk/target
+          key: wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('wlk/Cargo.lock', 'wlk/rust-toolchain.toml') }}
+          restore-keys: |
+            wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.96 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Check engine-free boundary
+        run: python3 scripts/check-engine-free.py
+      - name: Check workspace
+        run: cargo check --workspace --locked
+      - name: Check Tokio host profile
+        run: cargo check -p wlk-host --features tokio --locked
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D clippy::all
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Browser protocol tests
+        run: node --test crates/host/tests/browser/protocol.test.mjs
+      - uses: taiki-e/install-action@nextest
+      - name: Rust tests
+        run: cargo nextest run --workspace --locked
+  terminal:
+    name: Native terminal leases (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    # No self-hosted macOS runners: macOS stays GitHub-hosted.
+    runs-on: ${{ matrix.os == 'macos-15' && 'macos-15' || (github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64') }}
+    timeout-minutes: 20
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wlk
+      - name: Cache sealed WLK workspace
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            wlk/target
+          key: wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('wlk/Cargo.lock', 'wlk/rust-toolchain.toml') }}
+          restore-keys: |
+            wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.96 --profile minimal --component clippy
+      - name: Terminal lease regressions
+        run: cargo test --locked -p wlk-host --no-default-features --features terminal --lib terminal::tests
+      - name: Terminal profile Clippy
+        run: cargo clippy --locked -p wlk-host --no-default-features --features terminal --all-targets -- -D clippy::all
+  wasm:
+    name: wasm32 feature profiles
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: wlk
+      - name: Cache sealed WLK workspace
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            wlk/target
+          key: wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('wlk/Cargo.lock', 'wlk/rust-toolchain.toml') }}
+          restore-keys: |
+            wlk-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
+      - name: Install pinned Rust toolchain and wasm target
+        run: rustup toolchain install 1.96 --profile minimal --target wasm32-unknown-unknown
+      - name: Check browser host
+        run: cargo check -p wlk-host --features browser --target wasm32-unknown-unknown --locked
+      - name: Check web drivers
+        run: cargo check -p wlk-stdio-web -p wlk-vfs-web -p wlk-vnet-web --target wasm32-unknown-unknown --locked

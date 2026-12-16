@@ -1,0 +1,1195 @@
+name: test-sys
+on:
+  push:
+    branches:
+      - main
+      - edge
+      - "with-ci-.*"
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Make release"
+# Only superseded PR runs may cancel an in-progress run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  GH_TOKEN: ${{ github.token }}
+  RUST_BACKTRACE: 1
+  NEXTEST_PROFILE: "ci"
+  RUSTUP_WINDOWS_PATH_ADD_BIN: 1
+  WASI_SDK_VERSION: "22"
+  S3_CACHE_VERSION: "3"
+  # Job containers do not inherit the runner pod env; keep equal to the aux pod value.
+  RUNS_ON_S3_BUCKET_CACHE: gha-cache-ci-aux-eu-west-3-public
+  RUNS_ON_AWS_REGION: eu-west-3
+  DEV_BACKEND_CIUSER_TOKEN: ${{ secrets.DEV_BACKEND_CIUSER_TOKEN }}
+jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-24.04
+    outputs:
+      integration: ${{ steps.changes.outputs.integration }}
+      product: ${{ steps.changes.outputs.product }}
+      code: ${{ steps.changes.outputs.code }}
+      build_targets: ${{ steps.changes.outputs.build_targets }}
+      test_stages: ${{ steps.changes.outputs.test_stages }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Test area selection
+        run: python3 .github/test_ci_changes.py
+      - name: Select jobs and matrix entries
+        id: changes
+        run: python3 .github/ci-changes.py
+  setup:
+    name: Set up
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    outputs:
+      VERSION: ${{ steps.setup.outputs.VERSION }}
+      DOING_RELEASE: ${{ steps.setup.outputs.DOING_RELEASE }}
+    steps:
+      - name: Set up env vars
+        id: setup
+        shell: bash
+        run: |
+          VERSION=${GITHUB_REF/refs\/tags\//}
+          echo "VERSION=${VERSION}" >> $GITHUB_OUTPUT
+          DOING_RELEASE=$(echo $VERSION | grep -c '^[0-9]\+\.[0-9]\+\.[0-9]\+\(-\([a-zA-Z]\+\)\?[0-9]*\)\?$' || true)
+          echo "DOING_RELEASE=${DOING_RELEASE}" >> $GITHUB_OUTPUT
+          echo $VERSION
+          echo $DOING_RELEASE
+  dependency_cooldown:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    name: Dependency cooldown
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Install nightly Rust
+        uses: dtolnay/rust-toolchain@nightly
+      - name: Check for eligible dependency updates
+        run: cargo +nightly update
+  lint:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    name: Code lint
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 45
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - name: Install LLVM system dependencies
+        shell: bash
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y libtinfo6 zlib1g-dev
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.0"
+          cache: false
+      - run: go install github.com/google/yamlfmt/cmd/yamlfmt@v0.21.0
+      - name: Install LLVM (Linux)
+        # $HOME instead of /opt: not root-writable on hardened ARC runners
+        shell: bash
+        run: |
+          LLVM_DIR="$HOME/llvm-23"
+          mkdir -p "$LLVM_DIR"
+          curl --retry 3 --proto '=https' --tlsv1.2 -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst |
+            zstd --long=30 -dc | tar -xf - --strip-components=1 -C "$LLVM_DIR"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+      - name: Install taplo
+        run: |
+          mkdir -p $HOME/.local/bin
+          curl -fsSL https://github.com/tamasfe/taplo/releases/latest/download/taplo-linux-x86_64.gz | gzip -d - | install -m 755 /dev/stdin $HOME/.local/bin/taplo
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      - name: Cache
+        uses: runs-on/cache@v5
+        with:
+          path: &cargo-cache-paths |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ./target/*
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-lint-linux-x64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-lint-linux-x64-
+      - run: make lint
+        env:
+          ENABLE_CRANELIFT: "1"
+          ENABLE_LLVM: "1"
+          ENABLE_SINGLEPASS: "1"
+      - name: Assert no files have changed
+        run: |
+          git status
+          ! [[ $(git status -s) ]]
+      - name: Verify pinned wasix-libc sysroot is up to date
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source .github/ci-constants.env
+          latest=$(gh release list --exclude-pre-releases --order desc -R wasix-org/wasix-libc --json tagName -q '.[0].tagName')
+          newest=$(printf '%s\n' "$latest" "$WASIX_LIBC_SYSROOT_TAG" | sort -V | tail -1)
+          if [ "$WASIX_LIBC_SYSROOT_TAG" != "$newest" ]; then
+            echo "Pinned sysroot ($WASIX_LIBC_SYSROOT_TAG) is older than latest release ($latest)"
+            exit 1
+          fi
+      - name: Verify pinned wasix rust toolchain is up to date
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          source .github/ci-constants.env
+          latest=$(gh release list --exclude-pre-releases --order desc -R wasix-org/rust --json tagName -q '.[0].tagName')
+          newest=$(printf '%s\n' "$latest" "$WASIX_RUST_TOOLCHAIN_TAG" | sort -V | tail -1)
+          if [ "$WASIX_RUST_TOOLCHAIN_TAG" != "$newest" ]; then
+            echo "Pinned rust toolchain ($WASIX_RUST_TOOLCHAIN_TAG) is older than latest release ($latest)"
+            exit 1
+          fi
+  check_wasixv2_wasm:
+    needs: changes
+    if: ${{ needs.changes.outputs.integration == 'true' }}
+    name: WASIX v2 wasm check (${{ matrix.component }})
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [core, webhost, exec, wasix1, facade]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "3"
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+          targets: wasm32-unknown-unknown
+      - name: Cache
+        uses: runs-on/cache@v5
+        with:
+          path: *cargo-cache-paths
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasixv2-wasm-${{ matrix.component }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Check browser libraries (compile only)
+        run: make check-wasixv2-wasm-${{ matrix.component }}
+  cargo_deny:
+    name: cargo-deny
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 30
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      # Run on the host so Git can use the job-local runtime app token.
+      - uses: ./.github/actions/load_toolchain
+        id: toolchain
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.rust_toolchain }}
+      - uses: taiki-e/install-action@cargo-deny
+      - name: cargo deny (product workspace)
+        run: cargo deny --locked --log-level error check
+      - name: cargo deny (WLK workspace)
+        run: cargo deny --manifest-path wlk/Cargo.toml --config deny.toml --locked --log-level error check
+  test_build_docs_rs:
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    name: Build docs.rs
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 45
+    # 24.04, as the NAPI job: `lib/napi` compiles C++ against V8 15.9 headers, which the
+    # libstdc++ 11 of 22.04 does not compile.
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          target: x86_64-unknown-linux-gnu
+      - run: cargo install toml-cli --locked # toml-cli is required to run `make test-build-docs-rs`
+      - name: Install `ninja` and zlib on Ubuntu
+        shell: bash
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y ninja-build zlib1g-dev
+      - name: Install LLVM 23
+        shell: bash
+        run: |
+          LLVM_DIR="$PWD/.llvm"
+          mkdir -p "$LLVM_DIR"
+          curl --retry 3 --proto '=https' --tlsv1.2 -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst |
+            zstd --long=30 -dc | tar -xf - --strip-components=1 -C "$LLVM_DIR"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+      - name: Cache
+        uses: runs-on/cache@v5
+        with:
+          path: *cargo-cache-paths
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-test-build-docs-rs-linux-x64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-test-build-docs-rs-linux-x64-
+      - name: make test-build-docs-rs-ci
+        run: make test-build-docs-rs-ci
+  build_linux_riscv64:
+    needs: changes
+    if: ${{ needs.changes.outputs.product == 'true' }}
+    name: ${{ matrix.build-what.name }} - linux-riscv64
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        build-what:
+          - key: capi
+            build-cmd: "make build-capi && make package-capi"
+            name: "C-API"
+          - key: wasmer
+            build-cmd: "make build-wasmer && make package-wasmer"
+            name: "Wasmer-cli binary"
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      #- uses: ./.github/actions/load_toolchain
+      #  id: load_toolchain
+      #- uses: dtolnay/rust-toolchain@stable
+      #  with:
+      #    toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+      #    target: riscv64gc-unknown-linux-gnu
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Cache
+        uses: runs-on/cache@v5
+        with:
+          path: ./target/*
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-build-wasmer-${{ matrix.build-what.key }}-linux-riscv64-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-build-wasmer-${{ matrix.build-what.key }}-linux-riscv64-
+      - name: Build cross image
+        run: |
+          docker build -t wasmer/riscv64 ${GITHUB_WORKSPACE}/.github/cross-linux-riscv64/
+        env:
+          CROSS_DOCKER_IN_DOCKER: true
+      - name: Build ${{ matrix.build-what.key }}
+        run: |
+          ${{ matrix.build-what.build-cmd }}
+        env:
+          CARGO_BINARY: docker run -v /var/run/docker.sock:/var/run/docker.sock -v ${RUNNER_TEMP}/git-auth:${RUNNER_TEMP}/git-auth:ro -e GIT_CONFIG_GLOBAL=${RUNNER_TEMP}/git-auth/gitconfig -e CARGO_NET_GIT_FETCH_WITH_CLI=true -v ${GITHUB_WORKSPACE}:/project -w /project wasmer/riscv64 cargo
+          CROSS_DOCKER_IN_DOCKER: true
+          CARGO_TARGET: riscv64gc-unknown-linux-gnu
+          ENABLE_LLVM: 0
+      - name: Dist
+        if: ${{ matrix.build-what.key == 'capi' }}
+        run: |
+          make distribution
+        env:
+          CARGO_BINARY: docker run -v /var/run/docker.sock:/var/run/docker.sock -v ${RUNNER_TEMP}/git-auth:${RUNNER_TEMP}/git-auth:ro -e GIT_CONFIG_GLOBAL=${RUNNER_TEMP}/git-auth/gitconfig -e CARGO_NET_GIT_FETCH_WITH_CLI=true -v ${GITHUB_WORKSPACE}:/project -w /project wasmer/riscv64 cargo
+          CROSS_DOCKER_IN_DOCKER: true
+          CARGO_TARGET: riscv64gc-unknown-linux-gnu
+          PKG_CONFIG_PATH: /usr/lib/riscv64-linux-gnu/pkgconfig
+          PKG_CONFIG_ALLOW_CROSS: true
+          TARGET: riscv64gc-unknown-linux-gnu
+          TARGET_DIR: target/riscv64gc-unknown-linux-gnu/release
+      - name: Upload Artifacts
+        if: ${{ matrix.build-what.key == 'capi' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: capi-linux-riscv64
+          path: dist
+          if-no-files-found: error
+          retention-days: 2
+  build:
+    needs: [setup, changes]
+    if: ${{ needs.changes.outputs.product == 'true' }}
+    name: ${{ matrix.build-what.name }} - ${{ matrix.metadata.build }}
+    runs-on: ${{ (matrix.metadata.build == 'linux-x64' || matrix.metadata.build == 'linux-musl' || matrix.metadata.build == 'windows-gnu') && (github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64') || matrix.metadata.build == 'linux-arm64' && (github.event_name == 'pull_request' && 'aux-pub-16cpu-arm64' || 'aux-pub-trusted-16cpu-arm64') || matrix.metadata.os }}
+    timeout-minutes: ${{ matrix.metadata.build == 'macos-arm' && 60 || 90 }}
+    # Windows is temporarily optional; a continue-on-error job reports success to `needs`.
+    continue-on-error: ${{ startsWith(matrix.metadata.build, 'windows') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        skip_macos:
+          - ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'macos') }}
+        build-what: ${{ fromJSON(needs.changes.outputs.build_targets) }}
+        metadata:
+          - build: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            exe: ""
+            llvm_url: "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst"
+            supports_v8: true
+          - build: linux-arm64
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            exe: ""
+            llvm_url: "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-ARM64.tar.zst"
+            supports_v8: false
+          - build: macos-arm
+            # TODO: re-enable custom runner: os: depot-macos-14
+            os: macos-15
+            target: aarch64-apple-darwin
+            exe: ""
+            supports_v8: true
+          - build: windows-x64
+            os: windows-2022
+            target: x86_64-pc-windows-msvc
+            exe: ".exe"
+            supports_v8: false
+          - build: windows-gnu
+            target: x86_64-pc-windows-gnu
+            os: ubuntu-22.04
+            supports_v8: false
+          - build: linux-musl
+            target: x86_64-unknown-linux-musl
+            os: ubuntu-22.04
+            exe: ""
+            container: "alpine:edge"
+            supports_v8: false
+        exclude:
+          - skip_macos: true
+            metadata:
+              build: macos-arm
+          - build-what:
+              key: capi
+            metadata:
+              build: windows-x64
+          - build-what:
+              key: capi
+            metadata:
+              build: windows-gnu
+    container:
+      image: ${{ matrix.metadata.container }}
+      volumes:
+        - /usr/local:/host/usr/local
+    steps:
+      - name: Set up git on musl
+        if: matrix.metadata.build == 'linux-musl'
+        run: |
+          apk update
+          apk add git bash openssh-client
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Clean up disk space (container)
+        run: |
+          rm -rf /__t/*
+          rm -rf /host/usr/local/.ghcup
+          rm -rf /host/usr/local/lib/android
+        if: matrix.metadata.container != ''
+      - name: Clean up disk space (native)
+        run: |
+          sudo rm -rf /__t/*
+          sudo rm -rf /usr/local/.ghcup
+          sudo rm -rf /usr/local/lib/android
+        if: matrix.metadata.container == '' && (startsWith(matrix.metadata.build, 'linux') || matrix.metadata.build == 'windows-gnu')
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Set up Depot CLI
+        uses: depot/setup-action@v1
+      - name: Set up libstdc++ on Linux
+        if: matrix.metadata.build == 'linux-x64'
+        run: |
+          sudo apt-get update -y
+          # libtinfo6: libtinfo5 does not exist on ubuntu >= 24.04 (ARC image)
+          sudo apt-get install -y --allow-downgrades libstdc++6 libtinfo6
+          sudo apt-get install --reinstall g++
+      - name: Set up base deps on musl
+        if: matrix.metadata.build == 'linux-musl'
+        run: |
+          ./scripts/alpine-linux-install-deps.sh
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+          target: ${{ matrix.metadata.target }}
+          components: rustfmt,clippy
+      - name: Install Nextest
+        uses: taiki-e/install-action@nextest
+      - name: Install MSVC dev-cmd (Windows)
+        uses: ilammy/msvc-dev-cmd@v1
+        if: ${{ matrix.metadata.build == 'windows-x64' }}
+      - name: Delete unwanted link to stop it from interfering (Windows)
+        shell: bash
+        run: rm /usr/bin/link.exe
+        if: ${{ matrix.metadata.build == 'windows-x64' }}
+      - name: Install Windows-GNU linker
+        if: ${{ matrix.metadata.build == 'windows-gnu' }}
+        shell: bash
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y mingw-w64 llvm
+      - name: Install Windows-GNU target
+        if: ${{ matrix.metadata.build == 'windows-gnu' }}
+        shell: bash
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+      - name: Install pinned Windows SDK with xwin
+        if: ${{ matrix.metadata.build == 'windows-gnu' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          mkdir -p /tmp/xwin
+          mkdir -p /tmp/xwindownload
+          mkdir -p /tmp/xwincache
+          git -c credential.helper='!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' \
+            clone https://github.com/wasmerio/xwin --depth=1 /tmp/xwin
+          cargo build --release --manifest-path=/tmp/xwin/Cargo.toml
+          /tmp/xwin/target/release/xwin \
+            --accept-license \
+            --cache-dir /tmp/xwincache \
+            --sdk-version 10.0.22621 \
+            --timeout 180s \
+            splat \
+            --output /tmp/xwindownload
+          mkdir -p /tmp/winsdk
+          SDK_VERSION=$(ls /tmp/xwindownload/sdk/lib | head -n 1)
+          cp /tmp/xwindownload/sdk/lib/$SDK_VERSION/um/x86_64/WS2_32.lib /tmp/winsdk/
+          cp /tmp/xwindownload/sdk/lib/$SDK_VERSION/um/x86_64/KERNEL32.lib /tmp/winsdk/
+          cp /tmp/xwindownload/sdk/lib/$SDK_VERSION/um/x86_64/BCRYPT.lib /tmp/winsdk/
+          cp /tmp/xwindownload/sdk/lib/$SDK_VERSION/um/x86_64/ADVAPI32.lib /tmp/winsdk/
+          cp /tmp/xwindownload/sdk/lib/$SDK_VERSION/um/x86_64/USERENV.lib /tmp/winsdk/
+          echo "WinSDK files:"
+          ls -laH /tmp/winsdk
+          echo ""
+          mkdir -p package
+          mkdir -p package/winsdk
+          cp -r /tmp/winsdk/* package/winsdk
+      - name: Install LLVM 23 (Linux)
+        shell: bash
+        if: matrix.metadata.llvm_url
+        env:
+          LLVM_URL: ${{ matrix.metadata.llvm_url }}
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y zlib1g-dev
+          LLVM_DIR="$PWD/.llvm"
+          mkdir -p "$LLVM_DIR"
+          curl --retry 3 --proto '=https' --tlsv1.2 -fsSL "$LLVM_URL" |
+            zstd --long=30 -dc | tar -xf - --strip-components=1 -C "$LLVM_DIR"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+      - name: Install LLVM 23 (macOS)
+        shell: bash
+        if: matrix.metadata.build == 'macos-arm'
+        run: |
+          brew install llvm
+          LLVM_DIR="$(brew --prefix llvm)"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+      - name: Setup Rust target
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          cat << EOF >> .cargo/config.toml
+          [build]
+          target = "${{ matrix.metadata.target }}"
+          EOF
+        if: matrix.metadata.target
+      - name: Cache
+        if: startsWith(runner.name, 'aux-')
+        uses: runs-on/cache@v5
+        with:
+          path: *cargo-cache-paths
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-build-wasmer-${{ matrix.build-what.key }}-${{ matrix.metadata.build }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-make-build-wasmer-${{ matrix.build-what.key }}-${{ matrix.metadata.build }}-
+      - name: Cache (R2, non-aux runners)
+        if: ${{ !startsWith(runner.name, 'aux-') }}
+        uses: whywaita/actions-cache-s3@v2
+        with:
+          path: &r2-cache-paths |
+            ~/.cargo/*
+            ./target/*
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-wasmer-make-build-wasmer-${{ matrix.build-what.key }}-${{ matrix.metadata.build }}
+          aws-s3-bucket: wasmer-rust-artifacts-cache
+          aws-access-key-id: ${{ secrets.CLOUDFLARE_ARTIFACTS_CACHE_ACCESS_TOKEN }}
+          aws-secret-access-key: ${{ secrets.CLOUDFLARE_ARTIFACTS_CACHE_ACCESS_KEY }}
+          aws-region: auto
+          aws-endpoint: https://1541b1e8a3fc6ad155ce67ef38899700.r2.cloudflarestorage.com
+          aws-s3-bucket-endpoint: false
+          aws-s3-force-path-style: true
+      - name: Build C-API
+        shell: bash
+        run: ${{ matrix.build-what.build-cmd }}
+        if: ${{ matrix.build-what.key == 'capi' }}
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      - name: Check out C API example fixtures
+        if: ${{ (matrix.build-what.key == 'capi' && matrix.metadata.build != 'linux-musl' && matrix.metadata.build != 'windows-gnu') || (matrix.build-what.key == 'capi-v8' && matrix.metadata.supports_v8) }}
+        shell: bash
+        run: git submodule update --init --recursive --checkout -- wasmer-test-files
+      - name: C-API (V8)
+        shell: bash
+        run: ${{ matrix.build-what.build-cmd }}
+        if: ${{ matrix.build-what.key == 'capi-v8' && matrix.metadata.supports_v8 == true  }}
+        env:
+          GH_TOKEN: ${{ matrix.metadata.build == 'linux-x64' && github.token || '' }}
+      - name: Build Wasmer
+        shell: bash
+        if: ${{ matrix.build-what.key == 'wasmer' && matrix.metadata.build != 'windows-gnu'}}
+        run: ${{ matrix.build-what.build-cmd }}
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      - name: Check product crates
+        if: matrix.build-what.key == 'check'
+        shell: bash
+        run: ${{ matrix.build-what.build-cmd }}
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      - name: Lint C-API
+        shell: bash
+        if: ${{ matrix.build-what.key == 'capi' && !(matrix.metadata.build == 'linux-musl'  || matrix.metadata.build == 'windows-gnu') }}
+        run: make lint-capi-ci
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      - name: Test C-API
+        shell: bash
+        if: ${{ matrix.build-what.key == 'capi' && !(matrix.metadata.build == 'linux-musl'  || matrix.metadata.build == 'windows-gnu') }}
+        run: make test-capi-ci
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      # C-API tests were disabled for linux-musl and macos-arm (we can't run them)
+      - name: Test C-API integration
+        shell: bash
+        if: ${{ matrix.build-what.key == 'capi' && !(matrix.metadata.build == 'linux-musl' || matrix.metadata.build == 'windows-gnu') }}
+        run: export WASMER_DIR=`pwd`/package && make test-capi-integration-tests
+        env:
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+      - name: Archive production artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasmer-cli-${{ matrix.metadata.build }}
+          path: build-wasmer.tar.gz
+          if-no-files-found: ignore
+          retention-days: 2
+      - name: Archive production artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: capi-${{ matrix.metadata.build }}
+          path: build-capi.tar.gz
+          if-no-files-found: ignore
+          retention-days: 2
+  test:
+    needs: [setup, changes]
+    if: ${{ needs.changes.outputs.product == 'true' }}
+    name: ${{ matrix.stage.description }} - ${{ matrix.metadata.build }}
+    runs-on: ${{ (matrix.metadata.build == 'linux-x64' || matrix.metadata.build == 'linux-musl') && (github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64') || matrix.metadata.build == 'linux-arm64' && (github.event_name == 'pull_request' && 'aux-pub-16cpu-arm64' || 'aux-pub-trusted-16cpu-arm64') || matrix.metadata.os }}
+    timeout-minutes: ${{ matrix.metadata.build == 'macos-arm' && 60 || 120 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        skip_macos:
+          - ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'macos') }}
+        skip_musl:
+          - ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'musl') }}
+        stage: ${{ fromJSON(needs.changes.outputs.test_stages) }}
+        metadata:
+          # `wasix_rust_toolchain` marks the hosts wasix-org/rust publishes a
+          # toolchain for, i.e. the ones that collect the Rust wasm_tests
+          # guest fixtures retained by CLI integration tests.
+          - build: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            exe: ""
+            wasix_rust_toolchain: true
+            llvm_url: "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst"
+          - build: linux-arm64
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            exe: ""
+            wasix_rust_toolchain: true
+            llvm_url: "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-ARM64.tar.zst"
+          - build: macos-arm
+            # TODO: re-enable custom runner: os: depot-macos-14
+            os: macos-15
+            target: aarch64-apple-darwin
+            exe: ""
+            wasix_rust_toolchain: true
+          - build: windows-x64
+            os: windows-2022
+            target: x86_64-pc-windows-msvc
+            exe: ".exe"
+          - build: linux-musl
+            target: x86_64-unknown-linux-musl
+            os: ubuntu-22.04
+            exe: ""
+            container: "alpine:edge"
+        exclude:
+          # Windows tests are temporarily disabled; see docs/architecture/compatibility.md#platform-gaps.
+          - metadata:
+              build: windows-x64
+          - stage:
+              make: test-wasix1
+            metadata:
+              build: macos-arm
+          - stage:
+              make: test-wasix1
+            metadata:
+              build: linux-musl
+          - skip_macos: true
+            metadata:
+              build: macos-arm
+          - skip_musl: true
+            metadata:
+              build: linux-musl
+    container:
+      image: ${{ matrix.metadata.container }}
+      volumes:
+        - /usr/local:/host/usr/local
+    steps:
+      - name: Set up git on musl
+        if: matrix.metadata.build == 'linux-musl'
+        run: |
+          apk update
+          apk add git bash openssh-client
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Check out product test fixtures
+        shell: bash
+        run: git submodule update --init --recursive --checkout -- wasmer-test-files
+      - name: Load CI constants (musl)
+        if: matrix.metadata.build == 'linux-musl'
+        run: grep -v '^#' .github/ci-constants.env >> $GITHUB_ENV
+      - name: Load CI constants
+        if: matrix.metadata.build != 'linux-musl'
+        shell: bash
+        run: grep -v '^#' .github/ci-constants.env >> $GITHUB_ENV
+      - name: Show disk capacity
+        if: startsWith(matrix.metadata.build, 'linux')
+        run: df -h
+      # Saves ~21 GiB
+      - name: Clean up disk space (container)
+        run: |
+          rm -rf /__t/*
+          rm -rf /host/usr/local/.ghcup
+          rm -rf /host/usr/local/lib/android
+        if: startsWith(matrix.metadata.build, 'linux') && matrix.metadata.container != ''
+      # Saves ~16 GiB
+      - name: Clean up disk space (native)
+        run: |
+          sudo rm -rf /__t/*
+          sudo rm -rf /usr/local/.ghcup
+          sudo rm -rf /usr/local/lib/android
+        if: startsWith(matrix.metadata.build, 'linux') && matrix.metadata.container == ''
+      - name: Show disk capacity
+        if: startsWith(matrix.metadata.build, 'linux')
+        run: df -h
+      - name: Set up libstdc++ on Linux
+        if: matrix.metadata.build == 'linux-x64'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --allow-downgrades libstdc++6
+          sudo apt-get install --reinstall g++
+      - name: Set up base deps on musl
+        if: matrix.metadata.build == 'linux-musl'
+        run: |
+          ./scripts/alpine-linux-install-deps.sh
+      - name: Install MSVC dev-cmd (Windows)
+        uses: ilammy/msvc-dev-cmd@v1
+        if: ${{ matrix.metadata.build == 'windows-x64' }}
+      - name: Delete unwanted link to stop it from interfering (Windows)
+        shell: bash
+        run: rm /usr/bin/link.exe
+        if: ${{ matrix.metadata.build == 'windows-x64' }}
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+          target: ${{ matrix.metadata.target }}
+      # For the wasip1-toolchain variants of the Rust wasm_tests fixtures, which
+      # build on every platform we support.
+      - name: Install Rust WASI targets
+        if: matrix.stage.make == 'test-all'
+        shell: bash
+        run: |
+          rustup target add wasm32-wasip1
+          rustup toolchain install nightly --profile minimal --target wasm32-wasip1
+      - name: Install Nextest
+        uses: taiki-e/install-action@nextest
+      # The action downloads LLVM and sysroot release assets with no retry; a
+      # dropped connection there is not a test result, so try it once more.
+      - name: Install wasixcc
+        id: install-wasixcc
+        if: matrix.metadata.build != 'windows-x64'
+        continue-on-error: true
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: v0.4.3
+          sysroot-tag: ${{ env.WASIX_LIBC_SYSROOT_TAG }}
+      - name: Install wasixcc (retry)
+        if: matrix.metadata.build != 'windows-x64' && steps.install-wasixcc.outcome == 'failure'
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: v0.4.3
+          sysroot-tag: ${{ env.WASIX_LIBC_SYSROOT_TAG }}
+      - name: Install older wasix-libc for compatibility testing
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Like the curl --retry downloads: a dropped release-asset connection is not a test result.
+        run: |
+          for attempt in 1 2 3; do
+            WASIXCC_SYSROOT_PREFIX=~/.wasixcc/sysroot-v2026-05-12.1 wasixccenv download-sysroot v2026-05-12.1 && exit 0
+            echo "::warning::sysroot download attempt $attempt failed"
+            sleep $((attempt * 10))
+          done
+          exit 1
+        if: matrix.metadata.build != 'windows-x64'
+      # For the wasix-toolchain variants of the Rust wasm_tests fixtures.
+      - name: Install cargo-wasix
+        if: matrix.stage.make == 'test-all' && matrix.metadata.wasix_rust_toolchain
+        uses: wasix-org/cargo-wasix@main
+        with:
+          toolchain-version: ${{ env.WASIX_RUST_TOOLCHAIN_TAG }}
+      - name: Install LLVM 23 (Linux)
+        shell: bash
+        if: matrix.metadata.llvm_url
+        env:
+          LLVM_URL: ${{ matrix.metadata.llvm_url }}
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y zlib1g-dev
+          LLVM_DIR="$PWD/.llvm"
+          mkdir -p "$LLVM_DIR"
+          curl --retry 3 --proto '=https' --tlsv1.2 -fsSL "$LLVM_URL" |
+            zstd --long=30 -dc | tar -xf - --strip-components=1 -C "$LLVM_DIR"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+      - name: Install LLVM 23 (macOS)
+        shell: bash
+        if: matrix.metadata.build == 'macos-arm'
+        run: |
+          brew install llvm
+          LLVM_DIR="$(brew --prefix llvm)"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+      - name: Setup Rust target
+        shell: bash
+        run: |
+          mkdir -p .cargo
+          cat << EOF >> .cargo/config.toml
+          [build]
+          target = "${{ matrix.metadata.target }}"
+          EOF
+        if: matrix.metadata.target
+      - name: Cache
+        if: startsWith(runner.name, 'aux-')
+        uses: runs-on/cache@v5
+        with:
+          path: *cargo-cache-paths
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-test-${{ matrix.stage.make }}-${{ matrix.metadata.build }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-wasmer-test-${{ matrix.stage.make }}-${{ matrix.metadata.build }}-
+      - name: Cache (R2, non-aux runners)
+        if: ${{ !startsWith(runner.name, 'aux-') }}
+        uses: whywaita/actions-cache-s3@v2
+        with:
+          path: *r2-cache-paths
+          key: cache-v${{ env.S3_CACHE_VERSION }}-${{ github.repository }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-wasmer-test-${{ matrix.stage.make }}-${{ matrix.metadata.build }}
+          aws-s3-bucket: wasmer-rust-artifacts-cache
+          aws-access-key-id: ${{ secrets.CLOUDFLARE_ARTIFACTS_CACHE_ACCESS_TOKEN }}
+          aws-secret-access-key: ${{ secrets.CLOUDFLARE_ARTIFACTS_CACHE_ACCESS_KEY }}
+          aws-region: auto
+          aws-endpoint: https://1541b1e8a3fc6ad155ce67ef38899700.r2.cloudflarestorage.com
+          aws-s3-bucket-endpoint: false
+          aws-s3-force-path-style: true
+      - name: WASIX v1 adapter tests
+        if: matrix.stage.make == 'test-wasix1'
+        shell: bash
+        run: |
+          args=()
+          if [[ "$BUILD" != linux-x64 ]]; then
+            args+=(-E '!binary(c_suite)')
+          fi
+          cargo nextest run --no-fail-fast --release --locked --target "$TARGET" -p wasix-v1-adapter "${args[@]}"
+        env:
+          BUILD: ${{ matrix.metadata.build }}
+          TARGET: ${{ matrix.metadata.target }}
+          RUST_MIN_STACK: '67108864'
+          WASIX1_TEST_CC: wasixcc
+      - name: ${{ matrix.stage.description }}
+        if: matrix.stage.make != 'test-wasix1'
+        shell: bash
+        run: ${{ matrix.stage.command || format('make {0}', matrix.stage.make) }}
+        env:
+          RUST_MIN_STACK: '67108864'
+          TARGET: ${{ matrix.metadata.target }}
+          TARGET_DIR: target/${{ matrix.metadata.target }}/release
+          CARGO_TARGET: ${{ matrix.metadata.target }}
+  # TODO(wasixv2): run the WASIX test suite (`make test-wasix`, the tests/wasix
+  # directory) in CI. It MUST be enabled before wasixv2 ships: today nothing in CI checks that
+  # wasmer still runs real libc2 programs, and a regression only shows up when someone runs the
+  # suite by hand. The suite is green while every failure is listed in its
+  # expected-failures.txt, so the job can be required from the start. It needs:
+  #   - wasixcc with wasm32-wasixv2 support (wasix-org/wasixcc#87, not released yet),
+  #   - the wasix-org/llvm-project wasix-22.1.8 toolchain (no release yet),
+  #   - a libc2 sysroot (wasix-org/libc2 has no release yet),
+  # each pinned and installed before `make test-wasix`. The suite has no CI of its own: wasmer
+  # and libc2 are the only places it runs.
+  product_workspace:
+    needs: changes
+    if: ${{ needs.changes.outputs.product == 'true' }}
+    name: Product workspace and NAPI
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 60
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      # Saves ~16 GiB
+      - name: Clean up disk space (native)
+        run: |
+          sudo rm -rf /__t/*
+          sudo rm -rf /usr/local/.ghcup
+          sudo rm -rf /usr/local/lib/android
+      - uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - uses: ./.github/actions/load_toolchain
+        id: toolchain
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.toolchain.outputs.rust_toolchain }}
+      - run: sudo apt-get update && sudo apt-get install -y libclang-dev cmake ninja-build
+      - run: cargo check --workspace --locked
+      - name: Check canonical WASIX Rust bindings
+        run: cargo test --locked -p wasix-exec --test generated
+      - run: cargo build --locked -p wasmer-napi --features cli
+  ci_success:
+    name: Tests CI
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    needs:
+      - changes
+      - setup
+      - lint
+      - check_wasixv2_wasm
+      - cargo_deny
+      - product_workspace
+      - test_build_docs_rs
+      - build_linux_riscv64
+      - build
+      - test
+    if: ${{ always() }}
+    steps:
+      - name: Check required jobs
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
+      - name: Required jobs passed
+        run: echo "All required jobs passed or were skipped"

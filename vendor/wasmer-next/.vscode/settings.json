@@ -1,0 +1,12 @@
+{
+        "rust-analyzer.cargo.features": [
+                "wasmer-workspace/cache",
+                "wasmer-workspace/middlewares",
+                "wasmer-workspace/async",
+                "wasmer-workspace/wasmer-artifact-create",
+                "wasmer-workspace/wasmer-artifact-load",
+                "wasmer-workspace/singlepass",
+                "wasmer-workspace/cranelift",
+                "wasmer-workspace/llvm",
+        ],
+}

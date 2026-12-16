@@ -1,0 +1,612 @@
+//! Function operations on the calling store, through ordinary syscall dispatch.
+
+#[cfg(feature = "js")]
+use wasmer::AsStoreRef;
+use wasmer::{Function, FunctionType, Type, Value};
+use wlk_abi::{
+    CallDynamicFlags, ReflectionFlags, ReflectionResult, ReflectionResultPtr, U32Ptr, Uptr,
+    WasmValueType,
+};
+use wlk_syscalls::{
+    Caller, Errno, FunctionOperations, FunctionSignature, LocalFuture, SysResult, UserMemory,
+    UserSlice, UserSliceMut, write_value,
+};
+
+use crate::{AbiInstance, GuestUnwind, ImportEnv};
+
+/// Source-backed table metadata bound to one store. Custom ABIs may leave this absent.
+#[derive(Default)]
+pub struct TableMetadata {
+    table: Option<wasmer::Table>,
+    cacheable: bool,
+}
+
+impl TableMetadata {
+    /// WASIX v2's one table rule: the function-table calls use `__indirect_function_table`,
+    /// the table signal handlers are in too.
+    pub fn bind(instance: &wasmer::Instance, _store: &mut wasmer::StoreMut<'_>) -> Self {
+        let table = instance
+            .exports
+            .get_table("__indirect_function_table")
+            .ok()
+            .cloned();
+        Self {
+            table,
+            cacheable: false,
+        }
+    }
+    pub(crate) fn with_cacheability(mut self, proven: bool) -> Self {
+        self.cacheable = proven;
+        self
+    }
+    pub fn table(&self) -> Option<&wasmer::Table> {
+        self.table.as_ref()
+    }
+    pub fn cacheable(&self) -> bool {
+        self.cacheable
+    }
+}
+
+/// Buffer conventions selected by the importing ABI; the captured target and signature
+/// are shared by all modes. Policies never reach the kernel or alter guest wire types.
+#[derive(Clone, Copy)]
+pub struct CallBufferPolicy {
+    pub strict_results_before_call: bool,
+    pub zero_result_tail: bool,
+    pub whole_result_fields: bool,
+    /// Lax buffers hold a prefix of the values: everything from the first value that does not
+    /// fit on is zero (arguments) or not written (results). Without it, a value that does not
+    /// fit is skipped and a later, smaller one may still take the bytes (WASIX v1).
+    pub prefix_values: bool,
+}
+
+impl Default for CallBufferPolicy {
+    /// WASIX v2's.
+    fn default() -> Self {
+        Self {
+            strict_results_before_call: true,
+            zero_result_tail: true,
+            whole_result_fields: true,
+            prefix_values: true,
+        }
+    }
+}
+
+/// Engine authority borrowed for one import invocation, with its original-error custody.
+pub struct GuestFunctionOperations<'a, S: Send + Sync + 'static> {
+    env: &'a ImportEnv<'a, S>,
+    unwind: &'a GuestUnwind,
+    buffers: CallBufferPolicy,
+    idempotent_closure_free: bool,
+    idempotent_context_destroy: bool,
+    contexts_supported: bool,
+}
+
+impl<'a, S: Send + Sync + 'static> GuestFunctionOperations<'a, S> {
+    pub fn new(env: &'a ImportEnv<'a, S>, unwind: &'a GuestUnwind) -> Self {
+        Self {
+            env,
+            unwind,
+            buffers: CallBufferPolicy::default(),
+            idempotent_closure_free: false,
+            idempotent_context_destroy: false,
+            contexts_supported: false,
+        }
+    }
+
+    /// The import checked that its store can run a sibling context.
+    pub fn with_context_support(mut self, supported: bool) -> Self {
+        self.contexts_supported = supported;
+        self
+    }
+
+    pub fn with_idempotent_closure_free(mut self) -> Self {
+        self.idempotent_closure_free = true;
+        self
+    }
+
+    /// Destroying a context id that names no live context succeeds, as WASIX v1 did; WASIX v2
+    /// reports EINVAL.
+    pub fn with_idempotent_context_destroy(mut self) -> Self {
+        self.idempotent_context_destroy = true;
+        self
+    }
+
+    pub fn with_buffer_policy(mut self, policy: CallBufferPolicy) -> Self {
+        self.buffers = policy;
+        self
+    }
+
+    async fn abi(&self) -> SysResult<std::sync::Arc<dyn AbiInstance<S>>> {
+        self.env
+            .with(|env| env.data().abi().cloned())
+            .ok_or(Errno::ENOSYS.into())
+    }
+
+    /// Whether slot `index` is inside the table and the ABI calls it cacheable, whatever it
+    /// holds: WASIX v1 reported that even for an empty slot.
+    pub async fn slot_cacheable(&self, index: u32) -> bool {
+        let Ok(abi) = self.abi().await else {
+            return false;
+        };
+        let Some(table) = abi.function_table() else {
+            return false;
+        };
+        let size = self.env.with(|store| table.size(&store));
+        index < size && abi.function_cacheable(index)
+    }
+
+    /// A signal handler runs on this task now ([`crate::signal::Delivery`]).
+    fn delivering_signal(&self) -> bool {
+        self.env
+            .with(|env| crate::signal::Delivery::active(env.data()))
+    }
+
+    /// Capture the actual function object before releasing the store; a recycled slot
+    /// cannot change this invocation's signature or target afterward.
+    async fn function(
+        &self,
+        index: u32,
+    ) -> SysResult<(Function, FunctionType, std::sync::Arc<dyn AbiInstance<S>>)> {
+        let abi = self.abi().await?;
+        let table = abi.function_table().ok_or(Errno::EOPNOTSUPP)?;
+        let (function, ty) = self.env.with(|mut store| {
+            let function = table_function(table, &mut store, index).ok_or(Errno::EINVAL)?;
+            let ty = function.ty(&store);
+            // The JS engine represents an unknown table function as `() -> ()`.
+            // Its typed getter distinguishes that placeholder from a verified empty
+            // signature. Never reflect, validate or invoke using a guessed type.
+            #[cfg(feature = "js")]
+            if store.as_store_ref().engine().is_js()
+                && ty.params().is_empty()
+                && ty.results().is_empty()
+            {
+                let known = table
+                    .get_typed_function::<(), ()>(&mut store, index)
+                    .map_err(|_| Errno::EOPNOTSUPP)?;
+                return Ok((known.into(), ty));
+            }
+            Ok::<_, Errno>((function, ty))
+        })?;
+        Ok((function, ty, abi))
+    }
+}
+
+/// The function in slot `index` of `table`, or `None` for an empty slot or one out of bounds.
+pub fn table_function(
+    table: &wasmer::Table,
+    store: &mut impl wasmer::AsStoreMut,
+    index: u32,
+) -> Option<Function> {
+    match table.get(store, index)? {
+        Value::FuncRef(function) => function,
+        _ => None,
+    }
+}
+
+impl<S: Send + Sync + 'static> FunctionOperations for GuestFunctionOperations<'_, S> {
+    fn context_create<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        entry: u32,
+        id: wlk_abi::U64Ptr,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            if !self.contexts_supported {
+                return Err(Errno::EOPNOTSUPP.into());
+            }
+            let group = crate::contexts::group(self.env)?;
+            // A typed read: on the JavaScript backend `Table::get` gives a function of an
+            // unknown signature as a `() -> ()` one, which this refuses.
+            let abi = self.abi().await?;
+            let table = abi.function_table().ok_or(Errno::EOPNOTSUPP)?;
+            let function: Function = self
+                .env
+                .with(|mut store| table.get_typed_function::<(), ()>(&mut store, entry))
+                .map_err(|_| Errno::EINVAL)?
+                .into();
+            let context = group.reserve()?;
+            write_value(caller.memory(), id, &context).await?;
+            group.create(context, function)?;
+            Ok(0)
+        })
+    }
+
+    fn context_switch<'a>(&'a self, _: &'a Caller<'_>, id: u64) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            if !self.contexts_supported || self.delivering_signal() {
+                return Err(Errno::EOPNOTSUPP.into());
+            }
+            crate::contexts::group(self.env)?.switch(id).await?;
+            Ok(0)
+        })
+    }
+
+    fn context_destroy<'a>(
+        &'a self,
+        _: &'a Caller<'_>,
+        id: u64,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            if !self.contexts_supported || self.delivering_signal() {
+                return Err(Errno::EOPNOTSUPP.into());
+            }
+            crate::contexts::group(self.env)?.destroy(id, self.idempotent_context_destroy)?;
+            Ok(0)
+        })
+    }
+
+    fn call_dynamic<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        index: u32,
+        values: UserSlice,
+        results: UserSliceMut,
+        flags: CallDynamicFlags,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            // Bit 0x1, v1's "strict", is retired along with every other unknown bit.
+            if flags.0 & !CallDynamicFlags::CALL_DYNAMIC_LAX.0 != 0 {
+                return Err(Errno::EINVAL.into());
+            }
+            let (function, ty, _) = self.function(index).await?;
+            let input_size = packed_size(ty.params())?;
+            let output_size = packed_size(ty.results())?;
+            let strict = !flags.contains(CallDynamicFlags::CALL_DYNAMIC_LAX);
+            if strict
+                && (values.len as usize != input_size
+                    || (self.buffers.strict_results_before_call
+                        && results.len as usize != output_size))
+            {
+                return Err(Errno::EINVAL.into());
+            }
+            // JS cannot pass SIMD through Reflect.apply. The typed Wasm packet path
+            // must handle it; a scalar-number conversion would lose the payload.
+            #[cfg(feature = "js")]
+            if ty.params().contains(&Type::V128) || ty.results().contains(&Type::V128) {
+                return Err(Errno::EOPNOTSUPP.into());
+            }
+            let prefix = self.buffers.prefix_values;
+            let consumed = consumed_input(ty.params(), values.len as usize, prefix)?;
+            let bytes = if consumed == 0 {
+                Vec::new()
+            } else {
+                values.copy_in(caller.memory(), consumed).await?
+            };
+            let args = unpack(ty.params(), &bytes, prefix)?;
+            let returned = match crate::call_guest(self.env, &function, &args).await {
+                Ok(returned) => returned,
+                Err(error) => return self.unwind.raise(error),
+            };
+            let bytes = pack(&returned)?;
+            let (output, written) = output_bytes(
+                &returned,
+                &bytes,
+                results.len as usize,
+                self.buffers.whole_result_fields,
+                prefix,
+            )?;
+            if !output.is_empty() {
+                caller.memory().write(results.addr, &output).await?;
+            }
+            if strict && !self.buffers.strict_results_before_call && written != results.len as usize
+            {
+                return Err(Errno::EINVAL.into());
+            }
+            if self.buffers.zero_result_tail {
+                zero_from(caller.memory(), results, written as u32).await?;
+            }
+            Ok(0)
+        })
+    }
+
+    fn reflect_signature<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        index: u32,
+        argument_types: UserSliceMut,
+        result_types: UserSliceMut,
+        result: ReflectionResultPtr,
+        result_size: u32,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            const RECORD: usize = std::mem::size_of::<ReflectionResult>();
+            if (result_size as usize) < RECORD {
+                return Err(Errno::EINVAL.into());
+            }
+            // An invalid target or type writes nothing: no empty signature that looks valid.
+            let (_, ty, abi) = self.function(index).await?;
+            let arguments = types(ty.params())?;
+            let results = types(ty.results())?;
+            // The record's size is the guest's. Its last byte is zeroed or overwritten anyway, so
+            // writing it first makes a record reaching past memory fault before anything else.
+            let last = result
+                .addr()
+                .checked_add(result_size - 1)
+                .ok_or(Errno::EFAULT)?;
+            caller.memory().write(last, &[0]).await?;
+            let cacheable = abi.function_cacheable(index);
+            let reflection = ReflectionResult {
+                flags: match cacheable {
+                    true => ReflectionFlags::REFLECTION_CACHEABLE,
+                    false => ReflectionFlags::empty(),
+                },
+                arguments: arguments.len() as u32,
+                results: results.len() as u32,
+            };
+            write_value(caller.memory(), result, &reflection).await?;
+            // The fields of later versions this host does not know are zero.
+            let record = UserSliceMut::new(result.addr(), result_size);
+            zero_from(caller.memory(), record, RECORD as u32).await?;
+            if arguments.len() > argument_types.len as usize
+                || results.len() > result_types.len as usize
+            {
+                return Err(Errno::EOVERFLOW.into());
+            }
+            if !arguments.is_empty() {
+                argument_types.copy_out(caller.memory(), &arguments).await?;
+            }
+            if !results.is_empty() {
+                result_types.copy_out(caller.memory(), &results).await?;
+            }
+            Ok(0)
+        })
+    }
+
+    fn function_signature<'a>(
+        &'a self,
+        _: &'a Caller<'_>,
+        index: u32,
+    ) -> LocalFuture<'a, SysResult<FunctionSignature>> {
+        Box::pin(async move {
+            let (_, ty, _) = self.function(index).await?;
+            let wasm = |types_: &[Type]| -> SysResult<Vec<WasmValueType>> {
+                Ok(types(types_)?.into_iter().map(WasmValueType).collect())
+            };
+            Ok(FunctionSignature {
+                params: wasm(ty.params())?,
+                results: wasm(ty.results())?,
+            })
+        })
+    }
+
+    fn closure_allocate<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        closure: U32Ptr,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.abi()
+                .await?
+                .closure_allocate(self.env, caller, closure)
+                .await
+        })
+    }
+
+    fn closure_prepare<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        backing: u32,
+        closure: u32,
+        argument_types: UserSlice,
+        result_types: UserSlice,
+        env_: Uptr,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.abi()
+                .await?
+                .closure_prepare(
+                    self.env,
+                    caller,
+                    backing,
+                    closure,
+                    argument_types,
+                    result_types,
+                    env_,
+                )
+                .await
+        })
+    }
+
+    fn closure_free<'a>(
+        &'a self,
+        caller: &'a Caller<'_>,
+        closure: u32,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            match self
+                .abi()
+                .await?
+                .closure_free(self.env, caller, closure)
+                .await
+            {
+                Err(wlk_syscalls::SysErr::Errno(Errno::EINVAL)) if self.idempotent_closure_free => {
+                    Ok(0)
+                }
+                result => result,
+            }
+        })
+    }
+}
+
+/// Zeroes `buffer` from byte `offset` to its end in bounded chunks: its length is the
+/// guest's, up to 4 GiB.
+async fn zero_from(
+    memory: &dyn UserMemory,
+    buffer: UserSliceMut,
+    mut offset: u32,
+) -> SysResult<()> {
+    const ZEROS: [u8; 4096] = [0; 4096];
+    while offset < buffer.len {
+        let chunk = (buffer.len - offset).min(ZEROS.len() as u32);
+        let at = buffer.addr.checked_add(offset).ok_or(Errno::EFAULT)?;
+        memory.write(at, &ZEROS[..chunk as usize]).await?;
+        offset += chunk;
+    }
+    Ok(())
+}
+
+fn output_bytes(
+    values: &[Value],
+    packed: &[u8],
+    limit: usize,
+    whole_fields: bool,
+    prefix: bool,
+) -> SysResult<(Vec<u8>, usize)> {
+    if !whole_fields {
+        let len = packed.len().min(limit);
+        return Ok((packed[..len].to_vec(), len));
+    }
+    let mut output = Vec::new();
+    for value in values {
+        let bytes = pack(std::slice::from_ref(value))?;
+        if output.len() + bytes.len() <= limit {
+            output.extend(bytes);
+        } else if prefix {
+            break;
+        }
+    }
+    let len = output.len();
+    Ok((output, len))
+}
+
+fn types(types: &[Type]) -> SysResult<Vec<u8>> {
+    types
+        .iter()
+        .map(|ty| {
+            Ok(match ty {
+                Type::I32 => 0,
+                Type::I64 => 1,
+                Type::F32 => 2,
+                Type::F64 => 3,
+                Type::V128 => 4,
+                _ => return Err(Errno::EINVAL.into()),
+            })
+        })
+        .collect()
+}
+
+fn packed_size(types: &[Type]) -> SysResult<usize> {
+    types.iter().try_fold(0usize, |size, ty| {
+        size.checked_add(match ty {
+            Type::I32 | Type::F32 => 4,
+            Type::I64 | Type::F64 => 8,
+            Type::V128 => 16,
+            _ => return Err(Errno::EINVAL.into()),
+        })
+        .ok_or(Errno::EOVERFLOW.into())
+    })
+}
+
+/// How many input bytes the arguments take: with `prefix`, up to the first argument that does
+/// not fit; without, every argument that fits after skipping those that do not.
+fn consumed_input(types: &[Type], limit: usize, prefix: bool) -> SysResult<usize> {
+    let mut offset = 0usize;
+    for ty in types {
+        let end = offset
+            .checked_add(packed_size(std::slice::from_ref(ty))?)
+            .ok_or(Errno::EOVERFLOW)?;
+        if end <= limit {
+            offset = end;
+        } else if prefix {
+            break;
+        }
+    }
+    Ok(offset)
+}
+
+fn unpack(types: &[Type], bytes: &[u8], prefix: bool) -> SysResult<Vec<Value>> {
+    let mut offset = 0;
+    let mut short = false;
+    macro_rules! value {
+        ($ty:ty, $variant:ident, $size:expr) => {{
+            let field = if short {
+                None
+            } else {
+                bytes.get(offset..offset + $size)
+            };
+            if field.is_none() && prefix {
+                short = true;
+            }
+            if let Some(bytes) = field {
+                offset += $size;
+                Value::$variant(<$ty>::from_le_bytes(bytes.try_into().unwrap()))
+            } else {
+                Value::$variant(<$ty>::default())
+            }
+        }};
+    }
+    let values = types
+        .iter()
+        .map(|ty| {
+            Ok(match ty {
+                Type::I32 => value!(i32, I32, 4),
+                Type::I64 => value!(i64, I64, 8),
+                Type::F32 => value!(f32, F32, 4),
+                Type::F64 => value!(f64, F64, 8),
+                Type::V128 => value!(u128, V128, 16),
+                _ => return Err(Errno::EINVAL.into()),
+            })
+        })
+        .collect();
+    let _ = offset;
+    values
+}
+
+fn pack(values: &[Value]) -> SysResult<Vec<u8>> {
+    let mut bytes = Vec::new();
+    for value in values {
+        match value {
+            Value::I32(value) => bytes.extend(value.to_le_bytes()),
+            Value::I64(value) => bytes.extend(value.to_le_bytes()),
+            Value::F32(value) => bytes.extend(value.to_le_bytes()),
+            Value::F64(value) => bytes.extend(value.to_le_bytes()),
+            Value::V128(value) => bytes.extend(value.to_le_bytes()),
+            _ => return Err(Errno::EINVAL.into()),
+        }
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scalar_packets_preserve_integer_and_float_bits() {
+        let values = [
+            Value::I32(-3),
+            Value::I64(i64::MIN + 7),
+            Value::F32(f32::from_bits(0x7fc00023)),
+            Value::F64(f64::from_bits(0xfff8000000000042)),
+            Value::V128(u128::MAX - 9),
+        ];
+        let signature = [Type::I32, Type::I64, Type::F32, Type::F64, Type::V128];
+        let bytes = pack(&values).unwrap();
+        assert_eq!(bytes.len(), 40);
+        assert_eq!(
+            pack(&unpack(&signature, &bytes, true).unwrap()).unwrap(),
+            bytes
+        );
+    }
+
+    #[test]
+    fn incomplete_argument_does_not_consume_bytes_for_the_next_value() {
+        // (prefix, i64 argument, i32 argument): v2 zeroes everything from the first argument
+        // that does not fit; v1 skips it and gives the bytes to the next.
+        for (prefix, first, second) in [(true, 0, 0), (false, 0, 7)] {
+            let values = unpack(&[Type::I64, Type::I32], &7i32.to_le_bytes(), prefix).unwrap();
+            assert_eq!(values[0].i64(), Some(first));
+            assert_eq!(values[1].i32(), Some(second));
+        }
+        assert_eq!(consumed_input(&[Type::I64], 4, true).unwrap(), 0);
+        assert_eq!(consumed_input(&[Type::I32, Type::I64], 6, true).unwrap(), 4);
+        assert_eq!(consumed_input(&[Type::I64, Type::I32], 6, true).unwrap(), 0);
+        assert_eq!(
+            consumed_input(&[Type::I64, Type::I32], 6, false).unwrap(),
+            4
+        );
+        assert!(packed_size(&[Type::FuncRef]).is_err());
+        assert!(types(&[Type::ExternRef]).is_err());
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "wlk-vfs-overlay"
+version.workspace = true
+description = "Overlay filesystem driver for the WASIX VFS"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-vfs = { version = "=0.0.2", path = "../vfs" }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+async-trait.workspace = true
+futures.workspace = true
+
+[dev-dependencies]
+shared-buffer.workspace = true
+wlk-vfs-mem = { path = "../vfs-mem" }
+wlk-vfs-package = { path = "../vfs-package" }

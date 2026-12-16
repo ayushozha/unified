@@ -1,0 +1,10 @@
+# Submodules retain the formatting policy of their source repositories.
+exclude = [
+  "lib/gui/**",
+  "lib/media/**",
+  "lib/napi/**",
+  "lib/webgpu/**",
+  "tests/wasix/upstream/**",
+  "wasmer-test-files/**",
+  "**/third-party/**",
+]

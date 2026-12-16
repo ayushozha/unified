@@ -1,0 +1,839 @@
+//! Every import of the v1 modules, with its wasm signature and how it is served: a shim in
+//! [`crate::calls`], or a stub that returns a fixed errno.
+//!
+//! The table is the single list of the v1 surface. To implement a call, add its shim to
+//! [`shim`] and change its stub to [`Stub::Shim`]; `tests` checks that the two agree.
+
+use wasix_exec::ExecEnv;
+use wasmer::{Function, FunctionEnv, FunctionType, Imports, RuntimeError, StoreMut, Type, Value};
+use wlk_syscalls::{Control, Syscalls};
+
+use crate::{abi::Errno, calls, shim::Env};
+
+/// A v1 import module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Module {
+    /// `wasi_snapshot_preview1`.
+    Preview1,
+    /// `wasi_unstable` (snapshot 0): preview1 with older layouts for four calls.
+    Unstable,
+    /// `wasix_32v1`.
+    Wasix32,
+    /// `wasi`, which only holds wasi-threads' `thread-spawn`.
+    Wasi,
+    /// The historical `wasix_http_client_v1` WAI extension.
+    HttpClient,
+    /// WAI HTTP resource destruction, not a guest ABI on its own.
+    Canonical,
+}
+
+impl Module {
+    pub const ALL: [Self; 6] = [
+        Self::Preview1,
+        Self::Unstable,
+        Self::Wasix32,
+        Self::Wasi,
+        Self::HttpClient,
+        Self::Canonical,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Preview1 => "wasi_snapshot_preview1",
+            Self::Unstable => "wasi_unstable",
+            Self::Wasix32 => "wasix_32v1",
+            Self::Wasi => "wasi",
+            Self::HttpClient => crate::http::NAMESPACE,
+            Self::Canonical => crate::http::CANONICAL,
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|module| module.name() == name)
+    }
+}
+
+/// How an import is served.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stub {
+    /// A shim in [`crate::calls`].
+    Shim,
+    /// Not implemented yet: `NOSYS`, or a trap for a call without a result.
+    Pending,
+    /// Deliberately not served on the v2 kernel: `NOTSUP`. Covers dynamic linking, closures and
+    /// reflection (owned elsewhere), and calls v2 dropped (`port_*` configuration).
+    Unsupported,
+}
+
+/// One import: its name, the modules that have it, its signature and how it is served.
+pub struct Entry {
+    pub name: &'static str,
+    pub modules: &'static [Module],
+    pub params: &'static [Type],
+    pub results: &'static [Type],
+    pub stub: Stub,
+}
+
+use Module::{Canonical, HttpClient, Preview1, Unstable, Wasi, Wasix32};
+use Stub::{Pending, Shim, Unsupported};
+use Type::{I32, I64};
+
+/// The WASI preview1 calls, which every v1 module has.
+const WASI: &[Module] = &[Preview1, Unstable, Wasix32];
+const WASIX: &[Module] = &[Wasix32];
+
+macro_rules! table {
+    ($($name:literal $modules:ident ($($param:ident)*) -> ($($result:ident)*) $stub:ident;)*) => {
+        pub const TABLE: &[Entry] = &[$(Entry {
+            name: $name,
+            modules: $modules,
+            params: &[$($param),*],
+            results: &[$($result),*],
+            stub: $stub,
+        }),*];
+    };
+}
+
+const THREADS: &[Module] = &[Preview1, Unstable, Wasi];
+const PREVIEW1: &[Module] = &[Preview1];
+const HTTP: &[Module] = &[HttpClient];
+const CANONICAL: &[Module] = &[Canonical];
+
+table! {
+    // Historical WAI HTTP extension; these imports return expected<> through guest memory.
+    "client::new" HTTP (I32) -> () Shim;
+    "client::send" HTTP (I32 I32) -> () Shim;
+    "resource_drop_client" CANONICAL (I32) -> () Shim;
+    // ---- WASI preview1 ----
+    "args_get" WASI (I32 I32) -> (I32) Shim;
+    "args_sizes_get" WASI (I32 I32) -> (I32) Shim;
+    "environ_get" WASI (I32 I32) -> (I32) Shim;
+    "environ_sizes_get" WASI (I32 I32) -> (I32) Shim;
+    "clock_res_get" WASI (I32 I32) -> (I32) Shim;
+    "clock_time_get" WASI (I32 I64 I32) -> (I32) Shim;
+    "fd_advise" WASI (I32 I64 I64 I32) -> (I32) Shim;
+    "fd_allocate" WASI (I32 I64 I64) -> (I32) Shim;
+    "fd_close" WASI (I32) -> (I32) Shim;
+    "fd_datasync" WASI (I32) -> (I32) Shim;
+    "fd_fdstat_get" WASI (I32 I32) -> (I32) Shim;
+    "fd_fdstat_set_flags" WASI (I32 I32) -> (I32) Shim;
+    "fd_fdstat_set_rights" WASI (I32 I64 I64) -> (I32) Shim;
+    "fd_filestat_get" WASI (I32 I32) -> (I32) Shim;
+    "fd_filestat_set_size" WASI (I32 I64) -> (I32) Shim;
+    "fd_filestat_set_times" WASI (I32 I64 I64 I32) -> (I32) Shim;
+    "fd_pread" WASI (I32 I32 I32 I64 I32) -> (I32) Shim;
+    "fd_prestat_get" WASI (I32 I32) -> (I32) Shim;
+    "fd_prestat_dir_name" WASI (I32 I32 I32) -> (I32) Shim;
+    "fd_pwrite" WASI (I32 I32 I32 I64 I32) -> (I32) Shim;
+    "fd_read" WASI (I32 I32 I32 I32) -> (I32) Shim;
+    "fd_readdir" WASI (I32 I32 I32 I64 I32) -> (I32) Shim;
+    "fd_renumber" WASI (I32 I32) -> (I32) Shim;
+    "fd_seek" WASI (I32 I64 I32 I32) -> (I32) Shim;
+    "fd_sync" WASI (I32) -> (I32) Shim;
+    "fd_tell" WASI (I32 I32) -> (I32) Shim;
+    "fd_write" WASI (I32 I32 I32 I32) -> (I32) Shim;
+    "path_create_directory" WASI (I32 I32 I32) -> (I32) Shim;
+    "path_filestat_get" WASI (I32 I32 I32 I32 I32) -> (I32) Shim;
+    "path_filestat_set_times" WASI (I32 I32 I32 I32 I64 I64 I32) -> (I32) Shim;
+    "path_link" WASI (I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "path_open" WASI (I32 I32 I32 I32 I32 I64 I64 I32 I32) -> (I32) Shim;
+    "path_readlink" WASI (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "path_remove_directory" WASI (I32 I32 I32) -> (I32) Shim;
+    "path_rename" WASI (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "path_symlink" WASI (I32 I32 I32 I32 I32) -> (I32) Shim;
+    "path_unlink_file" WASI (I32 I32 I32) -> (I32) Shim;
+    "poll_oneoff" WASI (I32 I32 I32 I32) -> (I32) Shim;
+    "proc_exit" WASI (I32) -> () Shim;
+    "proc_raise" WASI (I32) -> (I32) Shim;
+    "random_get" WASI (I32 I32) -> (I32) Shim;
+    "sched_yield" WASI () -> (I32) Shim;
+    "sock_recv" WASI (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "sock_send" WASI (I32 I32 I32 I32 I32) -> (I32) Shim;
+    "sock_shutdown" WASI (I32 I32) -> (I32) Shim;
+    // preview1's form; `wasix_32v1`'s `sock_accept` is `sock_accept_v2`, below.
+    "sock_accept" PREVIEW1 (I32 I32 I32) -> (I32) Shim;
+    // wasi-threads; `wasix_32v1` has `thread_spawn` instead.
+    "thread-spawn" THREADS (I32) -> (I32) Shim;
+
+    // ---- WASIX ----
+    "clock_time_set" WASIX (I32 I64) -> (I32) Shim;
+    "fd_dup" WASIX (I32 I32) -> (I32) Shim;
+    "fd_dup2" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "fd_event" WASIX (I64 I32 I32) -> (I32) Shim;
+    "fd_pipe" WASIX (I32 I32) -> (I32) Shim;
+    "fd_fdflags_get" WASIX (I32 I32) -> (I32) Shim;
+    "fd_fdflags_set" WASIX (I32 I32) -> (I32) Shim;
+    "path_open2" WASIX (I32 I32 I32 I32 I32 I64 I64 I32 I32 I32) -> (I32) Shim;
+    "tty_get" WASIX (I32) -> (I32) Shim;
+    "tty_set" WASIX (I32) -> (I32) Shim;
+    "getcwd" WASIX (I32 I32) -> (I32) Shim;
+    "chdir" WASIX (I32 I32) -> (I32) Shim;
+    "callback_signal" WASIX (I32 I32) -> () Shim;
+    "thread_spawn" WASIX (I32 I32) -> (I32) Shim;
+    "thread_spawn_v2" WASIX (I32 I32) -> (I32) Shim;
+    "thread_sleep" WASIX (I64) -> (I32) Shim;
+    "thread_id" WASIX (I32) -> (I32) Shim;
+    "thread_join" WASIX (I32) -> (I32) Shim;
+    "thread_parallelism" WASIX (I32) -> (I32) Shim;
+    "thread_signal" WASIX (I32 I32) -> (I32) Shim;
+    "thread_exit" WASIX (I32) -> () Shim;
+    "futex_wait" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "futex_wake" WASIX (I32 I32) -> (I32) Shim;
+    "futex_wake_all" WASIX (I32 I32) -> (I32) Shim;
+    "stack_checkpoint" WASIX (I32 I32) -> (I32) Shim;
+    "stack_restore" WASIX (I32 I64) -> () Shim;
+    "proc_raise_interval" WASIX (I32 I64 I32) -> (I32) Shim;
+    "proc_fork" WASIX (I32 I32) -> (I32) Shim;
+    "proc_fork_env" WASIX (I32) -> (I32) Shim;
+    "proc_exit2" WASIX (I32) -> () Shim;
+    "proc_exec" WASIX (I32 I32 I32 I32) -> () Shim;
+    "proc_exec2" WASIX (I32 I32 I32 I32 I32 I32) -> () Shim;
+    "proc_exec3" WASIX (I32 I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "proc_exec4" WASIX (I32 I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "proc_spawn" WASIX (I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "proc_spawn2" WASIX (I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "proc_spawn3" WASIX (I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "proc_id" WASIX (I32) -> (I32) Shim;
+    "proc_parent" WASIX (I32 I32) -> (I32) Shim;
+    "proc_join" WASIX (I32 I32 I32) -> (I32) Shim;
+    "proc_signal" WASIX (I32 I32) -> (I32) Shim;
+    "proc_signals_get" WASIX (I32) -> (I32) Shim;
+    "proc_signals_sizes_get" WASIX (I32) -> (I32) Shim;
+    "proc_snapshot" WASIX () -> (I32) Unsupported;
+    "port_bridge" WASIX (I32 I32 I32 I32 I32) -> (I32) Shim;
+    "port_unbridge" WASIX () -> (I32) Shim;
+    "port_dhcp_acquire" WASIX () -> (I32) Shim;
+    "port_addr_add" WASIX (I32) -> (I32) Shim;
+    "port_addr_remove" WASIX (I32) -> (I32) Shim;
+    "port_addr_clear" WASIX () -> (I32) Shim;
+    "port_mac" WASIX (I32) -> (I32) Shim;
+    "port_addr_list" WASIX (I32 I32) -> (I32) Shim;
+    "port_gateway_set" WASIX (I32) -> (I32) Shim;
+    "port_route_add" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "port_route_remove" WASIX (I32) -> (I32) Shim;
+    "port_route_clear" WASIX () -> (I32) Shim;
+    "port_route_list" WASIX (I32 I32) -> (I32) Shim;
+    "sock_status" WASIX (I32 I32) -> (I32) Shim;
+    "sock_addr_local" WASIX (I32 I32) -> (I32) Shim;
+    "sock_addr_peer" WASIX (I32 I32) -> (I32) Shim;
+    "sock_open" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "sock_pair" WASIX (I32 I32 I32 I32 I32) -> (I32) Shim;
+    "sock_set_opt_flag" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_get_opt_flag" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_set_opt_time" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_get_opt_time" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_set_opt_size" WASIX (I32 I32 I64) -> (I32) Shim;
+    "sock_get_opt_size" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_join_multicast_v4" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_leave_multicast_v4" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_join_multicast_v6" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_leave_multicast_v6" WASIX (I32 I32 I32) -> (I32) Shim;
+    "sock_bind" WASIX (I32 I32) -> (I32) Shim;
+    "sock_listen" WASIX (I32 I32) -> (I32) Shim;
+    // `wasix_32v1`'s `sock_accept` is the v2 form: wasix-libc imported it under that name until
+    // it became `sock_accept_v2` (wasix-libc 528c2ec), and modules built before still do.
+    "sock_accept" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "sock_accept_v2" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "sock_connect" WASIX (I32 I32) -> (I32) Shim;
+    "sock_recv_from" WASIX (I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "sock_send_to" WASIX (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "sock_send_file" WASIX (I32 I32 I64 I64 I32) -> (I32) Shim;
+    "resolve" WASIX (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "epoll_create" WASIX (I32) -> (I32) Shim;
+    "epoll_ctl" WASIX (I32 I32 I32 I32) -> (I32) Shim;
+    "epoll_wait" WASIX (I32 I32 I32 I64 I32) -> (I32) Shim;
+    // Dynamic linking, closures and reflection.
+    "dl_invalid_handle" WASIX (I32) -> (I32) Shim;
+    "dlopen" WASIX (I32 I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "dlsym" WASIX (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "call_dynamic" WASIX (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "closure_prepare" WASIX (I32 I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "closure_allocate" WASIX (I32) -> (I32) Shim;
+    "closure_free" WASIX (I32) -> (I32) Shim;
+    "reflect_signature" WASIX (I32 I32 I32 I32 I32 I32) -> (I32) Shim;
+    "context_create" WASIX (I32 I32) -> (I32) Shim;
+    "context_switch" WASIX (I64) -> (I32) Shim;
+    "context_destroy" WASIX (I64) -> (I32) Shim;
+}
+
+/// The entry for `name` in `module`.
+pub fn entry(module: Module, name: &str) -> Option<&'static Entry> {
+    TABLE
+        .iter()
+        .find(|entry| entry.name == name && entry.modules.contains(&module))
+}
+
+/// Checks the compatibility-owned import surface before admitting a browser task. Missing
+/// imports are errors, never success stubs. Engine/internal and embedder namespaces retain
+/// their own validation; the instance linker still validates every supplied extern.
+pub fn validate(wasm: &wasmer::Module) -> Result<(), String> {
+    use wasmer::ExternType;
+
+    for import in wasm.imports() {
+        let signature = if let Some(module) = Module::from_name(import.module()) {
+            let entry = entry(module, import.name()).ok_or_else(|| {
+                format!(
+                    "unknown WASIX v1 import {}.{}",
+                    import.module(),
+                    import.name()
+                )
+            })?;
+            Some(FunctionType::new(entry.params, entry.results))
+        } else {
+            None
+        };
+        if let Some(signature) = signature
+            && import.ty() != &ExternType::Function(signature.clone())
+        {
+            return Err(format!(
+                "invalid WASIX v1 import {}.{}: expected {signature:?}, found {:?}",
+                import.module(),
+                import.name(),
+                import.ty()
+            ));
+        }
+    }
+    if wasm
+        .imports()
+        .any(|import| import.module() == crate::http::NAMESPACE)
+    {
+        let expected = ExternType::Function(FunctionType::new([I32; 4], [I32]));
+        if !wasm
+            .exports()
+            .any(|export| export.name() == "canonical_abi_realloc" && export.ty() == &expected)
+        {
+            return Err(
+                "WASIX v1 HTTP requires canonical_abi_realloc: (i32,i32,i32,i32)->i32".to_owned(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The v1 functions `wasm` imports, ready for an instance whose environment is `env`. Only
+/// those: every instance (each thread, each image) defines its own. An import the table does
+/// not have stays undefined, and the module fails to link.
+pub(crate) fn imports<S>(
+    store: &mut StoreMut<'_>,
+    env: &FunctionEnv<ExecEnv<S>>,
+    wasm: &wasmer::Module,
+) -> Imports
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    let mut imports = Imports::new();
+    for import in wasm.imports().functions() {
+        let Some(module) = Module::from_name(import.module()) else {
+            continue;
+        };
+        let Some(entry) = entry(module, import.name()) else {
+            continue;
+        };
+        imports.define(
+            module.name(),
+            entry.name,
+            function(store, env, module, entry),
+        );
+    }
+    imports
+}
+
+/// Every function in a v1 namespace, bound to `env` in its store.
+///
+/// This uses the same canonical signatures and shim/stub constructors as the requested-import
+/// path. It adds no memory import and performs no module preflight: an incompatible guest
+/// signature is reported by Wasmer when the instance is linked.
+pub fn namespace<S>(
+    store: &mut StoreMut<'_>,
+    env: &FunctionEnv<ExecEnv<S>>,
+    module: Module,
+) -> Imports
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    let mut imports = Imports::new();
+    for entry in TABLE.iter().filter(|entry| entry.modules.contains(&module)) {
+        imports.define(
+            module.name(),
+            entry.name,
+            function(store, env, module, entry),
+        );
+    }
+    imports
+}
+
+/// Constructs the canonical function used by both import collection paths.
+fn function<S>(
+    store: &mut StoreMut<'_>,
+    env: &FunctionEnv<ExecEnv<S>>,
+    module: Module,
+    entry: &'static Entry,
+) -> Function
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    match entry.stub {
+        Shim => shim(store, env, module, entry.name)
+            .unwrap_or_else(|| panic!("`{}` is marked as a shim but has none", entry.name)),
+        stub => stub_function(store, entry, stub),
+    }
+}
+
+/// The shim serving `name` in `module`, if there is one.
+pub(crate) fn shim<S>(
+    store: &mut StoreMut<'_>,
+    env: &FunctionEnv<ExecEnv<S>>,
+    module: Module,
+    name: &str,
+) -> Option<Function>
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    use calls::*;
+    macro_rules! f {
+        ($f:path) => {
+            ShimFunction::function($f, store, env)
+        };
+    }
+    Some(match name {
+        "client::new" => f!(http::client_new::<S>),
+        "client::send" => f!(http::client_send::<S>),
+        "resource_drop_client" => f!(http::client_drop::<S>),
+        "args_get" => f!(startup::args_get::<S>),
+        "args_sizes_get" => f!(startup::args_sizes_get::<S>),
+        "dlopen" => f!(dynamic::dlopen::<S>),
+        "dlsym" => f!(dynamic::dlsym::<S>),
+        "dl_invalid_handle" => f!(dynamic::dl_invalid_handle::<S>),
+        "environ_get" => f!(startup::environ_get::<S>),
+        "environ_sizes_get" => f!(startup::environ_sizes_get::<S>),
+        "fd_prestat_get" => f!(startup::fd_prestat_get::<S>),
+        "fd_prestat_dir_name" => f!(startup::fd_prestat_dir_name::<S>),
+        "clock_res_get" => f!(clock::clock_res_get::<S>),
+        "clock_time_get" => f!(clock::clock_time_get::<S>),
+        "clock_time_set" => f!(clock::clock_time_set::<S>),
+        "random_get" => f!(random::random_get::<S>),
+        "proc_exit" | "proc_exit2" => f!(exit::proc_exit::<S>),
+        "thread_exit" => f!(exit::thread_exit::<S>),
+        "proc_id" => f!(exit::proc_id::<S>),
+        "thread_id" => f!(exit::thread_id::<S>),
+        "sched_yield" => f!(exit::sched_yield::<S>),
+        "fd_read" => f!(io::fd_read::<S>),
+        "fd_write" => f!(io::fd_write::<S>),
+        "fd_close" => f!(io::fd_close::<S>),
+        // `wasi_unstable` lays out `filestat` and numbers `whence` differently.
+        "fd_seek" if module == Module::Unstable => f!(fs::snapshot0_fd_seek::<S>),
+        "fd_filestat_get" if module == Module::Unstable => {
+            f!(fs::snapshot0_fd_filestat_get::<S>)
+        }
+        "path_filestat_get" if module == Module::Unstable => {
+            f!(path::snapshot0_path_filestat_get::<S>)
+        }
+        "fd_seek" => f!(fs::fd_seek::<S>),
+        "fd_filestat_get" => f!(fs::fd_filestat_get::<S>),
+        "path_filestat_get" => f!(path::path_filestat_get::<S>),
+        "fd_tell" => f!(fs::fd_tell::<S>),
+        "fd_pread" => f!(fs::fd_pread::<S>),
+        "fd_pwrite" => f!(fs::fd_pwrite::<S>),
+        "fd_sync" => f!(fs::fd_sync::<S>),
+        "fd_datasync" => f!(fs::fd_datasync::<S>),
+        "fd_advise" => f!(fs::fd_advise::<S>),
+        "fd_allocate" => f!(fs::fd_allocate::<S>),
+        "fd_fdstat_get" => f!(fs::fd_fdstat_get::<S>),
+        "fd_fdstat_set_flags" => f!(fs::fd_fdstat_set_flags::<S>),
+        "fd_fdstat_set_rights" => f!(fs::fd_fdstat_set_rights::<S>),
+        "fd_filestat_set_size" => f!(fs::fd_filestat_set_size::<S>),
+        "fd_filestat_set_times" => f!(fs::fd_filestat_set_times::<S>),
+        "fd_renumber" => f!(fs::fd_renumber::<S>),
+        "fd_dup" => f!(fs::fd_dup::<S>),
+        "fd_dup2" => f!(fs::fd_dup2::<S>),
+        "fd_fdflags_get" => f!(fs::fd_fdflags_get::<S>),
+        "fd_fdflags_set" => f!(fs::fd_fdflags_set::<S>),
+        "fd_pipe" => f!(fs::fd_pipe::<S>),
+        "fd_readdir" => f!(dir::fd_readdir::<S>),
+        "path_open" => f!(path::path_open::<S>),
+        "path_open2" => f!(path::path_open2::<S>),
+        "path_create_directory" => f!(path::path_create_directory::<S>),
+        "path_remove_directory" => f!(path::path_remove_directory::<S>),
+        "path_unlink_file" => f!(path::path_unlink_file::<S>),
+        "path_filestat_set_times" => f!(path::path_filestat_set_times::<S>),
+        "path_link" => f!(path::path_link::<S>),
+        "path_rename" => f!(path::path_rename::<S>),
+        "path_symlink" => f!(path::path_symlink::<S>),
+        "path_readlink" => f!(path::path_readlink::<S>),
+        "getcwd" => f!(path::getcwd::<S>),
+        "chdir" => f!(path::chdir::<S>),
+        "callback_signal" => f!(signal::callback_signal::<S>),
+        "proc_signals_get" => f!(signal::proc_signals_get::<S>),
+        "proc_signals_sizes_get" => f!(signal::proc_signals_sizes_get::<S>),
+        "poll_oneoff" if module == Module::Unstable => f!(poll::poll_oneoff_snapshot0::<S>),
+        "poll_oneoff" => f!(poll::poll_oneoff_preview1::<S>),
+        "epoll_create" => f!(epoll::epoll_create::<S>),
+        "epoll_ctl" => f!(epoll::epoll_ctl::<S>),
+        "epoll_wait" => f!(epoll::epoll_wait::<S>),
+        "fd_event" => f!(event::fd_event::<S>),
+        "sock_open" => f!(sock::sock_open::<S>),
+        "sock_pair" => f!(sock::sock_pair::<S>),
+        "sock_bind" => f!(sock::sock_bind::<S>),
+        "sock_listen" => f!(sock::sock_listen::<S>),
+        "sock_connect" => f!(sock::sock_connect::<S>),
+        "sock_accept" if module != Module::Wasix32 => f!(sock::sock_accept_preview1::<S>),
+        "sock_accept" | "sock_accept_v2" => f!(sock::sock_accept_v2::<S>),
+        "sock_recv" => f!(sock::sock_recv::<S>),
+        "sock_recv_from" => f!(sock::sock_recv_from::<S>),
+        "sock_send" => f!(sock::sock_send::<S>),
+        "sock_send_to" => f!(sock::sock_send_to::<S>),
+        "sock_send_file" => f!(sock::sock_send_file::<S>),
+        "sock_shutdown" => f!(sock::sock_shutdown::<S>),
+        "sock_status" => f!(sock::sock_status::<S>),
+        "sock_addr_local" => f!(sock::sock_addr_local::<S>),
+        "sock_addr_peer" => f!(sock::sock_addr_peer::<S>),
+        "sock_set_opt_flag" => f!(sockopt::sock_set_opt_flag::<S>),
+        "sock_get_opt_flag" => f!(sockopt::sock_get_opt_flag::<S>),
+        "sock_set_opt_size" => f!(sockopt::sock_set_opt_size::<S>),
+        "sock_get_opt_size" => f!(sockopt::sock_get_opt_size::<S>),
+        "sock_set_opt_time" => f!(sockopt::sock_set_opt_time::<S>),
+        "sock_get_opt_time" => f!(sockopt::sock_get_opt_time::<S>),
+        "sock_join_multicast_v4" => f!(sockopt::sock_join_multicast_v4::<S>),
+        "sock_leave_multicast_v4" => f!(sockopt::sock_leave_multicast_v4::<S>),
+        "sock_join_multicast_v6" => f!(sockopt::sock_join_multicast_v6::<S>),
+        "sock_leave_multicast_v6" => f!(sockopt::sock_leave_multicast_v6::<S>),
+        "resolve" => f!(resolve::resolve::<S>),
+        "port_bridge" => f!(port::port_bridge::<S>),
+        "port_unbridge" => f!(port::port_unbridge::<S>),
+        "port_dhcp_acquire" => f!(port::port_dhcp_acquire::<S>),
+        "port_addr_add" => f!(port::port_addr_add::<S>),
+        "port_addr_remove" => f!(port::port_addr_remove::<S>),
+        "port_addr_clear" => f!(port::port_addr_clear::<S>),
+        "port_gateway_set" => f!(port::port_gateway_set::<S>),
+        "port_route_add" => f!(port::port_route_add::<S>),
+        "port_route_remove" => f!(port::port_route_remove::<S>),
+        "port_route_clear" => f!(port::port_route_clear::<S>),
+        "port_route_list" => f!(port::port_route_list::<S>),
+        "port_addr_list" => f!(port::port_addr_list::<S>),
+        "port_mac" => f!(port::port_mac::<S>),
+        "proc_raise" => f!(signal::proc_raise::<S>),
+        "proc_raise_interval" => f!(signal::proc_raise_interval::<S>),
+        "proc_signal" => f!(signal::proc_signal::<S>),
+        "thread_signal" => f!(signal::thread_signal::<S>),
+        "thread_spawn" | "thread_spawn_v2" => f!(thread::thread_spawn_v2::<S>),
+        "thread-spawn" => f!(thread::wasi_thread_spawn::<S>),
+        "thread_sleep" => f!(thread::thread_sleep::<S>),
+        "thread_join" => f!(thread::thread_join::<S>),
+        "thread_parallelism" => f!(thread::thread_parallelism::<S>),
+        "futex_wait" => f!(futex::futex_wait::<S>),
+        "futex_wake" => f!(futex::futex_wake::<S>),
+        "futex_wake_all" => f!(futex::futex_wake_all::<S>),
+        "call_dynamic" => f!(function::call_dynamic::<S>),
+        "closure_allocate" => f!(function::closure_allocate::<S>),
+        "closure_prepare" => f!(function::closure_prepare::<S>),
+        "closure_free" => f!(function::closure_free::<S>),
+        // These switch the guest's stack, so their calls suspend it.
+        "context_create" => ShimFunction::suspending(function::context_create::<S>, store, env),
+        "context_switch" => ShimFunction::suspending(function::context_switch::<S>, store, env),
+        "context_destroy" => f!(function::context_destroy::<S>),
+        "reflect_signature" => f!(function::reflect_signature::<S>),
+        "stack_checkpoint" => f!(stack::stack_checkpoint::<S>),
+        "stack_restore" => f!(stack::stack_restore::<S>),
+        "tty_get" => f!(tty::tty_get::<S>),
+        "tty_set" => f!(tty::tty_set::<S>),
+        "proc_fork" => f!(proc::proc_fork::<S>),
+        "proc_fork_env" => f!(proc::proc_fork_env::<S>),
+        "proc_exec" => f!(proc::proc_exec::<S>),
+        "proc_exec2" => f!(proc::proc_exec2::<S>),
+        "proc_exec3" => f!(proc::proc_exec3::<S>),
+        "proc_exec4" => f!(proc::proc_exec4::<S>),
+        "proc_spawn" => f!(proc::proc_spawn::<S>),
+        "proc_spawn2" => f!(proc::proc_spawn2::<S>),
+        "proc_spawn3" => f!(proc::proc_spawn3::<S>),
+        "proc_join" => f!(proc::proc_join::<S>),
+        "proc_parent" => f!(proc::proc_parent::<S>),
+        _ => return None,
+    })
+}
+
+/// A function that serves `entry` with its stub behaviour.
+fn stub_function(store: &mut StoreMut<'_>, entry: &'static Entry, stub: Stub) -> Function {
+    let ty = FunctionType::new(entry.params, entry.results);
+    let name = entry.name;
+    let errno = match stub {
+        Pending => Errno::NOSYS,
+        Unsupported => Errno::NOTSUP,
+        Shim => unreachable!("shims are not stubs"),
+    };
+    Function::new(store, ty, move |_args| {
+        tracing::debug!(call = name, errno = errno.0, "WASIX v1 call not served");
+        if entry.results.is_empty() {
+            return Err(RuntimeError::new(format!(
+                "the WASIX v1 call `{name}` is not supported"
+            )));
+        }
+        Ok(vec![Value::I32(i32::from(errno.0))])
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+    use wasmer::Store;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn preflight_reports_missing_imports_and_wrong_types_explicitly() {
+        let store = Store::default();
+        for (source, expected) in [
+            (
+                r#"(module (import "wasix_32v1" "unknown" (func)))"#,
+                "unknown WASIX v1 import wasix_32v1.unknown",
+            ),
+            (
+                r#"(module (import "wasi_snapshot_preview1" "fd_write" (global i32)))"#,
+                "invalid WASIX v1 import wasi_snapshot_preview1.fd_write",
+            ),
+            (
+                r#"(module (import "wasi_snapshot_preview1" "proc_exit" (func)))"#,
+                "invalid WASIX v1 import wasi_snapshot_preview1.proc_exit",
+            ),
+            (
+                r#"(module (import "wasix_http_client_v1" "client::unknown" (func)))"#,
+                "unknown WASIX v1 import wasix_http_client_v1.client::unknown",
+            ),
+            (
+                r#"(module (import "wasix_http_client_v1" "client::new" (func (param i32))))"#,
+                "WASIX v1 HTTP requires canonical_abi_realloc",
+            ),
+        ] {
+            let module = wasmer::Module::new(&store, wat::parse_str(source).unwrap()).unwrap();
+            assert!(validate(&module).unwrap_err().starts_with(expected));
+        }
+        let source = r#"(module
+            (import "wasix_http_client_v1" "client::new" (func (param i32)))
+            (import "wasix_http_client_v1" "client::send" (func (param i32 i32)))
+            (import "canonical_abi" "resource_drop_client" (func (param i32)))
+            (func (export "canonical_abi_realloc") (param i32 i32 i32 i32) (result i32) i32.const 0))"#;
+        let module = wasmer::Module::new(&store, wat::parse_str(source).unwrap()).unwrap();
+        validate(&module).unwrap();
+    }
+
+    // Like api/tests/custom_bindings.rs, inspect a real store-local ExecEnv through its
+    // instantiation hook. No second environment or replacement Store is needed for the factory.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn namespace_factory_preserves_canonical_types_and_link_error_phase() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        use wasix_runtime::{
+            InstanceAttachment, InstantiationHook, Machine, MachineSyscalls, ProcessConfig, Stdio,
+        };
+
+        struct Inspect(Arc<AtomicUsize>);
+        impl InstantiationHook<MachineSyscalls> for Inspect {
+            fn prepare_imports(
+                &self,
+                _: &wasmer::Module,
+                store: &mut StoreMut<'_>,
+                env: &FunctionEnv<ExecEnv<MachineSyscalls>>,
+                _: &mut Imports,
+            ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+                for module in Module::ALL {
+                    let all = namespace(store, env, module);
+                    let expected = TABLE.iter().filter(|entry| entry.modules.contains(&module));
+                    assert_eq!(all.iter().count(), expected.clone().count());
+                    for entry in expected {
+                        let export = all.get_export(module.name(), entry.name).unwrap();
+                        assert_eq!(
+                            export.ty(&*store),
+                            wasmer::ExternType::Function(FunctionType::new(
+                                entry.params,
+                                entry.results
+                            )),
+                            "{}.{}",
+                            module.name(),
+                            entry.name,
+                        );
+                    }
+                    assert!(all.iter().all(|(name, _, export)| name == module.name()
+                        && matches!(export, wasmer::Extern::Function(_))));
+                    assert!(all.get_export("env", "memory").is_none());
+                }
+
+                // Collection succeeds and supplies the canonical function even when the
+                // guest declares the wrong type. Linking remains the error boundary.
+                let wrong = wasmer::Module::new(
+                    &*store,
+                    wat::parse_str(
+                        r#"(module
+                        (import "wasi_snapshot_preview1" "proc_exit" (func)))"#,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+                let requested = imports(store, env, &wrong);
+                assert_eq!(requested.iter().count(), 1);
+                assert_eq!(
+                    requested
+                        .get_export("wasi_snapshot_preview1", "proc_exit")
+                        .unwrap()
+                        .ty(&*store),
+                    wasmer::ExternType::Function(FunctionType::new([Type::I32], [])),
+                );
+                let error = wasmer::Instance::new(store, &wrong, &requested).unwrap_err();
+                assert!(matches!(error, wasmer::InstantiationError::Link(_)));
+
+                let unknown = wasmer::Module::new(
+                    &*store,
+                    wat::parse_str(
+                        r#"(module
+                        (import "wasi_snapshot_preview1" "unknown" (func))
+                        (import "other" "proc_exit" (func (param i32))))"#,
+                    )
+                    .unwrap(),
+                )
+                .unwrap();
+                assert_eq!(imports(store, env, &unknown).iter().count(), 0);
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Ok(None)
+            }
+        }
+
+        let inspected = Arc::new(AtomicUsize::new(0));
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let local = tokio::task::LocalSet::new();
+        local.block_on(&runtime, async {
+            let machine = Machine::builder()
+                .instantiation_hook(Arc::new(Inspect(inspected.clone())))
+                .build();
+            let wasm = wat::parse_str(
+                r#"(module
+                (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32)))
+                (memory (export "memory") 1)
+                (func (export "_start") i32.const 0 call $exit))"#,
+            )
+            .unwrap();
+            let result = machine
+                .run_process(
+                    &wasm,
+                    ProcessConfig {
+                        args: vec!["namespace-factory".into()],
+                        env: Vec::new(),
+                        stdio: Stdio::from_fns(|_| {}, |_| {}),
+                    },
+                )
+                .await;
+            machine.shutdown().await;
+            assert_eq!(result.unwrap(), 0);
+        });
+        assert_eq!(inspected.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn names_are_unique_per_module() {
+        let mut seen = HashSet::new();
+        for entry in TABLE {
+            for module in entry.modules {
+                assert!(seen.insert((module, entry.name)), "{} twice", entry.name);
+            }
+        }
+    }
+
+    #[test]
+    fn functions_without_results_are_never_errno_stubs_except_known_traps() {
+        for entry in TABLE.iter().filter(|e| e.results.is_empty()) {
+            assert!(
+                matches!(entry.stub, Shim | Pending),
+                "`{}` has no result to carry an errno",
+                entry.name
+            );
+        }
+    }
+}
+
+/// A v1 shim as the engine's async host function: the shim gets its [`Env`] over the
+/// `AsyncEnv` the engine lends it, with the entry it was called under.
+trait ShimFunction<S, Args, Rets> {
+    /// A call that ends inside the import, as a WASIX v2 syscall does: where the thread can
+    /// block ([`wlk_host::can_block`]: native, or a browser worker a `BrowserExecutor` drives) a
+    /// wait parks it rather than suspend the guest, so a guest the host re-entered through a
+    /// synchronous call blocks rather than traps. Elsewhere in a browser it suspends the guest.
+    fn function(self, store: &mut StoreMut<'_>, env: &FunctionEnv<ExecEnv<S>>) -> Function;
+
+    /// A call that suspends the guest while it waits, for the imports that switch its stack.
+    fn suspending(self, store: &mut StoreMut<'_>, env: &FunctionEnv<ExecEnv<S>>) -> Function;
+}
+
+macro_rules! shim_arity {
+    ( $( $x:ident ),* ) => {
+        // One argument makes `( A1 )` a parenthesized type, as in the engine's own lists.
+        #[allow(unused_parens)]
+        impl<S, F, Ret, Rets, $( $x ),*> ShimFunction<S, ( $( $x, )* ), Rets> for F
+        where
+            S: Syscalls + Control + Send + Sync + 'static,
+            F: for<'e> AsyncFn(Env<'e, S>, $( $x ),*) -> Ret + 'static,
+            Ret: wasmer::IntoResult<Rets> + 'static,
+            Rets: wasmer::WasmTypeList + 'static,
+            ( $( $x ),* ): wasmer::WasmTypeList + 'static,
+            $( $x: wasmer::FromToNativeWasmType + 'static, )*
+        {
+            #[allow(non_snake_case)]
+            fn function(
+                self,
+                store: &mut StoreMut<'_>,
+                env: &FunctionEnv<ExecEnv<S>>,
+            ) -> Function {
+                let shim = std::rc::Rc::new(self);
+                Function::new_typed_async(
+                    store,
+                    env,
+                    move |cx: &mut wasmer::AsyncEnv<ExecEnv<S>>, $( $x: $x ),*| {
+                        if wlk_host::can_block() {
+                            return wasmer::Deferred::ready(wlk_host::block_on(
+                                shim(Env::in_host_entry(cx), $( $x ),*),
+                            ));
+                        }
+                        let (shim, mut cx) = (shim.clone(), cx.clone());
+                        wasmer::Deferred::pending(async move {
+                            shim(Env::in_host_entry(&mut cx), $( $x ),*).await
+                        })
+                    },
+                )
+            }
+
+            #[allow(non_snake_case)]
+            fn suspending(
+                self,
+                store: &mut StoreMut<'_>,
+                env: &FunctionEnv<ExecEnv<S>>,
+            ) -> Function {
+                Function::new_typed_async(
+                    store,
+                    env,
+                    async move |cx: &mut wasmer::AsyncEnv<ExecEnv<S>>, $( $x: $x ),*| {
+                        self(Env::in_host_entry(cx), $( $x ),*).await
+                    },
+                )
+            }
+        }
+    };
+}
+
+shim_arity!();
+shim_arity!(A1);
+shim_arity!(A1, A2);
+shim_arity!(A1, A2, A3);
+shim_arity!(A1, A2, A3, A4);
+shim_arity!(A1, A2, A3, A4, A5);
+shim_arity!(A1, A2, A3, A4, A5, A6);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13);
+shim_arity!(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14);

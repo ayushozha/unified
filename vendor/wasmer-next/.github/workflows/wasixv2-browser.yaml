@@ -1,0 +1,351 @@
+name: WASIX v2 browser
+on:
+  pull_request:
+    paths:
+      - "lib/wasix/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/actions/setup-runtime/**"
+      - "tests/wasix/**"
+      - "guest/libc/**"
+      - ".github/workflows/wasixv2-browser.yaml"
+  # PR runners can read the S3 cache but not write it, so a trusted run on main
+  # saves the fixture toolchain whenever its cache key's inputs change.
+  push:
+    branches: [main]
+    paths:
+      - "guest/libc/**"
+      - "lib/wasix/runtime/tests/browser/toolchain.env"
+      - "lib/wasix/runtime/tests/browser/prepare-toolchain.sh"
+      - ".github/workflows/wasixv2-browser.yaml"
+  workflow_dispatch:
+env:
+  WASIX_BROWSER_CPUS: 0-3
+  # runs-on/cache stores in this bucket; unlike actions/cache, PRs share its entries.
+  # Only trusted runs can write to it.
+  RUNS_ON_S3_BUCKET_CACHE: gha-cache-ci-aux-eu-west-3-public
+  RUNS_ON_AWS_REGION: eu-west-3
+permissions:
+  contents: read
+  actions: read
+jobs:
+  adapter:
+    name: Browser adapter (SAB, isolated, no JSPI)
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 10
+    steps:
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      # The aux runners share egress, which gets anonymous github.com fetches
+      # rate-limited (401, "could not read Username"): send this job's token.
+      # Up front (git >= 2.46): retrying a large partial-clone POST after a 401
+      # has failed with HTTP 400.
+      - name: Authenticate github.com fetches
+        env:
+          FETCH_TOKEN: ${{ github.token }}
+        run: |
+          token_file="$RUNNER_TEMP/github-fetch-token"
+          install -m 600 /dev/null "$token_file"
+          printf '%s' "$FETCH_TOKEN" > "$token_file"
+          git config --global credential.https://github.com.helper \
+            "!f() { echo username=x-access-token; echo \"password=\$(cat '$token_file')\"; }; f"
+          git config --global http.https://github.com.proactiveAuth basic
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tests/wasix/browser/package-lock.json
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+      - name: Check out LTP and libc-test for runner unit tests
+        run: git submodule update --init --recursive --checkout -- tests/wasix/upstream/ltp tests/wasix/upstream/libc-test
+      - name: Check native exporter tooling (unit tests only)
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_BUILD_JOBS: "3"
+          RUST_TEST_THREADS: "3"
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/browser-adapter
+        shell: bash
+        run: |
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" cargo test --manifest-path tests/wasix/Cargo.toml -p wasix-tests --locked -j3
+          export RUSTFLAGS="$(sed -n 's/^lint-packages: RUSTFLAGS += \(.*\) # TODO:.*/\1/p' Makefile)"
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" cargo clippy --manifest-path tests/wasix/Cargo.toml -p wasix-tests --all-targets --locked -j3 -- -D clippy::all
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" cargo fmt --manifest-path tests/wasix/Cargo.toml --all --check
+      - name: Install pinned browser tooling
+        working-directory: tests/wasix/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Check adapter and failure paths in real Chromium
+        working-directory: tests/wasix/browser
+        env:
+          BROWSER_TEST_ARTIFACTS: artifacts/regressions
+        run: |
+          mkdir -p artifacts
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" npm test > artifacts/regressions.log 2>&1
+      - name: Source-built transport smoke (infrastructure only)
+        working-directory: tests/wasix/browser
+        run: nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node run.mjs --smoke --artifacts artifacts/transport
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasixv2-browser-adapter-results
+          path: tests/wasix/browser/artifacts
+          if-no-files-found: error
+  runtime:
+    name: B2 threaded optimized smoke (SAB, isolated, no JSPI)
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "3"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/browser-runtime
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install B2's pinned nightly and matching bindgen CLI
+        shell: bash
+        run: |
+          host_root="wlk/crates/host"
+          test -f "$host_root/tests/browser/build.sh"
+          rustup toolchain install nightly-2026-08-08 --profile minimal --component rust-src --target wasm32-unknown-unknown
+          version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)
+          curl --fail --location --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${version}/wasm-bindgen-${version}-x86_64-unknown-linux-musl.tar.gz" -o "$RUNNER_TEMP/bindgen.tar.gz"
+          tar -xzf "$RUNNER_TEMP/bindgen.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-bindgen-${version}-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wasixv2-browser-runtime
+          cache-targets: "false"
+      - name: Link and inspect B2's optimized runtime artifact
+        run: |
+          host_root="wlk/crates/host"
+          bash "$host_root/tests/browser/build.sh" > browser-build.log 2>&1
+      - name: Reuse B2 smoke through Playwright
+        working-directory: tests/wasix/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node run.mjs --smoke --b2-smoke --runtime "$CARGO_TARGET_DIR/browser" --artifacts artifacts/b2
+      # A guest's imports are async host functions, which the engine's JS backend runs
+      # through JSPI only, so the facade's guests run on the JSPI lane. The runtime
+      # smoke above keeps JSPI removed. See docs/architecture/browser.md#execution-profiles-blocking-and-jspi.
+      - name: Link the browser facade and run lifecycle regressions (JSPI lane)
+        env:
+          JSPI: "1"
+        run: |
+          python3 lib/wasix/runtime/tests/browser/check-features.py > browser-features.log
+          bash lib/wasix/runtime/tests/browser/build.sh >> browser-build.log 2>&1
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node --test lib/wasix/runtime/tests/browser/*.test.mjs
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node lib/wasix/runtime/tests/browser/lifecycle.mjs "$CARGO_TARGET_DIR/browser" > browser-lifecycle.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasixv2-browser-runtime-results
+          path: |
+            browser-build.log
+            browser-lifecycle.log
+            browser-features.log
+            tests/wasix/browser/artifacts
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wasixv2-browser-runtime
+          path: target/browser-runtime/browser
+          if-no-files-found: error
+  fixture-export:
+    name: Build reviewed WASIX fixtures from pinned sources
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 240
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "3"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/browser-export
+    steps:
+      # The from-source LLVM/binaryen build exhausts the hosted runner's disk.
+      - name: Clean up disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - uses: ./.github/actions/load_toolchain
+        id: load_toolchain
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.load_toolchain.outputs.rust_toolchain }}
+      - name: Install native source-build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build clang lld build-essential python3 curl git gh rsync
+      # The aux runners share egress, which gets anonymous github.com fetches
+      # rate-limited (401, "could not read Username"): send this job's token.
+      # Up front (git >= 2.46): retrying a large partial-clone POST after a 401
+      # has failed with HTTP 400.
+      - name: Authenticate github.com fetches
+        env:
+          FETCH_TOKEN: ${{ github.token }}
+        run: |
+          token_file="$RUNNER_TEMP/github-fetch-token"
+          install -m 600 /dev/null "$token_file"
+          printf '%s' "$FETCH_TOKEN" > "$token_file"
+          git config --global credential.https://github.com.helper \
+            "!f() { echo username=x-access-token; echo \"password=\$(cat '$token_file')\"; }; f"
+          git config --global http.https://github.com.proactiveAuth basic
+      - name: Identify tracked libc source and toolchain paths
+        id: libc-source
+        run: |
+          echo "tree=$(git rev-parse HEAD:guest/libc)" >> "$GITHUB_OUTPUT"
+          # Keep the pinned wasixcc checkout outside the product Cargo workspace.
+          echo "WASIXV2_BROWSER_TOOLS=$RUNNER_TEMP/browser-tools" >> "$GITHUB_ENV"
+      - uses: runs-on/cache/restore@v5
+        id: tools-cache
+        with:
+          # Cache executables, resource headers and sysroots, not private sources
+          # or multi-GB LLVM object files. Paths match the producer's env.sh.
+          path: |
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/llvm/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/llvm/lib/clang
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/binaryen/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/sysroots/sysroot-wasixv2
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/sysroots/sysroot-wasixv2-asyncify
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/complete-*
+          key: wasixv2-browser-tools-debug-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.libc-source.outputs.tree }}-${{ hashFiles('lib/wasix/runtime/tests/browser/toolchain.env', 'lib/wasix/runtime/tests/browser/prepare-toolchain.sh') }}
+      - name: Build pinned v2 compiler and EH/asyncify C sysroots
+        run: |
+          bash lib/wasix/runtime/tests/browser/prepare-toolchain.sh > browser-toolchain.log 2>&1 || {
+            tail -n 80 browser-toolchain.log
+            exit 1
+          }
+      - uses: runs-on/cache/save@v5
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/llvm/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/llvm/lib/clang
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/build/binaryen/bin
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/sysroots/sysroot-wasixv2
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/sysroots/sysroot-wasixv2-asyncify
+            ${{ env.WASIXV2_BROWSER_TOOLS }}/complete-*
+          key: ${{ steps.tools-cache.outputs.cache-primary-key }}
+      - name: Export only the reviewed browser subset
+        run: |
+          source "$WASIXV2_BROWSER_TOOLS/env.sh"
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" cargo run --manifest-path tests/wasix/Cargo.toml -p wasix-tests --locked -j3 -- --browser-export "$RUNNER_TEMP/browser-fixtures" > browser-export.log 2>&1
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" cargo run --manifest-path tests/wasix/Cargo.toml -p wasix-tests --locked -j3 -- --browser-v1-export "$RUNNER_TEMP/browser-v1-fixtures" > browser-v1-export.log 2>&1
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wasixv2-browser-fixtures
+          path: ${{ runner.temp }}/browser-fixtures
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasixv2-browser-v1-fixtures
+          path: ${{ runner.temp }}/browser-v1-fixtures
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasixv2-browser-toolchain-results
+          path: |
+            browser-toolchain.log
+            browser-export.log
+            browser-v1-export.log
+          if-no-files-found: warn
+  # Off: the runner removes JSPI, and guests do not run without it on this engine
+  # (wasmerio/wasmer-engine#96). See docs/architecture/browser.md#execution-profiles-blocking-and-jspi.
+  fixtures:
+    name: Reviewed browser fixtures (SAB, isolated, no JSPI)
+    if: ${{ false }}
+    needs: [runtime, fixture-export]
+    runs-on: ${{ github.event_name == 'pull_request' && 'aux-pub-16cpu-amd64' || 'aux-pub-trusted-16cpu-amd64' }}
+    timeout-minutes: 15
+    steps:
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasixv2-browser-fixtures
+          path: browser-fixtures
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasixv2-browser-runtime
+          path: browser-runtime
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasixv2-browser-v1-fixtures
+          path: browser-v1-fixtures
+      - name: Run every selected configuration
+        working-directory: tests/wasix/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node run.mjs --manifest "$GITHUB_WORKSPACE/browser-fixtures/manifest.json" --runtime "$GITHUB_WORKSPACE/browser-runtime" --artifacts artifacts/fixtures
+          nice -n 19 taskset -c "$WASIX_BROWSER_CPUS" node run.mjs --manifest "$GITHUB_WORKSPACE/browser-v1-fixtures/manifest.json" --runtime "$GITHUB_WORKSPACE/browser-runtime" --artifacts artifacts/v1-fixtures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasixv2-browser-fixture-results
+          path: tests/wasix/browser/artifacts
+          if-no-files-found: error

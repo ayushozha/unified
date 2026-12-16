@@ -1,0 +1,23 @@
+[package]
+name = "wlk-vfs"
+version.workspace = true
+description = "WASIX virtual filesystem layer"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-pages = { version = "=0.0.2", path = "../pages" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }
+wlk-syscalls = { version = "=0.0.2", path = "../syscalls" }
+async-trait.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+futures.workspace = true
+wlk-vfs-mem = { path = "../vfs-mem" }

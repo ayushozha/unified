@@ -1,0 +1,171 @@
+name: CI
+
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+  # What the header checks and the test programs are compiled with.
+  WASIXCC_VERSION: v0.4.3
+
+# The crate is built as wasmer-next's lib/gui, inside a checkout of
+# wasmer-next (.github/actions/wasmer-next). Reading wasmer's private
+# repositories takes the GitHub App wasmer-next's CI uses: its client ID and
+# private key have to be shared with this repository, and the app installed on
+# wasmer-next, wasmer-engine, gui, media and webgpu.
+defaults:
+  run:
+    working-directory: wasmer-next/lib/gui
+
+jobs:
+  check:
+    name: Generated files, formatting, lints, the header
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/gui
+      - uses: ./wasmer-next/lib/gui/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          # The browser half of the crate is linted as the SDK compiles it.
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      - name: Install the window system's development files
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      - run: make check
+
+  test:
+    name: Headless host (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      # Several test binaries link the full runtime in parallel. Keep file
+      # and line numbers for backtraces without duplicating full debug info.
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/gui
+      - uses: ./wasmer-next/lib/gui/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      # The headless window system needs no display and no GPU.
+      - run: make test
+
+  windows:
+    name: Real windows (Linux, a virtual display)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/gui
+      - uses: ./wasmer-next/lib/gui/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      - name: Install a virtual display, the libraries winit loads
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          xvfb libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxkbcommon-x11-0
+          libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      # The same programs as on the headless host, in windows of an X server
+      # nobody looks at. What they print has to be the same.
+      - name: Real windows
+        run: xvfb-run -a -s "-screen 0 1280x800x24" make test-windows
+
+  ports:
+    name: SDL3 and winit on the API (headless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/gui
+      - uses: ./wasmer-next/lib/gui/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      # Without lld the build scripts of the winit build do not link on the
+      # runner: gcc is asked for a linker that is not there (`cannot find
+      # 'ld'`).
+      - name: Install what SDL is built with, and a linker for build scripts
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build lld
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      - name: Install cargo-wasix
+        run: cargo install cargo-wasix --locked
+      # Each clones what it builds, at the release its patches are for.
+      - name: SDL3 with its driver for this API
+        run: make test-sdl
+      - name: winit and softbuffer with their backends for this API
+        run: make test-winit
+
+  macos-build:
+    name: Native windows compile (macOS)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/gui
+      - uses: ./wasmer-next/lib/gui/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      # The runners have no window server session to open windows in.
+      - run: cargo build --features cli,display-link,clipboard,surface,pixels --all-targets
+      - run: cargo clippy --no-deps --features cli,display-link,clipboard,surface,pixels --all-targets -- -D warnings
+      - run: cargo clippy --no-deps -p wasmer-gui-surface --features iosurface --all-targets -- -D warnings

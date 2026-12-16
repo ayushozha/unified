@@ -1,0 +1,33 @@
+# Wasmer Lightweight Kernel (WLK)
+
+WLK is the engine-independent WASIX kernel that [Wasmer](https://wasmer.io/) runs WASIX programs on: the syscall interfaces and their implementation, the host services the kernel needs, and its filesystem and network drivers. It has no WebAssembly engine dependency; Wasmer's `wasix-*` crates connect it to the engine.
+
+The crates are developed together in [wasmerio/wasmer](https://github.com/wasmerio/wasmer/tree/main/wlk) and released together with one version. They are at 0.0.x: their API changes without notice between releases. API documentation is on docs.rs.
+
+| Crate | Description |
+| --- | --- |
+| [wlk-abi](https://docs.rs/wlk-abi) | Guest-visible WASIX constants, errno values, flags, and struct layouts. |
+| [wlk-syscalls](https://docs.rs/wlk-syscalls) | Syscall traits, typed calls, layering, and guest-memory interfaces. |
+| [wlk-wait](https://docs.rs/wlk-wait) | Poll masks, wait queues, and blocking readiness waits. |
+| [wlk-pages](https://docs.rs/wlk-pages) | Shared host-memory objects mapped into multiple processes. |
+| [wlk-host](https://docs.rs/wlk-host) | Host traits and native/browser services for execution, clocks, timers, entropy, and shared memory. |
+| [wlk-kernel](https://docs.rs/wlk-kernel) | WASIX syscall implementation for processes, memory, files, signals, and sockets. |
+| [wlk-vfs](https://docs.rs/wlk-vfs) | VFS path, mount, permission, and file semantics with filesystem driver interfaces. |
+| [wlk-vfs-mem](https://docs.rs/wlk-vfs-mem) | Writable in-memory filesystem driver with sparse files and quotas. |
+| [wlk-vfs-host](https://docs.rs/wlk-vfs-host) | Host-directory passthrough filesystem driver with mapped-directory containment. |
+| [wlk-vfs-overlay](https://docs.rs/wlk-vfs-overlay) | Overlay filesystem driver combining writable and lower filesystem trees. |
+| [wlk-vfs-package](https://docs.rs/wlk-vfs-package) | Read-only WebC package filesystem driver. |
+| [wlk-vfs-web](https://docs.rs/wlk-vfs-web) | Browser directory providers implementing the VFS driver interfaces. |
+| [wlk-vnet](https://docs.rs/wlk-vnet) | Socket-level networking, namespace ports and routes, in-memory sockets, and backend interfaces. |
+| [wlk-vnet-host](https://docs.rs/wlk-vnet-host) | Unix host-socket backend for outbound connections and published guest listeners. |
+| [wlk-vnet-switch](https://docs.rs/wlk-vnet-switch) | In-runtime socket switch for machine-to-machine traffic and socket publication. |
+| [wlk-vnet-web](https://docs.rs/wlk-vnet-web) | Browser socket backend with bounded queues and frame transports. |
+| [wlk-stdio-web](https://docs.rs/wlk-stdio-web) | Bounded browser stdin, stdout, and stderr transports with session lifecycle. |
+| [wlk-trace](https://docs.rs/wlk-trace) | Syscall tracing layer that emits each call and its result. |
+| [wlk-record](https://docs.rs/wlk-record) | Empty placeholder (doc comment only) for syscall record and replay. |
+| [wlk-policy](https://docs.rs/wlk-policy) | Empty placeholder (doc comment only) for syscall filtering. |
+| [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Empty placeholder (doc comment only) for kernel checkpoint/restore. |
+
+## License
+
+MIT. See [LICENSE](https://github.com/wasmerio/wasmer/blob/main/wlk/LICENSE).

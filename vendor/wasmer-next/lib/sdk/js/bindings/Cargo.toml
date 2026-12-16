@@ -1,0 +1,111 @@
+[package]
+name = "wasmer-sdk-js"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "wasm-bindgen facade for wasmer-sdk: the Web Worker runtime for browsers and Node.js"
+license-file = "LICENSE"
+repository = "https://github.com/wasmerio/wasmer-sdk"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Everything here targets wasm32 with Wasmer's JavaScript engine. On other targets
+# the crate is empty, so workspace-wide native builds and lints skip it.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+console_error_panic_hook = "0.1"
+crossbeam-queue.workspace = true
+crossbeam-skiplist.workspace = true
+derivative = "2"
+futures.workspace = true
+http.workspace = true
+instant = { version = "0.1", features = ["wasm-bindgen"] }
+js-sys.workspace = true
+once_cell.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_bytes.workspace = true
+serde-wasm-bindgen.workspace = true
+tokio = { workspace = true, default-features = false, features = [
+  "io-util",
+  "sync",
+] }
+tracing = { workspace = true, features = ["release_max_level_debug"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+wasmer = { workspace = true, default-features = false, features = [
+  "async",
+  "js",
+  "js-default",
+] }
+wasmer-module-cache = { version = "=8.0.0-alpha.1", path = "../../../module-cache", default-features = false }
+wasmer-package = { workspace = true, default-features = false, features = [
+  "acquisition",
+  "execution",
+] }
+wasmer-sdk = { version = "=8.0.0-alpha.1", path = "../../native", default-features = false, features = [
+  "wasix",
+  "js",
+] }
+wasmer-types.workspace = true
+wasmer-gui = { path = "../../../gui", default-features = false, features = [
+  "js",
+] }
+wasmer-media = { path = "../../../media", default-features = false, features = [
+  "js",
+] }
+wasmer-napi = { path = "../../../napi", features = ["js", "extension"] }
+wasmer-webgpu = { path = "../../../webgpu", default-features = false, features = [
+  "js",
+] }
+wlk-abi.workspace = true
+wlk-host.workspace = true
+wlk-pages.workspace = true
+wlk-vnet.workspace = true
+wlk-vnet-web.workspace = true
+wlk-wait.workspace = true
+webc.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+workspace = true
+features = [
+  "AbortController",
+  "AbortSignal",
+  "Blob",
+  "BlobPropertyBag",
+  "Cache",
+  "CacheStorage",
+  "console",
+  "Crypto",
+  "DedicatedWorkerGlobalScope",
+  "ErrorEvent",
+  "Headers",
+  "MessageEvent",
+  "Navigator",
+  "Performance",
+  "ReadableStream",
+  "ReadableStreamDefaultReader",
+  "Request",
+  "RequestInit",
+  "Response",
+  "Url",
+  "Window",
+  "Worker",
+  "WorkerGlobalScope",
+  "WorkerNavigator",
+  "WorkerOptions",
+  "WorkerType",
+]
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"

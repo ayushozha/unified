@@ -1,0 +1,4051 @@
+//! Per-image EH/PIC loader. Shared state contains plans/source, never store-local functions.
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+mod cache;
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+pub use cache::{DylinkCache, DylinkCacheConfig, DylinkCacheStats, prepare_side_for_prewarm};
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+pub use policy::compose_with_cache;
+mod closures;
+mod forward;
+mod graph;
+mod load;
+mod policy;
+pub use policy::{GuestThread, LoadPolicy, ThreadTls, compose};
+mod startup;
+use crate::{
+    BindingTarget, ExternType, FixupKind,
+    store::{BoundModule, StagedExports},
+};
+use graph::{Graph, Library};
+use std::{
+    any::Any,
+    collections::{BTreeMap, VecDeque},
+    ops::Range,
+    sync::{
+        Arc, Mutex, MutexGuard, OnceLock, Weak,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+use wasix_exec::{
+    Abi, AbiInstance, Entry, EntryReturn, ExecEnv, ExecError, ImportEnv, Loader, PreparedImage,
+    Role, Sigreturn, VforkResume, Wasixv2,
+};
+use wasmer::{
+    AsStoreMut, Extern, FunctionEnv, Global, Imports, Instance, Memory, Module, Mutability,
+    RuntimeError, SharedStore, StoreMut, StoreRef, Table, Type, Value,
+};
+use wlk_abi::{Cstr, DlFlags, DlHandle, DlHandlePtr, DlSpecialHandle, Uptr, UptrPtr};
+use wlk_syscalls::{
+    Caller, Control, Errno, LoaderAdmission, LoaderGate, LoaderPhase, LoaderReservation,
+    LoaderTransaction, LoaderWait, LocalFuture, SignalFrame, SysResult, Syscalls, TaskId,
+    UserSliceMut, read_cstr, write_value,
+};
+
+type Result<T> = std::result::Result<T, RuntimeError>;
+fn failure(error: impl std::fmt::Debug) -> RuntimeError {
+    RuntimeError::new(format!("{error:?}"))
+}
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The same finite host operations, reached from an import or a paused outer call.
+enum Context<'a, S: Send + Sync + 'static> {
+    Import(&'a ImportEnv<'a, S>),
+    Entry(&'a Entry<'a, S>),
+}
+impl<S: Send + Sync + 'static> Context<'_, S> {
+    async fn local_cleanup(&self) -> Option<wlk_host::LocalCleanupRunner> {
+        let scope = self
+            .with(|env, _| env.loader_cleanup().cloned())
+            .await
+            .ok()??;
+        wasix_exec::local_cleanup_runner(&self.shared()?, scope)
+    }
+
+    /// The store's shared handle, for work that outlives this call.
+    fn shared(&self) -> Option<SharedStore> {
+        match self {
+            Self::Import(env) => env.with(|env| env.shared()),
+            Self::Entry(entry) => Some(entry.store()),
+        }
+    }
+
+    /// The environment, with a view of its store that reads memories, globals and tables.
+    /// From an entry it is an error while the store is busy.
+    async fn with<R>(&self, f: impl FnOnce(&mut ExecEnv<S>, &StoreRef<'_>) -> R) -> Result<R> {
+        match self {
+            Self::Import(env) => Ok(env.with(|mut env| {
+                let (data, store) = env.data_and_store();
+                f(data, &store)
+            })),
+            Self::Entry(entry) => entry.with_store(f).await,
+        }
+    }
+
+    // Hook callbacks may resolve their exact ExecEnv themselves. Do not lend
+    // that data separately while running their host-only Store operations.
+    async fn with_store<R>(&self, f: impl FnOnce(&mut StoreMut<'_>) -> R) -> Result<R> {
+        match self {
+            Self::Import(env) => Ok(env.with(|mut env| f(&mut env.as_store_mut()))),
+            Self::Entry(entry) => entry.with_env(|mut env| f(&mut env.as_store_mut())),
+        }
+    }
+}
+
+/// One synchronous slice of `store`, taken from outside any guest call.
+fn slice<R>(store: &SharedStore, f: impl FnOnce(&mut StoreMut<'_>) -> R) -> Result<R> {
+    store.try_with(|mut store| f(&mut store)).map_err(failure)
+}
+
+struct Servicing<'a>(&'a AtomicBool);
+impl Drop for Servicing<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Register before Wasixv2. Only dynamically linked EH/PIC images opt in.
+pub struct Native;
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+impl Native {
+    /// Register the native dynamic ABI with an embedder-owned cache.
+    pub fn with_cache<S: Syscalls + Control + Send + Sync + 'static>(
+        cache: Arc<DylinkCache>,
+    ) -> impl Abi<S> {
+        CachedNative(cache)
+    }
+}
+
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+struct CachedNative(Arc<DylinkCache>);
+
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+impl<S: Syscalls + Control + Send + Sync + 'static> Abi<S> for CachedNative {
+    fn name(&self) -> &'static str {
+        <Native as Abi<S>>::name(&Native)
+    }
+    fn matches(&self, module: &Module) -> bool {
+        <Native as Abi<S>>::matches(&Native, module)
+    }
+    fn matches_image(&self, image: &[u8]) -> bool {
+        <Native as Abi<S>>::matches_image(&Native, image)
+    }
+    fn for_image(&self, module: &Module) -> Option<Arc<dyn Abi<S>>> {
+        compose_with_cache(
+            module,
+            Arc::new(Wasixv2),
+            Arc::new(policy::NativePolicy),
+            self.0.clone(),
+        )
+    }
+    fn for_analyzed_image(
+        &self,
+        module: &Module,
+        analysis: wasix_exec::table_analysis::TableAnalysis,
+    ) -> Option<Arc<dyn Abi<S>>> {
+        policy::compose_root(
+            module,
+            Wasixv2::analyzed(analysis),
+            Arc::new(policy::NativePolicy),
+            Some(self.0.clone()),
+            Some(analysis),
+        )
+    }
+    fn imports(
+        &self,
+        store: &mut StoreMut<'_>,
+        env: &FunctionEnv<ExecEnv<S>>,
+        module: &Module,
+    ) -> Imports {
+        Native.imports(store, env, module)
+    }
+    fn bind(
+        &self,
+        instance: &Instance,
+        store: &mut StoreMut<'_>,
+        task: TaskId,
+        role: Role,
+    ) -> std::result::Result<Arc<dyn AbiInstance<S>>, ExecError> {
+        Native.bind(instance, store, task, role)
+    }
+}
+
+impl<S: Syscalls + Control + Send + Sync + 'static> Abi<S> for Native {
+    fn name(&self) -> &'static str {
+        "wasix-dylink"
+    }
+    fn matches(&self, module: &Module) -> bool {
+        is_dynamic(module) && <Wasixv2 as Abi<S>>::matches(&Wasixv2, module)
+    }
+    fn matches_image(&self, image: &[u8]) -> bool {
+        <Wasixv2 as Abi<S>>::matches_image(&Wasixv2, image)
+    }
+    fn for_image(&self, module: &Module) -> Option<Arc<dyn Abi<S>>> {
+        let policy = Arc::new(policy::NativePolicy);
+        compose(module, Arc::new(Wasixv2), policy)
+    }
+
+    fn for_analyzed_image(
+        &self,
+        module: &Module,
+        analysis: wasix_exec::table_analysis::TableAnalysis,
+    ) -> Option<Arc<dyn Abi<S>>> {
+        policy::compose_root(
+            module,
+            Wasixv2::analyzed(analysis),
+            Arc::new(policy::NativePolicy),
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            None,
+            Some(analysis),
+        )
+    }
+
+    fn imports(&self, _: &mut StoreMut<'_>, _: &FunctionEnv<ExecEnv<S>>, _: &Module) -> Imports {
+        Imports::new()
+    }
+    fn bind(
+        &self,
+        _: &Instance,
+        _: &mut StoreMut<'_>,
+        _: TaskId,
+        _: Role,
+    ) -> std::result::Result<Arc<dyn AbiInstance<S>>, ExecError> {
+        Err(ExecError::NoAbi)
+    }
+}
+/// Whether `module` is dynamically linked: compiled from an image with a `dylink.0` section.
+pub(crate) fn is_dynamic(module: &Module) -> bool {
+    module.custom_sections("dylink.0").next().is_some()
+}
+
+/// What a side module's compiled code depends on besides its image: the memory styles it
+/// compiles for.
+fn side_layout(memories: Option<&[impl std::fmt::Debug]>) -> String {
+    format!("{memories:?}")
+}
+
+/// The module for `library`, compiled from its image as it is.
+async fn compile_side(
+    host: &dyn wlk_host::Host,
+    loader: &dyn Loader,
+    engine: &wasmer::Engine,
+    library: &Library,
+) -> Result<Module> {
+    // Its functions are reached through the one table every module of the store shares.
+    if library.metadata.defined_tables > 0 {
+        return Err(failure("side module defines a private function table"));
+    }
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    let memories = engine
+        .is_sys()
+        .then(|| cache::memory_styles(engine, library))
+        .flatten();
+    #[cfg(not(all(feature = "sys", not(target_arch = "wasm32"))))]
+    let memories: Option<Vec<()>> = None;
+    let side = wasix_exec::SideRequest {
+        hash: library.content_hash(),
+        layout: side_layout(memories.as_deref()),
+        image: library.image(),
+    };
+    loader.load_side(host, engine, side).await.map_err(failure)
+}
+
+type ArtifactKey = (wlk_syscalls::ContentHash, String, Option<wasmer::EngineId>);
+
+struct Root {
+    policy: Arc<dyn LoadPolicy>,
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    cache: Option<Arc<DylinkCache>>,
+    declarations: OnceLock<Option<wasix_exec::ImportDeclarations>>,
+    owner: Arc<()>,
+    artifacts: Mutex<BTreeMap<ArtifactKey, Module>>,
+    forward_code: Arc<forward::Cache>,
+    cleanup: Mutex<Vec<Weak<wlk_host::LoaderCleanup>>>,
+    gate: OnceLock<Arc<LoaderGate>>,
+    host: OnceLock<Arc<dyn wlk_host::Host>>,
+    error: OnceLock<String>,
+    initialized: AtomicBool,
+    retired: AtomicBool,
+    stack: u32,
+    state: Mutex<State>,
+    table_stability: wasix_exec::table_analysis::TableStability,
+}
+struct State {
+    graph: Arc<Graph>,
+    work: Option<Arc<Work>>,
+    ctors: VecDeque<u32>,
+    references: BTreeMap<usize, u32>,
+    leases: Vec<Box<dyn LoaderReservation>>,
+}
+struct Publication {
+    graph: Arc<Graph>,
+    references: BTreeMap<usize, u32>,
+    ctors: VecDeque<u32>,
+}
+struct Work {
+    publication: Mutex<Option<Publication>>,
+    previous: usize,
+    first: TaskId,
+    leases: Mutex<Vec<Box<dyn LoaderReservation>>>,
+    committed: AtomicBool,
+    error: Mutex<Option<String>>,
+}
+impl Work {
+    fn graph(&self) -> Result<Arc<Graph>> {
+        lock(&self.publication)
+            .as_ref()
+            .map(|p| p.graph.clone())
+            .ok_or_else(|| failure("missing prepared graph"))
+    }
+}
+impl Root {
+    fn admit_table_analysis(&self, graph: &Graph) -> Result<()> {
+        if self.policy.cache_library_signatures() {
+            return Ok(()); // v1 keeps its historical promise and loader policy.
+        }
+        let proven = graph
+            .libraries
+            .iter()
+            .all(|lib| lib.table_analysis.dynamic_table);
+        if !self.table_stability.admit(proven) {
+            return Err(failure(
+                "module can mutate a table whose signatures were reported cacheable",
+            ));
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn new(source: Vec<u8>) -> Arc<Self> {
+        let policy = Arc::new(policy::NativePolicy);
+        Self::from_main(
+            Library::with_policy(source, None, policy.as_ref()),
+            policy,
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            None,
+        )
+    }
+    fn from_main(
+        main: Result<Library>,
+        policy: Arc<dyn LoadPolicy>,
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))] cache: Option<Arc<DylinkCache>>,
+    ) -> Arc<Self> {
+        let parsed = (|| -> Result<(Graph, u32)> {
+            let mut main = main?;
+            let stack = main
+                .metadata
+                .exports()
+                .get("__stack_pointer")
+                .and_then(|e| e.offset)
+                .unwrap_or(8 * 1024 * 1024);
+            if stack < 131072 {
+                return Err(failure("dynamic stack overlaps low guard"));
+            }
+            let info = main.metadata.memory_info();
+            main.base = align(
+                stack,
+                1u32.checked_shl(info.memory_alignment)
+                    .ok_or_else(|| failure("main alignment"))?,
+            )?;
+            let mut graph = Graph {
+                closures: Default::default(),
+                host_imports: None,
+                libraries: vec![main],
+                global: vec![0],
+                initialization: vec![0],
+                cursor: 3u32
+                    .checked_add(info.table_size)
+                    .ok_or_else(|| failure("main table overflow"))?,
+            };
+            graph.assign_slots(0)?;
+            Ok((graph, stack))
+        })();
+        let error = OnceLock::new();
+        let (graph, stack) = match parsed {
+            Ok(value) => value,
+            Err(e) => {
+                let _ = error.set(e.to_string());
+                (
+                    Graph {
+                        closures: Default::default(),
+                        host_imports: None,
+                        libraries: Vec::new(),
+                        global: Vec::new(),
+                        initialization: Vec::new(),
+                        cursor: 3,
+                    },
+                    0,
+                )
+            }
+        };
+        let proven = graph
+            .libraries
+            .first()
+            .is_some_and(|lib| lib.table_analysis.dynamic_table);
+        Arc::new(Self {
+            table_stability: wasix_exec::table_analysis::TableStability::new(proven),
+            policy,
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            cache,
+            declarations: OnceLock::new(),
+            owner: Arc::new(()),
+            artifacts: Mutex::default(),
+            forward_code: Arc::default(),
+            cleanup: Mutex::default(),
+            gate: OnceLock::new(),
+            host: OnceLock::new(),
+            error,
+            initialized: AtomicBool::new(false),
+            retired: AtomicBool::new(false),
+            stack,
+            state: Mutex::new(State {
+                graph: Arc::new(graph),
+                work: None,
+                ctors: VecDeque::new(),
+                // The main's residency is no reference: only `dl-open`s add closable ones.
+                references: BTreeMap::new(),
+                leases: Vec::new(),
+            }),
+        })
+    }
+    // Keep compiled code on the native engine that owns the main instance.
+    // JS peers load realm-local copies of the same validated compiler input.
+    async fn prepare_code(
+        &self,
+        host: &dyn wlk_host::Host,
+        loader: &dyn Loader,
+        engine: &wasmer::Engine,
+        graph: &mut Graph,
+    ) -> Result<()> {
+        for library in graph.libraries.iter_mut().skip(1) {
+            let key = (
+                library.content_hash(),
+                engine.deterministic_id(),
+                #[cfg(feature = "sys")]
+                engine.is_sys().then(|| engine.id()),
+                #[cfg(not(feature = "sys"))]
+                None,
+            );
+            let cached = lock(&self.artifacts).get(&key).cloned();
+            let artifact = match cached {
+                Some(artifact) => artifact,
+                None => {
+                    let artifact = compile_side(host, loader, engine, library).await?;
+                    let mut artifacts = lock(&self.artifacts);
+                    if self.retired.load(Ordering::Acquire) {
+                        return Err(failure("loader retired during side module preparation"));
+                    }
+                    artifacts.entry(key).or_insert(artifact).clone()
+                }
+            };
+            library.code = Some(artifact);
+        }
+        Ok(())
+    }
+
+    fn open_library(
+        &self,
+        image: wlk_syscalls::LibraryImage,
+        path: Vec<u8>,
+        request: &[u8],
+        _engine: wasmer::EngineId,
+    ) -> Result<Library> {
+        self.policy
+            .check_library(image.image.bytes())
+            .map_err(|error| {
+                RuntimeError::new(format!("{}: {error}", String::from_utf8_lossy(request)))
+            })?;
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        let prepared = self
+            .cache
+            .as_deref()
+            .map(|cache| cache.prepare_library(&image.image, _engine, self.policy.as_ref()))
+            .transpose()?;
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        let mut library = match prepared {
+            Some(library) => library,
+            None => Library::with_policy(image.image.bytes().to_vec(), None, self.policy.as_ref())?,
+        };
+        #[cfg(not(all(feature = "sys", not(target_arch = "wasm32"))))]
+        let mut library =
+            Library::with_policy(image.image.bytes().to_vec(), None, self.policy.as_ref())?;
+        library.hash = image.image.content_hash_cell();
+        library.identity = Some(image.identity);
+        library.backing = Some(image.image);
+        library.path = path;
+        library.request = request.to_vec();
+        Ok(library)
+    }
+
+    fn attach_cleanup(&self, scope: &Arc<wlk_host::LoaderCleanup>) {
+        let mut scopes = lock(&self.cleanup);
+        scopes.retain(|scope| scope.strong_count() != 0);
+        if !scopes
+            .iter()
+            .any(|old| old.upgrade().is_some_and(|old| Arc::ptr_eq(&old, scope)))
+        {
+            scopes.push(Arc::downgrade(scope));
+        }
+    }
+    fn submit_cleanup(
+        &self,
+        mut job: wlk_host::LoaderCleanupJob,
+    ) -> std::result::Result<(), wlk_host::LoaderCleanupJob> {
+        for scope in lock(&self.cleanup).iter().rev().filter_map(Weak::upgrade) {
+            match scope.submit(job) {
+                Ok(()) => return Ok(()),
+                Err(returned) => job = returned,
+            }
+        }
+        Err(job)
+    }
+    fn register_retirement<S: wlk_syscalls::LoaderControl + Send + Sync + 'static>(
+        self: &Arc<Self>,
+        scope: &Arc<wlk_host::LoaderCleanup>,
+        syscalls: Arc<S>,
+    ) -> Result<()> {
+        let root = Arc::downgrade(self);
+        let runner = Arc::downgrade(scope);
+        scope
+            .on_retire_local(
+                &self.owner,
+                Box::new(move |local_cleanup| {
+                    Box::pin(async move {
+                        if let (Some(root), Some(scope)) = (root.upgrade(), runner.upgrade())
+                            && let Err(error) =
+                                root.retire_common(&*syscalls, &scope, local_cleanup).await
+                        {
+                            let _ = syscalls.loader_fatal(root.gate().unwrap());
+                            tracing::error!(%error, "logical image retirement failed");
+                        }
+                    })
+                }),
+            )
+            .map_err(|_| failure("runner already retired"))
+    }
+    async fn retire_common<S: wlk_syscalls::LoaderControl>(
+        self: &Arc<Self>,
+        syscalls: &S,
+        scope: &Arc<wlk_host::LoaderCleanup>,
+        local_cleanup: Option<wlk_host::LocalCleanupRunner>,
+    ) -> Result<()> {
+        let gate = self.gate()?;
+        if self.retired.load(Ordering::Acquire)
+            || syscalls
+                .loader_members(gate)
+                .ok_or_else(|| failure("logical retirement unsupported"))?
+                != 0
+        {
+            return Ok(());
+        }
+        gate.wait_idle().await;
+        if syscalls
+            .loader_members(gate)
+            .ok_or_else(|| failure("logical retirement unsupported"))?
+            != 0
+            || self.retired.swap(true, Ordering::AcqRel)
+        {
+            return Ok(());
+        }
+        let leases = {
+            let mut state = lock(&self.state);
+            for library in &mut Arc::make_mut(&mut state.graph).libraries {
+                library.code = None;
+            }
+            lock(&self.artifacts).clear();
+            self.forward_code.clear();
+            let mut leases = std::mem::take(&mut state.leases);
+            if let Some(work) = state.work.take() {
+                leases.extend(std::mem::take(&mut *lock(&work.leases)));
+            }
+            leases
+        };
+        LeaseLedger {
+            local_cleanup,
+            root: self.clone(),
+            cleanup: scope.clone(),
+            leases,
+            pending: None,
+        }
+        .release()
+        .await;
+        Ok(())
+    }
+    fn gate(&self) -> Result<&Arc<LoaderGate>> {
+        self.gate.get().ok_or_else(|| failure("image has no mm"))
+    }
+    fn graph(&self) -> Arc<Graph> {
+        lock(&self.state).graph.clone()
+    }
+    fn admitted_store(&self, gate: &Arc<LoaderGate>) -> Result<()> {
+        // Exec's Binding holds the original admission through host preparation. A
+        // closer must wait for it; attempting a second claim here would reject an
+        // already admitted peer precisely while that closer waits for it to finish.
+        if !self
+            .gate
+            .get()
+            .is_some_and(|bound| Arc::ptr_eq(bound, gate))
+        {
+            return Err(failure("store has no admitted image attachment"));
+        }
+        Ok(())
+    }
+}
+impl Drop for Root {
+    fn drop(&mut self) {
+        let mut state = lock(&self.state);
+        let mut leases = std::mem::take(&mut state.leases);
+        if let Some(work) = state.work.take() {
+            leases.extend(std::mem::take(&mut *lock(&work.leases)));
+        }
+        drop(state);
+        if leases.is_empty() {
+            return;
+        }
+        let owner = self.owner.clone();
+        let job: wlk_host::LoaderCleanupJob = Box::new(move || {
+            Box::pin(async move {
+                for lease in leases {
+                    lease.release().await;
+                }
+                drop(owner);
+            })
+        });
+        if let Err(job) = self.submit_cleanup(job)
+            && let Some(host) = self.host.get()
+        {
+            // Trusted hosts retaining a specialized ABI past every runner still need
+            // the existing executor context. This unmanaged lifetime is reported separately.
+            host.executor().spawn_local(job());
+        }
+    }
+}
+fn align(value: u32, alignment: u32) -> Result<u32> {
+    value
+        .checked_add(alignment - 1)
+        .map(|v| v & !(alignment - 1))
+        .ok_or_else(|| failure("layout overflow"))
+}
+struct Image<S> {
+    root: Arc<Root>,
+    base: Arc<dyn Abi<S>>,
+}
+impl<S: Syscalls + Control + Send + Sync + 'static> Abi<S> for Image<S> {
+    fn attach_cleanup(&self, scope: &Arc<wlk_host::LoaderCleanup>) {
+        self.root.attach_cleanup(scope);
+        self.base.attach_cleanup(scope);
+    }
+
+    fn name(&self) -> &'static str {
+        "wasix-dylink-image"
+    }
+    fn matches(&self, _: &Module) -> bool {
+        true
+    }
+    fn matches_image(&self, _: &[u8]) -> bool {
+        true
+    }
+    fn claim_image(&self, gate: &Arc<LoaderGate>) -> std::result::Result<LoaderAdmission, Errno> {
+        if self.root.retired.load(Ordering::Acquire) {
+            return Err(Errno::ESTALE);
+        }
+        if self.root.error.get().is_some() {
+            return Err(Errno::ENOEXEC);
+        }
+        if self
+            .root
+            .gate
+            .get()
+            .is_some_and(|old| !Arc::ptr_eq(old, gate))
+        {
+            return Err(Errno::ESTALE);
+        }
+        let claim = gate.claim_image(&self.root.owner)?;
+        if let Some(old) = self.root.gate.get()
+            && !Arc::ptr_eq(old, gate)
+        {
+            return Err(Errno::ESTALE);
+        }
+        let _ = self.root.gate.set(gate.clone());
+        Ok(claim)
+    }
+    fn imports(
+        &self,
+        store: &mut StoreMut<'_>,
+        env: &FunctionEnv<ExecEnv<S>>,
+        module: &Module,
+    ) -> Imports {
+        let mut imports = self.base.imports(store, env, module);
+        let data = env.as_ref(store);
+        let cleanup = data.loader_cleanup().cloned();
+        let task = data.task();
+        let syscalls = data.syscalls().clone();
+        let host = data.host().clone();
+        let declarations = data.instance_hooks().map(|hooks| hooks.declarations());
+        let has_hooks = data.instance_hooks().is_some();
+        let setup = (|| -> Result<()> {
+            if let Some(error) = self.root.error.get() {
+                return Err(failure(error));
+            }
+            if self.root.retired.load(Ordering::Acquire) {
+                return Err(failure("image retired"));
+            }
+            let registered = self.root.declarations.get_or_init(|| {
+                if let Some(declarations) = &declarations {
+                    Arc::make_mut(&mut lock(&self.root.state).graph).host_imports =
+                        Some(declarations.clone());
+                }
+                declarations.clone()
+            });
+            if match (registered, &declarations) {
+                (None, None) => false,
+                (Some(registered), Some(declarations)) => !registered.same_hooks(declarations),
+                _ => true,
+            } {
+                return Err(failure(
+                    "peer Store has different custom binding declarations",
+                ));
+            }
+            if !syscalls.loader_fatal_supported() {
+                return Err(failure("image-wide fatal failure control is unavailable"));
+            }
+            let gate = syscalls
+                .loader_gate(task)
+                .ok_or_else(|| failure("dynamic image requires mm control"))?;
+            self.root.admitted_store(&gate)?;
+            if syscalls.loader_members(&gate).is_none() {
+                return Err(failure("logical retirement control unavailable"));
+            }
+            let scope = cleanup
+                .clone()
+                .ok_or_else(|| failure("dynamic image requires managed runner"))?;
+            self.root.register_retirement(&scope, syscalls.clone())?;
+
+            let _ = self.root.host.set(host);
+            let graph = self.root.graph();
+            let main = &graph.libraries[0];
+            for import in module.imports() {
+                match import.ty() {
+                    wasmer::ExternType::Global(ty) => {
+                        let value = match (import.module(), import.name()) {
+                            ("env", "__memory_base") => main.base,
+                            ("env", "__table_base") => main.table,
+                            ("env", "__stack_pointer") => self.root.stack,
+                            ("GOT.func" | "GOT.mem", name) => {
+                                let end = main
+                                    .base
+                                    .checked_add(main.metadata.memory_info().memory_size)
+                                    .ok_or_else(|| failure("main data overflow"))?;
+                                let Some(value) =
+                                    self.root.policy.main_global(name, self.root.stack, end)
+                                else {
+                                    continue;
+                                };
+                                value
+                            }
+                            _ if has_hooks => continue,
+                            _ => {
+                                return Err(failure(format!(
+                                    "unsupported dynamic main global {}",
+                                    import.name()
+                                )));
+                            }
+                        };
+                        if ty.ty != Type::I32 {
+                            return Err(failure("non-i32 main infrastructure"));
+                        }
+                        let global = if ty.mutability == Mutability::Var {
+                            Global::new_mut(store, Value::I32(value as i32))
+                        } else {
+                            Global::new(store, Value::I32(value as i32))
+                        }?;
+                        imports.define(import.module(), import.name(), global);
+                    }
+                    wasmer::ExternType::Tag(ty) => {
+                        if let Some(params) =
+                            self.root.policy.main_tag(import.module(), import.name())
+                        {
+                            if ty.params.as_ref() != params {
+                                return Err(failure("invalid infrastructure tag signature"));
+                            }
+                            if imports.get_export(import.module(), import.name()).is_none() {
+                                imports.define(
+                                    import.module(),
+                                    import.name(),
+                                    wasmer::Tag::new(store, params)?,
+                                );
+                            }
+                        }
+                    }
+                    wasmer::ExternType::Table(ty) => {
+                        let ty = wasmer::TableType::new(
+                            ty.ty(),
+                            ty.minimum().max(graph.cursor),
+                            ty.maximum(),
+                        );
+                        imports.define(
+                            import.module(),
+                            import.name(),
+                            Table::new(store, ty, Value::FuncRef(None))?,
+                        );
+                    }
+                    wasmer::ExternType::Memory(ty)
+                        if !self.root.initialized.load(Ordering::Acquire) =>
+                    {
+                        if !ty.is_shared() {
+                            return Err(failure("dynamic memory must be shared"));
+                        }
+                        let end = main
+                            .base
+                            .checked_add(main.metadata.memory_info().memory_size)
+                            .ok_or_else(|| failure("main data overflow"))?;
+                        let minimum = ty
+                            .minimum()
+                            .max(wasmer::Pages::try_from(end.div_ceil(65536)).map_err(failure)?);
+                        let mut maximum = ty.maximum();
+                        if self.root.policy.memory_limit() < 1 << 32 {
+                            let limit = wasmer::Pages::try_from(
+                                u32::try_from(
+                                    self.root.policy.memory_limit() / wlk_syscalls::WASM_PAGE_SIZE,
+                                )
+                                .map_err(failure)?,
+                            )
+                            .map_err(failure)?;
+                            maximum = Some(maximum.map_or(limit, |maximum| maximum.min(limit)));
+                        }
+                        let Ok(ty) = wasmer::MemoryType::new(minimum, maximum, ty.is_shared());
+                        imports.define(
+                            import.module(),
+                            import.name(),
+                            Memory::new(store, ty).map_err(failure)?,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            Ok(())
+        })();
+        if setup.is_err() {
+            return Imports::new();
+        }
+        imports
+    }
+    fn prepare<'a>(
+        &'a self,
+        cx: &'a wasix_exec::Preparation<'a, S>,
+    ) -> LocalFuture<'a, startup::PreparedResult<S>> {
+        Box::pin(self.prepare_image(cx))
+    }
+    fn bind(
+        &self,
+        instance: &Instance,
+        store: &mut StoreMut<'_>,
+        task: TaskId,
+        role: Role,
+    ) -> std::result::Result<Arc<dyn AbiInstance<S>>, ExecError> {
+        self.bind_store(instance, store, task, role, None)
+            .map(|image| image as Arc<dyn AbiInstance<S>>)
+    }
+    fn image_layout(
+        &self,
+        _: &Instance,
+        memory: &Memory,
+        store: &mut StoreMut<'_>,
+        _: bool,
+    ) -> Option<wlk_syscalls::MemoryLayout> {
+        if !self.root.policy.mapped_memory() {
+            return None;
+        }
+        let graph = self.root.graph();
+        let main = graph.libraries.first()?;
+        let end = u64::from(main.base) + u64::from(main.metadata.memory_info().memory_size);
+        Some(wlk_syscalls::MemoryLayout {
+            image_end: end,
+            data: u64::from(main.base)..end,
+            brk: end.next_multiple_of(16),
+            maximum: memory
+                .ty(store)
+                .maximum()
+                .map_or(1 << 32, |p| u64::from(p.pages()) * 65536),
+            reserved: Vec::new(),
+        })
+    }
+    fn main_stack(&self, _: &Instance, _: &mut StoreMut<'_>) -> Range<u32> {
+        0..self.root.stack
+    }
+    fn guardable(&self, _: &Instance, _: &mut StoreMut<'_>) -> bool {
+        // Match exec::memory::protect_low: JS and hosts without page protection
+        // cannot claim a guard during pre-instantiation bootstrap.
+        self.base.low_guard() && cfg!(all(unix, feature = "sys"))
+    }
+    fn low_guard(&self) -> bool {
+        self.base.low_guard()
+    }
+}
+impl<S: Syscalls + Control + Send + Sync + 'static> Image<S> {
+    fn bind_store(
+        &self,
+        instance: &Instance,
+        store: &mut StoreMut<'_>,
+        task: TaskId,
+        role: Role,
+        prepared: Option<Box<dyn PreparedImage<S>>>,
+    ) -> std::result::Result<Arc<StoreImage<S>>, ExecError> {
+        if let Some(error) = self.root.error.get() {
+            return Err(ExecError::Load(wasix_exec::LoadError::other(failure(
+                error,
+            ))));
+        }
+        let inner = match prepared {
+            Some(prepared) => prepared.bind(instance, store, task, role)?,
+            None => self.base.bind(instance, store, task, role)?,
+        };
+        let missing = |what| ExecError::Load(wasix_exec::LoadError::other(failure(what)));
+        let Some(Extern::Memory(memory)) =
+            imported(instance, |ty| matches!(ty, wasmer::ExternType::Memory(_)))
+        else {
+            return Err(missing("dynamic main must import its memory"));
+        };
+        let table = match instance.exports.get_table("__indirect_function_table") {
+            Ok(table) => table.clone(),
+            Err(_) => match imported(instance, |ty| matches!(ty, wasmer::ExternType::Table(_))) {
+                Some(Extern::Table(table)) => table,
+                _ => return Err(missing("dynamic main has no function table")),
+            },
+        };
+        Ok(Arc::new(StoreImage {
+            root: self.root.clone(),
+            inner,
+            role,
+            cleanup: OnceLock::new(),
+            startup: Mutex::new(None),
+            retired: Arc::new(AtomicBool::new(false)),
+            servicing: AtomicBool::new(false),
+            local: Arc::new(Mutex::new(Local {
+                forward_code: self.root.forward_code.clone(),
+                instances: vec![BoundModule::new(instance)],
+                forwarders: Vec::new(),
+                tls: vec![0],
+                memory,
+                table,
+                stage: None,
+                leases: Vec::new(),
+                generation: 0,
+                lazy_targets: BTreeMap::new(),
+                closure_pools: Vec::new(),
+                closure_slots: Default::default(),
+                main_tls: Vec::new(),
+                waiting_tls: Vec::new(),
+            })),
+            _type: std::marker::PhantomData,
+        }))
+    }
+}
+/// What `instance` imported from `env` as its memory or its function table. A position-
+/// independent main defines neither; exec lets an instance be asked for such imports by name
+/// ([`wasix_exec::instantiate_module`]).
+fn imported(instance: &Instance, kind: fn(&wasmer::ExternType) -> bool) -> Option<Extern> {
+    let import = instance
+        .module()
+        .imports()
+        .find(|import| kind(import.ty()))?;
+    instance.exports.get_extern(import.name()).cloned()
+}
+struct Local {
+    forward_code: Arc<forward::Cache>,
+    instances: Vec<BoundModule>,
+    forwarders: Vec<BoundModule>,
+    tls: Vec<u32>,
+    memory: Memory,
+    table: Table,
+    stage: Option<LocalStage>,
+    leases: Vec<Box<dyn LoaderReservation>>,
+    generation: u64,
+    lazy_targets: BTreeMap<u32, Option<(usize, u32)>>,
+    closure_pools: Vec<BoundModule>,
+    closure_slots: BTreeMap<u32, closures::Slot>,
+    /// Side modules' imports of main TLS variables, with each variable's offset in the main's
+    /// TLS block: this store's globals, holding this thread's addresses.
+    main_tls: Vec<(Global, u32)>,
+    /// Imports of TLS variables of libraries whose blocks this thread's guest has yet to
+    /// allocate ([`ThreadTls`]), filled in once it has.
+    waiting_tls: Vec<(Global, BindingTarget)>,
+}
+impl Local {
+    /// Points this store's imports of main TLS variables at the thread's block at `base`.
+    fn bind_main_tls(&self, store: &mut impl AsStoreMut, base: u32) -> Result<()> {
+        for (global, offset) in &self.main_tls {
+            global.set(store, Value::I32(base.wrapping_add(*offset) as i32))?;
+        }
+        Ok(())
+    }
+
+    /// Fills in the imports that waited for the TLS blocks this thread's guest allocated.
+    fn bind_waiting_tls(&mut self, store: &mut impl AsStoreMut, graph: &Graph) -> Result<()> {
+        for (global, target) in std::mem::take(&mut self.waiting_tls) {
+            let address = graph.target_address(&target, &self.tls)?;
+            global.set(store, Value::I32(address as i32))?;
+        }
+        Ok(())
+    }
+
+    /// This thread's main TLS base: the main's `__tls_base`, which its libc sets.
+    fn main_tls_base(&self, store: &mut impl AsStoreMut) -> u32 {
+        self.instances[0]
+            .exports
+            .get_global("__tls_base")
+            .ok()
+            .and_then(|global| global.get(store).i32())
+            .unwrap_or(0) as u32
+    }
+
+    #[cfg(all(test, feature = "engine-tests"))]
+    fn symbol(
+        &self,
+        store: &mut StoreMut<'_>,
+        graph: &Graph,
+        handle: usize,
+        name: &str,
+    ) -> Result<u32> {
+        let mut tls = self.tls.clone();
+        if let Some(base) = tls.first_mut() {
+            // musl ldso/dynlink.c::do_dlsym selects the calling thread's TLS.
+            // pthread/CLONE_VM entry can change main's base after main_prepare.
+            *base = self.main_tls_base(store);
+        }
+        graph.symbol(handle, name, &tls)
+    }
+
+    fn symbol_in_scope(
+        &self,
+        store: &mut StoreMut<'_>,
+        graph: &Graph,
+        scope: &[usize],
+        name: &str,
+    ) -> Result<u32> {
+        let mut tls = self.tls.clone();
+        if let Some(base) = tls.first_mut() {
+            *base = self.main_tls_base(store);
+        }
+        graph.symbol_in_scope(scope, name, &tls)
+    }
+
+    #[cfg(all(test, feature = "engine-tests"))]
+    fn stage_modules(
+        &mut self,
+        store: &mut StoreMut<'_>,
+        base_imports: &Imports,
+        work: &Work,
+        tls: Vec<u32>,
+        leases: Vec<Box<dyn LoaderReservation>>,
+        task: TaskId,
+    ) -> Result<()> {
+        self.stage_modules_with_hooks(store, base_imports, work, tls, leases, task, None)
+    }
+
+    /// Instantiates every library the load adds, as built, in this store. The loading store
+    /// (`task == work.first`) goes first: its instances' start functions copy each library's
+    /// data, and it applies their relocations. Every other store finds the data copied and
+    /// gives each library a TLS block of its own.
+    #[allow(clippy::too_many_arguments)]
+    fn stage_modules_with_hooks(
+        &mut self,
+        store: &mut StoreMut<'_>,
+        base_imports: &Imports,
+        work: &Work,
+        mut tls: Vec<u32>,
+        leases: Vec<Box<dyn LoaderReservation>>,
+        task: TaskId,
+        hooks: Option<&wasix_exec::InstanceHooks>,
+    ) -> Result<()> {
+        LocalStage::resume(&mut self.stage, tls.clone(), leases);
+        let local = self;
+        let graph = work.graph()?;
+        let first = task == work.first;
+        local
+            .instances
+            .try_reserve(graph.libraries.len() - work.previous)
+            .map_err(failure)?;
+        local
+            .forwarders
+            .try_reserve(graph.libraries.len() - work.previous)
+            .map_err(failure)?;
+        let count = local.stage.as_ref().unwrap().leases.len();
+        local.leases.try_reserve(count).map_err(failure)?;
+        let main_tls_base = local.main_tls_base(store);
+        // The loading store learns a library's TLS base from its instance. An import of a
+        // TLS variable of a library instantiated later is filled in once that one exists.
+        let mut known = vec![true; graph.libraries.len()];
+        if first {
+            known[work.previous..].fill(false);
+        } else {
+            // A thread whose guest allocates its blocks ([`ThreadTls`]) has none of them yet.
+            for (index, lib) in graph.libraries.iter().enumerate().skip(1) {
+                if lib.tls_size > 0 && tls.get(index) == Some(&0) {
+                    known[index] = false;
+                }
+            }
+        }
+        let mut late = Vec::new();
+        let order = graph
+            .initialization
+            .iter()
+            .copied()
+            .filter(|index| *index >= work.previous)
+            .collect::<Vec<_>>();
+        for &index in &order {
+            let lib = &graph.libraries[index];
+            let mut imports = base_imports.clone();
+            let mut pending = Vec::new();
+            let main_tls = graph.main_tls_imports(index)?;
+            let mut global_index = 0u32;
+            for (ordinal, import) in lib.metadata.imports().iter().enumerate() {
+                let main_tls_offset = if matches!(import.ty, ExternType::Global(_)) {
+                    let offset = main_tls.get(&global_index).copied();
+                    global_index += 1;
+                    offset
+                } else {
+                    None
+                };
+                let fixup = lib
+                    .fixups
+                    .iter()
+                    .find(|f| f.module == index && f.import == ordinal);
+                if let Some(offset) = main_tls_offset {
+                    // The variable's address in this thread. A thread that has yet to start
+                    // gets its own before its entry runs (`bind_main_tls`).
+                    let address = main_tls_base.wrapping_add(offset);
+                    let global = Global::new_mut(store, Value::I32(address as i32))?;
+                    let stage = local.stage.as_mut().unwrap();
+                    stage.main_tls.push((global.clone(), offset));
+                    imports.define(&import.module, &import.name, global);
+                    continue;
+                }
+                let value = match &import.ty {
+                    ExternType::Memory(_) => Some(Extern::Memory(local.memory.clone())),
+                    ExternType::Table(_) => Some(Extern::Table(local.table.clone())),
+                    ExternType::Global(_)
+                        if import.module == "env" && import.name == "__stack_pointer" =>
+                    {
+                        Some(Extern::Global(
+                            local.instances[0]
+                                .exports
+                                .get_global("__stack_pointer")
+                                .map_err(failure)?
+                                .clone(),
+                        ))
+                    }
+                    ExternType::Global(_)
+                        if fixup.is_some_and(|fixup| fixup.kind == FixupKind::Host)
+                            && !(import.module == "env"
+                                && matches!(
+                                    import.name.as_str(),
+                                    "__memory_base" | "__table_base" | "__tls_base"
+                                )) =>
+                    {
+                        None
+                    }
+                    ExternType::Global(ty) => {
+                        let target = match import.name.as_str() {
+                            "__memory_base" | "__table_base" | "__tls_base" => None,
+                            _ => Some(&fixup.ok_or_else(|| failure("missing GOT fixup"))?.target),
+                        };
+                        let waits = target.is_some_and(|target| {
+                            matches!(target, BindingTarget::Data { module, tls: true, absolute: false, .. } if !known[*module])
+                        });
+                        let value = match (import.name.as_str(), target) {
+                            ("__memory_base", _) => lib.base,
+                            ("__table_base", _) => lib.table,
+                            ("__tls_base", _) => tls[index],
+                            (_, Some(_)) if waits => 0,
+                            (_, Some(target)) => graph.target_address(target, &tls)?,
+                            (_, None) => unreachable!("every other global has a target"),
+                        };
+                        let value = match ty.content_type {
+                            wasmparser::ValType::I32 => Value::I32(value as i32),
+                            wasmparser::ValType::I64 => Value::I64(i64::from(value)),
+                            _ => return Err(failure("unsupported GOT type")),
+                        };
+                        let global = if ty.mutable {
+                            Global::new_mut(store, value)
+                        } else {
+                            Global::new(store, value)
+                        }?;
+                        if waits {
+                            if !ty.mutable {
+                                return Err(failure("immutable import of a TLS address"));
+                            }
+                            late.push((global.clone(), target.unwrap().clone()));
+                        }
+                        Some(Extern::Global(global))
+                    }
+                    ExternType::Function(signature)
+                        if fixup.is_some_and(|f| f.kind != FixupKind::Host) =>
+                    {
+                        if fixup.is_some_and(|f| f.target == BindingTarget::Deferred) {
+                            let lazy = lib
+                                .lazy
+                                .get(&ordinal)
+                                .ok_or_else(|| failure("missing deferred function slot"))?;
+                            pending.push((ordinal, signature.clone(), Some(lazy.slot)));
+                            continue;
+                        }
+                        if fixup.is_some_and(|f| f.target == BindingTarget::WeakZero) {
+                            pending.push((ordinal, signature.clone(), None));
+                            continue;
+                        }
+                        let BindingTarget::Function { module, index, .. } = &fixup.unwrap().target
+                        else {
+                            return Err(failure("invalid direct function binding"));
+                        };
+                        let provider = if *module < work.previous {
+                            local.instances.get(*module)
+                        } else {
+                            local
+                                .stage
+                                .as_ref()
+                                .and_then(|s| s.modules.get(module))
+                                .map(StagedExports::instance)
+                        };
+                        if let Some(provider) = provider {
+                            Some(Extern::Function(graph.function(*module, provider, *index)?))
+                        } else {
+                            let slot = graph.target_address(&fixup.unwrap().target, &tls)?;
+                            pending.push((ordinal, signature.clone(), Some(slot)));
+                            None
+                        }
+                    }
+                    // The main's own tags, defined or imported, so exceptions cross modules.
+                    ExternType::Tag(_) => {
+                        let found = local.instances.iter().find_map(|provider| {
+                            provider
+                                .exports
+                                .get::<Extern>(&import.name)
+                                .ok()
+                                .filter(|export| matches!(export, Extern::Tag(_)))
+                                .cloned()
+                        });
+                        Some(found.ok_or_else(|| failure("missing main exception tag"))?)
+                    }
+                    _ => None,
+                };
+                if let Some(value) = value {
+                    imports.define(&import.module, &import.name, value);
+                }
+            }
+            if !pending.is_empty() {
+                let targets = pending
+                    .iter()
+                    .map(|(_, ty, slot)| (ty.clone(), *slot))
+                    .collect::<Vec<_>>();
+                let forwarder = forward::instantiate_targets(
+                    &local.forward_code,
+                    store,
+                    &local.table,
+                    base_imports,
+                    &targets,
+                )?;
+                for (number, (ordinal, _, _)) in pending.iter().enumerate() {
+                    let import = &lib.metadata.imports()[*ordinal];
+                    imports.define(
+                        &import.module,
+                        &import.name,
+                        forwarder
+                            .exports
+                            .get_function(&forward::name(number))
+                            .map_err(failure)?
+                            .clone(),
+                    );
+                }
+                local
+                    .stage
+                    .as_mut()
+                    .unwrap()
+                    .forwarders
+                    .push(BoundModule::new(&forwarder));
+            }
+            // What this instance's own code writes: the library's data, or this thread's TLS.
+            let fresh_memory = if first {
+                u64::from(lib.base)
+                    ..u64::from(lib.base) + u64::from(lib.metadata.memory_info().memory_size)
+            } else if known[index] {
+                u64::from(tls[index])..u64::from(tls[index]) + u64::from(lib.tls_size)
+            } else {
+                0..0
+            };
+            let fresh_table = u64::from(lib.table)..u64::from(graph.cursor);
+            let mut staged = StagedExports::instantiate(
+                store,
+                lib.code
+                    .as_ref()
+                    .ok_or_else(|| failure("missing compiled module"))?,
+                &mut imports,
+                local.memory.clone(),
+                local.table.clone(),
+                std::slice::from_ref(&fresh_memory),
+                std::slice::from_ref(&fresh_table),
+                &lib.placed,
+                hooks,
+            )?;
+            if first {
+                // Its start function pointed `__tls_base` at the static TLS image.
+                tls[index] = staged
+                    .instance()
+                    .exports
+                    .get_global("__tls_base")
+                    .ok()
+                    .and_then(|global| global.get(store).i32())
+                    .unwrap_or(0) as u32;
+                known[index] = true;
+            }
+            for (function, slot) in &lib.slots {
+                // The engine filled the element segments' slots with their functions.
+                if lib.placed.get(slot) == Some(function) {
+                    continue;
+                }
+                let exported = graph.function(index, staged.instance(), *function)?;
+                staged.bind_slot(
+                    store,
+                    *slot,
+                    *function,
+                    exported,
+                    std::slice::from_ref(&fresh_table),
+                )?;
+            }
+            local.stage.as_mut().unwrap().modules.insert(index, staged);
+        }
+        for (global, target) in late {
+            if matches!(target, BindingTarget::Data { module, .. } if !known[module]) {
+                local.waiting_tls.push((global, target));
+                continue;
+            }
+            let address = graph.target_address(&target, &tls)?;
+            global.set(store, Value::I32(address as i32))?;
+        }
+        local.stage.as_mut().unwrap().tls = tls.clone();
+        // All definitions now exist. Element/GOT slots must contain actual
+        // definition funcrefs, including imported/re-exported aliases, not thunks.
+        let mut aliases = BTreeMap::new();
+        for index in work.previous..graph.libraries.len() {
+            let lib = &graph.libraries[index];
+            let mut functions = BTreeMap::new();
+            let imported = lib
+                .metadata
+                .imports()
+                .iter()
+                .filter(|import| matches!(import.ty, ExternType::Function(_)))
+                .count() as u32;
+            for function in lib.slots.keys().copied().filter(|f| *f < imported) {
+                let (module, target) = graph.function_definition(index, function)?;
+                // A host import, or one still deferred: the slot keeps what it has.
+                if module == index {
+                    continue;
+                }
+                let provider = if module < work.previous {
+                    &local.instances[module]
+                } else {
+                    local.stage.as_ref().unwrap().modules[&module].instance()
+                };
+                functions.insert(function, graph.function(module, provider, target)?);
+            }
+            aliases.insert(index, functions);
+        }
+        for (index, functions) in aliases {
+            local
+                .stage
+                .as_mut()
+                .unwrap()
+                .modules
+                .get_mut(&index)
+                .unwrap()
+                .resolve_aliases(&functions);
+        }
+        // The linker's helpers. They read the import globals set above and write the
+        // library's own data or TLS block; they call no import and go through no table.
+        for &index in &order {
+            let lib = &graph.libraries[index];
+            let module = local.stage.as_ref().unwrap().modules[&index].instance();
+            if first {
+                module.call_helper(store, "__wasm_apply_data_relocs", &[])?;
+                module.call_helper(store, "__wasm_apply_tls_relocs", &[])?;
+            } else if lib.tls_size > 0 && known[index] {
+                if !lib.metadata.exports().contains_key("__wasm_init_tls") {
+                    return Err(failure("library with TLS exports no __wasm_init_tls"));
+                }
+                let block = Value::I32(tls[index] as i32);
+                module.call_helper(store, "__wasm_init_tls", &[block])?;
+            }
+        }
+        local.stage_lazy(store, &graph, base_imports)?;
+        local.stage_closures(store, &graph.closures, base_imports)?;
+        // A LAZY module may own several trap instances, in addition to its
+        // ordinary forwarder. Publication must not allocate after commit.
+        local
+            .forwarders
+            .try_reserve(local.stage.as_ref().unwrap().forwarders.len())
+            .map_err(failure)?;
+        Ok(())
+    }
+
+    fn stage_lazy(
+        &mut self,
+        store: &mut StoreMut<'_>,
+        graph: &Graph,
+        imports: &Imports,
+    ) -> Result<()> {
+        let size = self.table.size(&*store);
+        if graph.cursor > size {
+            self.table
+                .grow(store, graph.cursor - size, Value::FuncRef(None))?;
+        }
+        for lib in &graph.libraries {
+            for (ordinal, lazy) in &lib.lazy {
+                self.stage
+                    .as_mut()
+                    .unwrap()
+                    .lazy_targets
+                    .insert(lazy.slot, lazy.target);
+                if self.lazy_targets.get(&lazy.slot) == Some(&lazy.target) {
+                    continue;
+                }
+                let function = if let Some((module, index)) = lazy.target {
+                    let provider = self
+                        .instances
+                        .get(module)
+                        .or_else(|| {
+                            self.stage
+                                .as_ref()?
+                                .modules
+                                .get(&module)
+                                .map(StagedExports::instance)
+                        })
+                        .ok_or_else(|| failure("missing deferred target instance"))?;
+                    graph.function(module, provider, index)?
+                } else {
+                    let ExternType::Function(signature) = &lib.metadata.imports()[*ordinal].ty
+                    else {
+                        return Err(failure("deferred non-function import"));
+                    };
+                    let instance = forward::traps(
+                        &self.forward_code,
+                        store,
+                        &self.table,
+                        imports,
+                        std::slice::from_ref(signature),
+                    )?;
+                    let function = instance
+                        .exports
+                        .get_function(&forward::name(0))
+                        .map_err(failure)?
+                        .clone();
+                    self.stage
+                        .as_mut()
+                        .unwrap()
+                        .forwarders
+                        .push(BoundModule::new(&instance));
+                    function
+                };
+                let before = self
+                    .table
+                    .get(store, lazy.slot)
+                    .ok_or_else(|| failure("missing deferred slot"))?;
+                self.stage.as_mut().unwrap().lazy_slots.push(LazySlot {
+                    slot: lazy.slot,
+                    before,
+                    function: Value::FuncRef(Some(function)),
+                    applied: false,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+struct LeaseLedger {
+    local_cleanup: Option<wlk_host::LocalCleanupRunner>,
+    cleanup: Arc<wlk_host::LoaderCleanup>,
+    root: Arc<Root>,
+    leases: Vec<Box<dyn LoaderReservation>>,
+    pending: Option<LocalFuture<'static, ()>>,
+}
+impl LeaseLedger {
+    fn take_pending(&mut self) -> Option<LocalFuture<'static, ()>> {
+        self.pending.take().or_else(|| {
+            let leases = std::mem::take(&mut self.leases);
+            (!leases.is_empty()).then(|| {
+                Box::pin(async move {
+                    for lease in leases {
+                        lease.release().await;
+                    }
+                }) as LocalFuture<'static, ()>
+            })
+        })
+    }
+    async fn release(mut self) {
+        self.pending = self.take_pending();
+        if let Some(pending) = &mut self.pending {
+            pending.await;
+        }
+        self.pending = None;
+    }
+}
+impl Drop for LeaseLedger {
+    fn drop(&mut self) {
+        if let Some(pending) = self.take_pending() {
+            let owner = self.root.owner.clone();
+            let future = Box::pin(async move {
+                pending.await;
+                drop(owner);
+            });
+            match &self.local_cleanup {
+                Some(local) => local.spawn(future),
+                None => self.cleanup.spawn(future),
+            }
+        }
+    }
+}
+struct LocalStage {
+    modules: BTreeMap<usize, StagedExports>,
+    forwarders: Vec<BoundModule>,
+    tls: Vec<u32>,
+    leases: Vec<Box<dyn LoaderReservation>>,
+    lazy_targets: BTreeMap<u32, Option<(usize, u32)>>,
+    closure_pools: Vec<BoundModule>,
+    closure_slots: Option<BTreeMap<u32, closures::Slot>>,
+    descriptors: Vec<closures::DescriptorWrite>,
+    lazy_slots: Vec<LazySlot>,
+    main_tls: Vec<(Global, u32)>,
+}
+struct LazySlot {
+    slot: u32,
+    before: Value,
+    function: Value,
+    applied: bool,
+}
+impl LocalStage {
+    fn resume(stage: &mut Option<Self>, tls: Vec<u32>, leases: Vec<Box<dyn LoaderReservation>>) {
+        let stage = stage.get_or_insert_with(|| Self {
+            modules: BTreeMap::new(),
+            forwarders: Vec::new(),
+            tls: Vec::new(),
+            leases: Vec::new(),
+            lazy_targets: BTreeMap::new(),
+            closure_pools: Vec::new(),
+            closure_slots: Default::default(),
+            descriptors: Vec::new(),
+            lazy_slots: Vec::new(),
+            main_tls: Vec::new(),
+        });
+        stage.tls = tls;
+        stage.leases.extend(leases);
+    }
+    fn apply(&mut self, store: &mut impl AsStoreMut, table: &Table) -> Result<()> {
+        for module in self.modules.values_mut() {
+            module.apply(store)?;
+        }
+        for descriptor in &mut self.descriptors {
+            descriptor.apply(store)?;
+        }
+        for slot in &mut self.lazy_slots {
+            table.set(store, slot.slot, slot.function.clone())?;
+            slot.applied = true;
+        }
+        Ok(())
+    }
+    fn rollback(&mut self, store: &mut impl AsStoreMut, table: &Table) -> Result<()> {
+        for slot in self.lazy_slots.iter_mut().rev().filter(|slot| slot.applied) {
+            table.set(store, slot.slot, slot.before.clone())?;
+            slot.applied = false;
+        }
+        for descriptor in self.descriptors.iter_mut().rev() {
+            descriptor.rollback(store)?;
+        }
+        for module in self.modules.values_mut() {
+            module.rollback(store)?;
+        }
+        Ok(())
+    }
+}
+struct StoreImage<S: 'static> {
+    startup: Mutex<Option<startup::Bound<S>>>,
+    retired: Arc<AtomicBool>,
+    cleanup: OnceLock<Arc<wlk_host::LoaderCleanup>>,
+    root: Arc<Root>,
+    inner: Arc<dyn AbiInstance<S>>,
+    role: Role,
+    servicing: AtomicBool,
+    local: Arc<Mutex<Local>>,
+    _type: std::marker::PhantomData<S>,
+}
+impl<S: Syscalls + Control + Send + Sync + 'static> StoreImage<S> {
+    fn ensure_live(&self) -> Result<()> {
+        if self.retired.load(Ordering::Acquire) || self.root.retired.load(Ordering::Acquire) {
+            Err(failure("store retired"))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// A transaction claims its entire constructor batch before guest entry.
+    /// Resident reopens never replay it, including after a trap or cancellation,
+    /// matching v1's consumed new_modules list. No loader lock spans a guest call.
+    async fn call_constructors(&self, cx: &Context<'_, S>, slots: &[u32]) -> Result<()> {
+        let functions = cx
+            .with_store(|store| {
+                let local = lock(&self.local);
+                slots
+                    .iter()
+                    .filter(|slot| **slot != 0)
+                    .map(|slot| match local.table.get(store, *slot) {
+                        Some(Value::FuncRef(Some(function))) => Ok(function),
+                        _ => Err(failure("constructor slot is not a function")),
+                    })
+                    .collect::<Result<Vec<_>>>()
+            })
+            .await??;
+        for function in functions {
+            match cx {
+                Context::Import(env) => {
+                    wasix_exec::call_guest(env, &function, &[]).await?;
+                }
+                Context::Entry(entry) => {
+                    entry.call_once(&function, &[]).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The main instance's part of the table and of the loader's state. The engine copied the
+    /// main's data and placed its element segments when exec instantiated it.
+    fn main_prepare(&self, store: &mut StoreMut<'_>, graph: &Graph) -> Result<()> {
+        let main = &graph.libraries[0];
+        let mut local = lock(&self.local);
+        if self.role == Role::Process && self.root.initialized.load(Ordering::Acquire) {
+            return Err(failure("second process entry for image"));
+        }
+        let table = local.table.clone();
+        let size = table.size(&*store);
+        if graph.cursor > size {
+            table.grow(store, graph.cursor - size, Value::FuncRef(None))?;
+        }
+        let instance = &local.instances[0];
+        for (index, slot) in &main.slots {
+            if main.placed.get(slot) == Some(index) {
+                continue;
+            }
+            let function = graph.function(0, instance, *index)?;
+            table.set(store, *slot, Value::FuncRef(Some(function)))?;
+        }
+        local.tls[0] = local.main_tls_base(store);
+        self.root.initialized.store(true, Ordering::Release);
+        Ok(())
+    }
+
+    /// Applies the main's relocations, once per process: its other threads' instances find
+    /// its data relocated. Every import global it reads holds its final value by now.
+    fn main_relocate(&self, store: &mut StoreMut<'_>) -> Result<()> {
+        if self.role != Role::Process {
+            return Ok(());
+        }
+        let main = lock(&self.local).instances[0].clone();
+        main.call_helper(store, "__wasm_apply_data_relocs", &[])?;
+        main.call_helper(store, "__wasm_apply_tls_relocs", &[])
+    }
+
+    /// The hook with which this thread's guest allocates its libraries' TLS blocks
+    /// ([`LoadPolicy::thread_tls`]); `None`: the host reserves them.
+    fn thread_tls(&self) -> Option<&dyn ThreadTls> {
+        self.root
+            .policy
+            .thread_tls()
+            .filter(|_| self.role == Role::Thread)
+    }
+
+    /// Gives a thread about to start its addresses of the main's TLS variables, at the TLS
+    /// base its start sets ([`LoadPolicy::thread_tls_base`]).
+    fn bind_main_tls(&self, entry: &Entry<'_, S>, start: &wlk_syscalls::ThreadStart) -> Result<()> {
+        entry.with_env(|mut env| {
+            let store = &mut env.as_store_mut();
+            let local = lock(&self.local);
+            if local.main_tls.is_empty() {
+                return Ok(());
+            }
+            let base = {
+                let view = local.memory.view(&*store);
+                let read = |address: u32| {
+                    let mut bytes = [0; 4];
+                    view.read(u64::from(address), &mut bytes).ok()?;
+                    Some(u32::from_le_bytes(bytes))
+                };
+                self.root.policy.thread_tls_base(start, &read)
+            }
+            .ok_or_else(|| failure("thread start block has no TLS base"))?;
+            local.bind_main_tls(store, base)
+        })?
+    }
+
+    /// A store's part of the Prepare phase. The loading store instantiates the new libraries
+    /// now. Every other store only reserves its TLS blocks, and instantiates in the Apply
+    /// phase, once the loading store's instances copied the libraries' data.
+    async fn prepare_modules(
+        &self,
+        cx: &Context<'_, S>,
+        caller: &Caller<'_>,
+        work: &Work,
+    ) -> Result<()> {
+        let graph = work.graph()?;
+        let (syscalls, current_tls) = cx
+            .with(|data, _| (data.syscalls().clone(), lock(&self.local).tls.clone()))
+            .await?;
+        let mut tls = current_tls;
+        tls.resize(graph.libraries.len(), 0);
+        // Keep each acquired lease in the rollback stage before the next await or
+        // fallible preparation step. Prepare failure must not detach TLS cleanup
+        // and then acknowledge Rollback while that cleanup is still pending.
+        LocalStage::resume(&mut lock(&self.local).stage, tls.clone(), Vec::new());
+        let first = caller.task() == work.first;
+        // The loading store's instance of a library keeps the library's static TLS image.
+        for (index, tls_base) in tls.iter_mut().enumerate().skip(work.previous) {
+            let lib = &graph.libraries[index];
+            if !first && lib.tls_size > 0 {
+                let lease = syscalls
+                    .loader_reserve(caller, lib.tls_size, lib.tls_align)
+                    .await
+                    .map_err(failure)?;
+                *tls_base = lease.address();
+                lock(&self.local).stage.as_mut().unwrap().leases.push(lease);
+            }
+        }
+        lock(&self.local).stage.as_mut().unwrap().tls = tls;
+        if first {
+            self.stage_prepared(cx, caller.task(), work).await?;
+        }
+        Ok(())
+    }
+
+    /// Instantiates the load's libraries in this store, with the TLS bases it prepared.
+    async fn stage_prepared(&self, cx: &Context<'_, S>, task: TaskId, work: &Work) -> Result<()> {
+        let (base_imports, hooks) = cx
+            .with(|data, _| (data.abi_imports().clone(), data.instance_hooks().cloned()))
+            .await?;
+        cx.with_store(|store| {
+            let tls = lock(&self.local)
+                .stage
+                .as_ref()
+                .map(|stage| stage.tls.clone())
+                .ok_or_else(|| failure("missing prepared store"))?;
+            self.stage_modules(
+                store,
+                &base_imports,
+                work,
+                tls,
+                Vec::new(),
+                task,
+                hooks.as_ref(),
+            )
+        })
+        .await?
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn stage_modules(
+        &self,
+        store: &mut StoreMut<'_>,
+        base_imports: &Imports,
+        work: &Work,
+        tls: Vec<u32>,
+        leases: Vec<Box<dyn LoaderReservation>>,
+        task: TaskId,
+        hooks: Option<&wasix_exec::InstanceHooks>,
+    ) -> Result<()> {
+        lock(&self.local).stage_modules_with_hooks(
+            store,
+            base_imports,
+            work,
+            tls,
+            leases,
+            task,
+            hooks,
+        )
+    }
+    async fn execute_command(
+        &self,
+        cx: &Context<'_, S>,
+        task: TaskId,
+        command: wlk_syscalls::LoaderCommand,
+    ) -> Result<()> {
+        let work = lock(&self.root.state).work.clone();
+        match command.phase {
+            LoaderPhase::Park => {}
+            LoaderPhase::Prepare => {
+                let work = work
+                    .as_deref()
+                    .ok_or_else(|| failure("missing load work"))?;
+                match cx {
+                    Context::Import(env) => {
+                        let memory = wasix_exec::GuestMemory::new(env);
+                        self.prepare_modules(cx, &Caller::new(task, &memory), work)
+                            .await?;
+                    }
+                    Context::Entry(entry) => {
+                        let memory = entry.memory();
+                        self.prepare_modules(cx, &Caller::new(task, &memory), work)
+                            .await?;
+                    }
+                }
+            }
+            LoaderPhase::Apply => {
+                let work = work
+                    .as_deref()
+                    .ok_or_else(|| failure("missing load work"))?;
+                if task != work.first {
+                    self.stage_prepared(cx, task, work).await?;
+                }
+                cx.with_store(|store| {
+                    let mut local = lock(&self.local);
+                    let table = local.table.clone();
+                    local
+                        .stage
+                        .as_mut()
+                        .ok_or_else(|| failure("missing prepared store"))?
+                        .apply(store, &table)?;
+                    Ok::<(), RuntimeError>(())
+                })
+                .await??;
+            }
+            LoaderPhase::Publish => {
+                let mut local = lock(&self.local);
+                if let Some(mut staged) = local.stage.take() {
+                    local.leases.extend(std::mem::take(&mut staged.leases));
+                    for module in staged.modules.into_values() {
+                        local.instances.push(module.publish()?);
+                    }
+                    local.closure_pools.extend(staged.closure_pools);
+                    if let Some(slots) = staged.closure_slots.take() {
+                        local.closure_slots = slots;
+                    }
+                    local.forwarders.extend(staged.forwarders);
+                    local.tls = staged.tls;
+                    local.lazy_targets = staged.lazy_targets;
+                    local.main_tls.append(&mut staged.main_tls);
+                    local.leases.extend(staged.leases);
+                }
+                local.generation = self.root.gate()?.generation() + 1;
+            }
+            LoaderPhase::Rollback => {
+                let stage = cx
+                    .with_store(|store| {
+                        let mut local = lock(&self.local);
+                        let table = local.table.clone();
+                        if let Some(staged) = &mut local.stage {
+                            staged.rollback(store, &table)?;
+                        }
+                        Ok::<_, RuntimeError>(local.stage.take())
+                    })
+                    .await??;
+                if let Some(stage) = stage {
+                    LeaseLedger {
+                        local_cleanup: cx.local_cleanup().await,
+                        cleanup: self
+                            .cleanup
+                            .get()
+                            .ok_or_else(|| failure("missing runner cleanup scope"))?
+                            .clone(),
+                        root: self.root.clone(),
+                        leases: stage.leases,
+                        pending: None,
+                    }
+                    .release()
+                    .await;
+                }
+            }
+        }
+        Ok(())
+    }
+    async fn command(
+        &self,
+        cx: &Context<'_, S>,
+        task: TaskId,
+        command: wlk_syscalls::LoaderCommand,
+    ) -> Result<()> {
+        if let Err(error) = self.execute_command(cx, task, command).await {
+            if matches!(command.phase, LoaderPhase::Prepare | LoaderPhase::Apply) {
+                if let Some(work) = lock(&self.root.state).work.as_ref() {
+                    let mut saved = lock(&work.error);
+                    if saved.is_none() {
+                        *saved = Some(error.to_string());
+                    }
+                }
+            } else {
+                let syscalls = cx.with(|data, _| data.syscalls().clone()).await?;
+                let _ = syscalls.loader_fatal(self.root.gate()?);
+                return Err(error);
+            }
+        }
+        self.root
+            .gate()?
+            .acknowledge(task, command)
+            .map_err(failure)
+    }
+}
+async fn retire_local(
+    root: Arc<Root>,
+    local: Arc<Mutex<Local>>,
+    cleanup: Arc<wlk_host::LoaderCleanup>,
+    local_cleanup: Option<wlk_host::LocalCleanupRunner>,
+) {
+    let leases = {
+        let mut local = lock(&local);
+        let mut leases = std::mem::take(&mut local.leases);
+        if let Some(stage) = local.stage.take() {
+            leases.extend(stage.leases);
+        }
+        leases
+    };
+    LeaseLedger {
+        local_cleanup,
+        root,
+        cleanup,
+        leases,
+        pending: None,
+    }
+    .release()
+    .await;
+}
+impl<S: Syscalls + Control + Send + Sync + 'static> AbiInstance<S> for StoreImage<S> {
+    fn guest_entries(&self) -> wlk_syscalls::GuestEntries {
+        self.inner.guest_entries()
+    }
+
+    fn tls_base(&self) -> Option<&wasmer::Global> {
+        self.inner.tls_base()
+    }
+
+    fn retain_exec_process(
+        &self,
+        process: TaskId,
+    ) -> Result<Option<Box<dyn wasix_exec::ExecProcessLease>>> {
+        self.inner.retain_exec_process(process)
+    }
+
+    fn function_table(&self) -> Option<&Table> {
+        self.inner.function_table()
+    }
+
+    fn function_cacheable(&self, function: u32) -> bool {
+        !self.root.graph().closures.reusable.contains(&function)
+            && (self.root.policy.cache_library_signatures() || self.root.table_stability.report())
+    }
+
+    fn closure_allocate<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        closure: wlk_abi::U32Ptr,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.mutate_closure(env, caller, closures::Operation::Allocate(closure))
+                .await
+        })
+    }
+
+    fn closure_prepare<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        backing: u32,
+        closure: u32,
+        argument_types: wlk_syscalls::UserSlice,
+        result_types: wlk_syscalls::UserSlice,
+        environment: u32,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            let signature = closures::signature(caller, argument_types, result_types).await?;
+            self.mutate_closure(
+                env,
+                caller,
+                closures::Operation::Prepare {
+                    backing,
+                    closure,
+                    signature,
+                    environment,
+                },
+            )
+            .await
+        })
+    }
+
+    fn closure_free<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        closure: u32,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.mutate_closure(env, caller, closures::Operation::Free(closure))
+                .await
+        })
+    }
+
+    fn retire<'a>(&'a self, entry: &'a Entry<'a, S>) -> LocalFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.retired.store(true, Ordering::Release);
+            if let Some(scope) = self.cleanup.get() {
+                let local_cleanup = wasix_exec::local_cleanup_runner(&entry.store(), scope.clone());
+                retire_local(
+                    self.root.clone(),
+                    self.local.clone(),
+                    scope.clone(),
+                    local_cleanup.clone(),
+                )
+                .await;
+                // exec may already have replaced this task's mm. Retire only the
+                // original gate when its last user left; fault release is checked
+                // again by the weak final-runner callback after release_task.
+                let syscalls = entry.with_store(|data, _| data.syscalls().clone()).await?;
+                self.root
+                    .retire_common(&*syscalls, scope, local_cleanup)
+                    .await?;
+            }
+            self.inner.retire(entry).await
+        })
+    }
+    fn prepare_entry<'a>(&'a self, entry: &'a Entry<'a, S>) -> LocalFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let scope = entry
+                .with_store(|data, _| data.loader_cleanup().cloned())
+                .await?
+                .ok_or_else(|| failure("dynamic image requires a managed runner"))?;
+            self.ensure_live()?;
+            if self.cleanup.set(scope.clone()).is_ok() {
+                let root = Arc::downgrade(&self.root);
+                let local = Arc::downgrade(&self.local);
+                let runner = Arc::downgrade(&scope);
+                let retired = self.retired.clone();
+                scope
+                    .on_retire_local(
+                        &self.root.owner,
+                        Box::new(move |local_cleanup| {
+                            Box::pin(async move {
+                                retired.store(true, Ordering::Release);
+                                if let (Some(root), Some(local), Some(scope)) =
+                                    (root.upgrade(), local.upgrade(), runner.upgrade())
+                                {
+                                    retire_local(root, local, scope, local_cleanup).await;
+                                }
+                            })
+                        }),
+                    )
+                    .map_err(|_| failure("runner already retired"))?;
+            }
+
+            let startup = lock(&self.startup).take();
+            if let Some(startup) = startup {
+                self.finish_startup(entry, startup).await?;
+                return self.inner.prepare_entry(entry).await;
+            }
+            let graph = self.root.graph();
+            entry.with_env(|mut env| self.main_prepare(&mut env.as_store_mut(), &graph))??;
+            if graph.libraries.len() > 1 || !graph.closures.slots.is_empty() {
+                let (syscalls, task) = entry
+                    .with_store(|data, _| (data.syscalls().clone(), data.task()))
+                    .await?;
+                let memory = entry.memory();
+                let caller = Caller::new(task, &memory);
+                let mut tls = lock(&self.local).tls.clone();
+                tls.resize(graph.libraries.len(), 0);
+                let mut ledger = LeaseLedger {
+                    local_cleanup: wasix_exec::local_cleanup_runner(&entry.store(), scope.clone()),
+                    cleanup: self
+                        .cleanup
+                        .get()
+                        .ok_or_else(|| failure("missing runner cleanup scope"))?
+                        .clone(),
+                    root: self.root.clone(),
+                    leases: Vec::new(),
+                    pending: None,
+                };
+                for (index, lib) in graph.libraries.iter().enumerate().skip(1) {
+                    if lib.tls_size > 0 && self.thread_tls().is_none() {
+                        let lease = syscalls
+                            .loader_reserve(&caller, lib.tls_size, lib.tls_align)
+                            .await
+                            .map_err(failure)?;
+                        tls[index] = lease.address();
+                        ledger.leases.push(lease);
+                    }
+                }
+                let work = Work {
+                    publication: Mutex::new(Some(Publication {
+                        graph: graph.clone(),
+                        references: BTreeMap::new(),
+                        ctors: VecDeque::new(),
+                    })),
+                    previous: 1,
+                    first: TaskId(0),
+                    leases: Mutex::new(Vec::new()),
+                    committed: AtomicBool::new(true),
+                    error: Mutex::new(None),
+                };
+                let (base_imports, hooks) = entry
+                    .with_store(|data, _| {
+                        (data.abi_imports().clone(), data.instance_hooks().cloned())
+                    })
+                    .await?;
+                Context::Entry(entry)
+                    .with_store(|store| {
+                        self.stage_modules(
+                            store,
+                            &base_imports,
+                            &work,
+                            tls,
+                            std::mem::take(&mut ledger.leases),
+                            task,
+                            hooks.as_ref(),
+                        )
+                    })
+                    .await??;
+                entry.with_env(|mut env| {
+                    let store = &mut env.as_store_mut();
+                    let mut local = lock(&self.local);
+                    let table = local.table.clone();
+                    local
+                        .stage
+                        .as_mut()
+                        .ok_or_else(|| failure("missing entry stage"))?
+                        .apply(store, &table)?;
+                    let mut stage = local.stage.take().unwrap();
+                    local.leases.extend(std::mem::take(&mut stage.leases));
+                    for module in stage.modules.into_values() {
+                        local.instances.push(module.publish()?);
+                    }
+                    local.closure_pools.extend(stage.closure_pools);
+                    if let Some(slots) = stage.closure_slots.take() {
+                        local.closure_slots = slots;
+                    }
+                    local.forwarders.extend(stage.forwarders);
+                    local.tls = stage.tls;
+                    local.lazy_targets = stage.lazy_targets;
+                    local.main_tls.append(&mut stage.main_tls);
+                    local.leases.extend(stage.leases);
+                    local.generation = self.root.gate()?.generation();
+                    Ok::<(), RuntimeError>(())
+                })??;
+            }
+            entry.with_env(|mut env| self.main_relocate(&mut env.as_store_mut()))??;
+            self.inner.prepare_entry(entry).await
+        })
+    }
+    fn loader_work<'a>(&'a self, env: &'a ImportEnv<'_, S>) -> LocalFuture<'a, Result<bool>> {
+        Box::pin(async move { self.service(&Context::Import(env)).await })
+    }
+    fn cooperative_loader(&self) -> bool {
+        true
+    }
+    fn loader_work_busy(&self) -> bool {
+        self.servicing.load(Ordering::Acquire)
+    }
+    fn loader_work_outside<'a>(&'a self, entry: &'a Entry<'a, S>) -> LocalFuture<'a, Result<()>> {
+        Box::pin(async move { self.service(&Context::Entry(entry)).await.map(drop) })
+    }
+    fn dl_open<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        file: Cstr,
+        flags: DlFlags,
+        search: Cstr,
+        caller_addr: Uptr,
+        handle: DlHandlePtr,
+        err: UserSliceMut,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(self.open(
+            env,
+            caller,
+            file,
+            flags,
+            search,
+            caller_addr,
+            handle,
+            err,
+            None,
+        ))
+    }
+    fn dl_open_with_unwind<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        file: Cstr,
+        flags: DlFlags,
+        search: Cstr,
+        caller_addr: Uptr,
+        handle: DlHandlePtr,
+        err: UserSliceMut,
+        unwind: &'a wasix_exec::GuestUnwind,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(self.open(
+            env,
+            caller,
+            file,
+            flags,
+            search,
+            caller_addr,
+            handle,
+            err,
+            Some(unwind),
+        ))
+    }
+    fn dl_valid_handle<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        handle: DlHandle,
+    ) -> LocalFuture<'a, SysResult<bool>> {
+        Box::pin(async move {
+            self.ensure_live().map_err(|_| Errno::ESTALE)?;
+            let gate = self.root.gate().map_err(|_| Errno::EOPNOTSUPP)?;
+            if !env
+                .with(|env| env.data().syscalls().loader_gate(caller.task()))
+                .is_some_and(|current| Arc::ptr_eq(&current, gate))
+            {
+                return Err(Errno::ESTALE.into());
+            }
+            let _admission = match gate.admit() {
+                Ok(value) => value,
+                Err(_) => {
+                    self.service(&Context::Import(env))
+                        .await
+                        .map_err(|_| Errno::EINTR)?;
+                    return Err(wlk_syscalls::SysErr::RestartNoIntr);
+                }
+            };
+            Ok(handle.0 > 1 && (handle.0 as usize) <= self.root.graph().libraries.len())
+        })
+    }
+    fn dl_sym<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        handle: DlHandle,
+        symbol: Cstr,
+        caller_addr: Uptr,
+        addr: UptrPtr,
+        err: UserSliceMut,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            let result = self
+                .lookup(env, caller, handle, symbol, caller_addr, addr, err)
+                .await;
+            load::reported(caller, err, result).await
+        })
+    }
+    fn dl_close<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        handle: DlHandle,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.ensure_live().map_err(|_| Errno::ESTALE)?;
+            let gate = self.root.gate().map_err(|_| Errno::EOPNOTSUPP)?;
+            if !env
+                .with(|env| env.data().syscalls().loader_gate(caller.task()))
+                .is_some_and(|current| Arc::ptr_eq(&current, gate))
+            {
+                return Err(Errno::ESTALE.into());
+            }
+            let _admission = match gate.admit() {
+                Ok(value) => value,
+                Err(_) => {
+                    self.service(&Context::Import(env))
+                        .await
+                        .map_err(|_| Errno::EINTR)?;
+                    return Err(wlk_syscalls::SysErr::RestartNoIntr);
+                }
+            };
+            let Some(index) = handle.0.checked_sub(1) else {
+                return Ok(-Errno::EINVAL.0);
+            };
+            let mut state = lock(&self.root.state);
+            match state.references.get_mut(&(index as usize)) {
+                Some(count) if *count > 0 => {
+                    *count -= 1;
+                    Ok(0)
+                }
+                _ => Ok(-Errno::EINVAL.0),
+            }
+        })
+    }
+    fn dl_next_init<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        caller: &'a Caller<'_>,
+        ctors: UptrPtr,
+    ) -> LocalFuture<'a, SysResult<i32>> {
+        Box::pin(async move {
+            self.ensure_live().map_err(|_| Errno::ESTALE)?;
+            let gate = self.root.gate().map_err(|_| Errno::EOPNOTSUPP)?;
+            if !env
+                .with(|env| env.data().syscalls().loader_gate(caller.task()))
+                .is_some_and(|current| Arc::ptr_eq(&current, gate))
+            {
+                return Err(Errno::ESTALE.into());
+            }
+            let _admission = match gate.admit() {
+                Ok(value) => value,
+                Err(_) => {
+                    self.service(&Context::Import(env))
+                        .await
+                        .map_err(|_| Errno::EINTR)?;
+                    return Err(wlk_syscalls::SysErr::RestartNoIntr);
+                }
+            };
+            let next = lock(&self.root.state).ctors.pop_front();
+            if let Some(value) = next {
+                if write_value(caller.memory(), ctors, &value).await.is_err() {
+                    lock(&self.root.state).ctors.push_front(value);
+                    return Err(Errno::EFAULT.into());
+                }
+                Ok(1)
+            } else {
+                Ok(0)
+            }
+        })
+    }
+    fn start<'a>(&'a self, entry: &'a Entry<'a, S>) -> LocalFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.ensure_live()?;
+            self.inner.start(entry).await
+        })
+    }
+    fn on_entry_return(&self) -> EntryReturn {
+        self.inner.on_entry_return()
+    }
+    fn start_thread<'a>(
+        &'a self,
+        entry: &'a Entry<'a, S>,
+        tid: i32,
+        start: wlk_syscalls::ThreadStart,
+    ) -> LocalFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.ensure_live()?;
+            self.bind_main_tls(entry, &start)?;
+            if let Some(hook) = self.thread_tls() {
+                let thread = policy::StartingThread { image: self, entry };
+                hook.init(&thread, start.arg).await?;
+            }
+            self.inner.start_thread(entry, tid, start).await
+        })
+    }
+    fn on_thread_return(&self) -> EntryReturn {
+        self.inner.on_thread_return()
+    }
+    fn deliver_signal<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        frame: &'a SignalFrame,
+        restart: bool,
+    ) -> LocalFuture<'a, Result<Sigreturn>> {
+        Box::pin(async move {
+            self.ensure_live()?;
+            self.inner.deliver_signal(env, frame, restart).await
+        })
+    }
+    fn vfork_resume<'a>(
+        &'a self,
+        env: &'a ImportEnv<'_, S>,
+        child: TaskId,
+        pid: i32,
+    ) -> LocalFuture<'a, VforkResume> {
+        Box::pin(async move {
+            if let Err(error) = self.ensure_live() {
+                return VforkResume::Unwind(error);
+            }
+            self.inner.vfork_resume(env, child, pid).await
+        })
+    }
+    fn memory_limit(&self) -> u64 {
+        self.inner.memory_limit()
+    }
+    fn as_any(&self) -> &dyn Any {
+        self.inner.as_any()
+    }
+}
+impl<S: 'static> Drop for StoreImage<S> {
+    fn drop(&mut self) {
+        let mut local = lock(&self.local);
+        let mut leases = std::mem::take(&mut local.leases);
+        if let Some(stage) = local.stage.take() {
+            leases.extend(stage.leases);
+        }
+        if leases.is_empty() {
+            return;
+        }
+        if let Some(cleanup) = self.cleanup.get() {
+            let owner = self.root.owner.clone();
+            cleanup.spawn(Box::pin(async move {
+                for lease in leases {
+                    lease.release().await;
+                }
+                drop(owner);
+            }));
+        }
+    }
+}
+
+#[cfg(test)]
+mod admission_tests {
+    use super::*;
+    #[test]
+    fn imports_finish_original_admission_after_a_loader_closes_entry() {
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        let gate = LoaderGate::new(71);
+        let admitted = gate.claim_image(&root.owner).unwrap();
+        admitted.bind(TaskId(3)).unwrap();
+        assert!(root.gate.set(gate.clone()).is_ok());
+        let closing = gate.close(TaskId(2)).unwrap();
+        assert!(!gate.ready_for(LoaderWait::Drained));
+        root.admitted_store(&gate).unwrap();
+        assert!(root.admitted_store(&LoaderGate::new(72)).is_err());
+        drop(admitted);
+        assert!(gate.ready_for(LoaderWait::Drained));
+        drop(closing);
+    }
+}
+
+#[cfg(test)]
+mod lease_cancellation_tests {
+    use super::*;
+    use std::{
+        cell::RefCell,
+        future::Future,
+        task::{Context, Poll, Waker},
+        time::Duration,
+    };
+    use wlk_host::{Executor, Host};
+    thread_local! {
+        static JOBS: RefCell<Vec<LocalFuture<'static, ()>>> = RefCell::new(Vec::new());
+    }
+    // The existing exec NoThreads test host shape, with a manually driven local queue.
+    pub(super) struct QueueHost;
+    impl Host for QueueHost {
+        fn realtime(&self) -> Duration {
+            Duration::ZERO
+        }
+        fn monotonic(&self) -> Duration {
+            Duration::ZERO
+        }
+        fn sleep(&self, _: Duration) -> LocalFuture<'_, ()> {
+            Box::pin(async {})
+        }
+        fn random(&self, _: &mut [u8]) {}
+        fn executor(&self) -> &dyn Executor {
+            self
+        }
+    }
+    impl Executor for QueueHost {
+        fn spawn_local(&self, future: LocalFuture<'static, ()>) {
+            JOBS.with(|jobs| jobs.borrow_mut().push(future));
+        }
+        fn spawn_blocking(&self, work: Box<dyn FnOnce() + Send>) -> LocalFuture<'static, ()> {
+            Box::pin(async move { work() })
+        }
+    }
+    struct Lease {
+        ready: Arc<AtomicBool>,
+        completed: Arc<AtomicBool>,
+    }
+    impl LoaderReservation for Lease {
+        fn address(&self) -> u32 {
+            0
+        }
+        fn length(&self) -> u32 {
+            1
+        }
+        fn retain(&mut self) {}
+        fn release(self: Box<Self>) -> LocalFuture<'static, ()> {
+            Box::pin(async move {
+                std::future::poll_fn(|_| {
+                    if self.ready.load(Ordering::Acquire) {
+                        Poll::Ready(())
+                    } else {
+                        Poll::Pending
+                    }
+                })
+                .await;
+                self.completed.store(true, Ordering::Release);
+            })
+        }
+    }
+    #[test]
+    fn canceled_startup_releases_mapping_before_reopening_and_dropping_nonce() {
+        let owner = Arc::new(());
+        let weak = Arc::downgrade(&owner);
+        let gate = LoaderGate::new(91);
+        let task = TaskId(1);
+        let admission = gate.claim_image(&owner).unwrap();
+        admission.bind(task).unwrap();
+        let closing = gate.close(task).unwrap();
+        drop(admission);
+        let scope = wlk_host::LoaderCleanup::new(Arc::new(QueueHost));
+        let ready = Arc::new(AtomicBool::new(false));
+        let completed = Arc::new(AtomicBool::new(false));
+        drop(startup::Pending {
+            cleanup: scope.clone(),
+            owner,
+            closing: Some(closing),
+            leases: vec![Box::new(Lease {
+                ready: ready.clone(),
+                completed: completed.clone(),
+            })],
+        });
+        let mut cx = Context::from_waker(Waker::noop());
+        let mut drain = Box::pin(scope.run(async {}));
+        assert!(drain.as_mut().poll(&mut cx).is_pending());
+        let mut job = JOBS.with(|jobs| jobs.borrow_mut().pop().unwrap());
+        assert!(job.as_mut().poll(&mut cx).is_pending());
+        assert!(gate.busy());
+        assert!(weak.upgrade().is_some());
+        assert!(!completed.load(Ordering::Acquire));
+        ready.store(true, Ordering::Release);
+        assert!(job.as_mut().poll(&mut cx).is_ready());
+        drop(job);
+        assert!(completed.load(Ordering::Acquire));
+        assert!(!gate.busy());
+        assert!(weak.upgrade().is_none());
+        assert!(drain.as_mut().poll(&mut cx).is_ready());
+    }
+    #[test]
+    fn weak_logical_retirement_releases_before_retained_image_handle_drops() {
+        use wlk_syscalls::LoaderControl;
+        struct Members(std::sync::atomic::AtomicUsize);
+        impl LoaderControl for Members {
+            fn loader_members(&self, _: &LoaderGate) -> Option<usize> {
+                Some(self.0.load(Ordering::Acquire))
+            }
+        }
+        let host: Arc<dyn Host> = Arc::new(QueueHost);
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        assert!(root.gate.set(LoaderGate::new(81)).is_ok());
+        #[cfg(feature = "engine-tests")]
+        {
+            let store = Store::default();
+            let mut graph = (*root.graph()).clone();
+            graph.libraries.push(
+                Library::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]), None).unwrap(),
+            );
+            root.prepare_test_code(&store, &mut graph).unwrap();
+            lock(&root.state).graph = Arc::new(graph);
+        }
+        let nonce = Arc::downgrade(&root.owner);
+        let completed = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(AtomicBool::new(false));
+        lock(&root.state).leases.push(Box::new(Lease {
+            ready: ready.clone(),
+            completed: completed.clone(),
+        }));
+        let members = Arc::new(Members(std::sync::atomic::AtomicUsize::new(1)));
+        let first = wlk_host::LoaderCleanup::new(host.clone());
+        root.register_retirement(&first, members.clone()).unwrap();
+        let mut cx = Context::from_waker(Waker::noop());
+        let mut prior = Box::pin(first.run(async {}));
+        assert!(prior.as_mut().poll(&mut cx).is_pending());
+        let mut callback = JOBS.with(|jobs| jobs.borrow_mut().pop().unwrap());
+        assert!(callback.as_mut().poll(&mut cx).is_ready());
+        drop(callback);
+        assert!(prior.as_mut().poll(&mut cx).is_ready());
+        drop(prior);
+        assert!(!root.retired.load(Ordering::Acquire));
+        assert_eq!(lock(&root.state).leases.len(), 1);
+        #[cfg(feature = "engine-tests")]
+        assert!(
+            root.graph().libraries[1].code.is_some(),
+            "surviving members retain compiled code"
+        );
+        // An unstarted/surviving old-mm user keeps the image live across first-runner exec.
+        members.0.store(0, Ordering::Release);
+        let final_scope = wlk_host::LoaderCleanup::new(host);
+        root.register_retirement(&final_scope, members).unwrap();
+        let mut final_run = Box::pin(final_scope.run(async {}));
+        assert!(final_run.as_mut().poll(&mut cx).is_pending());
+        let mut callback = JOBS.with(|jobs| jobs.borrow_mut().pop().unwrap());
+        assert!(callback.as_mut().poll(&mut cx).is_pending());
+        assert!(root.retired.load(Ordering::Acquire));
+        #[cfg(feature = "engine-tests")]
+        {
+            assert!(
+                root.graph().libraries[1].code.is_none(),
+                "retirement releases both graph and cache ownership"
+            );
+            assert!(lock(&root.artifacts).is_empty());
+            assert_eq!(root.graph().libraries.len(), 2, "metadata can outlive code");
+        }
+        assert!(!completed.load(Ordering::Acquire));
+        assert!(nonce.upgrade().is_some());
+        ready.store(true, Ordering::Release);
+        assert!(callback.as_mut().poll(&mut cx).is_ready());
+        drop(callback);
+        assert!(final_run.as_mut().poll(&mut cx).is_ready());
+        assert!(completed.load(Ordering::Acquire));
+        assert!(nonce.upgrade().is_some());
+        drop(root);
+        assert!(nonce.upgrade().is_none());
+    }
+    #[test]
+    fn final_common_release_uses_surviving_runner_after_old_scope_retires() {
+        let host: Arc<dyn Host> = Arc::new(QueueHost);
+        let first = wlk_host::LoaderCleanup::new(host.clone());
+        let surviving = wlk_host::LoaderCleanup::new(host);
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        assert!(root.host.set(Arc::new(QueueHost)).is_ok());
+        root.attach_cleanup(&first);
+        root.attach_cleanup(&surviving);
+        let nonce = Arc::downgrade(&root.owner);
+        let completed = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(AtomicBool::new(false));
+        lock(&root.state).leases.push(Box::new(Lease {
+            ready: ready.clone(),
+            completed: completed.clone(),
+        }));
+        let mut cx = Context::from_waker(Waker::noop());
+        let mut retired = Box::pin(first.run(async {}));
+        assert!(retired.as_mut().poll(&mut cx).is_ready());
+        drop(retired);
+        assert!(!first.is_open());
+        // Root surviving an exec/CLONE_VM detachment must not keep the old runner alive.
+        assert!(nonce.upgrade().is_some());
+        drop(root);
+        let mut run = Box::pin(surviving.run(async {}));
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        let mut job = JOBS.with(|jobs| jobs.borrow_mut().pop().unwrap());
+        assert!(job.as_mut().poll(&mut cx).is_pending());
+        assert!(nonce.upgrade().is_some());
+        ready.store(true, Ordering::Release);
+        assert!(job.as_mut().poll(&mut cx).is_ready());
+        drop(job);
+        assert!(run.as_mut().poll(&mut cx).is_ready());
+        assert!(completed.load(Ordering::Acquire));
+        assert!(nonce.upgrade().is_none());
+    }
+    #[test]
+    fn partial_prepare_leases_remain_in_stage_until_awaited_rollback() {
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        let completed = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(AtomicBool::new(false));
+        let mut stage = None;
+        LocalStage::resume(&mut stage, vec![0], Vec::new());
+        stage.as_mut().unwrap().leases.push(Box::new(Lease {
+            ready: ready.clone(),
+            completed: completed.clone(),
+        }));
+        // A later allocation or instantiation fails. Refreshing the TLS snapshot
+        // must preserve already allocated leases for this same rollback stage.
+        LocalStage::resume(&mut stage, vec![0, 4096], Vec::new());
+        assert_eq!(stage.as_ref().unwrap().leases.len(), 1);
+        assert!(!completed.load(Ordering::Acquire));
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+        let ledger = LeaseLedger {
+            local_cleanup: None,
+            cleanup: wlk_host::LoaderCleanup::new(Arc::new(QueueHost)),
+            root,
+            leases: stage.take().unwrap().leases,
+            pending: None,
+        };
+        let mut rollback = Box::pin(ledger.release());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(rollback.as_mut().poll(&mut cx).is_pending());
+        assert!(!completed.load(Ordering::Acquire));
+        ready.store(true, Ordering::Release);
+        assert!(rollback.as_mut().poll(&mut cx).is_ready());
+        assert!(completed.load(Ordering::Acquire));
+    }
+    #[test]
+    fn canceled_peer_rollback_transfers_consumed_release_and_retains_nonce() {
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        assert!(root.host.set(Arc::new(QueueHost)).is_ok());
+        let nonce = Arc::downgrade(&root.owner);
+        let ready = Arc::new(AtomicBool::new(false));
+        let completed = Arc::new(AtomicBool::new(false));
+        let ledger = LeaseLedger {
+            local_cleanup: None,
+            cleanup: wlk_host::LoaderCleanup::new(Arc::new(QueueHost)),
+            root: root.clone(),
+            pending: None,
+            leases: vec![Box::new(Lease {
+                ready: ready.clone(),
+                completed: completed.clone(),
+            })],
+        };
+        let mut release = Box::pin(ledger.release());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(release.as_mut().poll(&mut cx).is_pending());
+        drop(release);
+        drop(root);
+        assert!(nonce.upgrade().is_some());
+        let mut transferred = JOBS
+            .with(|jobs| jobs.borrow_mut().pop())
+            .expect("cleanup transferred");
+        assert!(transferred.as_mut().poll(&mut cx).is_pending());
+        ready.store(true, Ordering::Release);
+        assert!(transferred.as_mut().poll(&mut cx).is_ready());
+        drop(transferred);
+        assert!(completed.load(Ordering::Acquire));
+        assert!(nonce.upgrade().is_none());
+    }
+}
+
+#[cfg(all(
+    test,
+    any(feature = "engine-tests", all(feature = "js", target_arch = "wasm32"))
+))]
+mod lazy_tests {
+    use super::*;
+    use std::{
+        future::Future,
+        task::{Context as PollContext, Waker},
+    };
+    use wasmer::TypedFunction;
+
+    fn library(wat: &str) -> Library {
+        let wat = wat.replacen(
+            "(module",
+            r#"(module (import "env" "memory" (memory 1 4 shared))"#,
+            1,
+        );
+        Library::new(crate::tests::bytes(&wat, [0; 4], &[], &[], &[]), None).unwrap()
+    }
+    fn prepare(
+        local: &mut Local,
+        store: &mut Store,
+        imports: &Imports,
+        graph: Graph,
+        previous: usize,
+    ) -> Work {
+        let mut work = cyclic_tests::work(graph, store);
+        work.previous = previous;
+        let count = work.graph().unwrap().libraries.len();
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                imports,
+                &work,
+                vec![0; count],
+                Vec::new(),
+                TaskId(1),
+            )
+            .unwrap();
+        work
+    }
+    fn publish(local: &mut Local, store: &mut Store) {
+        local
+            .stage
+            .as_mut()
+            .unwrap()
+            .apply(store, &local.table)
+            .unwrap();
+        let stage = local.stage.take().unwrap();
+        for module in stage.modules.into_values() {
+            local.instances.push(module.publish().unwrap());
+        }
+        local.forwarders.extend(stage.forwarders);
+        local.tls = stage.tls;
+        local.lazy_targets = stage.lazy_targets;
+    }
+    fn wasm_replacement(store: &mut Store, increment: i32) -> BoundModule {
+        // A JS funcref table accepts actual Wasm functions, not arbitrary host JS
+        // closures. Keep its compiled module alive through the same bound owner as
+        // production code, while preserving exact observed-slot rollback assertions.
+        let module = Module::new(
+            &*store,
+            wat::parse_str(format!(
+                r#"(module
+            (func (export "replacement") (param i32) (result i32)
+                local.get 0 i32.const {increment} i32.add))"#
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let instance = Instance::new(store, &module, &Imports::new()).unwrap();
+        BoundModule::new(&instance)
+    }
+    fn assert_unresolved_trap(error: RuntimeError) {
+        #[cfg(not(all(feature = "js", target_arch = "wasm32")))]
+        assert_eq!(
+            error.to_trap(),
+            Some(wasmer_types::TrapCode::UnreachableCodeReached)
+        );
+        #[cfg(all(feature = "js", target_arch = "wasm32"))]
+        {
+            use js_sys::wasm_bindgen::{JsCast, JsValue};
+            let thrown: JsValue = error.into();
+            assert!(
+                thrown.is_instance_of::<js_sys::WebAssembly::RuntimeError>(),
+                "the unresolved Wasm body must produce a real engine RuntimeError"
+            );
+        }
+    }
+    fn initial() -> (Graph, Local, Store, Imports, TypedFunction<i32, i32>, u32) {
+        let (mut graph, mut local, mut store, imports) = cyclic_tests::fixture();
+        graph.libraries.truncate(1);
+        graph.cursor = 3;
+        graph.initialization = vec![0];
+        graph.libraries.push(library(
+            r#"(module
+            (import "env" "late" (func $late (param i32) (result i32)))
+            (func (export "call") (param i32) (result i32) local.get 0 call $late))"#,
+        ));
+        graph.assign_slots(1).unwrap();
+        graph.seal_lazy(1, 1).unwrap();
+        let slot = graph.libraries[1].lazy.values().next().unwrap().slot;
+        prepare(&mut local, &mut store, &imports, graph.clone(), 1);
+        publish(&mut local, &mut store);
+        let call = local.instances[1]
+            .exports
+            .get_typed_function::<i32, i32>(&store, "call")
+            .unwrap();
+        let Some(Value::FuncRef(Some(stub))) = local.table.get(&mut store, slot) else {
+            panic!("unresolved slot must contain a real typed trap, never null");
+        };
+        // Prove the installed target itself traps with the expected signature;
+        // this excludes a null/ill-typed indirect call as a substitute for the stub.
+        assert_unresolved_trap(
+            stub.typed::<i32, i32>(&store)
+                .unwrap()
+                .call(&mut store, 1)
+                .unwrap_err(),
+        );
+        assert_unresolved_trap(call.call(&mut store, 1).unwrap_err());
+        (graph, local, store, imports, call, slot)
+    }
+    fn resolved(mut graph: Graph) -> Graph {
+        graph.libraries.push(library("(module (func (export \"late\") (param i32) (result i32) local.get 0 i32.const 10 i32.add))"));
+        graph.assign_slots(2).unwrap();
+        graph.global.push(2);
+        graph.seal(2, 2).unwrap();
+        graph
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn deferred_slots_restore_exact_old_values_after_partial_apply_and_replay_future_stores() {
+        let (graph, mut local, mut store, imports, call, slot) = initial();
+        let old_image = wasm_replacement(&mut store, 3);
+        let old = old_image
+            .exports
+            .get_function("replacement")
+            .unwrap()
+            .clone();
+        local
+            .table
+            .set(&mut store, slot, Value::FuncRef(Some(old.clone())))
+            .unwrap();
+        let graph = resolved(graph);
+        prepare(&mut local, &mut store, &imports, graph.clone(), 2);
+        local.stage.as_mut().unwrap().lazy_slots.push(LazySlot {
+            slot: u32::MAX,
+            before: Value::FuncRef(None),
+            function: Value::FuncRef(Some(old)),
+            applied: false,
+        });
+        assert!(
+            local
+                .stage
+                .as_mut()
+                .unwrap()
+                .apply(&mut store, &local.table)
+                .is_err()
+        );
+        assert_eq!(call.call(&mut store, 2).unwrap(), 12);
+        local
+            .stage
+            .as_mut()
+            .unwrap()
+            .rollback(&mut store, &local.table)
+            .unwrap();
+        // Exact observed old funcref, not a freshly recreated unresolved stub or null.
+        assert_eq!(call.call(&mut store, 2).unwrap(), 5);
+        local.stage.take();
+        assert_eq!(local.lazy_targets[&slot], None);
+        prepare(&mut local, &mut store, &imports, graph.clone(), 2);
+        publish(&mut local, &mut store);
+        assert_eq!(call.call(&mut store, 2).unwrap(), 12);
+        assert!(local.lazy_targets[&slot].is_some());
+        let (_, mut peer, mut peer_store, peer_imports) = cyclic_tests::fixture();
+        prepare(&mut peer, &mut peer_store, &peer_imports, graph, 1);
+        publish(&mut peer, &mut peer_store);
+        assert_eq!(
+            peer.instances[1]
+                .exports
+                .get_typed_function::<i32, i32>(&peer_store, "call")
+                .unwrap()
+                .call(&mut peer_store, 4)
+                .unwrap(),
+            14
+        );
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn a_failed_peer_restores_each_existing_stores_observed_slot() {
+        let (graph, mut first, mut first_store, imports, first_call, slot) = initial();
+        let (_, mut second, mut second_store, second_imports, second_call, _) = initial();
+        let graph = resolved(graph);
+        let old_first_image = wasm_replacement(&mut first_store, 3);
+        let old_second_image = wasm_replacement(&mut second_store, 7);
+        let old_first = old_first_image
+            .exports
+            .get_function("replacement")
+            .unwrap()
+            .clone();
+        let old_second = old_second_image
+            .exports
+            .get_function("replacement")
+            .unwrap()
+            .clone();
+        first
+            .table
+            .set(&mut first_store, slot, Value::FuncRef(Some(old_first)))
+            .unwrap();
+        second
+            .table
+            .set(
+                &mut second_store,
+                slot,
+                Value::FuncRef(Some(old_second.clone())),
+            )
+            .unwrap();
+        prepare(&mut first, &mut first_store, &imports, graph.clone(), 2);
+        prepare(&mut second, &mut second_store, &second_imports, graph, 2);
+        first
+            .stage
+            .as_mut()
+            .unwrap()
+            .apply(&mut first_store, &first.table)
+            .unwrap();
+        second.stage.as_mut().unwrap().lazy_slots.push(LazySlot {
+            slot: u32::MAX,
+            before: Value::FuncRef(None),
+            function: Value::FuncRef(Some(old_second)),
+            applied: false,
+        });
+        assert!(
+            second
+                .stage
+                .as_mut()
+                .unwrap()
+                .apply(&mut second_store, &second.table)
+                .is_err()
+        );
+        for (local, store) in [
+            (&mut first, &mut first_store),
+            (&mut second, &mut second_store),
+        ] {
+            local
+                .stage
+                .as_mut()
+                .unwrap()
+                .rollback(store, &local.table)
+                .unwrap();
+            assert_eq!(local.lazy_targets[&slot], None);
+        }
+        assert_eq!(first_call.call(&mut first_store, 2).unwrap(), 5);
+        assert_eq!(second_call.call(&mut second_store, 2).unwrap(), 9);
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn local_promotion_resolves_lazy_while_old_now_stays_frozen_on_existing_and_future_stores() {
+        let (mut graph, mut local, mut store, imports, call, slot) = initial();
+        graph.libraries.push(library(
+            r#"(module
+            (import "env" "choice" (func $choice (result i32)))
+            (func (export "choice") (result i32) i32.const 7)
+            (func (export "now_call") (result i32) call $choice))"#,
+        ));
+        graph.assign_slots(2).unwrap();
+        graph.seal(2, 2).unwrap();
+        let frozen = graph.libraries[2].fixups.clone();
+        prepare(&mut local, &mut store, &imports, graph.clone(), 2);
+        publish(&mut local, &mut store);
+        let now = local.instances[2]
+            .exports
+            .get_typed_function::<(), i32>(&store, "now_call")
+            .unwrap();
+        assert_eq!(now.call(&mut store).unwrap(), 7);
+
+        graph.libraries.push(library(
+            r#"(module
+            (func (export "late") (param i32) (result i32) local.get 0 i32.const 10 i32.add)
+            (func (export "choice") (result i32) i32.const 99))"#,
+        ));
+        graph.assign_slots(3).unwrap();
+        graph.seal(3, 3).unwrap();
+        assert_eq!(
+            graph.libraries[1].lazy.values().next().unwrap().target,
+            None
+        );
+        prepare(&mut local, &mut store, &imports, graph.clone(), 3);
+        publish(&mut local, &mut store);
+        assert_unresolved_trap(call.call(&mut store, 1).unwrap_err());
+        assert_eq!(now.call(&mut store).unwrap(), 7);
+        assert_eq!(
+            local.instances[3]
+                .exports
+                .get_typed_function::<(), i32>(&store, "choice")
+                .unwrap()
+                .call(&mut store)
+                .unwrap(),
+            99
+        );
+
+        graph.global.push(3);
+        graph.seal(3, 4).unwrap();
+        assert_eq!(graph.libraries[2].fixups, frozen);
+        prepare(&mut local, &mut store, &imports, graph.clone(), 4);
+        assert!(
+            local.stage.as_ref().unwrap().modules.is_empty(),
+            "promotion must not create a duplicate instance"
+        );
+        assert_eq!(local.stage.as_ref().unwrap().lazy_slots.len(), 1);
+        publish(&mut local, &mut store);
+        assert_eq!(call.call(&mut store, 4).unwrap(), 14);
+        assert_eq!(now.call(&mut store).unwrap(), 7);
+        assert_eq!(local.lazy_targets[&slot], Some((3, 0)));
+
+        let (_, mut peer, mut peer_store, peer_imports) = cyclic_tests::fixture();
+        prepare(&mut peer, &mut peer_store, &peer_imports, graph, 1);
+        publish(&mut peer, &mut peer_store);
+        assert_eq!(
+            peer.instances[1]
+                .exports
+                .get_typed_function::<i32, i32>(&peer_store, "call")
+                .unwrap()
+                .call(&mut peer_store, 6)
+                .unwrap(),
+            16
+        );
+        assert_eq!(
+            peer.instances[2]
+                .exports
+                .get_typed_function::<(), i32>(&peer_store, "now_call")
+                .unwrap()
+                .call(&mut peer_store)
+                .unwrap(),
+            7
+        );
+        assert_eq!(peer.lazy_targets[&slot], Some((3, 0)));
+    }
+
+    struct PendingLease(Arc<AtomicBool>);
+    impl LoaderReservation for PendingLease {
+        fn address(&self) -> u32 {
+            0
+        }
+        fn length(&self) -> u32 {
+            1
+        }
+        fn retain(&mut self) {}
+        fn release(self: Box<Self>) -> LocalFuture<'static, ()> {
+            Box::pin(std::future::poll_fn(move |_| {
+                if self.0.load(Ordering::Acquire) {
+                    std::task::Poll::Ready(())
+                } else {
+                    std::task::Poll::Pending
+                }
+            }))
+        }
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn canceled_cleanup_restores_old_slots_before_awaiting_the_original_release() {
+        struct Control;
+        impl wlk_syscalls::LoaderControl for Control {}
+        let (graph, mut local, mut store, imports, call, slot) = initial();
+        let old_image = wasm_replacement(&mut store, 3);
+        let old = old_image
+            .exports
+            .get_function("replacement")
+            .unwrap()
+            .clone();
+        local
+            .table
+            .set(&mut store, slot, Value::FuncRef(Some(old)))
+            .unwrap();
+        let work = prepare(&mut local, &mut store, &imports, resolved(graph), 2);
+        local
+            .stage
+            .as_mut()
+            .unwrap()
+            .apply(&mut store, &local.table)
+            .unwrap();
+        let ready = Arc::new(AtomicBool::new(false));
+        local
+            .stage
+            .as_mut()
+            .unwrap()
+            .leases
+            .push(Box::new(PendingLease(ready.clone())));
+        let root = Root::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]));
+        let gate = LoaderGate::new(107);
+        assert!(root.gate.set(gate.clone()).is_ok());
+        let task = TaskId(1);
+        drop(gate.bind(task).unwrap());
+        let transaction = gate.close(task).unwrap().activate(&[task]).unwrap();
+        gate.acknowledge(task, gate.command(task).unwrap()).unwrap();
+        for phase in [LoaderPhase::Prepare, LoaderPhase::Apply] {
+            transaction.advance(phase).unwrap();
+            gate.acknowledge(task, gate.command(task).unwrap()).unwrap();
+        }
+        lock(&root.state).work = Some(Arc::new(work));
+        drop(transaction);
+        let store = store.into_shared();
+        let local = Arc::new(Mutex::new(local));
+        let mut pending = Some(Box::pin(load::cleanup(
+            root,
+            local.clone(),
+            store.clone(),
+            Arc::new(Control),
+            task,
+        )));
+        let mut cx = PollContext::from_waker(Waker::noop());
+        let mut abort = Box::pin(async { pending.as_mut().unwrap().await });
+        assert!(abort.as_mut().poll(&mut cx).is_pending());
+        drop(abort);
+        assert!(gate.busy());
+        assert_eq!(
+            slice(&store, |store| call.call(store, 2)).unwrap().unwrap(),
+            5
+        );
+        assert_eq!(lock(&local).lazy_targets[&slot], None);
+        let mut transferred = pending.take().unwrap();
+        ready.store(true, Ordering::Release);
+        assert!(matches!(
+            transferred.as_mut().poll(&mut cx),
+            std::task::Poll::Ready(Ok(()))
+        ));
+        assert!(!gate.busy());
+    }
+}
+
+#[cfg(all(
+    test,
+    any(feature = "engine-tests", all(feature = "js", target_arch = "wasm32"))
+))]
+mod main_tls_tests {
+    use super::*;
+
+    fn fixture(offset: u32) -> (Graph, Local, Store, Imports) {
+        let (mut graph, mut local, mut store, imports) = cyclic_tests::fixture();
+        let main = crate::tests::bytes(
+            &format!(
+                r#"(module
+                (global (export "__stack_pointer") (mut i32) (i32.const 65536))
+                (global (export "__tls_base") (mut i32) (i32.const 0))
+                (global (export "__tls_size") i32 (i32.const 16))
+                (global (export "__tls_align") i32 (i32.const 4))
+                (global (export "main_value") i32 (i32.const {offset})))"#
+            ),
+            [0; 4],
+            &[],
+            &[("main_value", wasmparser::SymbolFlags::TLS)],
+            &[],
+        );
+        let module = Module::new(&store, &main).unwrap();
+        let instance = Instance::new(&mut store, &module, &Imports::new()).unwrap();
+        local.instances[0] = BoundModule::new(&instance);
+        graph.libraries = vec![Library::new(main, None).unwrap()];
+        graph.cursor = 3;
+        graph.initialization = vec![0];
+        graph.libraries.push(
+            Library::new(
+                crate::tests::bytes(
+                    r#"(module
+                (import "env" "memory" (memory 1 4 shared))
+                (import "GOT.mem" "main_value" (global $value (mut i32)))
+                (func (export "address") (result i32) global.get $value)
+                (func (export "field") (result i32) global.get $value i32.const 4 i32.add)
+                (func (export "read") (result i32) global.get $value i32.load)
+                (func (export "write") (param i32) global.get $value local.get 0 i32.store))"#,
+                    [0; 4],
+                    &[],
+                    &[],
+                    &[],
+                ),
+                None,
+            )
+            .unwrap(),
+        );
+        graph.assign_slots(1).unwrap();
+        graph.seal(1, 1).unwrap();
+        (graph, local, store, imports)
+    }
+
+    fn publish(local: &mut Local, store: &mut Store, imports: &Imports, work: &Work) {
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                imports,
+                work,
+                vec![0; 2],
+                Vec::new(),
+                TaskId(1),
+            )
+            .unwrap();
+        local
+            .stage
+            .as_mut()
+            .unwrap()
+            .apply(store, &local.table)
+            .unwrap();
+        let stage = local.stage.take().unwrap();
+        for module in stage.modules.into_values() {
+            local.instances.push(module.publish().unwrap());
+        }
+        local.forwarders.extend(stage.forwarders);
+        local.tls = stage.tls;
+        local.lazy_targets = stage.lazy_targets;
+        local.main_tls = stage.main_tls;
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn each_store_binds_main_tls_variables_at_its_own_thread_base() {
+        // A running thread loads the library: its libc set the main's TLS base long ago.
+        let (graph, mut local, mut store, imports) = fixture(8);
+        let work = cyclic_tests::work(graph, &store);
+        let main_base =
+            |local: &Local| local.instances[0].exports.get_global("__tls_base").cloned();
+        let running = main_base(&local).unwrap();
+        running.set(&mut store, Value::I32(4096)).unwrap();
+        publish(&mut local, &mut store, &imports, &work);
+        // A thread created later instantiates the library before its libc runs. The loader
+        // gives it the base from its start block, and libc sets the same one afterwards.
+        let (_, mut peer, mut peer_store, peer_imports) = fixture(8);
+        publish(&mut peer, &mut peer_store, &peer_imports, &work);
+        peer.bind_main_tls(&mut peer_store, 12288).unwrap();
+        let starting = main_base(&peer).unwrap();
+        starting.set(&mut peer_store, Value::I32(12288)).unwrap();
+        for (local, store, base, value) in [
+            (&mut local, &mut store, 4096u32, 41i32),
+            (&mut peer, &mut peer_store, 12288u32, 73i32),
+        ] {
+            let code = &local.instances[1].exports;
+            let typed = |name| code.get_typed_function::<(), i32>(&*store, name).unwrap();
+            let (address, field, read) = (typed("address"), typed("field"), typed("read"));
+            let write = code
+                .get_typed_function::<i32, ()>(&*store, "write")
+                .unwrap();
+            let view = local.memory.view(&*store);
+            view.write(u64::from(base + 8), &value.to_le_bytes())
+                .unwrap();
+            assert_eq!(address.call(&mut *store).unwrap(), (base + 8) as i32);
+            assert_eq!(field.call(&mut *store).unwrap(), (base + 12) as i32);
+            assert_eq!(read.call(&mut *store).unwrap(), value);
+            write.call(&mut *store, value + 1).unwrap();
+            assert_eq!(read.call(&mut *store).unwrap(), value + 1);
+            let graph = work.graph().unwrap();
+            let symbol = |local: &Local, store: &mut Store| {
+                local.symbol(&mut store.as_store_mut(), &graph, 0, "main_value")
+            };
+            assert_eq!(symbol(local, store).unwrap(), base + 8);
+            // The binding is the thread's, fixed at its start: guest code that re-points
+            // `__tls_base` afterwards moves `dlsym`'s answer, not the library's import.
+            let main = main_base(local).unwrap();
+            main.set(&mut *store, Value::I32(base as i32 + 4096))
+                .unwrap();
+            assert_eq!(address.call(&mut *store).unwrap(), (base + 8) as i32);
+            assert_eq!(symbol(local, store).unwrap(), base + 4096 + 8);
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn one_compiled_library_serves_every_main_tls_layout() {
+        let (mut graph, _, store, _) = fixture(8);
+        let root = Root::new(graph.libraries[0].source.to_vec());
+        root.prepare_test_code(&store, &mut graph).unwrap();
+        let original = graph.libraries[1].code.clone().unwrap();
+        // The engine compiled the library's own bytes.
+        #[cfg(feature = "sys")]
+        assert_eq!(
+            original.info().hash,
+            Some(wasmer_types::ModuleHash::new(&*graph.libraries[1].source))
+        );
+        let peer = Store::new(store.engine().clone());
+        root.prepare_test_code(&peer, &mut graph).unwrap();
+        assert_eq!(graph.libraries[1].code.as_ref(), Some(&original));
+        // A main that keeps the variable elsewhere in its TLS block uses the same code.
+        let (mut other, _, _, _) = fixture(12);
+        root.prepare_test_code(&store, &mut other).unwrap();
+        assert_eq!(other.libraries[1].code.as_ref(), Some(&original));
+        assert_eq!(lock(&root.artifacts).len(), 1);
+        let (invalid, _, _, _) = fixture(16);
+        assert!(invalid.main_tls_imports(1).is_err());
+        let target = &invalid.libraries[1]
+            .fixups
+            .iter()
+            .find(|fixup| fixup.kind == FixupKind::GotMemory)
+            .unwrap()
+            .target;
+        assert!(invalid.target_address(target, &[4096, 0]).is_err());
+    }
+}
+
+#[cfg(all(test, feature = "engine-tests"))]
+mod guest_tls_tests {
+    use super::*;
+
+    /// `a` keeps a TLS variable 4 bytes into its block, and `b` imports its address.
+    fn fixture() -> (Graph, Local, Store, Imports) {
+        let (mut graph, local, store, imports) = cyclic_tests::fixture();
+        let a = crate::tests::bytes(
+            r#"(module
+            (import "env" "memory" (memory 1 4 shared))
+            (global $base (export "__tls_base") (mut i32) (i32.const 0))
+            (global (export "__tls_size") i32 (i32.const 8))
+            (global (export "__tls_align") i32 (i32.const 4))
+            (global (export "a_value") i32 (i32.const 4))
+            (func (export "__wasm_init_tls") (param i32) local.get 0 global.set $base))"#,
+            [0; 4],
+            &[],
+            &[("a_value", wasmparser::SymbolFlags::TLS)],
+            &[],
+        );
+        let b = crate::tests::bytes(
+            r#"(module
+            (import "env" "memory" (memory 1 4 shared))
+            (import "GOT.mem" "a_value" (global $value (mut i32)))
+            (func (export "address") (result i32) global.get $value))"#,
+            [0; 4],
+            &["a"],
+            &[],
+            &[],
+        );
+        graph.libraries.truncate(1);
+        graph.initialization = vec![0];
+        graph.libraries.push(Library::new(a, None).unwrap());
+        graph.libraries.push(Library::new(b, None).unwrap());
+        graph.libraries[2].dependencies = vec![1];
+        for index in 1..3 {
+            graph.libraries[index].table = graph.cursor;
+            graph.assign_slots(index).unwrap();
+        }
+        graph.seal(2, 1).unwrap();
+        (graph, local, store, imports)
+    }
+
+    /// Stages the libraries in a store other than the loading one, with these TLS blocks.
+    fn publish(
+        local: &mut Local,
+        store: &mut Store,
+        imports: &Imports,
+        work: &Work,
+        tls: Vec<u32>,
+    ) {
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                imports,
+                work,
+                tls,
+                Vec::new(),
+                TaskId(2),
+            )
+            .unwrap();
+        let stage = local.stage.as_mut().unwrap();
+        stage.apply(store, &local.table).unwrap();
+        let mut stage = local.stage.take().unwrap();
+        for module in stage.modules.into_values() {
+            local.instances.push(module.publish().unwrap());
+        }
+        local.tls = stage.tls;
+    }
+
+    fn tls_base(local: &Local, store: &mut Store) -> i32 {
+        let base = local.instances[1].exports.get_global("__tls_base").unwrap();
+        base.get(store).i32().unwrap()
+    }
+
+    fn address(local: &Local, store: &mut Store) -> i32 {
+        let code = &local.instances[2].exports;
+        let address = code
+            .get_typed_function::<(), i32>(&*store, "address")
+            .unwrap();
+        address.call(store).unwrap()
+    }
+
+    #[test]
+    fn a_reserved_block_is_initialized_while_staging() {
+        let (graph, mut local, mut store, imports) = fixture();
+        let work = cyclic_tests::work(graph, &store);
+        publish(&mut local, &mut store, &imports, &work, vec![0, 4096, 0]);
+        assert_eq!(tls_base(&local, &mut store), 4096);
+        assert!(local.waiting_tls.is_empty());
+        assert_eq!(address(&local, &mut store), 4100);
+    }
+
+    #[test]
+    fn a_block_the_guest_allocates_is_left_to_it() {
+        let (graph, mut local, mut store, imports) = fixture();
+        let work = cyclic_tests::work(graph, &store);
+        // A thread whose guest allocates its TLS: `a` has no block yet, and the host does not
+        // initialize one.
+        publish(&mut local, &mut store, &imports, &work, vec![0; 3]);
+        assert_eq!(tls_base(&local, &mut store), 0);
+        assert_eq!(local.waiting_tls.len(), 1);
+        // `a`'s TLS init export allocated its block at 8192 and initialized it.
+        local.tls[1] = 8192;
+        let graph = work.graph().unwrap();
+        local
+            .bind_waiting_tls(&mut store.as_store_mut(), &graph)
+            .unwrap();
+        assert!(local.waiting_tls.is_empty());
+        assert_eq!(address(&local, &mut store), 8196);
+    }
+}
+
+#[cfg(all(test, feature = "engine-tests"))]
+mod symbol_tests {
+    use super::*;
+    use wasmer::{AsStoreMut, MemoryType, Store, TableType};
+
+    #[test]
+    fn main_tls_lookup_reads_live_global_in_each_store_without_changing_bindings() {
+        for base in [2048, 4096] {
+            let source = crate::tests::bytes(
+                &format!(
+                    r#"(module
+                    (global (export "__tls_base") (mut i32) (i32.const {base}))
+                    (global (export "value") i32 (i32.const 8)))"#
+                ),
+                [0; 4],
+                &[],
+                &[("value", wasmparser::SymbolFlags::TLS)],
+                &[],
+            );
+            let graph = Graph {
+                closures: Default::default(),
+                host_imports: None,
+                libraries: vec![Library::new(source.clone(), None).unwrap()],
+                global: vec![0],
+                cursor: 3,
+                initialization: vec![0],
+            };
+            let mut store = Store::default();
+            let module = Module::new(&store, source).unwrap();
+            let instance = Instance::new(&mut store, &module, &Imports::new()).unwrap();
+            let global = instance.exports.get_global("__tls_base").unwrap().clone();
+            let memory =
+                Memory::new(&mut store, MemoryType::new(1, Some(4), true).unwrap()).unwrap();
+            let table = Table::new(
+                &mut store,
+                TableType::new(Type::FuncRef, 3, Some(64)),
+                Value::FuncRef(None),
+            )
+            .unwrap();
+            let local = Local {
+                forward_code: Arc::default(),
+                instances: vec![BoundModule::new(&instance)],
+                forwarders: Vec::new(),
+                tls: vec![123456],
+                memory,
+                table,
+                stage: None,
+                leases: Vec::new(),
+                generation: 0,
+                lazy_targets: BTreeMap::new(),
+                closure_pools: Vec::new(),
+                closure_slots: Default::default(),
+                main_tls: Vec::new(),
+                waiting_tls: Vec::new(),
+            };
+            for value in [base, 8192] {
+                global.set(&mut store, Value::I32(value)).unwrap();
+                assert_eq!(
+                    local
+                        .symbol(&mut store.as_store_mut(), &graph, 0, "value")
+                        .unwrap(),
+                    value as u32 + 8
+                );
+            }
+            global.set(&mut store, Value::I32(0)).unwrap();
+            assert!(
+                local
+                    .symbol(&mut store.as_store_mut(), &graph, 0, "value")
+                    .is_err()
+            );
+            assert_eq!(local.tls, [123456]);
+        }
+    }
+}
+
+#[cfg(all(
+    test,
+    any(feature = "engine-tests", all(feature = "js", target_arch = "wasm32"))
+))]
+mod cyclic_tests {
+    use super::*;
+    use wasmer::{AsStoreMut, Function, MemoryType, Store, TableType};
+
+    pub(super) fn fixture() -> (Graph, Local, Store, Imports) {
+        let mut store = Store::default();
+        let memory = Memory::new(&mut store, MemoryType::new(1, Some(4), true).unwrap()).unwrap();
+        let table = Table::new(
+            &mut store,
+            TableType::new(Type::FuncRef, 3, Some(64)),
+            Value::FuncRef(None),
+        )
+        .unwrap();
+        let main = Module::new(
+            &store,
+            wat::parse_str(
+                "(module (global (export \"__stack_pointer\") (mut i32) (i32.const 65536)))",
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let main = Instance::new(&mut store, &main, &Imports::new()).unwrap();
+        let library = |name: &str, other: &str, increment: u32| {
+            let extra = if name == "a" {
+                r#"(import "test" "require" (func))"#
+            } else {
+                ""
+            };
+            Library::new(
+                crate::tests::bytes(
+                    &format!(
+                        r#"(module
+                (import "env" "memory" (memory 1 4 shared))
+                (import "env" "__indirect_function_table" (table 3 funcref))
+                (import "env" "__table_base" (global $base i32))
+                (import "env" "{other}" (func $other (param i32 i64) (result i64)))
+                {extra}
+                (export "{other}_alias" (func $other))
+                (elem (global.get $base) func $other)
+                (func (export "{name}") (param $n i32) (param $x i64) (result i64)
+                    local.get $n i32.eqz
+                    if (result i64) local.get $x
+                    else local.get $n i32.const 1 i32.sub
+                         local.get $x i64.const {increment} i64.add call $other end))"#
+                    ),
+                    [0, 0, 1, 0],
+                    &[other],
+                    &[],
+                    &[],
+                ),
+                None,
+            )
+            .unwrap()
+        };
+        let mut graph = Graph {
+            closures: Default::default(),
+            host_imports: None,
+            libraries: vec![
+                Library::new(crate::tests::bytes("(module)", [0; 4], &[], &[], &[]), None).unwrap(),
+                library("a", "b", 1),
+                library("b", "a", 2),
+            ],
+            global: vec![0],
+            cursor: 3,
+            initialization: vec![0],
+        };
+        graph.libraries[1].dependencies = vec![2];
+        graph.libraries[2].dependencies = vec![1];
+        for index in 1..3 {
+            graph.libraries[index].table = graph.cursor;
+            graph.cursor += 1;
+            graph.assign_slots(index).unwrap();
+        }
+        graph.seal(1, 1).unwrap();
+        let mut imports = Imports::new();
+        imports.define("env", "memory", memory.clone());
+        imports.define("env", "__indirect_function_table", table.clone());
+        imports.define("test", "require", Function::new_typed(&mut store, || {}));
+        let local = Local {
+            forward_code: Arc::default(),
+            instances: vec![BoundModule::new(&main)],
+            forwarders: Vec::new(),
+            memory,
+            table,
+            tls: vec![0],
+            stage: None,
+            leases: Vec::new(),
+            generation: 0,
+            lazy_targets: BTreeMap::new(),
+            closure_pools: Vec::new(),
+            closure_slots: Default::default(),
+            main_tls: Vec::new(),
+            waiting_tls: Vec::new(),
+        };
+        (graph, local, store, imports)
+    }
+    pub(super) fn work(mut graph: Graph, store: &Store) -> Work {
+        Root::new(graph.libraries[0].source.to_vec())
+            .prepare_test_code(store, &mut graph)
+            .unwrap();
+        Work {
+            publication: Mutex::new(Some(Publication {
+                graph: Arc::new(graph),
+                references: BTreeMap::new(),
+                ctors: VecDeque::new(),
+            })),
+            previous: 1,
+            first: TaskId(1),
+            leases: Mutex::new(Vec::new()),
+            committed: AtomicBool::new(false),
+            error: Mutex::new(None),
+        }
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn image_code_cache_reuses_artifacts_and_distinguishes_replaced_sources() {
+        let (mut graph, _, store, _) = fixture();
+        let root = Root::new(graph.libraries[0].source.to_vec());
+        root.prepare_test_code(&store, &mut graph).unwrap();
+        let old = graph.libraries[1].code.clone().unwrap();
+        let mut replay = graph.clone();
+        replay.libraries[1].code = None;
+        root.prepare_test_code(&Store::new(store.engine().clone()), &mut replay)
+            .unwrap();
+        assert_eq!(replay.libraries[1].code.as_ref(), Some(&old));
+        assert_eq!(lock(&root.artifacts).len(), 2);
+        replay.libraries[1] = Library::new(
+            crate::tests::bytes("(module (func))", [0; 4], &[], &[], &[]),
+            None,
+        )
+        .unwrap();
+        root.prepare_test_code(&store, &mut replay).unwrap();
+        assert_ne!(replay.libraries[1].code.as_ref(), Some(&old));
+        assert_eq!(lock(&root.artifacts).len(), 3);
+        lock(&root.artifacts).clear();
+        assert_eq!(
+            old.exports().functions().count(),
+            (graph.libraries[1].code.as_ref().unwrap().exports())
+                .functions()
+                .count()
+        );
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn now_cycles_publish_concrete_aliases_and_replay_in_future_stores() {
+        // Two independent stores replay identical frozen targets; a shared Rust
+        // Function/Instance is never transferred between them.
+        for task in [TaskId(1), TaskId(2)] {
+            let (graph, mut local, mut store, imports) = fixture();
+            let work = work(graph, &store);
+            local
+                .stage_modules(
+                    &mut store.as_store_mut(),
+                    &imports,
+                    &work,
+                    vec![0; 3],
+                    Vec::new(),
+                    task,
+                )
+                .unwrap();
+            let stage = local.stage.as_mut().unwrap();
+            assert_eq!(stage.forwarders.len(), 1);
+            // The engine placed each library's element segment, here the function it
+            // imports from the other, as it instantiated the library. A slot the planner
+            // gave an exported function stays empty until apply.
+            for (slot, placed) in [(3, true), (4, false), (5, true), (6, false)] {
+                let filled = matches!(
+                    local.table.get(&mut store, slot),
+                    Some(Value::FuncRef(Some(_)))
+                );
+                assert_eq!(filled, placed, "slot {slot}");
+            }
+            for module in stage.modules.values_mut() {
+                module.apply(&mut store).unwrap();
+            }
+            let stage = local.stage.take().unwrap();
+            local.forwarders.extend(stage.forwarders);
+            for module in stage.modules.into_values() {
+                local.instances.push(module.publish().unwrap());
+            }
+            assert_eq!(
+                local.instances[1]
+                    .exports
+                    .get_typed_function::<(i32, i64), i64>(&store, "a")
+                    .unwrap()
+                    .call(&mut store, 6, 10)
+                    .unwrap(),
+                19
+            );
+            assert_eq!(
+                local.instances[2]
+                    .exports
+                    .get_typed_function::<(i32, i64), i64>(&store, "b")
+                    .unwrap()
+                    .call(&mut store, 5, 10)
+                    .unwrap(),
+                18
+            );
+            let graph = work.graph().unwrap();
+            let a = graph.symbol(1, "a", &[0; 3]).unwrap();
+            assert_eq!(graph.symbol(2, "a_alias", &[0; 3]).unwrap(), a);
+            let alias_slot = graph.libraries[2].slots[&0];
+            let Some(Value::FuncRef(Some(function))) = local.table.get(&mut store, alias_slot)
+            else {
+                panic!("published imported alias missing")
+            };
+            assert_eq!(
+                function
+                    .typed::<(i32, i64), i64>(&store)
+                    .unwrap()
+                    .call(&mut store, 4, 1)
+                    .unwrap(),
+                7
+            );
+            // Table::get can materialize a different Rust handle for the same
+            // funcref. Distinguish the definition from its forwarding alias by
+            // changing the canonical target after publication: the definition
+            // keeps returning x, whereas the thunk would now return -999.
+            let replacement = Module::new(&store, wat::parse_str("(module (func (export \"replace\") (param i32 i64) (result i64) i64.const -999))").unwrap()).unwrap();
+            let replacement = Instance::new(&mut store, &replacement, &Imports::new()).unwrap();
+            let replacement = replacement.exports.get_function("replace").unwrap().clone();
+            local
+                .table
+                .set(&mut store, a, Value::FuncRef(Some(replacement)))
+                .unwrap();
+            assert_eq!(
+                function
+                    .typed::<(i32, i64), i64>(&store)
+                    .unwrap()
+                    .call(&mut store, 0, 123)
+                    .unwrap(),
+                123
+            );
+        }
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn forwarding_preserves_numeric_multivalue_and_native_exceptions() {
+        let (_, local, mut store, imports) = fixture();
+        let provider = Module::new(
+            &store,
+            wat::parse_str(
+                r#"(module
+            (tag $error (export "error") (param i32))
+            (func (export "many") (param i32 i64 f32 f64) (result i32 i64 f32 f64)
+                local.get 0 local.get 1 local.get 2 local.get 3)
+            (func (export "raise") (param i32) (result i32) local.get 0 throw $error))"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let provider = Instance::new(&mut store, &provider, &Imports::new()).unwrap();
+        let targets = [
+            (
+                wasmparser::FuncType::new(
+                    [
+                        wasmparser::ValType::I32,
+                        wasmparser::ValType::I64,
+                        wasmparser::ValType::F32,
+                        wasmparser::ValType::F64,
+                    ],
+                    [
+                        wasmparser::ValType::I32,
+                        wasmparser::ValType::I64,
+                        wasmparser::ValType::F32,
+                        wasmparser::ValType::F64,
+                    ],
+                ),
+                3,
+            ),
+            (
+                wasmparser::FuncType::new([wasmparser::ValType::I32], [wasmparser::ValType::I32]),
+                4,
+            ),
+        ];
+        local
+            .table
+            .grow(&mut store, 2, Value::FuncRef(None))
+            .unwrap();
+        let forwarder = forward::instantiate(
+            &local.forward_code,
+            &mut store,
+            &local.table,
+            &imports,
+            &targets,
+        )
+        .unwrap();
+        // Preparation creates code but leaves every target unpublished.
+        assert!(matches!(
+            local.table.get(&mut store, 3),
+            Some(Value::FuncRef(None))
+        ));
+
+        for (slot, name) in [(3, "many"), (4, "raise")] {
+            local
+                .table
+                .set(
+                    &mut store,
+                    slot,
+                    Value::FuncRef(Some(provider.exports.get_function(name).unwrap().clone())),
+                )
+                .unwrap();
+        }
+        let input = [
+            Value::I32(-17),
+            Value::I64(1 << 40),
+            Value::F32(3.25),
+            Value::F64(-7.5),
+        ];
+        assert_eq!(
+            forwarder
+                .exports
+                .get_function(&forward::name(0))
+                .unwrap()
+                .call(&mut store, &input)
+                .unwrap()
+                .as_ref(),
+            &input
+        );
+        let catcher = Module::new(
+            &store,
+            wat::parse_str(
+                r#"(module
+            (import "env" "raise" (func $raise (param i32) (result i32)))
+            (import "env" "error" (tag $error (param i32)))
+            (func (export "catch") (param i32) (result i32)
+                (block $caught (result i32)
+                    (try_table (result i32) (catch $error $caught)
+                        local.get 0 call $raise))))"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let mut imports = Imports::new();
+        imports.define(
+            "env",
+            "raise",
+            forwarder
+                .exports
+                .get_function(&forward::name(1))
+                .unwrap()
+                .clone(),
+        );
+        imports.define(
+            "env",
+            "error",
+            provider.exports.get::<Extern>("error").unwrap().clone(),
+        );
+        let catcher = Instance::new(&mut store, &catcher, &imports).unwrap();
+        assert_eq!(
+            catcher
+                .exports
+                .get_typed_function::<i32, i32>(&store, "catch")
+                .unwrap()
+                .call(&mut store, 73)
+                .unwrap(),
+            73
+        );
+        assert!(
+            forward::instantiate(
+                &local.forward_code,
+                &mut store,
+                &local.table,
+                &Imports::new(),
+                &[(targets[1].0.clone(), 2)]
+            )
+            .is_err()
+        );
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn side_module_shares_exception_tag_imported_by_main() {
+        let mut store = Store::default();
+        let memory = Memory::new(&mut store, MemoryType::new(1, Some(4), true).unwrap()).unwrap();
+        let table = Table::new(
+            &mut store,
+            TableType::new(Type::FuncRef, 3, Some(64)),
+            Value::FuncRef(None),
+        )
+        .unwrap();
+        // Main imports the tag: its instance is asked for it by the name it imported it by.
+        let main_source = Library::new(
+            crate::tests::bytes(
+                r#"(module
+            (import "env" "__indirect_function_table" (table 3 funcref))
+            (import "env" "__cpp_exception" (tag $e (param i32)))
+            (func (export "catch") (param $slot i32) (param $value i32) (result i32)
+                (block $caught (result i32)
+                    (try_table (catch $e $caught)
+                        local.get $value local.get $slot call_indirect (param i32))
+                    i32.const -1)))"#,
+                [0; 4],
+                &[],
+                &[],
+                &[],
+            ),
+            None,
+        )
+        .unwrap();
+        let main = Module::new(&store, &*main_source.source).unwrap();
+        let mut main_imports = Imports::new();
+        main_imports.define("env", "__indirect_function_table", table.clone());
+        main_imports.define(
+            "env",
+            "__cpp_exception",
+            wasmer::Tag::new(&mut store, [Type::I32]).unwrap(),
+        );
+        let main = wasix_exec::instantiate_module(&mut store, &main, &main_imports).unwrap();
+        let side = Library::new(
+            crate::tests::bytes(
+                r#"(module
+                (import "env" "memory" (memory 1 4 shared))
+                (import "env" "__indirect_function_table" (table 3 funcref))
+                (import "env" "__table_base" (global $base i32))
+                (import "env" "__cpp_exception" (tag $e (param i32)))
+                (elem (global.get $base) func $raise)
+                (func $raise (export "raise") (param i32) local.get 0 throw $e))"#,
+                [0, 0, 1, 0],
+                &[],
+                &[],
+                &[],
+            ),
+            None,
+        )
+        .unwrap();
+        let mut graph = Graph {
+            closures: Default::default(),
+            host_imports: None,
+            libraries: vec![main_source, side],
+            global: vec![0],
+            cursor: 3,
+            initialization: vec![0],
+        };
+        graph.libraries[1].table = graph.cursor;
+        graph.cursor += 1;
+        graph.assign_slots(1).unwrap();
+        graph.seal(1, 1).unwrap();
+        let mut imports = Imports::new();
+        imports.define("env", "memory", memory.clone());
+        imports.define("env", "__indirect_function_table", table.clone());
+        let mut local = Local {
+            forward_code: Arc::default(),
+            instances: vec![BoundModule::new(&main)],
+            forwarders: Vec::new(),
+            memory,
+            table,
+            tls: vec![0],
+            stage: None,
+            leases: Vec::new(),
+            generation: 0,
+            lazy_targets: BTreeMap::new(),
+            closure_pools: Vec::new(),
+            closure_slots: Default::default(),
+            main_tls: Vec::new(),
+            waiting_tls: Vec::new(),
+        };
+        let work = work(graph, &store);
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                &imports,
+                &work,
+                vec![0; 2],
+                Vec::new(),
+                TaskId(1),
+            )
+            .unwrap();
+        let stage = local.stage.take().unwrap();
+        for mut module in stage.modules.into_values() {
+            module.apply(&mut store).unwrap();
+            local.instances.push(module.publish().unwrap());
+        }
+        assert_eq!(
+            main.exports
+                .get_typed_function::<(i32, i32), i32>(&store, "catch")
+                .unwrap()
+                .call(&mut store, 3, 73)
+                .unwrap(),
+            73
+        );
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn cyclic_apply_rollback_clears_all_new_targets_and_drops_forwarders() {
+        let (graph, mut local, mut store, imports) = fixture();
+        let work = work(graph, &store);
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                &imports,
+                &work,
+                vec![0; 3],
+                Vec::new(),
+                TaskId(1),
+            )
+            .unwrap();
+        let stage = local.stage.as_mut().unwrap();
+        assert_eq!(stage.forwarders.len(), 1);
+        for module in stage.modules.values_mut() {
+            module.apply(&mut store).unwrap();
+        }
+        for module in stage.modules.values_mut() {
+            module.rollback(&mut store).unwrap();
+        }
+        drop(local.stage.take());
+        for slot in 3..work.graph().unwrap().cursor {
+            assert!(matches!(
+                local.table.get(&mut store, slot),
+                Some(Value::FuncRef(None))
+            ));
+        }
+        assert!(local.forwarders.is_empty());
+        assert_eq!(local.instances.len(), 1);
+        // The identical load is retryable after rollback; no orphan slot is occupied.
+        local
+            .stage_modules(
+                &mut store.as_store_mut(),
+                &imports,
+                &work,
+                vec![0; 3],
+                Vec::new(),
+                TaskId(1),
+            )
+            .unwrap();
+    }
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn failed_cyclic_prepare_preserves_staged_ownership_and_old_table() {
+        let (graph, mut local, mut store, mut imports) = fixture();
+        // A fails after B and its forwarding instance were successfully prepared.
+        // JS host functions are untyped, so use a wrong import kind on both backends.
+        imports.define(
+            "test",
+            "require",
+            Global::new(&mut store, Value::I32(0)).unwrap(),
+        );
+        let work = work(graph, &store);
+        assert!(
+            local
+                .stage_modules(
+                    &mut store.as_store_mut(),
+                    &imports,
+                    &work,
+                    vec![0; 3],
+                    Vec::new(),
+                    TaskId(1)
+                )
+                .is_err()
+        );
+        assert_eq!(local.instances.len(), 1);
+        assert!(local.forwarders.is_empty());
+        assert_eq!(local.stage.as_ref().unwrap().forwarders.len(), 1);
+        assert!(local.stage.as_ref().unwrap().modules.contains_key(&2));
+        // B's own element segment filled B's slot when the engine instantiated it. The
+        // stage still owns B, and rolling it back empties every new slot.
+        let table = local.table.clone();
+        let stage = local.stage.as_mut().unwrap();
+        stage.rollback(&mut store, &table).unwrap();
+        for slot in 3..local.table.size(&store) {
+            assert!(matches!(
+                local.table.get(&mut store, slot),
+                Some(Value::FuncRef(None))
+            ));
+        }
+    }
+}

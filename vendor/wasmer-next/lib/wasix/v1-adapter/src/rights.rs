@@ -1,0 +1,210 @@
+//! WASI masks live on descriptor slots, while the kernel carries only opaque attachments.
+//! Authorization admits the exact captured objects; reductions affect later admissions.
+
+use crate::{
+    abi::{Errno, fs::Rights},
+    errno::V1Result,
+    shim::{self, Frame},
+};
+use wlk_abi::{FcntlCmd, Fd};
+use wlk_syscalls::{Control, DescriptorAttachment, DescriptorUpdate, SysErr, Syscalls};
+
+#[derive(Clone)]
+pub(crate) struct Record {
+    pub(crate) base: Rights,
+    pub(crate) inheriting: Rights,
+    pub(crate) preopen: bool,
+    pub(crate) socket: bool,
+    pub(crate) legacy: Option<std::sync::Arc<LegacyObject>>,
+    pub(crate) cloexec: bool,
+    /// An epoll set's v1 data, shared by every descriptor of the set.
+    pub(crate) epoll: Option<std::sync::Arc<crate::calls::epoll::Table>>,
+}
+
+pub(crate) struct LegacyObject {
+    pub(crate) name: std::sync::Arc<[u8]>,
+    pub(crate) stdio: bool,
+}
+
+impl Record {
+    pub(crate) fn new(base: Rights, inheriting: Rights) -> Self {
+        Self {
+            base,
+            inheriting,
+            preopen: false,
+            socket: false,
+            legacy: None,
+            cloexec: false,
+            epoll: None,
+        }
+    }
+
+    pub(crate) fn attachment(self) -> Option<DescriptorAttachment> {
+        Some(DescriptorAttachment::new(self))
+    }
+}
+
+pub(crate) async fn record<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    fd: Fd,
+) -> V1Result<Record> {
+    let set = frame.bind_descriptors(&[fd])?;
+    let entry = set
+        .get(fd)
+        .filter(|entry| entry.present)
+        .ok_or(Errno::BADF)?;
+    match &entry.attachment {
+        Some(attachment) => attachment
+            .downcast_ref::<Record>()
+            .cloned()
+            .ok_or_else(|| Errno::NOTSUP.into()),
+        None => {
+            let stat = crate::calls::fs::infer_fdstat(frame, fd).await?;
+            let mut record = Record::new(stat.fs_rights_base, stat.fs_rights_inheriting);
+            record.socket = matches!(
+                stat.fs_filetype,
+                crate::abi::fs::Filetype::SOCKET_STREAM
+                    | crate::abi::fs::Filetype::SOCKET_DGRAM
+                    | crate::abi::fs::Filetype::SOCKET_RAW
+                    | crate::abi::fs::Filetype::SOCKET_SEQPACKET
+            );
+            Ok(record)
+        }
+    }
+}
+
+/// Capture all operands together before any probe, check or provider/VFS side effect.
+pub(crate) async fn require<S: Syscalls + Control + Send + Sync + 'static, const N: usize>(
+    frame: &Frame<'_, S>,
+    operands: &[(Fd, Rights); N],
+) -> V1Result<()> {
+    frame.bind_descriptors(&std::array::from_fn::<_, N, _>(|i| operands[i].0))?;
+    for &(fd, rights) in operands {
+        if !record(frame, fd).await?.base.contains(rights) {
+            return shim::fail(Errno::ACCES);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) async fn reduce<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    fd: Fd,
+    base: Rights,
+    inheriting: Rights,
+) -> V1Result<()> {
+    loop {
+        let set = frame
+            .syscalls
+            .snapshot_descriptors(frame.task, &[fd])
+            .map_err(SysErr::from)?;
+        frame.replace_descriptors(set.clone());
+        let old = record(frame, fd).await?;
+        if !old.base.contains(base) || !old.inheriting.contains(inheriting) {
+            return shim::fail(Errno::NOTCAPABLE);
+        }
+        let new = Record {
+            base,
+            inheriting,
+            ..old
+        };
+        match frame
+            .syscalls
+            .replace_descriptor_attachment(frame.task, &set, fd, new.attachment())
+            .map_err(SysErr::from)?
+        {
+            DescriptorUpdate::Replaced => return Ok(()),
+            DescriptorUpdate::Conflict => continue,
+            DescriptorUpdate::Stale => return shim::fail(Errno::BADF),
+        }
+    }
+}
+
+pub(crate) async fn duplicate<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    fd: Fd,
+    cloexec: bool,
+) -> V1Result<()> {
+    let old = record(frame, fd).await?;
+    frame.install_descriptors(vec![
+        Record {
+            preopen: old.preopen && old.legacy.is_some(),
+            cloexec,
+            ..old
+        }
+        .attachment(),
+    ])?;
+    Ok(())
+}
+
+pub(crate) async fn set_legacy_cloexec<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    fd: Fd,
+    cloexec: bool,
+) -> V1Result<()> {
+    let mut set = frame.bind_descriptors(&[fd])?;
+    let original = frame.caller();
+    loop {
+        let old = record(frame, fd).await?;
+        if !old.base.contains(Rights::FD_FDSTAT_SET_FLAGS) {
+            return shim::fail(Errno::ACCES);
+        }
+        let new = Record { cloexec, ..old };
+        match frame
+            .syscalls
+            .replace_descriptor_attachment(frame.task, &set, fd, new.attachment())
+            .map_err(SysErr::from)?
+        {
+            DescriptorUpdate::Replaced => return Ok(()),
+            DescriptorUpdate::Stale => return shim::fail(Errno::BADF),
+            DescriptorUpdate::Conflict => {
+                set = frame
+                    .syscalls
+                    .snapshot_descriptors(frame.task, &[fd])
+                    .map_err(SysErr::from)?;
+                // Validate the original slot after taking the fresh snapshot.
+                frame
+                    .syscalls
+                    .fcntl64(&original, fd, FcntlCmd::F_SETFD, 0)
+                    .await?;
+                frame.replace_descriptors(set.clone());
+            }
+        }
+    }
+}
+
+pub(crate) fn socket() -> Record {
+    let rights = Rights::SOCK_ALL
+        | Rights::POLL_FD_READWRITE
+        | Rights::FD_FDSTAT_SET_FLAGS
+        | Rights::FD_FILESTAT_GET
+        | Rights::FD_READ
+        | Rights::FD_WRITE;
+    Record {
+        socket: true,
+        ..Record::new(rights, rights)
+    }
+}
+
+/// v1 routes pipe-backed socket calls through ordinary stream I/O. The existing adapter
+/// also admits other non-socket streams when no socket-specific flags were supplied.
+pub(crate) async fn socket_or_stream<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    fd: Fd,
+    socket: Rights,
+    stream: Rights,
+    fallback: bool,
+) -> V1Result<()> {
+    let record = record(frame, fd).await?;
+    let required = if record.socket {
+        socket
+    } else if fallback {
+        stream
+    } else {
+        Rights::empty()
+    };
+    if !record.base.contains(required) {
+        return shim::fail(Errno::ACCES);
+    }
+    Ok(())
+}

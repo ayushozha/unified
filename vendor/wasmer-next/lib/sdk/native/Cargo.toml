@@ -1,0 +1,111 @@
+[package]
+name = "wasmer-sdk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "A portable, package-first sandbox SDK powered by Wasmer"
+license-file = "LICENSE"
+repository = "https://github.com/wasmerio/wasmer-sdk"
+
+[features]
+default = ["sys", "wasix"]
+# WASIX, the system interface a sandbox gives its programs (`wasmer_sdk::wasix`), as the
+# sandbox's runner. Without it the SDK builds without the WASIX v2 machine: a sandbox
+# cannot run a program, and plain WebAssembly still runs with `PlainInstance`.
+wasix = ["dep:wasix-runtime", "dep:wasix-load"]
+# The native host: tokio, Cranelift, host sockets and on-disk caches. Without it the
+# SDK runs only on a `Runtime` its embedder supplies (`Wasmer::with_runtime`).
+sys = [
+  "wasmer/sys",
+  "wasix-runtime?/sys",
+  "wasix-runtime?/tokio",
+  "wasix-runtime?/host-network",
+  "wasix-runtime?/terminal",
+  "wasix-load?/sys",
+  "wlk-host/tokio",
+  "dep:wlk-vnet-host",
+  "wasmer-module-cache/filesystem",
+  "wasmer-module-cache/sys",
+  "wasmer-package/acquisition-thread",
+  "wasmer-package/http-client",
+  "wasmer-package/authoring",
+  "tokio/fs",
+  "tokio/rt-multi-thread",
+  "tokio/time",
+]
+# The JavaScript host (browsers and Node.js), where the embedder supplies the `Runtime`:
+# builds the WASIX runner for Wasmer's JavaScript engine.
+js = ["wasix-runtime?/js"]
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+crossbeam-queue.workspace = true
+futures.workspace = true
+http.workspace = true
+httparse = "1.10"
+instant = "0.1"
+parking.workspace = true
+serde = { workspace = true, features = ["derive"] }
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "sync"] }
+toml.workspace = true
+url.workspace = true
+wasmer = { workspace = true, default-features = false }
+wasmer-module-cache = { version = "=8.0.0-alpha.1", path = "../../module-cache", default-features = false }
+wasmer-config.workspace = true
+wasmer-extension.workspace = true
+wasmer-package = { workspace = true, default-features = false, features = [
+  "acquisition",
+  "execution",
+] }
+wasmer-types = { workspace = true, default-features = true, features = [
+  "detect-wasm-features",
+] }
+# The machine: the kernel's facade, its dynamic linker and its module loader. Only
+# `src/wasix/` names them.
+wasix-runtime = { version = "=0.800.0-alpha.1", path = "../../wasix/runtime", default-features = false, optional = true, features = [
+  "resolved-packages",
+  "wasix1",
+] }
+wasix-load = { version = "=0.800.0-alpha.1", path = "../../wasix/load", default-features = false, optional = true }
+# The kernel workspace's library layers, with no engine and no syscalls: clocks, threads
+# and byte streams; the filesystem and network frameworks. The SDK's own API is written
+# in them.
+wlk-abi.workspace = true
+wlk-host.workspace = true
+wlk-pages.workspace = true
+wlk-vfs.workspace = true
+wlk-vfs-mem.workspace = true
+wlk-vnet.workspace = true
+wlk-vnet-host = { workspace = true, optional = true }
+wlk-wait.workspace = true
+webc = { version = "=12.1.2", default-features = false, features = ["v3"] }
+wasmparser.workspace = true
+
+# Match the engine backends supported on each native host.
+[target.'cfg(not(any(target_os = "windows", target_arch = "wasm32")))'.dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "cranelift",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "v8-default",
+] }
+
+[dev-dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+wat.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"

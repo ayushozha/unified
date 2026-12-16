@@ -1,0 +1,1266 @@
+{
+  "name": "media",
+  "import_module": "wasmer_media_v0",
+  "version": {
+    "major": 0,
+    "minor": 1
+  },
+  "max_event_size": 8192,
+  "handles": ["Instance", "VideoDecoder", "AudioDecoder", "VideoEncoder", "AudioEncoder", "VideoFrame", "AudioData", "AudioOutput"],
+  "enums": {
+    "Status": {
+      "Unimplemented": 0,
+      "Success": 1,
+      "Error": 2,
+      "Unsupported": 3,
+      "InvalidArgument": 4,
+      "InvalidHandle": 5,
+      "BufferTooSmall": 6,
+      "Pending": 7,
+      "Denied": 8,
+      "LimitExceeded": 9,
+      "NotFound": 10,
+      "Busy": 11,
+      "Lost": 12,
+      "Cancelled": 13,
+      "WouldBlock": 256,
+      "KeyRequired": 257,
+      "InvalidState": 258
+    },
+    "FeatureName": {
+      "VideoDecoder": 1,
+      "AudioDecoder": 2,
+      "AudioOutput": 3,
+      "SupportSync": 4,
+      "VideoFrameCopyTo": 5,
+      "VideoFrameCopyToRGBA": 6,
+      "VideoFrameCopyToSync": 7,
+      "ExternalImage": 8,
+      "AudioFormatS16": 9,
+      "VideoEncoder": 10,
+      "AudioEncoder": 11,
+      "DroppedChunkErrors": 12,
+      "ResetKeepsConfiguration": 13,
+      "ExternalImagePlanes": 14,
+      "EncoderFrameDropped": 15,
+      "AudioOutputTimeStretch": 32
+    },
+    "CodecKind": {
+      "VideoDecode": 1,
+      "AudioDecode": 2,
+      "VideoEncode": 3,
+      "AudioEncode": 4
+    },
+    "HardwarePreference": {
+      "NoPreference": 0,
+      "PreferHardware": 1,
+      "PreferSoftware": 2,
+      "RequireHardware": 3
+    },
+    "SupportUsage": {
+      "GuestFrames": 0,
+      "RendererFrames": 1,
+      "RendererLayer": 2
+    },
+    "SupportClass": {
+      "None": 0,
+      "Hardware": 1,
+      "Software": 2,
+      "Unknown": 3
+    },
+    "TriState": {
+      "Unknown": 0,
+      "No": 1,
+      "Yes": 2
+    },
+    "HostKind": {
+      "Native": 1,
+      "Browser": 2,
+      "Headless": 3
+    },
+    "PixelFormat": {
+      "Opaque": 0,
+      "I420": 1,
+      "I420A": 2,
+      "I422": 3,
+      "I444": 4,
+      "NV12": 5,
+      "I420P10": 6,
+      "I422P10": 7,
+      "I444P10": 8,
+      "I420P12": 9,
+      "I422P12": 10,
+      "I444P12": 11,
+      "P010": 12,
+      "NV12A": 13,
+      "RGBA": 16,
+      "RGBX": 17,
+      "BGRA": 18,
+      "BGRX": 19
+    },
+    "AudioSampleFormat": {
+      "Default": 0,
+      "F32": 1,
+      "F32Planar": 2,
+      "S16": 3
+    },
+    "DecoderStateValue": {
+      "Unconfigured": 1,
+      "Configured": 2,
+      "Failed": 3
+    },
+    "EncoderStateValue": {
+      "Unconfigured": 1,
+      "Configured": 2,
+      "Failed": 3
+    },
+    "AudioOutputState": {
+      "Paused": 1,
+      "Running": 2,
+      "Blocked": 3,
+      "Interrupted": 4,
+      "NoDevice": 5,
+      "Failed": 6
+    },
+    "AudioLatencyHint": {
+      "Playback": 0,
+      "Interactive": 1
+    },
+    "BitrateMode": {
+      "Variable": 0,
+      "Constant": 1,
+      "Quantizer": 2
+    },
+    "LatencyMode": {
+      "Quality": 0,
+      "Realtime": 1
+    },
+    "Scalability": {
+      "None": 0,
+      "L1T2": 1,
+      "L1T3": 2
+    },
+    "BitstreamFormat": {
+      "Container": 0,
+      "Elementary": 1
+    },
+    "AlphaOption": {
+      "Discard": 0,
+      "Keep": 1
+    },
+    "ContentHint": {
+      "None": 0,
+      "Motion": 1,
+      "Detail": 2,
+      "Text": 3
+    },
+    "ErrorClass": {
+      "Unknown": 0,
+      "Unsupported": 1,
+      "Data": 2,
+      "Resource": 3,
+      "Internal": 4
+    },
+    "InterruptionReason": {
+      "SessionLost": 1,
+      "Reclaimed": 2,
+      "DataError": 3,
+      "Fallback": 4,
+      "DeviceLost": 5
+    },
+    "SType": {
+      "Invalid": 0,
+      "ChunkEncryption": 2147483649,
+      "KeySystem": 2147483650
+    },
+    "EventType": {
+      "EventsLost": 1,
+      "SupportAnswered": 2,
+      "CapabilitiesChanged": 3,
+      "DrainCompleted": 4,
+      "PixelsReady": 5,
+      "DecoderConfigured": 16,
+      "DecoderWritable": 17,
+      "VideoFrameOutput": 18,
+      "AudioDataOutput": 19,
+      "ChunkDropped": 20,
+      "DecoderInterrupted": 21,
+      "DecoderError": 22,
+      "DecoderStalled": 23,
+      "AudioOutputWritable": 32,
+      "AudioOutputStateChanged": 33,
+      "EncoderConfigured": 48,
+      "EncodedChunkOutput": 49,
+      "EncoderConfigChanged": 50,
+      "EncoderError": 51,
+      "EncoderWritable": 52,
+      "EncoderStalled": 53,
+      "EncoderFrameDropped": 54
+    }
+  },
+  "flags": {
+    "WaitReasons": {
+      "Events": 1,
+      "Woken": 2,
+      "Interrupted": 4
+    },
+    "ChunkFlags": {
+      "Key": 1,
+      "DecodeOnly": 2,
+      "HasDuration": 4,
+      "Discontinuity": 8
+    },
+    "VideoDecoderFlags": {
+      "OptimizeForLatency": 1
+    },
+    "VideoFrameFlags": {
+      "HasDuration": 1,
+      "Flip": 2,
+      "Readable": 4,
+      "ReadableRGBA": 8,
+      "Importable": 16,
+      "HardwareBacked": 32,
+      "HasAlpha": 64,
+      "HdrMetadata": 128
+    },
+    "AudioDataFlags": {
+      "HasDuration": 1
+    },
+    "EncodeFlags": {
+      "KeyFrame": 1,
+      "HasQuantizer": 2
+    },
+    "DecoderStateFlags": {
+      "KeyRequired": 1,
+      "StalledOnOutputs": 2,
+      "Draining": 4,
+      "ConfigurePending": 8
+    },
+    "EncoderStateFlags": {
+      "StalledOnOutputs": 1,
+      "Draining": 2,
+      "ConfigurePending": 4
+    },
+    "InstanceInfoFlags": {
+      "WasiMonotonicClock": 1,
+      "WakesGui": 2
+    },
+    "AudioOutputInfoFlags": {
+      "GestureRequired": 1,
+      "NullSink": 2
+    },
+    "AudioPositionFlags": {
+      "Estimated": 1,
+      "LatencyUnknown": 2
+    },
+    "EventFlags": {
+      "Synthetic": 1,
+      "Coalesced": 2
+    }
+  },
+  "structs": {
+    "ChainedStruct": [
+      ["ptr:ChainedStruct", "next"],
+      ["u32", "sType"]
+    ],
+    "StringView": [
+      ["const:char", "data"],
+      ["size_t", "length"]
+    ],
+    "ExternalImageTarget": [
+      ["u64[2]", "id"]
+    ],
+    "ExternalImage": [
+      ["u64[2]", "id"]
+    ],
+    "ColorSpace": [
+      ["u8", "primaries", "2"],
+      ["u8", "transfer", "2"],
+      ["u8", "matrix", "2"],
+      ["u8", "range"]
+    ],
+    "Rect": [
+      ["u32", "x"],
+      ["u32", "y"],
+      ["u32", "width"],
+      ["u32", "height"]
+    ],
+    "PlaneLayout": [
+      ["u32", "offset"],
+      ["u32", "stride"]
+    ],
+    "InstanceDescriptor": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["u32", "abiVersion", "WMEDIA_ABI_VERSION"],
+      ["size_t", "requiredFeatureCount"],
+      ["const:FeatureName", "requiredFeatures"],
+      ["StringView", "applicationId"]
+    ],
+    "InstanceInfo": [
+      ["ptr:ChainedStruct", "nextInChain"],
+      ["HostKind", "hostKind"],
+      ["u32", "abiVersion"],
+      ["u32", "maxChunkBytes"],
+      ["u32", "maxPendingRequests"],
+      ["u32", "defaultMaxOpenFrames"],
+      ["InstanceInfoFlags", "flags"],
+      ["u32", "capabilityGeneration"],
+      ["u32", "maxSupportQueries"]
+    ],
+    "SupportQuery": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["CodecKind", "kind"],
+      ["StringView", "codec"],
+      ["u32", "codedWidth"],
+      ["u32", "codedHeight"],
+      ["u32", "framerateMilli"],
+      ["u32", "bitrate"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount"],
+      ["ColorSpace", "colorSpace"],
+      ["HardwarePreference", "hardware"],
+      ["SupportUsage", "usage"],
+      ["ExternalImageTarget", "target"]
+    ],
+    "SupportInfo": [
+      ["ptr:ChainedStruct", "nextInChain"],
+      ["SupportClass", "supportClass"],
+      ["TriState", "smooth"],
+      ["TriState", "powerEfficient"],
+      ["Bool", "externalImageZeroCopy"],
+      ["u32", "maxInstancesHint"],
+      ["u32", "generation"]
+    ],
+    "Chunk": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["const:void", "data"],
+      ["size_t", "size"],
+      ["ChunkFlags", "flags"],
+      ["i64", "timestamp"],
+      ["i64", "decodeTimestamp", "WMEDIA_NO_TIMESTAMP"],
+      ["u64", "duration"],
+      ["u64", "cookie"]
+    ],
+    "VideoDecoderConfig": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["StringView", "codec"],
+      ["const:void", "description"],
+      ["size_t", "descriptionSize"],
+      ["u32", "codedWidth"],
+      ["u32", "codedHeight"],
+      ["ColorSpace", "colorSpace"],
+      ["HardwarePreference", "hardware"],
+      ["VideoDecoderFlags", "flags"],
+      ["ExternalImageTarget", "target"],
+      ["u32", "maxOpenFrames"],
+      ["u32", "maxPendingChunks"]
+    ],
+    "AudioDecoderConfig": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["StringView", "codec"],
+      ["const:void", "description"],
+      ["size_t", "descriptionSize"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount"],
+      ["u32", "maxOpenData"],
+      ["u32", "maxPendingChunks"]
+    ],
+    "DecoderState": [
+      ["ptr:ChainedStruct", "nextInChain"],
+      ["DecoderStateValue", "state"],
+      ["u32", "epoch"],
+      ["u32", "configSerial"],
+      ["DecoderStateFlags", "flags"],
+      ["u32", "pendingChunks"],
+      ["u32", "maxPendingChunks"],
+      ["u32", "openFrames"],
+      ["u32", "maxOpenFrames"],
+      ["SupportClass", "supportClass"]
+    ],
+    "VideoEncoderConfig": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["StringView", "codec"],
+      ["u32", "width"],
+      ["u32", "height"],
+      ["u32", "displayWidth"],
+      ["u32", "displayHeight"],
+      ["u32", "framerateMilli"],
+      ["u32", "keyFrameInterval"],
+      ["u64", "bitrate"],
+      ["HardwarePreference", "hardware"],
+      ["BitrateMode", "bitrateMode"],
+      ["LatencyMode", "latencyMode"],
+      ["Scalability", "scalability"],
+      ["BitstreamFormat", "format"],
+      ["AlphaOption", "alpha"],
+      ["ContentHint", "contentHint"],
+      ["ColorSpace", "colorSpace"],
+      ["u32", "maxPendingFrames"],
+      ["u32", "maxUnreadChunks"]
+    ],
+    "AudioEncoderConfig": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["StringView", "codec"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount"],
+      ["u64", "bitrate"],
+      ["BitrateMode", "bitrateMode"],
+      ["BitstreamFormat", "format"],
+      ["u32", "maxPendingFrames"],
+      ["u32", "maxUnreadChunks"]
+    ],
+    "VideoEncodeOptions": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["EncodeFlags", "flags"],
+      ["u32", "quantizer", "WMEDIA_QUANTIZER_NONE"],
+      ["u64", "cookie"]
+    ],
+    "EncoderState": [
+      ["ptr:ChainedStruct", "nextInChain"],
+      ["EncoderStateValue", "state"],
+      ["u32", "epoch"],
+      ["u32", "configSerial"],
+      ["EncoderStateFlags", "flags"],
+      ["u32", "pendingFrames"],
+      ["u32", "maxPendingFrames"],
+      ["u32", "unreadChunks"],
+      ["u32", "maxUnreadChunks"],
+      ["SupportClass", "supportClass"]
+    ],
+    "VideoFrameInfo": [
+      ["i64", "timestamp"],
+      ["u64", "duration"],
+      ["u64", "cookie"],
+      ["VideoFrameFlags", "flags"],
+      ["PixelFormat", "format"],
+      ["u32", "codedWidth"],
+      ["u32", "codedHeight"],
+      ["u32", "visibleX"],
+      ["u32", "visibleY"],
+      ["u32", "visibleWidth"],
+      ["u32", "visibleHeight"],
+      ["u32", "displayWidth"],
+      ["u32", "displayHeight"],
+      ["u32", "rotation"],
+      ["ColorSpace", "colorSpace"],
+      ["u32", "bitDepth"],
+      ["u32", "reserved"]
+    ],
+    "VideoFrameDescriptor": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["PixelFormat", "format"],
+      ["u32", "codedWidth"],
+      ["u32", "codedHeight"],
+      ["Rect", "visibleRect"],
+      ["u32", "displayWidth"],
+      ["u32", "displayHeight"],
+      ["u32", "planeCount"],
+      ["PlaneLayout[4]", "planes"],
+      ["i64", "timestamp"],
+      ["u64", "duration"],
+      ["u64", "cookie"],
+      ["ColorSpace", "colorSpace"],
+      ["u32", "rotation"],
+      ["VideoFrameFlags", "flags"],
+      ["u32", "reserved"]
+    ],
+    "VideoFrameCopyOptions": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["PixelFormat", "format"],
+      ["Rect", "rect"],
+      ["u32", "planeCount"],
+      ["PlaneLayout[4]", "planes"]
+    ],
+    "AudioDataInfo": [
+      ["i64", "timestamp"],
+      ["u64", "duration"],
+      ["u64", "cookie"],
+      ["AudioDataFlags", "flags"],
+      ["AudioSampleFormat", "format"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount"],
+      ["u32", "frameCount"],
+      ["u32", "reserved"]
+    ],
+    "AudioDataDescriptor": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["AudioSampleFormat", "format"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount"],
+      ["u32", "frameCount"],
+      ["AudioDataFlags", "flags"],
+      ["i64", "timestamp"],
+      ["u64", "duration"],
+      ["u64", "cookie"]
+    ],
+    "AudioDataCopyOptions": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["AudioSampleFormat", "format"],
+      ["u32", "planeIndex"],
+      ["u32", "frameOffset"],
+      ["u32", "frameCount"]
+    ],
+    "AudioOutputDescriptor": [
+      ["const:ChainedStruct", "nextInChain"],
+      ["u32", "sampleRate"],
+      ["u32", "channelCount", "2"],
+      ["u64", "channelMask"],
+      ["AudioSampleFormat", "format", "WMEDIAAudioSampleFormat_F32"],
+      ["u32", "bufferFrames"],
+      ["u32", "writableThreshold"],
+      ["AudioLatencyHint", "latencyHint"]
+    ],
+    "AudioOutputInfo": [
+      ["ptr:ChainedStruct", "nextInChain"],
+      ["u32", "preferredSampleRate"],
+      ["u32", "maxChannelCount"],
+      ["u32", "minBufferFrames"],
+      ["u32", "defaultBufferFrames"],
+      ["u32", "maxBufferFrames"],
+      ["AudioOutputInfoFlags", "flags"],
+      ["u64", "outputLatency"]
+    ],
+    "AudioPosition": [
+      ["u64", "framesWritten"],
+      ["u64", "framesPlayed"],
+      ["u64", "hostTime"],
+      ["u64", "outputLatency"],
+      ["u64", "underrunFrames"],
+      ["u32", "underrunCount"],
+      ["AudioOutputState", "state"],
+      ["AudioPositionFlags", "flags"],
+      ["u32", "sampleRate"],
+      ["u32", "deviceSampleRate"],
+      ["u32", "bufferFrames"],
+      ["u32", "queuedFrames"],
+      ["u32", "deviceGeneration"]
+    ],
+    "EventHeader": [
+      ["u32", "size"],
+      ["EventType", "type"],
+      ["EventFlags", "flags"],
+      ["u32", "source"],
+      ["u64", "timestamp"],
+      ["u32", "epoch"],
+      ["u32", "configSerial"]
+    ],
+    "EventsLostEvent": [
+      ["EventHeader", "header"],
+      ["u32", "count"],
+      ["u32", "reserved"],
+      ["u64", "classes"]
+    ],
+    "SupportAnsweredEvent": [
+      ["EventHeader", "header"],
+      ["u64", "tag"]
+    ],
+    "CapabilitiesChangedEvent": [
+      ["EventHeader", "header"],
+      ["u32", "generation"],
+      ["u32", "reserved"]
+    ],
+    "DecoderConfiguredEvent": [
+      ["EventHeader", "header"],
+      ["SupportClass", "supportClass"],
+      ["u32", "maxOpenFrames"],
+      ["u32", "maxPendingChunks"],
+      ["u32", "reorderDepth"]
+    ],
+    "EncoderConfiguredEvent": [
+      ["EventHeader", "header"],
+      ["SupportClass", "supportClass"],
+      ["u32", "maxPendingFrames"],
+      ["u32", "maxUnreadChunks"],
+      ["u32", "reserved"]
+    ],
+    "VideoFrameOutputEvent": [
+      ["EventHeader", "header"],
+      ["VideoFrame", "frame"],
+      ["u32", "reserved"],
+      ["VideoFrameInfo", "info"]
+    ],
+    "AudioDataOutputEvent": [
+      ["EventHeader", "header"],
+      ["AudioData", "data"],
+      ["u32", "reserved"],
+      ["AudioDataInfo", "info"]
+    ],
+    "EncodedChunkOutputEvent": [
+      ["EventHeader", "header"],
+      ["u64", "chunkSerial"],
+      ["i64", "timestamp"],
+      ["u64", "duration"],
+      ["u64", "cookie"],
+      ["ChunkFlags", "flags"],
+      ["u32", "byteLength"]
+    ],
+    "EncoderConfigChangedEvent": [
+      ["EventHeader", "header"],
+      ["ColorSpace", "colorSpace"],
+      ["Bool", "alpha"],
+      ["u8[24]", "masteringDisplay"],
+      ["u8[4]", "contentLightLevel"],
+      ["VideoFrameFlags", "flags"]
+    ],
+    "ChunkDroppedEvent": [
+      ["EventHeader", "header"],
+      ["u64", "cookie"],
+      ["ErrorClass", "errorClass"],
+      ["u32", "reserved"]
+    ],
+    "DecoderInterruptedEvent": [
+      ["EventHeader", "header"],
+      ["InterruptionReason", "reason"],
+      ["u32", "reserved"]
+    ],
+    "DecoderErrorEvent": [
+      ["EventHeader", "header"],
+      ["ErrorClass", "errorClass"],
+      ["u32", "reserved"]
+    ],
+    "EncoderErrorEvent": [
+      ["EventHeader", "header"],
+      ["ErrorClass", "errorClass"],
+      ["u32", "reserved"]
+    ],
+    "DecoderWritableEvent": [
+      ["EventHeader", "header"],
+      ["u32", "pendingChunks"],
+      ["u32", "openFrames"]
+    ],
+    "DecoderStalledEvent": [
+      ["EventHeader", "header"],
+      ["u32", "pendingChunks"],
+      ["u32", "openFrames"]
+    ],
+    "EncoderWritableEvent": [
+      ["EventHeader", "header"],
+      ["u32", "pendingFrames"],
+      ["u32", "unreadChunks"]
+    ],
+    "EncoderStalledEvent": [
+      ["EventHeader", "header"],
+      ["u32", "pendingFrames"],
+      ["u32", "unreadChunks"]
+    ],
+    "DrainCompletedEvent": [
+      ["EventHeader", "header"],
+      ["u64", "tag"],
+      ["Status", "status"],
+      ["u32", "reserved"]
+    ],
+    "PixelsReadyEvent": [
+      ["EventHeader", "header"],
+      ["u64", "tag"],
+      ["Status", "status"],
+      ["u32", "reserved"]
+    ],
+    "AudioOutputStateChangedEvent": [
+      ["EventHeader", "header"],
+      ["AudioOutputState", "state"],
+      ["u32", "deviceGeneration"],
+      ["u32", "sampleRate"],
+      ["u32", "deviceSampleRate"],
+      ["u32", "bufferFrames"],
+      ["u32", "reserved"]
+    ],
+    "AudioOutputWritableEvent": [
+      ["EventHeader", "header"],
+      ["u32", "freeFrames"],
+      ["u32", "reserved"]
+    ],
+    "EncoderFrameDroppedEvent": [
+      ["EventHeader", "header"],
+      ["u64", "cookie"]
+    ]
+  },
+  "imports": [
+    {
+      "name": "wmediaGetVersion",
+      "result": "u32",
+      "params": []
+    },
+    {
+      "name": "wmediaHasFeature",
+      "result": "Bool",
+      "params": [
+        ["FeatureName", "feature"]
+      ]
+    },
+    {
+      "name": "wmediaGetFeatures",
+      "result": "Status",
+      "params": [
+        ["size_t", "capacity"],
+        ["ptr:FeatureName", "features"],
+        ["ptr:size_t", "count"]
+      ]
+    },
+    {
+      "name": "wmediaCreateInstance",
+      "result": "Status",
+      "params": [
+        ["const:InstanceDescriptor", "descriptor"],
+        ["ptr:Instance", "instance"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceDestroy",
+      "result": "void",
+      "params": [
+        ["Instance", "instance"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceGetInfo",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:InstanceInfo", "info"]
+      ]
+    },
+    {
+      "name": "wmediaInstancePollEvents",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:void", "buffer"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "written"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceWaitEvents",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["u64", "timeout"],
+        ["ptr:WaitReasons", "reasons"]
+      ],
+      "blocking": true
+    },
+    {
+      "name": "wmediaInstanceWake",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceGetTime",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:u64", "nanoseconds"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceGetSupport",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["const:SupportQuery", "query"],
+        ["ptr:SupportInfo", "info"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceRequestSupport",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["size_t", "count"],
+        ["const:SupportQuery", "queries"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateVideoDecoder",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:VideoDecoder", "decoder"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateAudioDecoder",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:AudioDecoder", "decoder"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateVideoEncoder",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:VideoEncoder", "encoder"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateAudioEncoder",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:AudioEncoder", "encoder"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateVideoFrame",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["const:VideoFrameDescriptor", "descriptor"],
+        ["const:void", "planes"],
+        ["size_t", "size"],
+        ["ptr:VideoFrame", "frame"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateAudioData",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["const:AudioDataDescriptor", "descriptor"],
+        ["const:void", "samples"],
+        ["size_t", "size"],
+        ["ptr:AudioData", "data"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceGetAudioOutputInfo",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["ptr:AudioOutputInfo", "info"]
+      ]
+    },
+    {
+      "name": "wmediaInstanceCreateAudioOutput",
+      "result": "Status",
+      "params": [
+        ["Instance", "instance"],
+        ["const:AudioOutputDescriptor", "descriptor"],
+        ["ptr:AudioOutput", "output"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderConfigure",
+      "result": "Status",
+      "params": [
+        ["VideoDecoder", "decoder"],
+        ["const:VideoDecoderConfig", "config"],
+        ["ptr:u32", "configSerial"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderConfigure",
+      "result": "Status",
+      "params": [
+        ["AudioDecoder", "decoder"],
+        ["const:AudioDecoderConfig", "config"],
+        ["ptr:u32", "configSerial"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderDecode",
+      "result": "Status",
+      "params": [
+        ["VideoDecoder", "decoder"],
+        ["const:Chunk", "chunk"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderDecode",
+      "result": "Status",
+      "params": [
+        ["AudioDecoder", "decoder"],
+        ["const:Chunk", "chunk"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderDrain",
+      "result": "Status",
+      "params": [
+        ["VideoDecoder", "decoder"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderDrain",
+      "result": "Status",
+      "params": [
+        ["AudioDecoder", "decoder"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderReset",
+      "result": "Status",
+      "params": [
+        ["VideoDecoder", "decoder"],
+        ["ptr:u32", "epoch"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderReset",
+      "result": "Status",
+      "params": [
+        ["AudioDecoder", "decoder"],
+        ["ptr:u32", "epoch"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderGetState",
+      "result": "Status",
+      "params": [
+        ["VideoDecoder", "decoder"],
+        ["ptr:DecoderState", "state"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderGetState",
+      "result": "Status",
+      "params": [
+        ["AudioDecoder", "decoder"],
+        ["ptr:DecoderState", "state"]
+      ]
+    },
+    {
+      "name": "wmediaVideoDecoderDestroy",
+      "result": "void",
+      "params": [
+        ["VideoDecoder", "decoder"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDecoderDestroy",
+      "result": "void",
+      "params": [
+        ["AudioDecoder", "decoder"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderConfigure",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["const:VideoEncoderConfig", "config"],
+        ["ptr:u32", "configSerial"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderConfigure",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["const:AudioEncoderConfig", "config"],
+        ["ptr:u32", "configSerial"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderEncode",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["VideoFrame", "frame"],
+        ["const:VideoEncodeOptions", "options"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderEncode",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["AudioData", "data"],
+        ["u64", "cookie"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderSetRates",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["u32", "bitrate"],
+        ["u32", "framerateMilli"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderSetRates",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["u32", "bitrate"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderReadChunk",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["u64", "chunkSerial"],
+        ["ptr:void", "buffer"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderReadChunk",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["u64", "chunkSerial"],
+        ["ptr:void", "buffer"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderGetDecoderConfig",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["u32", "configSerial"],
+        ["ptr:void", "description"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderGetDecoderConfig",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["u32", "configSerial"],
+        ["ptr:void", "description"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderDrain",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderDrain",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderReset",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["ptr:u32", "epoch"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderReset",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["ptr:u32", "epoch"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderGetState",
+      "result": "Status",
+      "params": [
+        ["VideoEncoder", "encoder"],
+        ["ptr:EncoderState", "state"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderGetState",
+      "result": "Status",
+      "params": [
+        ["AudioEncoder", "encoder"],
+        ["ptr:EncoderState", "state"]
+      ]
+    },
+    {
+      "name": "wmediaVideoEncoderDestroy",
+      "result": "void",
+      "params": [
+        ["VideoEncoder", "encoder"]
+      ]
+    },
+    {
+      "name": "wmediaAudioEncoderDestroy",
+      "result": "void",
+      "params": [
+        ["AudioEncoder", "encoder"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameGetInfo",
+      "result": "Status",
+      "params": [
+        ["VideoFrame", "frame"],
+        ["ptr:VideoFrameInfo", "info"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameClone",
+      "result": "Status",
+      "params": [
+        ["VideoFrame", "frame"],
+        ["ptr:VideoFrame", "clone"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameClose",
+      "result": "void",
+      "params": [
+        ["VideoFrame", "frame"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameExport",
+      "result": "Status",
+      "params": [
+        ["VideoFrame", "frame"],
+        ["const:ExternalImageTarget", "target"],
+        ["ptr:ExternalImage", "image"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameRequestPixels",
+      "result": "Status",
+      "params": [
+        ["VideoFrame", "frame"],
+        ["const:VideoFrameCopyOptions", "options"],
+        ["u64", "tag"]
+      ]
+    },
+    {
+      "name": "wmediaVideoFrameCopyTo",
+      "result": "Status",
+      "doc": ["If planes is non-NULL, *planeCount is its capacity in entries on input.", "On Success or BufferTooSmall, *size and an optional *planeCount give the required sizes.", "BufferTooSmall leaves buffer and planes untouched."],
+      "params": [
+        ["VideoFrame", "frame"],
+        ["const:VideoFrameCopyOptions", "options"],
+        ["ptr:void", "buffer"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"],
+        ["ptr:PlaneLayout", "planes"],
+        ["ptr:u32", "planeCount"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDataGetInfo",
+      "result": "Status",
+      "params": [
+        ["AudioData", "data"],
+        ["ptr:AudioDataInfo", "info"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDataClone",
+      "result": "Status",
+      "params": [
+        ["AudioData", "data"],
+        ["ptr:AudioData", "clone"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDataCopyTo",
+      "result": "Status",
+      "params": [
+        ["AudioData", "data"],
+        ["const:AudioDataCopyOptions", "options"],
+        ["ptr:void", "buffer"],
+        ["size_t", "capacity"],
+        ["ptr:size_t", "size"]
+      ]
+    },
+    {
+      "name": "wmediaAudioDataClose",
+      "result": "void",
+      "params": [
+        ["AudioData", "data"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputWrite",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"],
+        ["const:void", "frames"],
+        ["size_t", "frameCount"],
+        ["ptr:size_t", "written"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputWriteData",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"],
+        ["AudioData", "data"],
+        ["u32", "frameOffset"],
+        ["u32", "frameCount"],
+        ["ptr:u32", "written"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputGetPosition",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"],
+        ["ptr:AudioPosition", "position"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputStart",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputPause",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputDiscard",
+      "result": "Status",
+      "doc": [
+        "Discards frames still queued for playback.",
+        "On a running CoreAudio output, queuedFrames can reach zero before",
+        "the render thread releases ring space for reuse. Write and WriteData",
+        "may accept fewer frames, including zero. If ring capacity limits a",
+        "write, use the returned count and retry the remainder on",
+        "AudioOutputWritable when free space reaches the writable threshold."
+      ],
+      "params": [
+        ["AudioOutput", "output"],
+        ["ptr:u64", "discardedFrames"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputSetVolume",
+      "result": "Status",
+      "params": [
+        ["AudioOutput", "output"],
+        ["f32", "gain"]
+      ]
+    },
+    {
+      "name": "wmediaAudioOutputDestroy",
+      "result": "void",
+      "params": [
+        ["AudioOutput", "output"]
+      ]
+    }
+  ]
+}

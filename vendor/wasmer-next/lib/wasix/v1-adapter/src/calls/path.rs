@@ -1,0 +1,659 @@
+//! Path calls (`path_*`), `getcwd` and `chdir`.
+//!
+//! v1 paths are `(pointer, length)` pairs relative to a directory descriptor; the shims copy
+//! them into scratch as C strings and call the `*at` syscalls, so the kernel resolves them with
+//! Linux's rules (absolute paths ignore the descriptor, `..` stops at the root).
+
+use wasmer::RuntimeError;
+use wlk_abi::{AtFlags, Cstr, Fd, FileMode, OpenFlags, RenameFlags, StatxMask};
+use wlk_syscalls::{Control, DescriptorInstallations, DescriptorSet, SysErr, Syscalls, UserSlice};
+
+use crate::{
+    abi::{
+        Errno,
+        fs::{Fdflags, Fdflagsext, Fstflags, Lookupflags, Oflags, Rights},
+    },
+    calls::fs::{
+        FILESTAT_MASK, filestat, filetype_of_mode, open_flags, path_arg, stat_at, utimes,
+        write_filestat,
+    },
+    errno::V1Result,
+    shim::{self, Env, Frame},
+};
+
+/// Mode bits for new files and directories; the umask applies. v1 has no mode bits and no
+/// `chmod`, and v1 started any file, so the files a v1 program creates are executable: a
+/// script it writes (an npm `.bin` entry, a shell's here-script) runs as on v1.
+const FILE_MODE: u32 = 0o777;
+const DIR_MODE: u32 = 0o777;
+
+/// The bytes a cross-mount rename copies per read.
+const COPY_CHUNK: u32 = 64 * 1024;
+
+/// `AT_SYMLINK_NOFOLLOW` unless `lookup` follows symlinks.
+fn nofollow(lookup: Lookupflags) -> AtFlags {
+    match lookup.contains(Lookupflags::SYMLINK_FOLLOW) {
+        true => AtFlags(0),
+        false => AtFlags::AT_SYMLINK_NOFOLLOW,
+    }
+}
+
+/// The `openat` flags for a v1 `path_open`.
+///
+/// The access mode comes from the requested rights (`FD_READ`/`FD_READDIR`, `FD_WRITE`), as
+/// wasix-libc computes them from `O_*`; a directory (`DIRECTORY`) is always opened read-only.
+/// Without `SYMLINK_FOLLOW` the last component must not be a symlink (`O_NOFOLLOW`).
+pub(crate) fn open_how(
+    lookup: Lookupflags,
+    oflags: Oflags,
+    rights: Rights,
+    fdflags: Fdflags,
+    fdflagsext: Fdflagsext,
+) -> V1Result<OpenFlags> {
+    if (oflags & !Oflags::ALL).0 != 0 {
+        return shim::fail(Errno::INVAL);
+    }
+    let directory = oflags.contains(Oflags::DIRECTORY);
+    let write = !directory && rights.contains(Rights::FD_WRITE);
+    let read = rights.intersects(Rights::FD_READ | Rights::FD_READDIR);
+    let mut flags = match (read, write) {
+        (true, true) => OpenFlags::O_RDWR,
+        (false, true) => OpenFlags::O_WRONLY,
+        (_, false) => OpenFlags::O_RDONLY,
+    };
+    for (v1, linux) in [
+        (Oflags::CREAT, OpenFlags::O_CREAT),
+        (Oflags::DIRECTORY, OpenFlags::O_DIRECTORY),
+        (Oflags::EXCL, OpenFlags::O_EXCL),
+        (Oflags::TRUNC, OpenFlags::O_TRUNC),
+    ] {
+        if oflags.contains(v1) {
+            flags |= linux;
+        }
+    }
+    flags |= open_flags(fdflags);
+    if !lookup.contains(Lookupflags::SYMLINK_FOLLOW) {
+        flags |= OpenFlags::O_NOFOLLOW;
+    }
+    if fdflagsext.contains(Fdflagsext::CLOEXEC) {
+        flags |= OpenFlags::O_CLOEXEC;
+    }
+    Ok(flags)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn path_open<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    dirflags: i32,
+    path: i32,
+    path_len: i32,
+    oflags: i32,
+    rights_base: i64,
+    rights_inheriting: i64,
+    fdflags: i32,
+    out: i32,
+) -> Result<i32, RuntimeError> {
+    path_open2(
+        env,
+        fd,
+        dirflags,
+        path,
+        path_len,
+        oflags,
+        rights_base,
+        rights_inheriting,
+        fdflags,
+        0,
+        out,
+    )
+    .await
+}
+
+/// `path_open` with descriptor flags (`CLOEXEC`), which wasix-libc's `openat` uses.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn path_open2<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    dirflags: i32,
+    path: i32,
+    path_len: i32,
+    oflags: i32,
+    rights_base: i64,
+    rights_inheriting: i64,
+    fdflags: i32,
+    fdflagsext: i32,
+    out: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        let oflags_v1 = Oflags(oflags as u16);
+        let mut required = Rights::PATH_OPEN;
+        if oflags_v1.contains(Oflags::CREAT) {
+            required |= Rights::PATH_CREATE_FILE;
+        }
+        if oflags_v1.contains(Oflags::TRUNC) {
+            required |= Rights::PATH_FILESTAT_SET_SIZE;
+        }
+        crate::rights::require(frame, &[(Fd(fd), required)]).await?;
+        let parent = crate::rights::record(frame, Fd(fd)).await?;
+        let base = Rights(rights_base as u64);
+        let inheriting = Rights(rights_inheriting as u64);
+        if !parent.inheriting.contains(base) || !parent.inheriting.contains(inheriting) {
+            return shim::fail(Errno::NOTCAPABLE);
+        }
+        // v1 path_open2 also derives descriptor rights from the requested access/open mode.
+        let mut implied = Rights::FD_ADVISE | Rights::FD_TELL | Rights::FD_SEEK;
+        if base.contains(Rights::FD_READ) {
+            implied |= Rights::FD_READ | Rights::FD_FILESTAT_GET;
+        }
+        if base.contains(Rights::FD_WRITE)
+            || Fdflags(fdflags as u16).contains(Fdflags::APPEND)
+            || oflags_v1.intersects(Oflags::CREAT | Oflags::TRUNC)
+        {
+            implied |= Rights::FD_DATASYNC
+                | Rights::FD_FDSTAT_SET_FLAGS
+                | Rights::FD_WRITE
+                | Rights::FD_SYNC
+                | Rights::FD_ALLOCATE
+                | Rights::FD_FILESTAT_GET
+                | Rights::FD_FILESTAT_SET_SIZE
+                | Rights::FD_FILESTAT_SET_TIMES;
+        }
+        let base = (base | implied) & parent.inheriting;
+        frame.install_descriptors(vec![
+            crate::rights::Record::new(base, inheriting).attachment(),
+        ])?;
+        // v1 grants existing-file truncation only when the resulting fd can write.
+        let backing_oflags = if !base.contains(Rights::FD_WRITE) {
+            oflags_v1 & !Oflags::TRUNC
+        } else {
+            oflags_v1
+        };
+        let flags = open_how(
+            Lookupflags(dirflags as u32),
+            backing_oflags,
+            base,
+            Fdflags(fdflags as u16),
+            Fdflagsext(fdflagsext as u16),
+        )?;
+        let path = path_arg(frame, path, path_len).await?;
+        let new = frame
+            .syscalls
+            .openat(&frame.caller(), Fd(fd), path, flags, FILE_MODE)
+            .await?;
+        frame.write(out as u32, &(new.0 as u32)).await
+    })
+    .await
+}
+
+pub(crate) async fn path_create_directory<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(frame, &[(wlk_abi::Fd(fd), Rights::PATH_CREATE_DIRECTORY)]).await?;
+        let path = path_arg(frame, path, path_len).await?;
+        frame
+            .syscalls
+            .mkdirat(&frame.caller(), Fd(fd), path, DIR_MODE)
+            .await
+            .map_err(|error| crate::errno::mutation(error, Errno::ACCES))?;
+        Ok(())
+    })
+    .await
+}
+
+pub(crate) async fn path_remove_directory<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+) -> Result<i32, RuntimeError> {
+    unlink(env, fd, path, path_len, AtFlags::AT_REMOVEDIR).await
+}
+
+pub(crate) async fn path_unlink_file<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+) -> Result<i32, RuntimeError> {
+    unlink(env, fd, path, path_len, AtFlags(0)).await
+}
+
+async fn unlink<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+    flags: AtFlags,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        let required = if flags.contains(AtFlags::AT_REMOVEDIR) {
+            Rights::PATH_REMOVE_DIRECTORY
+        } else {
+            Rights::PATH_UNLINK_FILE
+        };
+        crate::rights::require(frame, &[(Fd(fd), required)]).await?;
+        let path = path_arg(frame, path, path_len).await?;
+        frame
+            .syscalls
+            .unlinkat(&frame.caller(), Fd(fd), path, flags)
+            .await
+            .map_err(|error| crate::errno::mutation(error, Errno::ACCES))?;
+        Ok(())
+    })
+    .await
+}
+
+/// `path_filestat_get` of `wasi_snapshot_preview1` and `wasix_32v1`.
+pub(crate) async fn path_filestat_get<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    flags: i32,
+    path: i32,
+    path_len: i32,
+    out: i32,
+) -> Result<i32, RuntimeError> {
+    filestat_get(env, fd, flags, path, path_len, out, false).await
+}
+
+/// `path_filestat_get` of `wasi_unstable`.
+pub(crate) async fn snapshot0_path_filestat_get<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    flags: i32,
+    path: i32,
+    path_len: i32,
+    out: i32,
+) -> Result<i32, RuntimeError> {
+    filestat_get(env, fd, flags, path, path_len, out, true).await
+}
+
+/// A path cannot be asked for its socket type, so sockets in the filesystem are
+/// `SOCKET_STREAM`, as v1 reported them.
+async fn filestat_get<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    lookup: i32,
+    path: i32,
+    path_len: i32,
+    out: i32,
+    snapshot0: bool,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(frame, &[(wlk_abi::Fd(fd), Rights::PATH_FILESTAT_GET)]).await?;
+        let path = path_arg(frame, path, path_len).await?;
+        let flags = nofollow(Lookupflags(lookup as u32));
+        let st = stat_at(frame, Fd(fd), path, flags, FILESTAT_MASK).await?;
+        let stat = filestat(&st, filetype_of_mode(u32::from(st.stx_mode)));
+        write_filestat(frame, out, stat, snapshot0).await
+    })
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn path_filestat_set_times<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    lookup: i32,
+    path: i32,
+    path_len: i32,
+    atim: i64,
+    mtim: i64,
+    fst_flags: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(frame, &[(wlk_abi::Fd(fd), Rights::PATH_FILESTAT_SET_TIMES)])
+            .await?;
+        let times = utimes(atim as u64, mtim as u64, Fstflags(fst_flags as u16))?;
+        let path = path_arg(frame, path, path_len).await?;
+        let flags = nofollow(Lookupflags(lookup as u32));
+        if times
+            .iter()
+            .all(|time| time.tv_nsec == i64::from(wlk_abi::UtimeSpecial::UTIME_OMIT.0))
+        {
+            stat_at(frame, Fd(fd), path, flags, FILESTAT_MASK).await?;
+            return Ok(());
+        }
+        let times = frame.mem.alloc(&times)?;
+        frame
+            .syscalls
+            .utimensat_time64(
+                &frame.caller(),
+                Fd(fd),
+                path,
+                wlk_abi::GuestPtr::new(times.addr()),
+                flags,
+            )
+            .await?;
+        Ok(())
+    })
+    .await
+}
+
+/// `linkat`; `SYMLINK_FOLLOW` links the target of a symlink rather than the symlink.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn path_link<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    old_fd: i32,
+    old_lookup: i32,
+    old_path: i32,
+    old_len: i32,
+    new_fd: i32,
+    new_path: i32,
+    new_len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(
+            frame,
+            &[
+                (Fd(old_fd), Rights::PATH_LINK_SOURCE),
+                (Fd(new_fd), Rights::PATH_LINK_TARGET),
+            ],
+        )
+        .await?;
+        let old = path_arg(frame, old_path, old_len).await?;
+        let new = path_arg(frame, new_path, new_len).await?;
+        let flags = match Lookupflags(old_lookup as u32).contains(Lookupflags::SYMLINK_FOLLOW) {
+            true => AtFlags::AT_SYMLINK_FOLLOW,
+            false => AtFlags(0),
+        };
+        frame
+            .syscalls
+            .linkat(&frame.caller(), Fd(old_fd), old, Fd(new_fd), new, flags)
+            .await
+            .map_err(|error| crate::errno::mutation(error, Errno::INVAL))?;
+        Ok(())
+    })
+    .await
+}
+
+pub(crate) async fn path_rename<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    old_fd: i32,
+    old_path: i32,
+    old_len: i32,
+    new_fd: i32,
+    new_path: i32,
+    new_len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(
+            frame,
+            &[
+                (Fd(old_fd), Rights::PATH_RENAME_SOURCE),
+                (Fd(new_fd), Rights::PATH_RENAME_TARGET),
+            ],
+        )
+        .await?;
+        let old = path_arg(frame, old_path, old_len).await?;
+        let new = path_arg(frame, new_path, new_len).await?;
+        match frame
+            .syscalls
+            .renameat2(
+                &frame.caller(),
+                Fd(old_fd),
+                old,
+                Fd(new_fd),
+                new,
+                RenameFlags(0),
+            )
+            .await
+        {
+            Err(SysErr::Errno(wlk_abi::Errno::EXDEV)) => {
+                move_across_mounts(frame, Fd(old_fd), old, Fd(new_fd), new).await
+            }
+            other => {
+                other?;
+                Ok(())
+            }
+        }
+    })
+    .await
+}
+
+/// v1 renamed a file across mounts by copying it and removing the source; a directory
+/// could not move (`INVAL`). The source stays if it cannot be removed, as on v1.
+async fn move_across_mounts<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    old_fd: Fd,
+    old: Cstr,
+    new_fd: Fd,
+    new: Cstr,
+) -> V1Result<()> {
+    let st = stat_at(frame, old_fd, old, AtFlags(0), StatxMask::STATX_MODE).await?;
+    let mode = u32::from(st.stx_mode);
+    if mode & FileMode::S_IFMT.0 == FileMode::S_IFDIR.0 {
+        return shim::fail(Errno::INVAL);
+    }
+    let read = OpenFlags::O_RDONLY | OpenFlags::O_CLOEXEC;
+    let source = open_internal(frame, old_fd, old, read, 0).await?;
+    let write =
+        OpenFlags::O_WRONLY | OpenFlags::O_CREAT | OpenFlags::O_TRUNC | OpenFlags::O_CLOEXEC;
+    let copied = match open_internal(frame, new_fd, new, write, mode & 0o7777).await {
+        Ok(target) => {
+            let copied = copy(frame, &source, &target).await;
+            let _ = target.close(frame).await;
+            copied
+        }
+        Err(err) => Err(err),
+    };
+    let _ = source.close(frame).await;
+    copied?;
+    let _ = frame
+        .syscalls
+        .unlinkat(&frame.caller(), old_fd, old, AtFlags(0))
+        .await;
+    Ok(())
+}
+
+/// A descriptor the adapter opened for itself, with the set that captured it.
+struct Internal(Fd, DescriptorSet);
+
+impl Internal {
+    async fn close<S: Syscalls + Control + Send + Sync + 'static>(
+        &self,
+        frame: &Frame<'_, S>,
+    ) -> V1Result<()> {
+        let caller = frame.caller().with_descriptors(&self.1);
+        frame.syscalls.close(&caller, self.0).await?;
+        Ok(())
+    }
+}
+
+async fn open_internal<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    dirfd: Fd,
+    path: Cstr,
+    flags: OpenFlags,
+    mode: u32,
+) -> V1Result<Internal> {
+    let plan = DescriptorInstallations::new(vec![None]);
+    let caller = frame.caller().with_descriptor_installations(&plan);
+    let fd = frame
+        .syscalls
+        .openat(&caller, dirfd, path, flags, mode)
+        .await?;
+    Ok(Internal(fd, plan.result(0).ok_or(Errno::IO)?.clone()))
+}
+
+/// Copies the rest of `source` to `target` through scratch memory.
+async fn copy<S: Syscalls + Control + Send + Sync + 'static>(
+    frame: &Frame<'_, S>,
+    source: &Internal,
+    target: &Internal,
+) -> V1Result<()> {
+    let reader = frame.caller().with_descriptors(&source.1);
+    let writer = frame.caller().with_descriptors(&target.1);
+    let buf = frame.mem.alloc_zeroed(COPY_CHUNK)?;
+    loop {
+        let n = frame.syscalls.read(&reader, source.0, buf).await?;
+        if n == 0 {
+            return Ok(());
+        }
+        let mut done = 0;
+        while done < n {
+            let rest = UserSlice::new(buf.addr + done, n - done);
+            done += frame.syscalls.write(&writer, target.0, rest).await?;
+        }
+    }
+}
+
+/// `symlinkat(target, fd, path)`: the target is stored as given, never resolved.
+pub(crate) async fn path_symlink<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    target: i32,
+    target_len: i32,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(frame, &[(wlk_abi::Fd(fd), Rights::PATH_SYMLINK)]).await?;
+        let target = path_arg(frame, target, target_len).await?;
+        let path = path_arg(frame, path, path_len).await?;
+        frame
+            .syscalls
+            .symlinkat(&frame.caller(), target, Fd(fd), path)
+            .await?;
+        Ok(())
+    })
+    .await
+}
+
+/// `readlinkat` straight into the guest's buffer. As on Linux, a target longer than the
+/// buffer is truncated (v1 failed with `OVERFLOW` instead), and no NUL is appended.
+pub(crate) async fn path_readlink<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    fd: i32,
+    path: i32,
+    path_len: i32,
+    buf: i32,
+    buf_len: i32,
+    used: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        crate::rights::require(frame, &[(wlk_abi::Fd(fd), Rights::PATH_READLINK)]).await?;
+        let path = path_arg(frame, path, path_len).await?;
+        let n = frame
+            .syscalls
+            .readlinkat(
+                &frame.caller(),
+                Fd(fd),
+                path,
+                wlk_abi::GuestPtrMut::new(buf as u32),
+                buf_len.max(0),
+            )
+            .await?;
+        frame.write(used as u32, &(n as u32)).await
+    })
+    .await
+}
+
+/// The working directory without a NUL; `len` is the buffer's size in and the path's length
+/// out. A buffer without room for the path and its NUL is `RANGE`, with the size needed in
+/// `len`, so wasix-libc's `getcwd(NULL, 0)` allocates enough and gets a terminated string.
+pub(crate) async fn getcwd<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    buf: i32,
+    len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        let size: u32 = frame.read(len as u32).await?;
+        let scratch = frame.mem.alloc_zeroed(4096)?;
+        let n = frame.syscalls.getcwd(&frame.caller(), scratch).await?;
+        // The kernel counts the NUL.
+        let cwd = frame.mem.take_bytes(scratch, n.saturating_sub(1) as usize);
+        let needed = cwd.len() as u32 + 1;
+        if size < needed {
+            frame.write(len as u32, &needed).await?;
+            return shim::fail(Errno::RANGE);
+        }
+        let mut terminated = cwd;
+        terminated.push(0);
+        frame.write_bytes(buf as u32, &terminated).await?;
+        frame.write(len as u32, &(needed - 1)).await
+    })
+    .await
+}
+
+pub(crate) async fn chdir<S: Syscalls + Control + Send + Sync + 'static>(
+    env: Env<'_, S>,
+    path: i32,
+    path_len: i32,
+) -> Result<i32, RuntimeError> {
+    shim::errno(&env, async |frame| {
+        let path = path_arg(frame, path, path_len).await?;
+        frame.syscalls.chdir(&frame.caller(), path).await?;
+        Ok(())
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn how(oflags: Oflags, rights: Rights) -> OpenFlags {
+        open_how(
+            Lookupflags::SYMLINK_FOLLOW,
+            oflags,
+            rights,
+            Fdflags::empty(),
+            Fdflagsext::empty(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn access_mode_from_rights() {
+        assert_eq!(how(Oflags::empty(), Rights::FD_READ), OpenFlags::O_RDONLY);
+        assert_eq!(how(Oflags::empty(), Rights::FD_WRITE), OpenFlags::O_WRONLY);
+        assert_eq!(
+            how(Oflags::empty(), Rights::FD_READ | Rights::FD_WRITE),
+            OpenFlags::O_RDWR
+        );
+        assert_eq!(how(Oflags::empty(), Rights::empty()), OpenFlags::O_RDONLY);
+        // Directories are opened read-only whatever rights the caller asks for.
+        assert_eq!(
+            how(Oflags::DIRECTORY, Rights::ALL),
+            OpenFlags::O_RDONLY | OpenFlags::O_DIRECTORY
+        );
+    }
+
+    #[test]
+    fn open_flags_map() {
+        let flags = open_how(
+            Lookupflags::empty(),
+            Oflags::CREAT | Oflags::EXCL | Oflags::TRUNC,
+            Rights::FD_WRITE,
+            Fdflags::APPEND | Fdflags::NONBLOCK,
+            Fdflagsext::CLOEXEC,
+        )
+        .unwrap();
+        assert_eq!(
+            flags,
+            OpenFlags::O_WRONLY
+                | OpenFlags::O_CREAT
+                | OpenFlags::O_EXCL
+                | OpenFlags::O_TRUNC
+                | OpenFlags::O_APPEND
+                | OpenFlags::O_NONBLOCK
+                | OpenFlags::O_NOFOLLOW
+                | OpenFlags::O_CLOEXEC
+        );
+        assert!(
+            open_how(
+                Lookupflags::empty(),
+                Oflags(0x10),
+                Rights::empty(),
+                Fdflags::empty(),
+                Fdflagsext::empty()
+            )
+            .is_err()
+        );
+    }
+}

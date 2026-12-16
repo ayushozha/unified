@@ -1,0 +1,166 @@
+[package]
+name = "wasmer-gui"
+version = "0.800.0-alpha.1"
+description = "Windows, input, text entry and the clipboard for WASIX guests running on the Wasmer WebAssembly runtime"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/wasmerio/gui"
+exclude = [
+    "tests/programs/out",
+    "tests/browser/node_modules",
+    "dist",
+    "integrations/sdl3/work",
+    "integrations/sdl3/tests/out",
+    "integrations/sdl3/imgui/out",
+    "integrations/winit/work",
+    "integrations/winit/tests/out",
+    "integrations/winit/example/out",
+    "integrations/winit/tests/winit_events/target",
+    "sys",
+    "surface",
+]
+
+[features]
+default = ["compiler"]
+# The engine's default compiler (Cranelift) on native targets. An embedder that
+# brings its own backend, such as the Wasmer CLI with V8 on Windows, where Cranelift
+# is not available, turns default features off.
+compiler = ["wasmer/sys-default"]
+# Native windows, through winit. Its event loop needs the process's main
+# thread: see `native::GuiMainThread`.
+winit = ["dep:winit", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:block2"]
+# Hardware-paced redraw requests on macOS 14 and later: `RedrawPacing::Display`
+# (the default of `NativeOptions::redraw_pacing`) uses AppKit's display link;
+# `RedrawPacing::Timer` opts out.
+display-link = [
+  "winit",
+  "dep:raw-window-handle",
+  "dep:objc2-quartz-core",
+  "objc2-app-kit/objc2-quartz-core",
+  "objc2-foundation/NSRunLoop",
+]
+# The system clipboard, for native windows.
+clipboard = ["dep:arboard"]
+# Lets guests without a GPU draw in native windows
+# (`wguiWindowPresentPixels`), through softbuffer.
+pixels = ["winit", "dep:softbuffer"]
+# Native and headless presentation targets that a renderer can open by selector.
+surface = ["dep:wasmer-gui-surface", "dep:raw-window-handle"]
+# Deprecated compatibility alias for embedders migrating to `surface`.
+webgpu = ["surface"]
+# The browser's window system: canvases of the page as windows, when this
+# crate is compiled as part of a wasm32-unknown-unknown wasm-bindgen module.
+# Inert on native targets. Wasmer's asynchronous host functions are for waits
+# that suspend (`GuiCtxBuilder::suspending_waits`).
+js = [
+  "dep:js-sys",
+  "dep:wasm-bindgen",
+  "dep:wasm-bindgen-futures",
+  "wasmer/js-default",
+]
+# Standalone runner (`gui_wasmer`) and the helpers the tests use.
+cli = [
+  "compiler",
+  "dep:serde",
+  "dep:serde_json",
+  "dep:tokio",
+  "dep:wasix-runtime",
+]
+
+[dependencies]
+anyhow = "1"
+# What the host shares between the thread that produces input and the guest's
+# threads is lock-free: in a browser the producer is the page's own thread,
+# which may not wait for a lock.
+crossbeam-queue = "0.3"
+# This manifest is consumed as `wasmer-next/lib/gui`, so its Wasmer and WASIX
+# dependencies come from that workspace.
+wasmer = { workspace = true, default-features = false, features = ["async"] }
+# `GuiExtension` is an instance extension, of the WASIX v2 runtime or any other.
+wasmer-extension = { version = "=8.0.0-alpha.1", path = "../extension" }
+# Guests hand their icons over as PNG files (`wguiInstanceSetIcon`).
+png = "0.18"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmer = { workspace = true, default-features = false, features = ["sys", "async"] }
+wasix-runtime = { version = "=0.800.0-alpha.1", path = "../wasix/runtime", optional = true }
+arboard = { version = "3", default-features = false, optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+wasmer-gui-surface = { version = "=0.800.0-alpha.1", path = "surface", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+softbuffer = { version = "0.4", optional = true }
+winit = { version = "0.30", optional = true }
+
+# libdispatch, for a timer that macOS fires on time (src/macos_deadline.rs).
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = { version = "0.3.1", default-features = false, features = ["alloc"] }
+# AppKit, for the window controls of title bars the guest draws
+# (src/native/title_bar.rs) and the Dock's icon (src/native/icon.rs). The
+# versions winit's own dependencies resolve to.
+objc2 = { version = "0.6", optional = true }
+block2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", default-features = false, optional = true, features = ["std", "NSAccessibility", "NSWorkspace", "NSApplication", "NSBitmapImageRep", "NSButton", "NSColorSpace", "NSControl", "NSEvent", "NSGraphics", "NSImage", "NSImageRep", "NSResponder", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3", default-features = false, optional = true, features = ["std", "block2", "NSNotification", "NSOperation", "NSGeometry", "NSString", "NSUserDefaults"] }
+
+objc2-quartz-core = { version = "0.3", default-features = false, optional = true, features = ["std", "objc2-core-foundation", "CABase", "CADisplayLink", "CAFrameRateRange"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { version = "0.3", optional = true }
+wasm-bindgen = { version = "0.2.120", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wat = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3"
+
+# Model checks of the handshake between waiting and waking (`make
+# test-loom`), built only with `--cfg loom`.
+[target.'cfg(loom)'.dev-dependencies]
+loom = "0.7"
+
+[lints.rust]
+# `--cfg loom`, above, is expected.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(loom)"] }
+
+[[bin]]
+name = "gui_wasmer"
+path = "src/bin/gui_wasmer.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "abi_sweep"
+path = "tests/abi_sweep.rs"
+
+[[test]]
+name = "embedder_tests"
+path = "tests/embedder_tests.rs"
+required-features = ["cli"]
+
+# Opens real windows, so it runs on the main thread and only when asked to
+# (see the file).
+[[test]]
+name = "native_windows"
+path = "tests/native_windows.rs"
+harness = false
+required-features = ["cli", "winit"]
+
+[[test]]
+name = "manifest_tests"
+path = "tests/manifest_tests.rs"
+required-features = ["cli"]
+
+# The wait that suspends, in a JavaScript engine: needs a build with shared
+# memory (`make test-web-wait`).
+[[test]]
+name = "web_wait"
+path = "tests/web_wait.rs"
+required-features = ["js"]

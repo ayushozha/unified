@@ -1,0 +1,13 @@
+target/
+lib/
+tests/programs/out/
+tests/browser/out/
+examples/out/
+integrations/gui/out/
+dist/
+node_modules/
+.DS_Store
+__pycache__/
+*.pyc
+# Dawn, for the `dawn` feature (scripts/build-dawn.sh)
+third_party/

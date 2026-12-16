@@ -1,0 +1,17 @@
+[package]
+name = "wlk-wait"
+version.workspace = true
+description = "WASIX kernel readiness: poll masks, wait queues and poll tables"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+
+[dev-dependencies]
+futures.workspace = true

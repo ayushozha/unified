@@ -1,0 +1,80 @@
+name: Runtime access
+description: Configure authenticated Git access to the runtime and private submodules, and check out the submodules
+inputs:
+  token:
+    description: GitHub App installation token with Contents-read access to wasmerio/wasmer-engine, gui, media and webgpu
+    required: true
+  github-token:
+    description: Token for every other github.com fetch, so public submodules and git dependencies are not fetched anonymously
+    default: ${{ github.token }}
+  path:
+    description: Where the repository is checked out, relative to the workspace
+    default: "."
+runs:
+  using: composite
+  steps:
+    - name: Configure git credentials for cargo
+      shell: bash
+      env:
+        PRIVATE_DEPS_TOKEN: ${{ inputs.token }}
+        GITHUB_TOKEN_FOR_FETCHES: ${{ inputs.github-token }}
+      run: |
+        set -Eeuo pipefail
+
+        if [ -z "${PRIVATE_DEPS_TOKEN:-}" ]; then
+          echo "::error::No token supplied; cargo cannot fetch wasmerio/wasmer-engine."
+          exit 1
+        fi
+
+        # Build containers mount this directory and use its gitconfig snapshot.
+        auth_dir="$RUNNER_TEMP/git-auth"
+        # Git for Windows invokes credential helpers through its POSIX shell.
+        if command -v cygpath >/dev/null 2>&1; then
+          auth_dir="$(cygpath -u "$auth_dir")"
+        fi
+        # Not install -d -m: Git for Windows cannot chmod the directory.
+        (umask 077 && mkdir -p "$auth_dir")
+        install -m 600 /dev/null "$auth_dir/private-token"
+        printf '%s' "$PRIVATE_DEPS_TOKEN" > "$auth_dir/private-token"
+        install -m 600 /dev/null "$auth_dir/github-token"
+        printf '%s' "$GITHUB_TOKEN_FOR_FETCHES" > "$auth_dir/github-token"
+
+        credential_helper() {
+          printf '%s' "!f() { test -r '$1' || return 0; \
+                  echo username=x-access-token; \
+                  echo \"password=\$(cat '$1')\"; }; f"
+        }
+
+        # Checkout's temporary trust config does not reach container shell steps.
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        git config --global credential.useHttpPath true
+        for repository in wasmer-engine gui media webgpu; do
+          for u in \
+            "https://github.com/wasmerio/$repository" \
+            "https://github.com/wasmerio/$repository.git"; do
+            git config --global credential."$u".helper \
+              "$(credential_helper "$auth_dir/private-token")"
+            # Keep checkout's GITHUB_TOKEN from overriding these credentials.
+            git config --global http."$u".extraheader ''
+          done
+        done
+        # Shared runner egress gets anonymous github.com fetches rate-limited
+        # (401), so answer for public submodules and git dependencies too.
+        # Git asks helpers in config order: the private ones above come first.
+        git config --global credential.https://github.com.helper \
+          "$(credential_helper "$auth_dir/github-token")"
+        cp "${GIT_CONFIG_GLOBAL:-$HOME/.gitconfig}" "$auth_dir/gitconfig"
+
+        echo 'CARGO_NET_GIT_FETCH_WITH_CLI=true' >> "$GITHUB_ENV"
+        GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code \
+          https://github.com/wasmerio/wasmer-engine refs/heads/main >/dev/null
+        echo "cargo can reach wasmerio/wasmer-engine"
+    # Not in the checkout step: its GITHUB_TOKEN cannot read the private ones.
+    - name: Check out submodules
+      shell: bash
+      env:
+        REPOSITORY_PATH: ${{ inputs.path }}
+      run: |
+        set -Eeuo pipefail
+        GIT_TERMINAL_PROMPT=0 git -C "$GITHUB_WORKSPACE/$REPOSITORY_PATH" \
+          submodule update --init --recursive

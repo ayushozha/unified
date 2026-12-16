@@ -1,0 +1,867 @@
+name: CAPI Darwin native v2 (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_ref:
+        description: Full reviewed candidate commit SHA (40 lowercase hex characters)
+        required: true
+        type: string
+      copying_fork_fixture_base64:
+        description: Reviewed original 763-byte imported-shared f06ec guest, base64 encoded
+        required: true
+        type: string
+      diagnose_first_failure:
+        description: Diagnostic only; run the known first case and use LLDB on its captured failure
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  macos-arm64:
+    name: Public native CAPI on ARM64 macOS 15 (deployment target 13)
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Require an exact reviewed candidate SHA
+        env:
+          REQUESTED_CANDIDATE: ${{ inputs.candidate_ref }}
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if not re.fullmatch(r"[0-9a-f]{40}", os.environ["REQUESTED_CANDIDATE"]):
+              raise SystemExit("candidate_ref must be a full reviewed commit SHA")
+          PY
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 3
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ inputs.candidate_ref }}
+          path: candidate
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure private runtime access
+        uses: ./candidate/.github/actions/setup-runtime
+        with:
+          path: candidate
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Verify candidate and create isolated build and evidence state
+        env:
+          REQUESTED_CANDIDATE: ${{ inputs.candidate_ref }}
+          COPYING_FORK_FIXTURE_BASE64: ${{ inputs.copying_fork_fixture_base64 }}
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, hashlib, json, os, subprocess, tomllib
+          from pathlib import Path
+
+          candidate = (Path(os.environ["GITHUB_WORKSPACE"]) / "candidate").resolve()
+          actual = subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD"], text=True).strip()
+          if actual != os.environ["REQUESTED_CANDIDATE"]:
+              raise SystemExit("checkout does not match the reviewed candidate SHA")
+          subprocess.run(["git", "-C", str(candidate), "diff", "HEAD", "--exit-code"], check=True)
+          if subprocess.check_output(["uname", "-m"], text=True).strip() != "arm64":
+              raise SystemExit("this gate requires a native arm64 runner")
+          revision = subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD:wlk"], text=True).strip()
+          manifest = tomllib.loads((candidate / "Cargo.toml").read_text())
+          declared = {name: value for name, value in manifest["workspace"]["dependencies"].items()
+                      if isinstance(value, dict) and value.get("path", "").startswith("wlk/crates/")}
+          packages = tomllib.loads((candidate / "Cargo.lock").read_text())["package"]
+          locked = [p for p in packages if p["name"] in declared]
+          if len(declared) != 21 or len(locked) != 21 or any("source" in p for p in locked):
+              raise SystemExit("expected exactly 21 source-free local WLK packages")
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          paths = {"CARGO_HOME": temporary / "capi-cargo-home", "RUSTUP_HOME": temporary / "capi-rustup-home",
+                   "CARGO_TARGET_DIR": temporary / "capi-target", "CAPI_CARGO_CONTEXT": temporary / "capi-cargo-context",
+                   "CAPI_EVIDENCE": temporary / "capi-evidence"}
+          for path in paths.values():
+              path.mkdir(mode=0o700, exist_ok=False)
+          evidence = paths["CAPI_EVIDENCE"]
+          (evidence / "Cargo.lock.before").write_bytes((candidate / "Cargo.lock").read_bytes())
+          guest = base64.b64decode(os.environ["COPYING_FORK_FIXTURE_BASE64"], validate=True)
+          guest_sha = hashlib.sha256(guest).hexdigest()
+          if len(guest) != 763 or guest_sha != "f06ec42755c8b76a79f0890e0222b9cc4d48f529383ec5ded9d36f2b4d9b09a9":
+              raise SystemExit("manual fixture is not the exact reviewed original imported-shared guest")
+          fixture = temporary / "capi-copying-fork.wasm"
+          with fixture.open("xb") as output:
+              output.write(guest)
+          fixture.chmod(0o444)
+          identity = {"candidate_sha": actual, "tree": subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD^{tree}"], text=True).strip(),
+                      "cargo_lock_sha256": hashlib.sha256((candidate / "Cargo.lock").read_bytes()).hexdigest(),
+                      "wlk_tree": revision, "wlk_declared": declared, "wlk_locked": locked,
+                      "fixture_bytes": len(guest), "fixture_sha256": guest_sha,
+                      "fixture_provenance": "Root-supplied exact original reviewed imported-shared B9; OLD and native CURRENT positive",
+                      "target": "aarch64-apple-darwin", "features": "cranelift,wasi; no default features"}
+          (evidence / "candidate.json").write_text(json.dumps(identity, indent=2) + "\n")
+          with open(os.environ["GITHUB_ENV"], "a") as output:
+              for name, path in paths.items():
+                  output.write(f"{name}={path}\n")
+              output.write(f"CANDIDATE_DIR={candidate}\nWASMER_COPYING_FORK_FIXTURE={fixture}\n")
+          print(json.dumps(identity, indent=2))
+          PY
+          cat > "$RUNNER_TEMP/capi-disk-guard.py" <<'PY'
+          import os, sys
+          from pathlib import Path
+          mode, phase, raw_limit = sys.argv[1:]
+          limit, reserve = int(raw_limit), 2 * 1024**3
+          stats = os.statvfs(os.environ["RUNNER_TEMP"])
+          available = stats.f_bavail * stats.f_frsize
+          marker = Path(os.environ["RUNNER_TEMP"]) / f"capi-disk-{phase}.bytes"
+          if mode == "before":
+              print(f"disk_phase={phase} available={available} max_growth={limit} reserve={reserve}")
+              if available < limit + reserve:
+                  raise SystemExit(88)
+              marker.write_text(str(available))
+          elif mode == "after":
+              initial = int(marker.read_text())
+              growth = max(0, initial - available)
+              print(f"disk_phase={phase} initial={initial} available={available} growth={growth} max_growth={limit} reserve={reserve}")
+              if growth > limit or available < reserve:
+                  raise SystemExit(88)
+              marker.unlink()
+          else:
+              raise SystemExit("unknown disk guard mode")
+          PY
+      - name: Install repository Rust toolchain in task-local state
+        shell: bash
+        working-directory: ${{ runner.temp }}/capi-cargo-context
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          toolchain="$(python3 - "$CANDIDATE_DIR/rust-toolchain.toml" <<'PY'
+          import sys, tomllib
+          print(tomllib.load(open(sys.argv[1], "rb"))["toolchain"]["channel"])
+          PY
+          )"
+          rustup_bin="$(command -v rustup)"
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" before rustup 1073741824 | tee "$CAPI_EVIDENCE/disk-rustup.txt"
+          "$rustup_bin" toolchain install "$toolchain" --profile minimal --no-self-update
+          cargo_bin="$("$rustup_bin" which --toolchain "$toolchain" cargo)"
+          toolchain_bin="$(dirname "$cargo_bin")"
+          "$toolchain_bin/rustc" -Vv | tee "$CAPI_EVIDENCE/toolchain.txt"
+          grep -Fx 'host: aarch64-apple-darwin' "$CAPI_EVIDENCE/toolchain.txt"
+          "$cargo_bin" -V | tee -a "$CAPI_EVIDENCE/toolchain.txt"
+          echo "$toolchain_bin" >> "$GITHUB_PATH"
+          printf 'RUSTUP_TOOLCHAIN=%s\n' "$toolchain" >> "$GITHUB_ENV"
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" after rustup 1073741824 | tee -a "$CAPI_EVIDENCE/disk-rustup.txt"
+          {
+            sw_vers
+            uname -a
+            xcrun --sdk macosx --show-sdk-version
+            xcrun clang --version
+          } | tee "$CAPI_EVIDENCE/runner.txt"
+      - name: Fetch locked dependency graph
+        shell: bash
+        working-directory: ${{ runner.temp }}/capi-cargo-context
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" before fetch 4294967296 | tee "$CAPI_EVIDENCE/disk-fetch.txt"
+          set +e
+          cargo fetch --manifest-path "$CANDIDATE_DIR/lib/c-api-wasix/Cargo.toml" --locked --target aarch64-apple-darwin > "$CAPI_EVIDENCE/fetch.log" 2>&1
+          status=$?
+          set -e
+          cat "$CAPI_EVIDENCE/fetch.log"
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" after fetch 4294967296 | tee -a "$CAPI_EVIDENCE/disk-fetch.txt"
+          exit "$status"
+      - name: Record the exact CAPI package and normal dependency closure
+        shell: bash
+        working-directory: ${{ runner.temp }}/capi-cargo-context
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          cargo metadata --manifest-path "$CANDIDATE_DIR/Cargo.toml" --locked --offline --all-features --filter-platform aarch64-apple-darwin --format-version=1 > "$CAPI_EVIDENCE/metadata.json"
+          cargo tree --manifest-path "$CANDIDATE_DIR/Cargo.toml" --locked --offline -p wasmer-c-api-wasix --no-default-features --features cranelift,wasi --target aarch64-apple-darwin --edges normal --prefix none > "$CAPI_EVIDENCE/normal-dependencies.txt"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          evidence = Path(os.environ["CAPI_EVIDENCE"])
+          manifest = Path(os.environ["CANDIDATE_DIR"]) / "lib/c-api-wasix/Cargo.toml"
+          selected = [p for p in json.loads((evidence / "metadata.json").read_text())["packages"]
+                      if Path(p["manifest_path"]).resolve() == manifest.resolve() and p["name"] == "wasmer-c-api-wasix"]
+          if len(selected) != 1:
+              raise SystemExit("expected exactly one actual candidate CAPI package")
+          (evidence / "capi-package-id.txt").write_text(selected[0]["id"] + "\n")
+          names = set(json.loads((evidence / "candidate.json").read_text())["wlk_declared"])
+          core = [p for p in json.loads((evidence / "metadata.json").read_text())["packages"] if p["name"] in names]
+          root = (Path(os.environ["CANDIDATE_DIR"]) / "wlk/crates").resolve()
+          if len(core) != 21 or any(p.get("source") is not None or not Path(p["manifest_path"]).resolve().is_relative_to(root) for p in core):
+              raise SystemExit("expected exactly 21 local WLK manifests under wlk/crates")
+          (evidence / "wlk-manifests.json").write_text(json.dumps(core, indent=2) + "\n")
+          for line in (evidence / "normal-dependencies.txt").read_text().splitlines():
+              if re.match(r"^(wasmer-wasix|wasix-v1-types|wasmer-journal|virtual-fs|virtual-net|virtual-mio)\s", line):
+                  raise SystemExit("legacy dependency in the normal native CAPI closure: " + line)
+          PY
+      - name: Build the actual native CAPI dynamic library first
+        shell: bash
+        working-directory: ${{ runner.temp }}/capi-cargo-context
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" before build 8589934592 | tee "$CAPI_EVIDENCE/disk-build.txt"
+          set +e
+          cargo build --manifest-path "$CANDIDATE_DIR/Cargo.toml" --locked --offline -p wasmer-c-api-wasix --no-default-features --features cranelift,wasi --target aarch64-apple-darwin --lib > "$CAPI_EVIDENCE/build.log" 2>&1
+          status=$?
+          set -e
+          cat "$CAPI_EVIDENCE/build.log"
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" after build 8589934592 | tee -a "$CAPI_EVIDENCE/disk-build.txt"
+          exit "$status"
+      - name: Compile CAPI tests once and select their exact executable from Cargo JSON
+        shell: bash
+        working-directory: ${{ runner.temp }}/capi-cargo-context
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          test -f "$CARGO_TARGET_DIR/aarch64-apple-darwin/debug/libwasmer.dylib"
+          python3 "$RUNNER_TEMP/capi-disk-guard.py" before tests 6442450944 | tee "$CAPI_EVIDENCE/disk-tests.txt"
+          set +e
+          cargo test --manifest-path "$CANDIDATE_DIR/Cargo.toml" --locked --offline -p wasmer-c-api-wasix --no-default-features --features cranelift,wasi --target aarch64-apple-darwin --lib --no-run --message-format=json > "$CAPI_EVIDENCE/test-build.jsonl" 2> "$CAPI_EVIDENCE/test-build.log"
+          status=$?
+          set -e
+          cat "$CAPI_EVIDENCE/test-build.log"
+          test "$status" = 0 || exit "$status"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          evidence = Path(os.environ["CAPI_EVIDENCE"])
+          package = (evidence / "capi-package-id.txt").read_text().strip()
+          profile = (Path(os.environ["CARGO_TARGET_DIR"]) / "aarch64-apple-darwin/debug").resolve()
+          messages = [json.loads(line) for line in (evidence / "test-build.jsonl").read_text().splitlines()]
+          metadata = json.loads((evidence / "metadata.json").read_text())
+          package_metadata = next(p for p in metadata["packages"] if p["id"] == package)
+          targets = [t for t in package_metadata["targets"] if t["name"] == "wasmer"
+                     and set(t["crate_types"]) == {"rlib", "staticlib", "cdylib"}
+                     and Path(t["src_path"]).resolve() == (Path(os.environ["CANDIDATE_DIR"]) / "lib/c-api-wasix/src/lib.rs").resolve()]
+          if len(targets) != 1:
+              raise SystemExit("expected exactly one candidate CAPI library target")
+          target = targets[0]
+          candidates = [m for m in messages if m.get("reason") == "compiler-artifact" and m.get("package_id") == package
+                        and all(m.get("target", {}).get(k) == target[k] for k in ("name", "kind", "crate_types", "src_path"))
+                        and m.get("profile", {}).get("test") and m.get("executable")]
+          if len(candidates) != 1:
+              raise SystemExit(f"expected one actual CAPI lib test executable; found {len(candidates)}")
+          binary = Path(candidates[0]["executable"]).resolve()
+          if not binary.is_file() or not binary.is_relative_to(profile / "deps"):
+              raise SystemExit("CAPI test executable is outside the fresh target profile")
+          scripts = [m for m in messages if m.get("reason") == "build-script-executed"
+                     and m.get("package_id") == package and m.get("out_dir")
+                     and Path(m["out_dir"]).is_absolute() and Path(m["out_dir"]).resolve().is_dir()
+                     and Path(m["out_dir"]).resolve().is_relative_to(profile / "build")
+                     and len(Path(m["out_dir"]).resolve().relative_to(profile / "build").parts) >= 2
+                     and Path(m["out_dir"]).resolve().name == "out"]
+          if len(scripts) != 1:
+              raise SystemExit("expected one exact target CAPI build-script output and runtime environment")
+          flags = {k: v for k, v in dict(scripts[0]["env"]).items() if k.startswith("INLINE_C_RS_")}
+          include = Path(os.environ["CANDIDATE_DIR"]) / "lib/c-api-wasix"
+          if flags.get("INLINE_C_RS_CFLAGS") != f"-I{include} -L{profile} -D_DEBUG -D_CRT_SECURE_NO_WARNINGS":
+              raise SystemExit("CAPI build-script CFLAGS do not name the actual include/profile")
+          if flags.get("INLINE_C_RS_LDFLAGS") != f"-rpath,{profile} {profile}/libwasmer.dylib":
+              raise SystemExit("CAPI build-script Apple LDFLAGS do not name the actual dylib")
+          (evidence / "inline-c-runtime-env.json").write_text(json.dumps(flags, indent=2) + "\n")
+          (evidence / "test-executable.txt").write_text(str(binary) + "\n")
+          print("exact_capi_test_executable=" + str(binary))
+          PY
+      - name: Audit Mach-O outputs and install the runtime-only C compiler auditor
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          # Helpers live only under RUNNER_TEMP. CC changes only during DIRECT test execution.
+          cat > "$RUNNER_TEMP/capi_macho.py" <<'PY'
+          import hashlib, re, subprocess
+          from pathlib import Path
+          def audit(path):
+              path = Path(path).resolve()
+              def output(*args):
+                  return subprocess.check_output(args, text=True)
+              kind = output("file", str(path))
+              arch = output("lipo", "-archs", str(path)).strip()
+              build = output("xcrun", "vtool", "-show-build", str(path))
+              uuids = output("xcrun", "dwarfdump", "--uuid", str(path))
+              matches = re.findall(r"UUID: ([0-9A-Fa-f-]+) \(arm64\)", uuids)
+              if arch != "arm64" or "Mach-O" not in kind or len(matches) != 1:
+                  raise RuntimeError("not a single-architecture arm64 Mach-O: " + str(path))
+              if not re.search(r"^\s*minos 13\.0\s*$", build, re.M) or not re.search(r"^\s*platform MACOS\s*$", build, re.M):
+                  raise RuntimeError("expected macOS minos13.0: " + str(path))
+              return {"path": str(path), "bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                      "uuid": matches[0].lower(), "file": kind, "arch": arch, "build": build,
+                      "uuids": uuids, "linked": output("otool", "-L", str(path))}
+          PY
+          cat > "$RUNNER_TEMP/capi-cc-audit.py" <<'PY'
+          #!/usr/bin/env python3
+          # AI-authored workflow-only auditor: forward exact compiler argv, never modify flags.
+          import json, os, shutil, subprocess, sys
+          from pathlib import Path
+          from capi_macho import audit
+          args = sys.argv[1:]
+          status = subprocess.run([os.environ["CAPI_REAL_CC"], *args]).returncode
+          if status:
+              raise SystemExit(status if status > 0 else 128 - status)
+          # cc-rs also invokes version/preprocessor/object probes, not just links.
+          if "-o" in args:
+              path = Path(args[args.index("-o") + 1])
+              if path.is_file():
+                  kind = subprocess.check_output(["file", str(path)], text=True)
+                  if "Mach-O" in kind and "executable" in kind:
+                      record = audit(path)
+                      directory = Path(os.environ["CAPI_TEST_EVIDENCE"])
+                      saved = directory / ("c-executable-" + record["sha256"])
+                      shutil.copy2(path, saved)
+                      record.update({"saved": str(saved), "argv": args})
+                      (directory / (saved.name + ".json")).write_text(json.dumps(record, indent=2) + "\n")
+          PY
+          chmod 700 "$RUNNER_TEMP/capi-cc-audit.py"
+          export CAPI_REAL_CC="$(xcrun --find clang)"
+          printf 'CAPI_REAL_CC=%s\n' "$CAPI_REAL_CC" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json, os, shutil, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, os.environ["RUNNER_TEMP"])
+          from capi_macho import audit
+          evidence = Path(os.environ["CAPI_EVIDENCE"])
+          sdk = Path(subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip())
+          if not sdk.is_absolute():
+              raise SystemExit("selected macOS SDK path must be absolute")
+          sdk = sdk.resolve(strict=True)
+          stdlib = sdk / "usr/include/stdlib.h"
+          selected_clang = Path(subprocess.check_output(["xcrun", "--sdk", "macosx", "--find", "clang"], text=True).strip()).resolve(strict=True)
+          if not sdk.is_dir() or not stdlib.is_file() or selected_clang != Path(os.environ["CAPI_REAL_CC"]).resolve(strict=True):
+              raise SystemExit("selected macOS SDK/stdlib does not match the runtime Xcode compiler")
+          sdk_record = {"path": str(sdk), "version": subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-version"], text=True).strip(),
+                        "selected_clang": str(selected_clang), "stdlib_header": str(stdlib)}
+          (evidence / "runtime-sdk.json").write_text(json.dumps(sdk_record, indent=2) + "\n")
+          print(json.dumps(sdk_record, indent=2))
+          library = Path(os.environ["CARGO_TARGET_DIR"]) / "aarch64-apple-darwin/debug/libwasmer.dylib"
+          binary = Path((evidence / "test-executable.txt").read_text().strip())
+          records = [audit(library), audit(binary)]
+          for path in (library, binary):
+              shutil.copy2(path, evidence / path.name)
+          (evidence / "native-binaries.json").write_text(json.dumps(records, indent=2) + "\n")
+          print(json.dumps(records, indent=2))
+          PY
+      - name: Prepare the optional bounded first-failure debugger
+        if: ${{ inputs.diagnose_first_failure }}
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/capi_lldb.py" <<'PY'
+          # AI-authored workflow-only diagnostic. No lldbinit, permission or signal-policy changes.
+          import json, os, re, signal, subprocess, time
+          from pathlib import Path
+          import lldb
+
+          def run(debugger):
+              payload = json.loads(Path(os.environ["CAPI_LLDB_PAYLOAD"]).read_text())
+              directory = Path(payload["directory"])
+              cancel = directory / "cancel"
+              def save(name, value):
+                  path = directory / name
+                  temporary = path.with_suffix(path.suffix + ".tmp")
+                  temporary.write_text(json.dumps(value, indent=2) + "\n")
+                  temporary.replace(path)
+              def command(text):
+                  result = lldb.SBCommandReturnObject()
+                  debugger.GetCommandInterpreter().HandleCommand(text, result)
+                  return {"command": text, "output": result.GetOutput() or "", "error": result.GetError() or ""}
+              def capture(process, phase):
+                  threads = []
+                  for index in range(process.GetNumThreads()):
+                      thread = process.GetThreadAtIndex(index)
+                      frame = thread.GetFrameAtIndex(0)
+                      process.SetSelectedThread(thread)
+                      threads.append({"id": thread.GetThreadID(), "reason": thread.GetStopReason(),
+                                      "description": thread.GetStopDescription(2048) or "",
+                                      "data": [thread.GetStopReasonDataAtIndex(i) for i in range(thread.GetStopReasonDataCount())],
+                                      "pc": hex(frame.GetPC()) if frame.IsValid() else None,
+                                      "registers": command("register read --all")})
+                  value = {"phase": phase, "state": process.GetState(), "pid": process.GetProcessID(),
+                           "exit_status": process.GetExitStatus(), "exit_description": process.GetExitDescription() or "",
+                           "threads": threads, "backtraces": command("thread backtrace all"),
+                           "images": command("image list -o -f"),
+                           "interpretation": "observed debugger state/stop; not automatically a fatal original failure"}
+                  save(phase + ".json", value)
+                  return threads
+              def identity(pid):
+                  result = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "pid=", "-o", "lstart=", "-o", "args="],
+                                          capture_output=True, text=True, timeout=2)
+                  match = re.fullmatch(r"\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d{1,2}\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.+?)\s*", result.stdout)
+                  if result.returncode == 1 and not result.stdout.strip() and not result.stderr.strip():
+                      return None
+                  if result.returncode or not match:
+                      raise RuntimeError("cannot read the inferior's actual ps identity")
+                  return {"pid": int(match[1]), "start": " ".join(match[2].split()), "command": match[3]}
+              target, process = None, None
+              summary = {"continued": False, "launch_attempted": False, "cleanup_confirmed": False}
+              deadline = time.monotonic() + 85
+              debugger.SetAsync(True)
+              listener = lldb.SBListener("capi-first-failure")
+              event = lldb.SBEvent()
+              terminal = (lldb.eStateExited, lldb.eStateDetached, lldb.eStateInvalid, lldb.eStateUnloaded)
+              def state():
+                  return process.GetState()
+              def wait_for_stop():
+                  while state() not in (lldb.eStateStopped, lldb.eStateCrashed, *terminal):
+                      if cancel.exists() or time.monotonic() >= deadline:
+                          raise RuntimeError("diagnostic canceled or reached its soft deadline")
+                      listener.WaitForEvent(1, event)
+                  return state()
+              try:
+                  target = debugger.CreateTarget(payload["executable"])
+                  if not target.IsValid():
+                      raise RuntimeError("LLDB could not create the exact captured target")
+                  launch = lldb.SBLaunchInfo([])
+                  launch.SetExecutableFile(target.GetExecutable(), True)
+                  launch.SetListener(listener)
+                  launch.SetWorkingDirectory(payload["cwd"])
+                  inferior_env = os.environ.copy()
+                  inferior_env.update(payload["overrides"])
+                  # Explicit entries restore DYLD values even if SIP filtered debugger inheritance.
+                  launch.SetEnvironmentEntries([key + "=" + value for key, value in inferior_env.items()], False)
+                  # SBLaunchInfo defaults include DisableASLR; preserve the original normal ASLR.
+                  launch.SetLaunchFlags(lldb.eLaunchFlagDebug | lldb.eLaunchFlagStopAtEntry)
+                  error = lldb.SBError()
+                  summary["launch_attempted"] = True
+                  process = target.Launch(launch, error)
+                  summary["launch_error"] = str(error)
+                  if error.Fail() or not process.IsValid():
+                      raise RuntimeError("LLDB launch refused: " + str(error))
+                  initial = wait_for_stop()
+                  threads = capture(process, "initial-launch-stop")
+                  if initial in terminal or initial == lldb.eStateCrashed:
+                      summary["outcome"] = "terminal or crashed before the artificial entry stop could resume"
+                      return
+                  # Preserve pre-entry faults; SIGSTOP/SIGTRAP can be the launch's artificial stop.
+                  faults = [t for t in threads if t["reason"] == lldb.eStopReasonException or
+                            (t["reason"] == lldb.eStopReasonSignal and t["data"] and
+                             t["data"][0] not in (signal.SIGSTOP, signal.SIGTRAP))]
+                  if faults:
+                      summary["outcome"] = "natural pre-entry fault retained without Continue"
+                      return
+                  pid = process.GetProcessID()
+                  owned = identity(pid)
+                  if pid <= 1 or not owned or owned["command"] != payload["executable"]:
+                      raise RuntimeError("cannot certify the stopped inferior's PID/start/executable custody")
+                  owned.update({"executable": payload["executable"], "sha256": payload["sha256"], "uuid": payload["uuid"]})
+                  save("inferior-custody.json", owned)
+                  if cancel.exists() or time.monotonic() >= deadline:
+                      raise RuntimeError("diagnostic canceled before Continue")
+                  initial_stop_id = process.GetStopID()
+                  summary["initial_stop_id"] = initial_stop_id
+                  error = process.Continue()
+                  if error.Fail():
+                      raise RuntimeError("LLDB Continue refused: " + str(error))
+                  summary["continued"] = True
+                  # Queued launch/running events cannot certify a new stop after Continue.
+                  while True:
+                      current = state()
+                      if current == lldb.eStateExited or (current in (lldb.eStateStopped, lldb.eStateCrashed) and process.GetStopID() != initial_stop_id):
+                          break
+                      if current in terminal:
+                          summary["outcome"] = "process became unobservable without a certified new stop or exit"
+                          summary["terminal_state"] = current
+                          return
+                      if cancel.exists() or time.monotonic() >= deadline:
+                          raise RuntimeError("diagnostic did not reach a different stop or terminal exit")
+                      listener.WaitForEvent(1, event)
+                  capture(process, "natural-stop-or-exit")
+                  summary["outcome"] = "one natural stop/exit observed; no automatic fatal or acceptance inference"
+              except BaseException as error:
+                  summary["error"] = repr(error)
+              finally:
+                  try:
+                      if target is not None and target.IsValid():
+                          current = target.GetProcess()
+                          if current.IsValid():
+                              process = current
+                      if process is not None and process.IsValid():
+                          summary["cleanup_pid"] = process.GetProcessID()
+                          if process.GetState() not in (lldb.eStateExited, lldb.eStateInvalid, lldb.eStateUnloaded):
+                              summary["kill_error"] = str(process.Kill())
+                          end = time.monotonic() + 8
+                          while process.GetState() not in terminal and time.monotonic() < end:
+                              listener.WaitForEvent(1, event)
+                          summary["cleanup_state"] = process.GetState()
+                          summary["cleanup_confirmed"] = process.GetState() in (lldb.eStateExited, lldb.eStateInvalid, lldb.eStateUnloaded)
+                      elif not summary["launch_attempted"]:
+                          summary["cleanup_confirmed"] = True
+                  except BaseException as error:
+                      summary["cleanup_error"] = repr(error)
+                  save("lldb-result.json", summary)
+                  if target is not None and target.IsValid():
+                      debugger.DeleteTarget(target)
+          PY
+      - name: Execute fourteen exact native CAPI gates with actual loader receipts
+        env:
+          CAPI_DIAGNOSE_FIRST_FAILURE: ${{ inputs.diagnose_first_failure }}
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, signal, subprocess, time
+          from pathlib import Path
+
+          evidence = Path(os.environ["CAPI_EVIDENCE"])
+          candidate = Path(os.environ["CANDIDATE_DIR"])
+          binary = Path((evidence / "test-executable.txt").read_text().strip())
+          library = (Path(os.environ["CARGO_TARGET_DIR"]) / "aarch64-apple-darwin/debug/libwasmer.dylib").resolve()
+          native = json.loads((evidence / "native-binaries.json").read_text())
+          library_record = next(record for record in native if record["path"] == str(library))
+          flags = json.loads((evidence / "inline-c-runtime-env.json").read_text())
+          # Full exact names, never substring filters. The boolean marks actual compiled-C tests.
+          tests = [
+              ("wasi::tests::test_wasi_instance_initialization_is_host_only_and_reactor_calls_return", True, False),
+              ("wasi::tests::test_wasi_attaches_an_ordinary_same_store_instance_and_keeps_pure_functions_alive", True, False),
+              ("wasi::tests::test_wasi_environments_are_independent_in_one_store", True, False),
+              ("wasi::tests::test_wasi_reinitializing_one_environment_uses_the_latest_instance_memory", True, False),
+              ("wasi::tests::test_wasi_native_exec_retains_configured_capture_after_child_fd1_closes", True, False),
+              ("wasi::tests::test_wasi_timer_import_waits_inside_an_outermost_call", True, False),
+              ("wasi::tests::test_wasi_initialized_start_of_an_instrumented_guest_unwinds_and_rewinds", True, False),
+              ("wasi::tests::test_wasi_nested_call_from_a_host_callback_runs_but_cannot_wait", True, False),
+              ("wasi::layer::tests::deleted_environments_leave_the_layers_registry", False, False),
+              ("wasi::layer::tests::the_layer_refuses_to_run_where_it_cannot_block", False, False),
+              ("wasi::tests::public_initialized_start_copying_fork_rewinds_reaps_and_preserves_private_memory", True, True),
+          ]
+          diagnostic_only = os.environ.get("CAPI_DIAGNOSE_FIRST_FAILURE") == "true"
+          first_case = "wasi::tests::test_wasi_instance_initialization_is_host_only_and_reactor_calls_return"
+          if tests[0][0] != first_case:
+              raise RuntimeError("diagnostic first-case identity changed")
+          selected_tests = tests[:1] if diagnostic_only else tests
+          def diagnose_first_failure(directory, original_env, original_status):
+              diagnostic = directory / "diagnostic"
+              diagnostic.mkdir(exist_ok=False)
+              # No full environment file or dump; only the known public C runtime overrides.
+              result = {"original_test_status": original_status, "mode": "diagnostic-only", "inferior_cleanup_confirmed": False}
+              def save_result():
+                  (diagnostic / "supervisor-result.json").write_text(json.dumps(result, indent=2) + "\n")
+              child = None
+              executable = None
+              started = time.monotonic()
+              def identity(pid):
+                  output = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "pid=", "-o", "lstart=", "-o", "args="],
+                                          capture_output=True, text=True, timeout=min(2, max(0.05, 118 - (time.monotonic() - started))))
+                  match = re.fullmatch(r"\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d{1,2}\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.+?)\s*", output.stdout)
+                  if output.returncode == 1 and not output.stdout.strip() and not output.stderr.strip():
+                      return None
+                  if output.returncode or not match:
+                      raise RuntimeError("cannot read the inferior's actual ps identity")
+                  return {"pid": int(match[1]), "start": " ".join(match[2].split()), "command": match[3]}
+              def cleanup_inferior():
+                  custody_file = diagnostic / "inferior-custody.json"
+                  custody = json.loads(custody_file.read_text()) if custody_file.exists() else None
+                  if custody is not None:
+                      if custody["executable"] != str(executable) or custody["sha256"] != record["sha256"] or custody["uuid"] != record["uuid"]:
+                          raise RuntimeError("inferior custody metadata does not match the selected private executable")
+                      live = identity(custody["pid"])
+                      if live is None:
+                          result["inferior_cleanup_confirmed"] = True
+                          return
+                      if any(live[k] != custody[k] for k in ("pid", "start", "command")):
+                          result["cleanup_note"] = "owned PID identity changed; never signal the replacement"
+                          return
+                  else:
+                      # Launch can stall before SBProcess PID publication. Match ONLY this private image.
+                      output = subprocess.run(["ps", "-axww", "-o", "pid=", "-o", "lstart=", "-o", "args="],
+                                              capture_output=True, text=True, timeout=min(2, max(0.05, 118 - (time.monotonic() - started))), check=True)
+                      matches = []
+                      for line in output.stdout.splitlines():
+                          match = re.fullmatch(r"\s*(\d+)\s+(\w{3}\s+\w{3}\s+\d{1,2}\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.+?)\s*", line)
+                          if match and match[3] == str(executable):
+                              matches.append({"pid": int(match[1]), "start": " ".join(match[2].split()), "command": match[3]})
+                      if len(matches) != 1:
+                          result["cleanup_note"] = "launch gap: no unique safely identified inferior; cleanup unconfirmed"
+                          return
+                      live = matches[0]
+                      result["launch_gap_owned_identity"] = live
+                  if live["pid"] <= 1 or live["pid"] in (os.getpid(), child.pid) or live["command"] != str(executable):
+                      raise RuntimeError("refuse an unsafe inferior cleanup identity")
+                  current = identity(live["pid"])
+                  if current != live:
+                      result["cleanup_note"] = "inferior identity changed before fallback; no signal sent"
+                      return
+                  os.kill(live["pid"], signal.SIGKILL)
+                  result["fallback_killed_identity"] = live
+                  end = min(started + 118, time.monotonic() + 2)
+                  while time.monotonic() < end:
+                      if identity(live["pid"]) is None:
+                          result["inferior_cleanup_confirmed"] = True
+                          break
+                      time.sleep(0.1)
+              try:
+                  audits = list(directory.glob("c-executable-*.json"))
+                  if len(audits) != 1:
+                      raise RuntimeError("diagnostic needs exactly one captured failed C executable")
+                  record = json.loads(audits[0].read_text())
+                  executable = Path(record["saved"]).resolve(strict=True)
+                  if not executable.is_relative_to(directory.resolve()) or hashlib.sha256(executable.read_bytes()).hexdigest() != record["sha256"]:
+                      raise RuntimeError("captured C executable path/hash changed")
+                  if str(Path(record["path"]).resolve()) != record["path"] or library_record["path"] != str(library):
+                      raise RuntimeError("captured executable/library paths are not the audited canonical paths")
+                  for audited in (record, library_record):
+                      if audited.get("arch") != "arm64" or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", audited["uuid"]):
+                          raise RuntimeError("invalid previously audited ARM64/UUID metadata")
+                      if not re.search(r"^\s*minos 13\.0\s*$", audited["build"], re.M) or not re.search(r"^\s*platform MACOS\s*$", audited["build"], re.M):
+                          raise RuntimeError("invalid previously audited macOS minos13.0 metadata")
+                  # Exact current bytes preserve the original Mach-O audit; no external preflight tools.
+                  if hashlib.sha256(library.read_bytes()).hexdigest() != library_record["sha256"]:
+                      raise RuntimeError("exact candidate dylib bytes changed")
+                  loads = {}
+                  for pid, uuid, path in re.findall(r"dyld\[(\d+)\]: <([0-9A-Fa-f-]+)> ([^\n]+)", (directory / "dyld.log").read_text()):
+                      loads.setdefault(pid, set()).add((uuid.lower(), str(Path(path.strip()).resolve())))
+                  wanted = {(record["uuid"], str(Path(record["path"]).resolve())), (library_record["uuid"], str(library))}
+                  if sum(wanted.issubset(images) for images in loads.values()) != 1:
+                      raise RuntimeError("original trace does not correlate one C process and exact candidate dylib")
+                  keys = ("CFLAGS", "LDFLAGS", "DYLD_LIBRARY_PATH", "DYLD_PRINT_LIBRARIES", "DYLD_PRINT_TO_FILE")
+                  overrides = {key: original_env["INLINE_C_RS_" + key] for key in keys}
+                  overrides["SDKROOT"] = original_env["SDKROOT"]
+                  overrides["DYLD_PRINT_TO_FILE"] = str(diagnostic / "inferior-dyld.log")
+                  payload = {"directory": str(diagnostic), "executable": str(executable), "sha256": record["sha256"],
+                             "uuid": record["uuid"], "cwd": str(candidate / "lib/c-api-wasix"), "overrides": overrides,
+                             "library": library_record, "original_test_status": original_status}
+                  payload_path = diagnostic / "launch.json"
+                  payload_path.write_text(json.dumps(payload, indent=2) + "\n")
+                  debugger_env = original_env.copy()
+                  debugger_env["CAPI_LLDB_PAYLOAD"] = str(payload_path)
+                  script = Path(os.environ["RUNNER_TEMP"]) / "capi_lldb.py"
+                  args = ["xcrun", "lldb", "--batch", "--no-lldbinit", "-o", "command script import " + json.dumps(str(script)),
+                          "-o", "script capi_lldb.run(lldb.debugger)"]
+                  if interrupted is not None or time.monotonic() - started >= 90:
+                      raise RuntimeError("diagnostic preflight reached its soft deadline; no debugger launched")
+                  with (diagnostic / "lldb.log").open("xb") as log:
+                      child = subprocess.Popen(args, cwd=candidate / "lib/c-api-wasix", env=debugger_env,
+                                               stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                      fallback_done = False
+                      while child.poll() is None:
+                          elapsed = time.monotonic() - started
+                          if interrupted is not None or elapsed >= 90:
+                              (diagnostic / "cancel").touch()
+                          if elapsed >= 105 and not fallback_done:
+                              cleanup_inferior()
+                              fallback_done = True
+                          if interrupted is not None or elapsed >= 110:
+                              break
+                          time.sleep(0.2)
+                      result["lldb_status_before_cleanup"] = child.poll()
+              except BaseException as error:
+                  result["diagnostic_error"] = repr(error)
+              finally:
+                  (diagnostic / "cancel").touch()
+                  if child is not None:
+                      try:
+                          cleanup_inferior()
+                      except BaseException as error:
+                          result["inferior_cleanup_error"] = repr(error)
+                      try:
+                          if child.poll() is None or child.returncode != 0:
+                              try:
+                                  os.killpg(child.pid, signal.SIGKILL)
+                              except ProcessLookupError:
+                                  pass
+                          result["lldb_final_status"] = child.wait(timeout=max(0.1, 120 - (time.monotonic() - started)))
+                      except BaseException as error:
+                          result["lldb_cleanup_error"] = repr(error)
+                  result["elapsed_seconds"] = time.monotonic() - started
+                  save_result()
+          interrupted = None
+          def note_signal(signum, _frame):
+              # Do not lose the owned Popen in its spawn/assignment window or interrupt reap.
+              global interrupted
+              interrupted = signum
+          previous = {}
+          def run_owned(args, log, env):
+              child, completed = None, False
+              try:
+                  if interrupted is not None:
+                      raise RuntimeError(f"interrupted by signal{interrupted}")
+                  child = subprocess.Popen(args, cwd=candidate / "lib/c-api-wasix", env=env,
+                                           stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                  deadline = time.monotonic() + 180
+                  while True:
+                      if interrupted is not None:
+                          raise RuntimeError(f"interrupted by signal{interrupted}")
+                      remaining = deadline - time.monotonic()
+                      if remaining <= 0:
+                          raise RuntimeError("owned CAPI test exceeded180s")
+                      try:
+                          result = child.wait(timeout=min(0.2, remaining))
+                      except subprocess.TimeoutExpired:
+                          continue
+                      completed = result == 0
+                      return result
+              finally:
+                  if child is not None and not completed:
+                      try:
+                          os.killpg(child.pid, signal.SIGKILL)
+                      except ProcessLookupError:
+                          pass
+                      finally:
+                          child.wait()
+          results = []
+          try:
+              for sig in (signal.SIGINT, signal.SIGTERM):
+                  previous[sig] = signal.signal(sig, note_signal)
+              environment = os.environ.copy()
+              environment.update(flags)  # Cargo's EXACT recorded build-script env for direct execution.
+              environment["SDKROOT"] = json.loads((evidence / "runtime-sdk.json").read_text())["path"]
+              environment["WASMER_CAPI_CONFIG"] = "cranelift"
+              with (evidence / "test-list.txt").open("xb") as listing:
+                  if run_owned([str(binary), "--list"], listing, environment):
+                      raise RuntimeError("CAPI test listing failed")
+              names = (evidence / "test-list.txt").read_text().splitlines()
+              for name, _, _ in tests:
+                  if names.count(name + ": test") != 1:
+                      raise RuntimeError("expected exactly one listed CAPI test: " + name)
+              for ordinal, (name, inline_c, ignored) in enumerate(selected_tests, 1):
+                  directory = evidence / f"test-{ordinal:02d}"
+                  directory.mkdir(exist_ok=False)
+                  (directory / "name.txt").write_text(name + "\n")
+                  env = environment.copy()
+                  env.update({"CC": str(Path(os.environ["RUNNER_TEMP"]) / "capi-cc-audit.py"),
+                              "CAPI_TEST_EVIDENCE": str(directory),
+                              "INLINE_C_RS_DYLD_PRINT_LIBRARIES": "1",
+                              "INLINE_C_RS_DYLD_PRINT_TO_FILE": str(directory / "dyld.log"),
+                              "INLINE_C_RS_DYLD_LIBRARY_PATH": str(library.parent)})
+                  args = [str(binary), "--exact", name, "--nocapture", "--test-threads=1"]
+                  if ignored:
+                      args.append("--ignored")
+                  with (directory / "test.log").open("xb") as log:
+                      status = run_owned(args, log, env)
+                  text = (directory / "test.log").read_text()
+                  print(text, flush=True)
+                  if status or not re.search(r"^test result: ok\. 1 passed; 0 failed; 0 ignored;", text, re.M):
+                      if diagnostic_only:
+                          try:
+                              diagnose_first_failure(directory, env, status)
+                          except BaseException as error:
+                              # Diagnostics never replace or hide the original test failure/status.
+                              (directory / "diagnostic-error.txt").write_text(repr(error) + "\n")
+                      raise RuntimeError(f"exact test failed/nonpositive count: {name}; status={status}")
+                  if inline_c:
+                      trace = directory / "dyld.log"
+                      if not trace.is_file() or not trace.stat().st_size:
+                          raise RuntimeError("missing actual inline-C loader file: " + name)
+                      loaded = trace.read_text().lower()
+                      # /var and /private/var may name the same runner file.
+                      paths = re.findall(r"(/[^\n]*libwasmer\.dylib)", trace.read_text())
+                      if not any(Path(path.strip()).resolve() == library for path in paths) or library_record["uuid"] not in loaded:
+                          raise RuntimeError("loader trace does not identify the exact candidate dylib: " + name)
+                      audits = list(directory.glob("c-executable-*.json"))
+                      if not audits:
+                          raise RuntimeError("no actual inline-C executable audit: " + name)
+                      for path in audits:
+                          record = json.loads(path.read_text())
+                          if record["uuid"] not in loaded:
+                              raise RuntimeError("audited C executable was not observed by dyld: " + record["path"])
+                          if hashlib.sha256(Path(record["saved"]).read_bytes()).hexdigest() != record["sha256"]:
+                              raise RuntimeError("audited C executable changed")
+                  if hashlib.sha256(library.read_bytes()).hexdigest() != library_record["sha256"]:
+                      raise RuntimeError("candidate dylib changed during tests")
+                  results.append({"name": name, "passed": 1, "ignored": 0, "inline_c": inline_c})
+                  (evidence / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+              if diagnostic_only:
+                  print("DIAGNOSTIC_ONLY_FIRST_CASE_PASSED=1 FULL_14_GATE_SUITE_NOT_RUN=1", flush=True)
+              else:
+                  if len(results) != 14 or sum(r["inline_c"] for r in results) != 6:
+                      raise RuntimeError("incomplete native CAPI gate map")
+                  print("CAPI_ARM64_EXACT_GATES_PASSED=14 INLINE_C_LOADER_GATES=6", flush=True)
+          finally:
+              for sig, handler in previous.items():
+                  signal.signal(sig, handler)
+          PY
+      - name: Verify disk growth and unchanged candidate after the runtime gate
+        if: always()
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          if test -f "$RUNNER_TEMP/capi-disk-tests.bytes"; then
+            python3 "$RUNNER_TEMP/capi-disk-guard.py" after tests 6442450944 | tee -a "$CAPI_EVIDENCE/disk-tests.txt"
+          fi
+          if test -n "${CAPI_EVIDENCE:-}" && test -f "$CAPI_EVIDENCE/candidate.json"; then
+            python3 - <<'PY'
+          import hashlib, json, os, subprocess, tomllib
+          from collections import Counter
+          from pathlib import Path
+          evidence = Path(os.environ["CAPI_EVIDENCE"])
+          candidate = Path(os.environ["CANDIDATE_DIR"])
+          before = json.loads((evidence / "candidate.json").read_text())
+          original = (evidence / "Cargo.lock.before").read_bytes()
+          current = (candidate / "Cargo.lock").read_bytes()
+          after = hashlib.sha256(current).hexdigest()
+          lock_receipt = {"before_sha256": before["cargo_lock_sha256"], "after_sha256": after, "restored_package_order_only": False}
+          if after != before["cargo_lock_sha256"]:
+              (evidence / "Cargo.lock.after").write_bytes(current)
+              old, new = tomllib.loads(original.decode()), tomllib.loads(current.decode())
+              old_packages, new_packages = old.pop("package"), new.pop("package")
+              tables = lambda packages: Counter(json.dumps(p, sort_keys=True, separators=(",", ":")) for p in packages)
+              # Complete TOML fields, list order and multiplicity must match. No dependency normalization.
+              if old != new or tables(old_packages) != tables(new_packages) or old_packages == new_packages:
+                  (evidence / "lock-receipt.json").write_text(json.dumps(lock_receipt, indent=2) + "\n")
+                  raise SystemExit("candidate Cargo.lock changed beyond package-table order")
+              (candidate / "Cargo.lock").write_bytes(original)
+              lock_receipt["restored_package_order_only"] = True
+          lock_receipt["final_sha256"] = hashlib.sha256((candidate / "Cargo.lock").read_bytes()).hexdigest()
+          (evidence / "lock-receipt.json").write_text(json.dumps(lock_receipt, indent=2) + "\n")
+          if subprocess.check_output(["git", "-C", str(candidate), "rev-parse", "HEAD"], text=True).strip() != before["candidate_sha"]:
+              raise SystemExit("candidate HEAD changed")
+          subprocess.run(["git", "-C", str(candidate), "diff", "HEAD", "--exit-code"], check=True)
+          (evidence / "candidate-unchanged.txt").write_text("tracked source and exact Cargo.lock unchanged\n")
+          PY
+          fi
+      - name: Upload bounded native public CAPI evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: capi-macos-arm64-native-v2-evidence
+          path: ${{ runner.temp }}/capi-evidence
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove only task-local build state
+        if: always()
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          rm -f -- "$RUNNER_TEMP/capi-copying-fork.wasm" "$RUNNER_TEMP/capi-disk-guard.py" \
+            "$RUNNER_TEMP/capi-cc-audit.py" "$RUNNER_TEMP/capi_macho.py" "$RUNNER_TEMP/capi_lldb.py" "$RUNNER_TEMP"/capi-disk-*.bytes
+          rm -rf -- "$RUNNER_TEMP/capi-cargo-home" "$RUNNER_TEMP/capi-rustup-home" \
+            "$RUNNER_TEMP/capi-target" "$RUNNER_TEMP/capi-cargo-context"

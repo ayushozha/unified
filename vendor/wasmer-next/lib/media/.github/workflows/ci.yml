@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+
+# The Rust jobs build the crate as wasmer-next's lib/media, inside a checkout
+# of wasmer-next (.github/actions/wasmer-next). Reading wasmer's private
+# repositories takes the GitHub App wasmer-next's CI uses: its client ID and
+# private key have to be shared with this repository, and the app installed on
+# wasmer-next, wasmer-engine, gui, media and webgpu. The other jobs need
+# neither.
+defaults:
+  run:
+    working-directory: wasmer-next/lib/media
+
+jobs:
+  generated:
+    name: Generated files and the header
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/media
+      - run: python3 codegen/gen.py --check
+      - run: clang --target=wasm32 -ffreestanding -Iinclude -fsyntax-only tests/abi_check.gen.c
+
+  rust:
+    name: Headless host (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/media
+      - uses: ./wasmer-next/lib/media/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      # This package only. A bare `cargo fmt` would format the current
+      # directory's package anyway; clippy without `--no-deps` would also lint
+      # the workspace's other members media depends on.
+      #
+      # Not `--locked`: the lock is wasmer-next's, for the media commit it
+      # pins. A pull request that changes this crate's dependencies can't
+      # match it, and that lock can't have them before this manifest does.
+      # Without the flag cargo adds what the manifest asks for and keeps every
+      # version the lock holds.
+      - run: cargo fmt -p wasmer-media --check
+      - run: cargo clippy --no-deps --features wasmer-runtime --all-targets -- -D warnings
+      - run: cargo test --features wasmer-runtime
+
+  apple:
+    name: Apple host (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/media
+      - uses: ./wasmer-next/lib/media/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next -> target
+      # Not `--locked`, as on the headless host.
+      - run: cargo clippy --no-deps --features apple-host --all-targets -- -D warnings
+      # VideoToolbox, AudioToolbox and CoreAudio, through the guest imports.
+      - run: cargo test --features apple-host
+      - run: make -C native/apple test
+      - run: make -C native/coreaudio test
+
+  browser:
+    name: Browser host (Chrome)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/media
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: wasmer-next/lib/media/package-lock.json
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+      # WebCodecs and the audio worklet in the runner's Google Chrome.
+      - run: npm ci
+      - run: npm test

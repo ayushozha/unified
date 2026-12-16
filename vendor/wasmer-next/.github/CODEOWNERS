@@ -1,0 +1,12 @@
+benches                            @syrusakbary
+examples                           
+lib/c-api-wasix                    
+lib/c-api-imports-extension        
+lib/module-cache                   @syrusakbary
+lib/cli                            @syrusakbary
+lib/deprecated                     
+lib/object                         @syrusakbary
+lib/wasi                           
+lib/wasmer-types                   @syrusakbary
+scripts                            @syrusakbary
+tests                              

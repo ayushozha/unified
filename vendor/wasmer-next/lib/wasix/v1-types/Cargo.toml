@@ -1,0 +1,32 @@
+[package]
+name = "wasix-v1-types"
+version = "0.800.0-alpha.1"
+publish = false
+description = "WASI and WASIX types for Wasmer WebAssembly runtime"
+categories = ["wasm", "os"]
+keywords = ["wasm", "webassembly", "wasi", "sandbox", "ABI"]
+readme = "README.md"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+wasmer = { workspace = true, default-features = false }
+wasmer-types = { workspace = true, default-features = true }
+wasmer-derive = { workspace = true }
+bitflags.workspace = true
+serde = { workspace = true, features = ["derive"], optional = true }
+num_enum.workspace = true
+tracing.workspace = true
+
+[features]
+enable-serde = ["serde", "wasmer-types/serde"]
+
+[package.metadata.docs.rs]
+features = ["wasmer/sys", "wasmer/cranelift"]
+rustc-args = ["--cfg", "docsrs"]

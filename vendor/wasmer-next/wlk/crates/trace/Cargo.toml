@@ -1,0 +1,19 @@
+[package]
+name = "wlk-trace"
+version.workspace = true
+description = "WASIX syscall tracing layer"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-syscalls = { version = "=0.0.2", path = "../syscalls" }
+tracing.workspace = true
+
+[dev-dependencies]
+futures.workspace = true
+tracing = { workspace = true, features = ["std"] }

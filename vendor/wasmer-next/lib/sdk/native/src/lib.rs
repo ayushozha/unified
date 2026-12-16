@@ -1,0 +1,62 @@
+//! A package-first sandbox SDK powered by Wasmer.
+//!
+//! The SDK deliberately has no client-level `run()` shortcut. A [`Sandbox`]
+//! owns package composition, a persistent workspace, and command execution.
+
+#![recursion_limit = "256"]
+
+mod capture;
+mod client;
+mod command;
+mod error;
+mod fs;
+mod memory;
+pub mod net;
+pub mod network_api;
+mod package;
+mod package_progress;
+mod plain;
+pub use package_progress::{
+    DownloadProgress, PackageLoadCancellation, PackageLoadOptions, PackageLoadPhase,
+    PackageLoadProgress, PackageProgress,
+};
+mod process;
+mod provider_fs;
+mod provider_runtime;
+mod runner;
+pub mod runtime;
+mod sandbox;
+mod service;
+mod stream;
+mod terminal;
+#[cfg(feature = "wasix")]
+pub mod wasix;
+
+pub use client::{CacheConfig, Packages, RegistryConfig, Sandboxes, Wasmer, WasmerConfig};
+pub use command::{CapturedOutput, Command, ExitReason, ExitStatus, Output, Stdio};
+pub use error::{Error, ProcessExitError, Result};
+pub use fs::SandboxFileSystem;
+pub use network_api::{DynNetworkProvider, NetworkError, NetworkProvider, NetworkResult};
+pub use package::{
+    CommandRef, CommandSelector, Package, PackageCommandDefinition, PackageDefinition,
+    PackageSource, module_imports_from,
+};
+pub use plain::PlainInstance;
+pub use process::{Process, ProcessHandle, ProcessStderr, ProcessStdin, ProcessStdout};
+pub use provider_fs::{
+    Directory, DirectoryEntry, File, FileMetadata, FileOpenOptions, FileSystem,
+    FileSystemCapabilities, FileType, FsError, FsResult, MountMode, RelativePath,
+};
+pub use runner::Extension;
+pub use runtime::{
+    EngineFactory, ModuleObserver, ModulePhase, ModuleProgress, ModuleValidator, Runtime,
+};
+pub use sandbox::{
+    AutoPublish, IntoFileSystem, NetworkPolicy, PortProtocol, Ports, Sandbox, SandboxBuilder,
+};
+pub use terminal::TerminalOptions;
+pub use wasmer_extension::{
+    CommandScope, InstanceAttachment, InstanceContext, InstanceExtension, ModuleCompiler,
+    PendingWork, ScopeError,
+};
+pub use wlk_vnet::{NetworkPolicy as NetworkRules, PolicyDirection as Direction};

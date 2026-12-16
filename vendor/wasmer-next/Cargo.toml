@@ -1,0 +1,351 @@
+[package]
+name = "wasmer-workspace"
+description = "Wasmer workspace"
+publish = false
+autoexamples = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer = { workspace = true, default-features = false }
+wasmer-cache = { workspace = true, optional = true }
+wasmer-compiler = { workspace = true, default-features = true, features = [
+  "compiler",
+], optional = true }
+wasmer-compiler-cranelift = { workspace = true, optional = true }
+wasmer-compiler-llvm = { workspace = true, optional = true }
+wasmer-compiler-singlepass = { workspace = true, optional = true }
+wasmer-middlewares = { workspace = true, optional = true }
+wasmer-types = { workspace = true, default-features = true }
+wasix-runtime = { version = "=0.800.0-alpha.1", path = "lib/wasix/runtime", default-features = false, features = [
+  "sys",
+  "tokio",
+  "wasix1",
+], optional = true }
+
+# Third party dependencies
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "macros",
+], optional = true }
+
+[workspace]
+members = [
+  "lib/asyncify",
+  "lib/backend-api",
+  "lib/c-api-imports-extension",
+  "lib/c-api-wasix",
+  "lib/c-api-wasix/examples/wasmer-capi-examples-runner",
+  "lib/c-api-wasix/tests/wasmer-c-api-test-runner",
+  "lib/cli",
+  "lib/config",
+  "lib/extension",
+  "lib/gui",
+  "lib/media",
+  "lib/module-cache",
+  "lib/napi",
+  "lib/sdk/native",
+  "lib/sdk/uniffi",
+  "lib/sdk/js/bindings",
+  "lib/package-sdk",
+  "lib/wasix/*",
+  "lib/swift",
+  "lib/package",
+  "tests/integration/cli",
+  "tests/integration/ios",
+  "tests/wasmer-argus",
+]
+exclude = ["wlk", "./lib/cli/tests/packages/axum", "lib/webgpu", "lib/wild"]
+resolver = "2"
+
+[workspace.package]
+authors = ["Wasmer Engineering Team <engineering@wasmer.io>"]
+edition = "2024"
+homepage = "https://wasmer.io/"
+license = "MIT"
+repository = "https://github.com/wasmerio/wasmer"
+rust-version = "1.99"
+version = "8.0.0-alpha.1"
+
+[workspace.dependencies]
+
+# The engine; Cargo.lock pins the reviewed main revision. Its API crate is the
+# package `wasmer-engine`, which this workspace goes on naming `wasmer`;
+# `wasmer-engine` names the same crate for members that use its own name
+# (lib/napi).
+wasmer = { version = "8.0.0-alpha.4", package = "wasmer-engine", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-engine = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-cache = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-types = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-vm = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-compiler = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-compiler-cranelift = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-compiler-llvm = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-compiler-singlepass = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-derive = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-middlewares = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-wast = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main" }
+wasmer-api = { version = "8.0.0-alpha.4", package = "wasmer-engine", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+# The lib target is also named `wasmer`; `package` keeps the `wasmer_c_api` extern name.
+wasmer-c-api = { version = "8.0.0-alpha.4", package = "wasmer-c-api", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+wasmer-c-api-imports = { version = "8.0.0-alpha.4", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+
+# Engine-independent kernel in its sealed WLK workspace.
+wlk-abi = { version = "0.0.2", path = "wlk/crates/abi" }
+wlk-host = { version = "0.0.2", path = "wlk/crates/host" }
+wlk-kernel = { version = "0.0.2", path = "wlk/crates/kernel" }
+wlk-pages = { version = "0.0.2", path = "wlk/crates/pages" }
+wlk-stdio-web = { version = "0.0.2", path = "wlk/crates/stdio-web" }
+wlk-syscalls = { version = "0.0.2", path = "wlk/crates/syscalls" }
+wlk-trace = { version = "0.0.2", path = "wlk/crates/trace" }
+wlk-vfs = { version = "0.0.2", path = "wlk/crates/vfs" }
+wlk-vfs-host = { version = "0.0.2", path = "wlk/crates/vfs-host" }
+wlk-vfs-mem = { version = "0.0.2", path = "wlk/crates/vfs-mem" }
+wlk-vfs-overlay = { version = "0.0.2", path = "wlk/crates/vfs-overlay" }
+wlk-vfs-package = { version = "0.0.2", path = "wlk/crates/vfs-package" }
+wlk-vfs-web = { version = "0.0.2", path = "wlk/crates/vfs-web" }
+wlk-vnet = { version = "0.0.2", path = "wlk/crates/vnet" }
+wlk-vnet-host = { version = "0.0.2", path = "wlk/crates/vnet-host" }
+wlk-vnet-switch = { version = "0.0.2", path = "wlk/crates/vnet-switch" }
+wlk-vnet-web = { version = "0.0.2", path = "wlk/crates/vnet-web" }
+wlk-wait = { version = "0.0.2", path = "wlk/crates/wait" }
+
+# Repo-local crates
+wasmer-package = { version = "=0.800.0-alpha.1", path = "lib/package", default-features = false }
+wasmer-asyncify = { version = "=8.0.0-alpha.1", path = "./lib/asyncify" }
+wasmer-extension = { version = "=8.0.0-alpha.1", path = "./lib/extension" }
+wasmer-config = { version = "=0.800.0-alpha.1", path = "./lib/config" }
+
+# Wasmer-owned crates
+webc = { version = "=12.1.2", default-features = false, features = [
+  "v2",
+  "v3",
+] }
+shared-buffer = "0.2.0"
+
+# Third-party crates
+anyhow = "1.0"
+assert_cmd = "2.2.0"
+async-trait = "0.1.68"
+async-tungstenite = "0.33.0"
+base64 = "0.23.0"
+bitflags = "2.13.2"
+bytes = "1.11.1"
+bytesize = "2.3.1"
+cargo_metadata = "0.23.1"
+cbindgen = { version = "0.29", default-features = false }
+cc = "1.2.47"
+ciborium = "0.2.2"
+clap = { version = "4.5.53", default-features = false }
+clap_complete = "4.5.61"
+clap_mangen = "0.3.0"
+colored = "3.0.0"
+comfy-table = "8.0.0"
+console = "0.16.1"
+console-subscriber = "0.5.0"
+criterion = { version = "0.8.1", default-features = false }
+crossbeam-queue = "0.3.8"
+crossbeam-skiplist = "0.1.3"
+cynic = { version = "3.13.0", default-features = false }
+dashmap = "6.1.0"
+derive_builder = "0.20.2"
+derive_more = { version = "2.0.1", features = ["debug", "display"] }
+dialoguer = "0.12.0"
+dirs = "7.0.0"
+dotenvy = "0.15.7"
+flate2 = "1.0.34"
+zstd = "0.14.0"
+futures = "0.3.30"
+futures-util = { version = "0.3.31" }
+getrandom = "0.4.1"
+git-version = "0.3.9"
+graphql-ws-client = "0.13.0"
+harsh = "0.2.2"
+hex = "0.4"
+hexdump = "0.1.2"
+http = "1.4.0"
+http-body-util = "0.1.1"
+humantime = "2.1.0"
+hyper = "1.8.1"
+hyper-util = "0.1.5"
+ignore = "0.4"
+indicatif = "0.18.3"
+indexmap = "2"
+inline-c = "0.1.8"
+insta = "1.45.0"
+ipnet = "2.10.1"
+iprange = "0.6.7"
+itertools = "0.15"
+jiff = { version = "1.1.1", default-features = false }
+js-sys = "0.3.77"
+libc = { version = "0.2.178", default-features = false }
+log = "0.4.22"
+lzma-rs = "0.3.0"
+md5 = "0.8.0"
+merge-streams = "0.1.2"
+num_enum = "0.7.3"
+once_cell = "1.17.1"
+opener = "0.9.0"
+parking = "2.2"
+paste = "1.0.15"
+path-clean = "1.0.1"
+petgraph = "0.8.3"
+pin-project-lite = "0.2.10"
+pin-utils = "0.1.0"
+predicates = "3.1.3"
+pretty_assertions = "1.4.0"
+rand = "0.10.1"
+regex = "1.11"
+reqwest = { version = "0.13.0", default-features = false }
+saffron = "0.1.0"
+schemars = "1.1.0"
+semver = "1.0"
+serde = { version = "1", default-features = false }
+serde-wasm-bindgen = "0.6.5"
+serde_bytes = { version = "0.11" }
+serde_json = { version = "1.0.157" }
+serde_path_to_error = "0.1.14"
+serde_yaml = { version = "0.9.34" }
+yaml-edit = { version = "0.3", default-features = false }
+sha2 = "0.11.0"
+tar = "0.4.40"
+target-lexicon = { version = "0.13.3", default-features = false }
+tempfile = "3.6.0"
+thiserror = "2.0.17"
+time = { version = "0.3.47", default-features = false }
+# Match the patched Tokio minimum used by the sealed kernel.
+tokio = { version = "1.53.3", default-features = false }
+toml = { version = "1.1.0", features = ["preserve_order"] }
+tracing = { version = "0.1", default-features = false }
+tracing-subscriber = { version = "0.3", default-features = false }
+uniffi = "0.33.0"
+unix_mode = "0.1.3"
+url = "2.5"
+walkdir = "2.3.2"
+wasm-bindgen = "0.2.120"
+wasm-bindgen-futures = "0.4.70"
+wasm-bindgen-test = "0.3.70"
+wasm-encoder = { version = "0.264.0", default-features = false, features = [
+  "std",
+] }
+wasmparser = { version = "0.264.0", default-features = false, features = [
+  "validate",
+  "features",
+  "simd",
+] }
+wat = "1.263.0"
+web-time = "1.1"
+web-sys = "0.3.64"
+zip = { version = "9.9.0", default-features = false }
+
+# For local development (patched to local wasmer-engine v8.0.0-alpha.4)
+[patch."https://github.com/wasmerio/wasmer-runtime"]
+wasmer-engine = { path = "../wasmer-engine/lib/engine" }
+wasmer-cache = { path = "../wasmer-engine/lib/cache" }
+wasmer-types = { path = "../wasmer-engine/lib/types" }
+wasmer-vm = { path = "../wasmer-engine/lib/vm" }
+wasmer-compiler = { path = "../wasmer-engine/lib/compiler" }
+wasmer-compiler-cranelift = { path = "../wasmer-engine/lib/compiler-cranelift" }
+wasmer-compiler-llvm = { path = "../wasmer-engine/lib/compiler-llvm" }
+wasmer-compiler-singlepass = { path = "../wasmer-engine/lib/compiler-singlepass" }
+wasmer-derive = { path = "../wasmer-engine/lib/derive" }
+wasmer-middlewares = { path = "../wasmer-engine/lib/middlewares" }
+wasmer-wast = { path = "../wasmer-engine/tests/lib/wast" }
+wasmer-c-api = { path = "../wasmer-engine/lib/c-api" }
+wasmer-c-api-imports = { path = "../wasmer-engine/lib/c-api-imports" }
+# wasmer-c-api-imports = { path = "../wasmer-engine/lib/c-api-imports" }
+
+[target.'cfg(not(target_os = "windows"))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "compiler",
+  "singlepass",
+  "sys",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "compiler",
+  "sys",
+  "v8",
+] }
+
+[features]
+# Don't add the compiler features in default, please add them on the Makefile
+# since we might want to autoconfigure them depending on the availability on the host.
+default = ["wat", "cache", "wasi", "middlewares"]
+# backend means that the `wasmer` crate will be compiled with the `wasmer-compiler`.
+# That means: that is able to execute modules
+backend = []
+
+# Enable the V8 backend (using it as default only if it is the only backend enabled)
+v8 = ["wasmer/v8"]
+# Enable V8 and explicitly select it as the default backend.
+v8-default = ["v8", "wasmer/v8-default"]
+
+engine = []
+cache = ["wasmer-cache"]
+wasi = ["tokio", "dep:wasix-runtime"]
+wat = ["wasmer/wat"]
+compiler = ["wasmer/compiler", "backend", "wasmer-compiler/translator"]
+singlepass = ["compiler", "wasmer-compiler-singlepass", "wasmer/singlepass"]
+cranelift = ["compiler", "wasmer-compiler-cranelift", "wasmer/cranelift"]
+llvm = ["compiler", "wasmer-compiler-llvm", "wasmer/llvm"]
+middlewares = ["wasmer-middlewares"]
+wasmer-artifact-load = ["wasmer-compiler/wasmer-artifact-load"]
+wasmer-artifact-create = ["wasmer-compiler/wasmer-artifact-create"]
+static-artifact-load = ["wasmer-compiler/static-artifact-load"]
+static-artifact-create = ["wasmer-compiler/static-artifact-create"]
+async = ["wasmer/async"]
+
+# Testing features
+test-singlepass = ["singlepass"]
+test-cranelift = ["cranelift"]
+test-llvm = ["llvm"]
+
+
+# Specifies that we're running in coverage testing mode. This disables tests
+# that raise signals because that interferes with tarpaulin.
+coverage = []
+
+[profile.release-debug]
+inherits = "release"
+debug = true
+
+# Enable optimizations for a few crates, even for debug builds.
+# This greatly speeds up using debug builds, because these crates are extremely
+# slow without optimizations.
+[profile.dev.package.cranelift-codegen]
+opt-level = 3
+[profile.dev.package.regalloc2]
+opt-level = 3
+[profile.dev.package.wasmparser]
+opt-level = 3
+[profile.dev.package.rkyv]
+opt-level = 3
+[profile.dev.package.wasmer-types]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+
+[[example]]
+name = "wasi"
+path = "examples/wasi.rs"
+required-features = ["wasi", "wat"]
+
+[[example]]
+name = "wasi-manual-setup"
+path = "examples/wasi_manual_setup.rs"
+required-features = ["tokio", "backend", "wasi", "wat"]
+
+[[example]]
+name = "wasi-pipes"
+path = "examples/wasi_pipes.rs"
+required-features = ["tokio", "backend", "wasi", "wat"]

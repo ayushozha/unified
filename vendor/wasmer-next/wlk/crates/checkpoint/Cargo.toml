@@ -1,0 +1,11 @@
+[package]
+name = "wlk-checkpoint"
+version.workspace = true
+description = "Placeholder for WASIX kernel checkpoint and restore; not implemented yet"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true

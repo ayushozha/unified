@@ -1,0 +1,167 @@
+name: "Copilot Setup Steps"
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/ci-constants.env
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/ci-constants.env
+      - .github/workflows/copilot-setup-steps.yml
+env:
+  RUST_BACKTRACE: 1
+jobs:
+  # The job MUST be called `copilot-setup-steps`
+  copilot-setup-steps:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      # The official LLVM archive needs more disk space than the runner starts with.
+      - name: Clean up disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@v6
+        with:
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+      - name: Check out product test fixtures
+        run: git submodule update --init --recursive --checkout -- wasmer-test-files
+      - name: Configure private runtime access
+        uses: ./.github/actions/setup-runtime
+        with:
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Load CI constants
+        run: grep -v '^#' .github/ci-constants.env >> $GITHUB_ENV
+      - name: Set up libstdc++ on Linux
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --allow-downgrades libstdc++6
+          sudo apt-get install -y --reinstall g++
+          sudo apt-get install -y creduce
+      - name: Read rust version
+        id: read_rust_version
+        run: |
+          rust_toolchain=$(grep channel rust-toolchain.toml | cut -f2 -d'"')
+          echo "MSRV=$rust_toolchain" >> $GITHUB_ENV
+          echo "MSRV=$rust_toolchain" >> $GITHUB_OUTPUT
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ steps.read_rust_version.outputs.MSRV }}
+          target: x86_64-unknown-linux-gnu
+          components: rustc,cargo,rust-std,rust-src,clippy,rustfmt,rust-analyzer,rust-docs
+      - name: Cache dependencies
+        uses: runs-on/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.wasmer/cache/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+            ${{ runner.os }}-cargo-
+      - name: Install Nextest
+        uses: taiki-e/install-action@nextest
+      - name: Install LLVM
+        shell: bash
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y zlib1g-dev
+          LLVM_DIR="$HOME/.llvm"
+          mkdir -p "$LLVM_DIR"
+          curl --retry 3 --proto '=https' --tlsv1.2 -fsSL "$LLVM_URL" |
+            zstd --long=30 -dc | tar -xf - --strip-components=1 -C "$LLVM_DIR"
+          echo "$LLVM_DIR/bin" >> "$GITHUB_PATH"
+          echo "LLVM_SYS_231_PREFIX=$LLVM_DIR" >> "$GITHUB_ENV"
+          echo "ENABLE_LLVM=1" >> "$GITHUB_ENV"
+        env:
+          LLVM_URL: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/LLVM-23.1.5-Linux-X64.tar.zst
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: v0.4.3
+          sysroot-tag: ${{ env.WASIX_LIBC_SYSROOT_TAG }}
+      - name: Install older wasix-libc for compatibility testing
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Like the curl --retry downloads: a dropped release-asset connection is not a test result.
+        run: |
+          for attempt in 1 2 3; do
+            WASIXCC_SYSROOT_PREFIX=~/.wasixcc/sysroot-v2026-05-12.1 wasixccenv download-sysroot v2026-05-12.1 && exit 0
+            echo "::warning::sysroot download attempt $attempt failed"
+            sleep $((attempt * 10))
+          done
+          exit 1
+      - name: Install cargo-wasix
+        uses: wasix-org/cargo-wasix@main
+        with:
+          toolchain-version: ${{ env.WASIX_RUST_TOOLCHAIN_TAG }}
+      - name: Install wasm-tools
+        run: |
+          cargo install --locked wasm-tools
+      - name: Ensure the setup works
+        shell: bash
+        run: |
+          # Check rustfmt is installed
+          cargo fmt --version
+          # Check clippy is installed
+          cargo clippy --version
+          # Check wasm-tools is installed
+          wasm-tools --version
+          # Check wasixcc is installed
+          wasixcc --version
+          # Check cargo-wasix is installed
+          cargo wasix --version
+          # Check wasm-opt is available
+          wasm-opt --version
+          # Check that the repo exists
+          git status --porcelain
+          # Check that the repo is clean
+          test -z "$(git status --porcelain)"
+          # Check that clang is installed
+          clang --version
+          # Check that clang comes from the LLVM we installed
+          clang_path=$(which clang)
+          echo "Clang path: $clang_path"
+          [[ "$clang_path" == *".llvm"* ]]
+          # Check that creduce is installed
+          creduce --version
+
+# For debugging the setup locally, you can uncomment this step and run
+# `act -P ubuntu-22.04=catthehacker/ubuntu:full-22.04 -W ./.github/workflows/copilot-setup-steps.yml`
+# - name: Setup upterm session
+#   uses: owenthereal/action-upterm@v1
+#   with:
+#     limit-access-to-users: zebreus

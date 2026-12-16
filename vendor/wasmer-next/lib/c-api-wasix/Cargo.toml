@@ -1,0 +1,91 @@
+[package]
+name = "wasmer-c-api-wasix"
+description = "Wasmer C API library with WASI on the WASIX v2 kernel"
+categories = ["wasm", "api-bindings"]
+keywords = ["wasm", "webassembly", "runtime", "wasi"]
+readme = "README.md"
+publish = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[lib]
+# The library name is `wasmer`, as in `wasmer-c-api`, so that the product
+# library stays `libwasmer.so`, `libwasmer.dylib`, `wasmer.dll` etc.
+name = "wasmer" # ##lib.name##
+# ^ DO NOT REMOVE, it's used the `Makefile`, see `build-docs-capi`.
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+# Renamed because both this library and the engine are named `wasmer`.
+wasmer-api = { workspace = true, default-features = false }
+wasmer-c-api.workspace = true
+wasix-runtime = { version = "=0.800.0-alpha.1", path = "../wasix/runtime", default-features = false, features = [
+  "tokio",
+  "wasix1",
+  "host-network",
+], optional = true }
+wasix-exec = { version = "=0.800.0-alpha.1", path = "../wasix/exec", default-features = false, optional = true }
+wasix-v1-adapter = { version = "=0.800.0-alpha.1", path = "../wasix/v1-adapter", default-features = false, optional = true }
+anyhow.workspace = true
+paste.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "io-util",
+  "sync",
+  "macros",
+], default-features = false }
+
+[dev-dependencies]
+inline-c.workspace = true
+wat.workspace = true
+
+[features]
+default = ["wat", "sys-default", "cranelift", "compiler", "wasi", "middlewares"]
+wat = ["wasmer-api/wat", "wasmer-c-api/wat"]
+wasi = [
+  "sys",
+  "wat",
+  "wasmer-c-api/extensions-async",
+  "dep:wasix-runtime",
+  "dep:wasix-exec",
+  "dep:wasix-v1-adapter",
+]
+middlewares = ["compiler", "wasmer-c-api/middlewares"]
+engine = ["compiler"]
+
+# The features below forward to `wasmer-c-api`; see its manifest.
+sys = [
+  "wasmer-api/sys",
+  "wasmer-c-api/sys",
+  "wasix-runtime?/sys",
+  "wasix-exec?/sys",
+  "wasix-v1-adapter?/sys",
+]
+singlepass = ["wasmer-c-api/singlepass", "compiler"]
+cranelift = ["wasmer-c-api/cranelift", "compiler"]
+llvm = ["wasmer-c-api/llvm", "compiler"]
+compiler = ["sys", "wasmer-c-api/compiler"]
+compiler-headless = ["sys", "wasmer-c-api/compiler-headless"]
+v8 = ["wasmer-api/v8", "wasmer-c-api/v8"]
+sys-default = ["sys", "wasmer-c-api/sys-default"]
+v8-default = ["v8", "wasmer-c-api/v8-default"]
+wasmer-artifact-load = ["wasmer-c-api/wasmer-artifact-load"]
+wasmer-artifact-create = ["wasmer-c-api/wasmer-artifact-create"]
+static-artifact-load = ["wasmer-c-api/static-artifact-load"]
+static-artifact-create = ["wasmer-c-api/static-artifact-create"]
+# Deprecated features.
+jit = ["compiler"]
+webc_runner = []
+
+[build-dependencies]
+cbindgen = { workspace = true, default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage_nightly)'] }

@@ -1,0 +1,285 @@
+//! One store's instance of a side module, staged until every store has its own.
+use std::{collections::BTreeMap, ops::Range};
+use wasmer::{
+    AsStoreMut, FrozenExports, Function, Imports, Instance, Memory, Module, RuntimeError, Table,
+    Value,
+};
+
+fn error(error: impl std::fmt::Display) -> RuntimeError {
+    RuntimeError::new(error.to_string())
+}
+
+/// Store-affine exported handles and compiled code, without the JS-only !Send
+/// Rust Instance wrapper. The native Store owns VMInstance allocations; exported
+/// JS functions retain their engine module-instance closure. Match the lifetime
+/// proven by api/tests/instance.rs::exports_work_after_multiple_instances_have_been_freed.
+#[derive(Clone)]
+pub(crate) struct BoundModule {
+    pub(crate) exports: FrozenExports,
+    /// The instance's code, kept with the handles into it.
+    _module: Module,
+    attachments: Option<wasix_exec::InstanceAttachments>,
+}
+impl BoundModule {
+    pub(crate) fn new(instance: &Instance) -> Self {
+        Self {
+            exports: instance.exports.clone(),
+            _module: instance.module().clone(),
+            attachments: None,
+        }
+    }
+
+    /// Calls the exported function `name`, one of the linker's helpers, if the module has it.
+    /// A helper calls no import, so it runs to its end inside this slice of the store.
+    pub(crate) fn call_helper(
+        &self,
+        store: &mut impl AsStoreMut,
+        name: &str,
+        args: &[Value],
+    ) -> Result<(), RuntimeError> {
+        match self.exports.get_function(name) {
+            Ok(function) => function.call(store, args).map(drop),
+            Err(_) => Ok(()),
+        }
+    }
+}
+
+/// A side module instantiated as it was built. The engine ran its start function and placed
+/// its element segments, both inside ranges no guest code can reach before publication:
+/// `fresh_memory` and the module's part of the table. Rollback empties them again; the
+/// coordinator rolls back on the owning store, or publishes once every store is staged.
+pub(crate) struct StagedExports {
+    instance: BoundModule,
+    memory: Memory,
+    table: Table,
+    fresh_memory: Vec<Range<u64>>,
+    /// Slots [`StagedExports::apply`] fills.
+    slots: BTreeMap<u32, Function>,
+    /// The module-local function each of this module's slots holds.
+    slot_functions: BTreeMap<u32, u32>,
+    /// Slots that hold a function now: the element segments', then the applied ones.
+    filled: Vec<u32>,
+    applied: bool,
+}
+
+impl StagedExports {
+    /// Instantiates `module` with `imports`, which must name this store's `memory` and `table`.
+    /// `placed` is where the module's element segments put which function, as its metadata
+    /// says. A failure leaves `fresh_memory` zeroed and the element slots empty.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn instantiate(
+        store: &mut impl AsStoreMut,
+        module: &Module,
+        imports: &mut Imports,
+        memory: Memory,
+        table: Table,
+        fresh_memory: &[Range<u64>],
+        fresh_table: &[Range<u64>],
+        placed: &BTreeMap<u32, u32>,
+        hooks: Option<&wasix_exec::InstanceHooks>,
+    ) -> Result<Self, RuntimeError> {
+        check_imports(module, imports, &memory, &table)?;
+        for range in fresh_memory {
+            if range.end > memory.view(&*store).data_size() {
+                return Err(error("side module exceeds memory capacity"));
+            }
+        }
+        if let Some(slot) = placed
+            .keys()
+            .find(|slot| **slot < 3 || !fresh_table.iter().any(|r| r.contains(&u64::from(**slot))))
+        {
+            return Err(error(format!(
+                "element slot {slot} is outside fresh reservation"
+            )));
+        }
+        let end = fresh_table.iter().map(|range| range.end).max().unwrap_or(0);
+        let end = u32::try_from(end).map_err(error)?;
+        let size = table.size(&*store);
+        if end > size {
+            table.grow(store, end - size, Value::FuncRef(None))?;
+        }
+        if let Some(slot) = placed
+            .keys()
+            .find(|slot| !matches!(table.get(store, **slot), Some(Value::FuncRef(None))))
+        {
+            return Err(error(format!("element slot {slot} is occupied")));
+        }
+        let attachments = hooks
+            .map(|hooks| hooks.prepare(module, &mut store.as_store_mut(), imports))
+            .transpose()?;
+        let mut staged = Self {
+            instance: BoundModule {
+                exports: wasmer::Exports::new().into(),
+                _module: module.clone(),
+                attachments: None,
+            },
+            memory,
+            table,
+            fresh_memory: fresh_memory.to_vec(),
+            slots: BTreeMap::new(),
+            slot_functions: placed.clone(),
+            // The engine may have placed some of them before a failed instantiation.
+            filled: placed.keys().copied().collect(),
+            applied: false,
+        };
+        let configured = Instance::new(store, module, imports)
+            .map_err(error)
+            .and_then(|instance| {
+                if let Some(attachments) = &attachments {
+                    attachments.configure(
+                        module,
+                        &mut store.as_store_mut(),
+                        &instance,
+                        &staged.memory,
+                    )?;
+                }
+                Ok(instance)
+            });
+        staged.instance.attachments = attachments;
+        match configured {
+            Ok(instance) => {
+                staged.instance.exports = instance.exports.clone();
+                Ok(staged)
+            }
+            Err(failure) => {
+                staged.rollback(store)?;
+                Err(failure)
+            }
+        }
+    }
+
+    pub(crate) fn instance(&self) -> &BoundModule {
+        &self.instance
+    }
+
+    /// Stages `function`, the module's function `index`, for `slot`. Existing image entries
+    /// cannot be replaced. A slot the module's own element segment filled keeps that entry.
+    pub(crate) fn bind_slot(
+        &mut self,
+        store: &mut impl AsStoreMut,
+        slot: u32,
+        index: u32,
+        function: Function,
+        fresh: &[Range<u64>],
+    ) -> Result<(), RuntimeError> {
+        if self.applied {
+            return Err(error("cannot change an applied slot plan"));
+        }
+        if slot < 3 || !fresh.iter().any(|range| range.contains(&u64::from(slot))) {
+            return Err(error("function slot is outside fresh reservation"));
+        }
+        if let Some(existing) = self.slot_functions.get(&slot) {
+            if *existing != index {
+                return Err(error("conflicting element/function alias"));
+            }
+            return Ok(());
+        }
+        if !matches!(self.table.get(store, slot), Some(Value::FuncRef(None))) {
+            return Err(error("function slot is occupied or out of bounds"));
+        }
+        self.filled.try_reserve(1).map_err(error)?;
+        self.slots.insert(slot, function);
+        self.slot_functions.insert(slot, index);
+        Ok(())
+    }
+
+    /// The runtime follows imported aliases to concrete definitions after every
+    /// cyclic instance exists. Never publish a forwarding function as an alias's
+    /// element/GOT target: that could forward back into itself.
+    pub(crate) fn resolve_aliases(&mut self, aliases: &BTreeMap<u32, Function>) {
+        debug_assert!(!self.applied);
+        for (slot, index) in &self.slot_functions {
+            if let Some(function) = aliases.get(index) {
+                self.slots.insert(*slot, function.clone());
+            }
+        }
+    }
+
+    /// Fills the staged slots: table writes only, with no awaits and no guest calls.
+    pub(crate) fn apply(&mut self, store: &mut impl AsStoreMut) -> Result<(), RuntimeError> {
+        if self.applied {
+            return Err(error("staged module already applied"));
+        }
+        self.applied = true;
+        for (index, function) in &self.slots {
+            self.table
+                .set(store, *index, Value::FuncRef(Some(function.clone())))?;
+            if !self.filled.contains(index) {
+                self.filled.push(*index);
+            }
+        }
+        Ok(())
+    }
+
+    /// Empties this module's slots and zeroes what its own code initialized, the linker's
+    /// once flag included, so that a later module in the same range initializes again. Old
+    /// image instances and their slots were never modified.
+    pub(crate) fn rollback(&mut self, store: &mut impl AsStoreMut) -> Result<(), RuntimeError> {
+        while let Some(&index) = self.filled.last() {
+            if index < self.table.size(&*store) {
+                self.table.set(store, index, Value::FuncRef(None))?;
+            }
+            self.filled.pop();
+        }
+        let zero = [0; 4096];
+        for range in &self.fresh_memory {
+            let mut address = range.start;
+            while address < range.end {
+                let count = (range.end - address).min(zero.len() as u64);
+                self.memory
+                    .view(&*store)
+                    .write(address, &zero[..count as usize])
+                    .map_err(error)?;
+                address += count;
+            }
+        }
+        self.applied = false;
+        if let Some(attachments) = &self.instance.attachments {
+            attachments.deactivate(&mut store.as_store_mut());
+        }
+        Ok(())
+    }
+
+    /// Called only after the mm-wide coordinator has completed publication in every store.
+    pub(crate) fn publish(self) -> Result<BoundModule, RuntimeError> {
+        if !self.applied {
+            return Err(error("staged module was not applied"));
+        }
+        Ok(self.instance)
+    }
+}
+
+/// A side module lives in its address space's one memory and its store's one function table.
+fn check_imports(
+    module: &Module,
+    imports: &Imports,
+    memory: &Memory,
+    table: &Table,
+) -> Result<(), RuntimeError> {
+    let (mut memories, mut tables) = (0, 0);
+    for import in module.imports() {
+        let given = imports.get_export(import.module(), import.name());
+        match import.ty() {
+            wasmer::ExternType::Memory(_) => {
+                memories += 1;
+                if given != Some(wasmer::Extern::Memory(memory.clone())) {
+                    return Err(error(
+                        "side module memory differs from address-space memory",
+                    ));
+                }
+            }
+            wasmer::ExternType::Table(_) => {
+                tables += 1;
+                if given != Some(wasmer::Extern::Table(table.clone())) {
+                    return Err(error("side module imports a different function table"));
+                }
+            }
+            _ => {}
+        }
+    }
+    match (memories, tables) {
+        (1, 0 | 1) => Ok(()),
+        (1, _) => Err(error("side module imports multiple function tables")),
+        _ => Err(error("side module must import the address-space memory")),
+    }
+}

@@ -1,0 +1,653 @@
+/// Wasm-specific primitives with no Linux syscall equivalent.
+///
+/// Keep this small: anything Linux can express stays in `syscalls`.
+///
+/// Every extension that can fail returns `slong`: a value, any bit pattern outside
+/// `[-4095, -1]`, or `-errno` in that range. Sizes and counts stay below the signed maximum.
+/// An extension writes its outputs only on success unless its docs name a partial-output case.
+/// The errno values for "cannot" are fixed: `ENOSYS` means this host does not implement the
+/// operation at all; `EOPNOTSUPP` that it is implemented but unavailable for this image, engine
+/// or context; `EINVAL` a malformed request (unknown flag bits, a bad or released handle, a size
+/// too small for a sized record, nonzero reserved fields); `EFAULT` unreadable or unwritable
+/// guest memory (never a trap where the import has a result); `ESTALE` a handle invalidated by
+/// exec; `ENAMETOOLONG` a string over a documented limit.
+/// @module(wasixv2)
+interface ext {
+  use types.{buf, const-buf, const-clone-args-ptr, cstr, dl-flags, s32-ptr, u64-ptr, ulong, uptr, uptr-ptr, slong, usize};
+
+  // ==== Types of the extensions ====
+  //
+  // Types defined here are WASIX's own; libc gets them from the generated `wasixv2_ext.h`.
+
+  /// An index into the module's function table (`__indirect_function_table`): a C function
+  /// pointer. 32 bits in `wasixv2`; `wasixv2_64` uses a 64-bit table and index.
+  type table-index = u32;
+
+  /// @ptr(mut table-index)
+  type table-index-ptr = uptr;
+
+  /// The custom section `wasixv2.abi`, the analogue of an ELF ABI note: which version of the
+  /// guest-memory and guest-export contracts (signal frame, startup block, start record) a
+  /// module speaks. A module without it speaks version 1 with no flags.
+  ///
+  /// Little-endian, as wasm memory. `size` is the size of the record the writer knows, at least
+  /// 24; bytes past the fields a reader knows must be zero. A host refuses a module whose
+  /// section is shorter than 24 bytes or than its `size`, has a nonzero byte past the fields the
+  /// host knows, names an unknown `version`, or sets an unknown `required` bit, and a module
+  /// with more than one such section; `dl-open` refuses such a side module with `-ENOEXEC`. It
+  /// ignores unknown `optional` bits, and the section's bytes past `size`. Version 1 defines no
+  /// `required` or `optional` bits.
+  /// @size(24)
+  /// @align(8)
+  record abi-descriptor {
+    size: u32,
+    version: u32,
+    required: u64,
+    optional: u64,
+  }
+
+  /// `abi-descriptor.version` values.
+  /// @repr(u32)
+  enum abi-version {
+    /// The frozen baseline.
+    /// @value(1)
+    wasixv2-abi-version-1,
+  }
+
+  /// One auxiliary vector entry of the startup block (`auxv-type`, value), as on the initial
+  /// stack of a Linux process.
+  /// @size(8)
+  /// @align(4)
+  record auxv-entry {
+    %type: ulong,
+    value: ulong,
+  }
+
+  /// The slots of a signal frame's `uc_mcontext.__gregs` (see `mcontext` in types.wit and
+  /// `signal-callback-register`).
+  /// @repr(u32)
+  enum mcontext-slot {
+    /// The handler (`sa_handler`), a `table-index`.
+    /// @value(0)
+    wasm-mc-handler,
+    /// `sa_flags`.
+    /// @value(1)
+    wasm-mc-flags,
+    /// The interrupted `__stack_pointer`, restored at sigreturn.
+    /// @value(2)
+    wasm-mc-sp,
+    /// The interrupted `__tls_base`, restored at sigreturn.
+    /// @value(3)
+    wasm-mc-tls,
+    /// 1 when the interrupted syscall reruns after the handler; clearing it makes the syscall
+    /// fail with `EINTR`.
+    /// @value(4)
+    wasm-mc-restart,
+    /// How many parameters the handler takes, 0 to 3.
+    /// @value(5)
+    wasm-mc-nparams,
+    /// The first of the slots 16 to 31, which belong to the guest: the host writes them as
+    /// zero and never reads them. Slots 6 to 15 are reserved: the host writes zero, the guest
+    /// ignores them.
+    /// @value(16)
+    wasm-mc-guest,
+    /// The number of slots.
+    /// @value(32)
+    wasm-mc-slots,
+  }
+
+  /// `AT_HWCAP` bits: the wasm engine features this instance can use. Unassigned bits are
+  /// reserved and zero; new bits are appended. A host that does not report them emits 0.
+  /// @repr(u32)
+  flags wasm-hwcap {
+    /// Threads and shared memory.
+    /// @value(0x1)
+    wasm-hwcap-threads,
+    /// Exception handling (exnref).
+    /// @value(0x2)
+    wasm-hwcap-exnref,
+    /// @value(0x4)
+    wasm-hwcap-simd128,
+    /// @value(0x8)
+    wasm-hwcap-relaxed-simd,
+    /// @value(0x10)
+    wasm-hwcap-tail-call,
+    /// @value(0x20)
+    wasm-hwcap-memory64,
+    /// @value(0x40)
+    wasm-hwcap-stack-switching,
+  }
+
+  /// `AT_HWCAP2` bits: the WASIX extensions this image is eligible for. A bit is per-image
+  /// eligibility, not a guarantee for every context: an operation can still fail with
+  /// `EOPNOTSUPP` where the context forbids it. Unassigned bits are reserved and zero.
+  /// @repr(u32)
+  flags wasix-hwcap2 {
+    /// Dynamic linking (`dl-*`).
+    /// @value(0x1)
+    wasix-hwcap2-dl,
+    /// Closures (`closure-*`).
+    /// @value(0x2)
+    wasix-hwcap2-closures,
+    /// `call-dynamic` with `v128` values.
+    /// @value(0x4)
+    wasix-hwcap2-call-dynamic-v128,
+    /// Coroutine contexts (`context-*`).
+    /// @value(0x8)
+    wasix-hwcap2-contexts,
+    /// `fork` through asyncify.
+    /// @value(0x10)
+    wasix-hwcap2-asyncify-fork,
+    /// `stack-save`/`stack-restore` (asyncify `setjmp`).
+    /// @value(0x20)
+    wasix-hwcap2-asyncify-setjmp,
+  }
+
+  /// The argument of a new thread, read by `thread-spawn`. Size-versioned like `clone_args`:
+  /// the caller passes its size.
+  /// @size(8)
+  /// @align(8)
+  record thread-start {
+    /// Passed to `wasixv2_thread_start` as `arg`; opaque to the host.
+    arg: u64,
+  }
+
+  /// @ptr(const thread-start)
+  type const-thread-start-ptr = uptr;
+
+  /// A loaded module, as `dl-open` returns it: an opaque, fixed-width handle.
+  /// @newtype
+  type dl-handle = u32;
+
+  /// @ptr(mut dl-handle)
+  type dl-handle-ptr = uptr;
+
+  /// The `dl-handle` values with a fixed meaning. libc maps its `RTLD_DEFAULT` and
+  /// `RTLD_NEXT` pointers to them.
+  /// @repr(u32)
+  enum dl-special-handle {
+    /// The global scope: the main module, then `RTLD_GLOBAL` modules in load order.
+    /// @value(0x0)
+    wasixv2-dl-default,
+    /// The main program. Always valid for `dl-sym`, as `wasixv2-dl-default` is; `dl-close` of it
+    /// releases only references a `dl-open` of NULL returned.
+    /// @value(0x1)
+    wasixv2-dl-main,
+    /// The modules after the caller's in the global scope.
+    /// @value(0xffffffff)
+    wasixv2-dl-next,
+  }
+
+  /// A wasm value type in `call-dynamic`, `reflect-signature` and `closure-prepare` (wasix-libc's
+  /// `wasix/value_type.h`, with v1's values).
+  /// @repr(u8)
+  enum wasm-value-type {
+    /// @value(0)
+    wasix-value-type-i32,
+    /// @value(1)
+    wasix-value-type-i64,
+    /// @value(2)
+    wasix-value-type-f32,
+    /// @value(3)
+    wasix-value-type-f64,
+    /// @value(4)
+    wasix-value-type-v128,
+  }
+
+  /// `call-dynamic` flags. Without any, the call is strict. Bit 0x1, WASIX v1's "strict", is
+  /// retired: it is rejected with `EINVAL` and never reassigned.
+  /// @repr(u32)
+  flags call-dynamic-flags {
+    /// Lax buffers: see `call-dynamic`.
+    /// @value(0x2)
+    call-dynamic-lax,
+  }
+
+  /// `reflection-result` flags. Unknown bits are ignored.
+  /// @repr(u32)
+  flags reflection-flags {
+    /// The signature at this table index never changes for the image's lifetime. Never set for
+    /// closures (their slots are reused) or empty slots.
+    /// @value(0x1)
+    reflection-cacheable,
+  }
+
+  /// `reflect-signature`'s result. compat-libc's `wasix_reflection_result_t` and WASIX v1's 6-byte record are
+  /// translated from it.
+  /// Size-versioned by `reflect-signature`'s `result-size`: later fields are appended and
+  /// optional.
+  /// @size(12)
+  /// @align(4)
+  record reflection-result {
+    %flags: reflection-flags,
+    /// Number of arguments the function takes.
+    arguments: u32,
+    /// Number of results it returns.
+    results: u32,
+  }
+
+  /// @ptr(mut reflection-result)
+  type reflection-result-ptr = uptr;
+
+  /// What `stack-save` records for `stack-restore` (v1's `__wasi_stack_snapshot_t` layout).
+  /// Opaque to the guest: the host fills it in.
+  /// @size(24)
+  /// @align(8)
+  record stack-snapshot {
+    user: u64,
+    hash-lower: u64,
+    hash-upper: u64,
+  }
+
+  /// @ptr(mut stack-snapshot)
+  type stack-snapshot-ptr = uptr;
+
+  /// @ptr(const stack-snapshot)
+  type const-stack-snapshot-ptr = uptr;
+
+  // ==== Process startup ====
+
+  /// Size in bytes of the startup block that `startup-get` writes, a multiple of 16, or `-E2BIG`.
+  /// @returns(u32)
+  startup-size: func() -> slong;
+
+  /// Writes the Linux-style initial process block into `buf`, which holds `len` bytes and must be
+  /// 16-byte aligned. Returns 0; `-EINVAL` if `buf` is not 16-aligned; `-ERANGE` if `len` is less
+  /// than the block, as `getcwd` does (the block may have grown since `startup-size`: ask again);
+  /// `-EFAULT`.
+  ///
+  /// Each call builds a fresh block, with fresh `AT_RANDOM` bytes; the last successful call
+  /// defines `/proc/self/auxv`. New process data goes in new `AT_*` entries, never in a new
+  /// layout.
+  ///
+  /// The layout matches what the kernel puts on the initial stack, with every pointer being a
+  /// guest address inside `buf` and every word `ulong`-sized:
+  ///
+  /// - `argc`
+  /// - `argv[0]` .. `argv[argc - 1]`, then NULL
+  /// - `envp[0]` .. `envp[n - 1]`, then NULL
+  /// - auxv entries (`auxv-entry`, see `auxv-type`), terminated by `(AT_NULL, 0)`
+  /// - string data and other auxv payloads (`AT_RANDOM`'s 16 bytes, `AT_EXECFN`, ...)
+  ///
+  /// Hosts provide at least `AT_PAGESZ`, `AT_RANDOM`, `AT_UID`, `AT_EUID`, `AT_GID`, `AT_EGID`,
+  /// `AT_SECURE` and `AT_CLKTCK`, and may provide `AT_HWCAP` (`wasm-hwcap`), `AT_HWCAP2`
+  /// (`wasix-hwcap2`), `AT_MINSIGSTKSZ`, `AT_RSEQ_*`, `AT_FLAGS`, `AT_EXECFD` and `AT_EXECFN`; an
+  /// absent or zero `AT_HWCAP`/`AT_HWCAP2` means no feature. ELF-related entries (`AT_PHDR`,
+  /// `AT_ENTRY`, ...) are absent.
+  /// @slice(buf, len)
+  startup-get: func(buf: buf, len: usize) -> slong;
+
+  // ==== Threads ====
+
+  /// Starts a task that shares the caller's memory on an instance of its own: `clone3` with
+  /// `CLONE_VM` and without `CLONE_VFORK`, which cannot return twice in wasm.
+  ///
+  /// `args` is Linux's `struct clone_args` of `args-size` bytes, parsed and validated as
+  /// `clone3` does: `CLONE_PARENT_SETTID`, `CLONE_CHILD_SETTID`, `CLONE_CHILD_CLEARTID`,
+  /// `CLONE_PIDFD`, `exit_signal` and the sharing flags mean the same; as for `clone3`, the
+  /// pidfd number may be written even if the call then fails. `flags` must contain `CLONE_VM`;
+  /// `CLONE_VFORK` is `-EINVAL` (vfork and fork go through `clone` or `clone3`). With
+  /// `CLONE_THREAD` the task is a thread of the caller's thread group; this host also needs
+  /// `CLONE_FS` and `CLONE_FILES` for one, and accepts besides them only `CLONE_SYSVSEM`,
+  /// `CLONE_SETTLS`, `CLONE_PARENT_SETTID`, `CLONE_CHILD_SETTID`, `CLONE_CHILD_CLEARTID`,
+  /// `CLONE_UNTRACED` and `CLONE_IO`: any other flag (such as `CLONE_PIDFD` or `CLONE_PARENT`),
+  /// `set_tid` or `CLONE_INTO_CGROUP` is `-EINVAL` there. Without it, the task is the first of a
+  /// new process that shares the caller's memory: a child of the caller's process (of its parent
+  /// with `CLONE_PARENT`) that reports its end with `exit_signal`.
+  ///
+  /// `stack` and `stack_size` must be non-zero, and `stack + stack_size` 16-aligned and inside
+  /// the address space (`-EINVAL`). `start` is the `thread-start` record of `start-size` bytes,
+  /// size-versioned like `clone_args`: shorter than its first version is `-EINVAL`; bytes past
+  /// the version the host knows must be zero (`-E2BIG`). It is copied at the call. On wasm32,
+  /// its `arg` must fit in 32 bits (`-EINVAL`).
+  ///
+  /// The host instantiates the module again on the same shared memory, sets the new instance's
+  /// `__stack_pointer` to `stack + stack_size`, and its `__tls_base` to `tls` with
+  /// `CLONE_SETTLS`, or else to the caller's `__tls_base` as it is at the call (the same rule as
+  /// for `clone`). Then it calls the export `wasixv2_thread_start(tid, arg)` as the new task,
+  /// with the task's id as it sees it. The task ends when it calls `exit` or `exit_group`, or
+  /// replaces its image with `execve`; the entry point must not return. A task that returns from
+  /// it or traps ends its thread group, as a fault does. A module without the entry, or without
+  /// `__stack_pointer` and `__tls_base` (see the `guest` interface), gets `-EOPNOTSUPP`, before
+  /// any task exists. Returns the new task's id (a new process's pid) as the caller sees it, or `-errno`.
+  ///
+  /// A tracer (`PTRACE_SYSCALL`, `/proc/<pid>/syscall`) and seccomp filters see the call as the
+  /// `clone` (riscv32 number 220: `flags | exit_signal`, the stack top, the parent tid or pidfd
+  /// pointer, `tls`, the child tid pointer) that asks for the same task, whenever there is one:
+  /// flags and `exit_signal` within `clone`'s 32-bit word, no `set_tid`, and not `CLONE_PIDFD`
+  /// together with `CLONE_PARENT_SETTID`. Otherwise, or if `args` cannot be read or is invalid,
+  /// they see `clone3` (number 435, `args` and `args-size`). The host reads `args` once, before
+  /// the filters run, so what they saw is what runs. A filter that answers `clone3` with
+  /// `ENOSYS` and checks `clone`'s flags therefore still applies.
+  thread-spawn: func(args: const-clone-args-ptr, args-size: usize, start: const-thread-start-ptr, start-size: usize) -> slong;
+
+  // ==== Signals ====
+
+  /// Registers libc's signal trampoline for the thread group, as an index into the module's
+  /// `__indirect_function_table`, with the signature `fn(signo: s32, info: siginfo-ptr, uctx:
+  /// void-ptr)`, the wasm type `(i32, i32, i32) -> ()`. Threads and `fork` children inherit it;
+  /// `execve` clears it. Until it is registered, signals take their default action even when a
+  /// handler is installed. `flags` must be 0: it is reserved for opting in to later frame
+  /// protocols. `-EINVAL` if `flags` is not 0, or `callback` is not a function of the
+  /// trampoline's type; the trampoline is checked here, not at the first delivery.
+  /// `-EOPNOTSUPP` if the module has no `__stack_pointer` or `__indirect_function_table`, which
+  /// a delivery needs (see the `guest` interface).
+  ///
+  /// The signal frame needs `AT_MINSIGSTKSZ` bytes of stack (published in the auxv), plus what
+  /// the handler uses.
+  ///
+  /// To deliver a signal, the host writes a `ucontext_t` (816 bytes, 16-aligned) and above it the
+  /// `siginfo_t` (128 bytes), points `__stack_pointer` below the frame, and calls the trampoline
+  /// on top of the interrupted wasm call stack, which stays intact. For an `SA_ONSTACK` handler the
+  /// frame goes at the top of the alternate stack set with `sigaltstack`. Otherwise it goes below
+  /// the module's `__stack_pointer` minus 128 bytes, LLVM's red zone: a function that calls
+  /// nothing may keep up to 128 bytes of locals below `__stack_pointer` without moving it, as on
+  /// x86-64.
+  ///
+  /// The `ucontext_t` is the `ucontext` record (types.wit), libc's riscv32-shaped layout:
+  /// `uc_stack` at 8 holds the alternate stack settings, `uc_sigmask` at 20 the mask to restore,
+  /// and `uc_mcontext` at 160 starts with 32 `ulong` slots (`mcontext-slot`). Slot 0 holds the
+  /// handler (`sa_handler`, a table index), 1 `sa_flags`, and 2 and 3 the interrupted
+  /// `__stack_pointer` and `__tls_base`.
+  ///
+  /// Slot 4 is restart: 1 when the signal interrupted a syscall that runs again once the handler
+  /// returns (`SA_RESTART`), else 0. A handler may set it to 0, and the call then fails with
+  /// `EINTR` instead, as a Linux handler moves the saved program counter off the syscall
+  /// instruction. Setting it to 1 has no effect.
+  ///
+  /// Slot 5 is how many parameters the handler takes, 0 to 3; its type is `(s32 × n) -> ()`. The
+  /// trampoline passes the first n of `signo`, `info` and `uctx`, whatever `SA_SIGINFO` says,
+  /// since a native handler ignores the arguments it does not declare. Delivering to a handler of
+  /// any other type fails as a fault.
+  ///
+  /// Slots 6 to 15 are reserved and zero. Slots 16 to 31 are the guest's: the host writes them as
+  /// zero and never reads them, and libc keeps per-frame state there.
+  ///
+  /// The trampoline calls the handler and returns. That return is `rt_sigreturn`: the host then
+  /// sets the signal mask from `uc_sigmask` and the two globals from slots 2 and 3, and reads
+  /// slot 4. A `siglongjmp` out of the handler unwinds through the host frames as a wasm
+  /// exception, and leaves the mask to `siglongjmp`.
+  ///
+  /// Handlers are table indices, and `SIG_DFL`, `SIG_IGN` and `SIG_HOLD` are 0, 1 and 2, so
+  /// modules are linked with `--table-base=3`: no function lives at those indices.
+  /// Returns 0 or `-errno`.
+  signal-callback-register: func(callback: table-index, %flags: u32) -> slong;
+
+  // ==== Function tables ====
+  //
+  // Calls and functions whose signatures are only known at run time, which wasm cannot express
+  // from the guest: what libffi needs. The C interface is wasix-libc's `wasix/call_dynamic.h`,
+  // `wasix/reflection.h` and `wasix/closure.h`. Functions are indices into the indirect function
+  // table; argument and result buffers hold values back to back, 4 bytes for i32 and f32, 8 for
+  // i64 and f64, and 16 for v128.
+
+  /// Calls the function at table index `function` with the arguments in `values`, writing its
+  /// results to `results`. Traps, exceptions and `longjmp`s from the callee pass through.
+  ///
+  /// Values are the little-endian bits of each value, back to back without padding; the caller
+  /// encodes them for the target's signature (equal-width types cannot be told apart).
+  ///
+  /// Strict (`flags` 0): both buffers must have exactly the signature's sizes, checked before
+  /// the callee runs, or the call fails with `-EINVAL`. With `CALL_DYNAMIC_LAX`: the arguments
+  /// are the longest prefix of complete values `values` holds, and every argument from the
+  /// first incomplete one on is zero; excess input is ignored. The results written are the
+  /// longest prefix of complete values that fits, and the rest of `results` is zeroed. A large
+  /// value is never skipped for a later small one. Other flag bits are `-EINVAL`; a value type
+  /// the engine cannot pass is `-EOPNOTSUPP`. A fault writing `results` can come after the
+  /// callee's effects: the call is not transactional. Returns 0 or `-errno`.
+  /// @slice(values, values-len)
+  /// @slice(results, results-len)
+  call-dynamic: func(
+    function: table-index,
+    values: const-buf,
+    values-len: usize,
+    results: buf,
+    results-len: usize,
+    %flags: call-dynamic-flags,
+  ) -> slong;
+
+  /// Writes the signature of the function at table index `function`: its argument types to
+  /// `argument-types` and its result types to `result-types`, one `wasm-value-type` byte each, and
+  /// the counts and flags to `result`, a `reflection-result` of `result-size` bytes: the fields
+  /// the host knows that fit, and zeros after them. Returns 0; `-EINVAL` if `result-size` is
+  /// below 12, `function` is not a function, or its type is one no `wasm-value-type` describes
+  /// (nothing is written then); `-EOVERFLOW` if a type buffer is too small, after writing
+  /// `result` but neither type array, so null buffers of zero length probe the counts;
+  /// `-EFAULT` if a buffer cannot be written, which may leave some of them written.
+  /// @slice(argument-types, argument-types-len)
+  /// @slice(result-types, result-types-len)
+  reflect-signature: func(
+    function: table-index,
+    argument-types: buf,
+    argument-types-len: usize,
+    result-types: buf,
+    result-types-len: usize,
+    %result: reflection-result-ptr,
+    result-size: usize,
+  ) -> slong;
+
+  /// Reserves a table slot for a closure and writes its index to `closure`. Calling it before
+  /// `closure-prepare` traps. Returns 0 or `-errno`: `-EOPNOTSUPP` on an image or engine that
+  /// cannot create closures (today, one that is not dynamically linked).
+  ///
+  /// Closure contract: a closure's callable identity lasts from a successful `closure-prepare`
+  /// to its `closure-free`. Slots are reused, so calling a freed closure, through a stale
+  /// pointer even after its index was handed out again, is invalid guest behaviour with no
+  /// guaranteed trap. The guest synchronizes `closure-free` and a re-prepare against calls in
+  /// flight, keeps the backing function and environment valid for every call, and drops any
+  /// assumption about a slot's signature when it prepares it again. None of the closure calls
+  /// is async-signal-safe. Stub pools, batch sizes and how the host publishes a slot to other
+  /// threads are implementation details, not ABI.
+  closure-allocate: func(closure: table-index-ptr) -> slong;
+
+  /// Makes `closure` callable with the given signature: calling it packs its arguments into a
+  /// buffer and calls `backing(values: uptr, results: uptr, env: uptr)`, a table index, which
+  /// writes the results. `argument-types` and `result-types` are `wasm-value-type` bytes. The
+  /// host takes a free stub of that type, writes `backing` and `env` to its entry and places it
+  /// in the slot in every thread: once this returns 0, every thread sees the new binding, and on
+  /// failure none sees a new one. `values` and `results` hold values packed as for a strict
+  /// `call-dynamic`. A closure may be prepared again with another signature. Returns 0 or
+  /// `-errno`: `-EINVAL` if `closure` is not an allocated closure, `backing` is not a function
+  /// of that core signature, or a type byte is unknown.
+  /// @slice(argument-types, argument-types-len)
+  /// @slice(result-types, result-types-len)
+  closure-prepare: func(
+    backing: table-index,
+    closure: table-index,
+    argument-types: const-buf,
+    argument-types-len: usize,
+    result-types: const-buf,
+    result-types-len: usize,
+    env: uptr,
+  ) -> slong;
+
+  /// Frees `closure`'s slot and returns its stub to its pool, ending the closure's lifetime (see
+  /// `closure-allocate`). Returns 0, or `-EINVAL` if `closure` is not an allocated closure,
+  /// including one already freed.
+  closure-free: func(closure: table-index) -> slong;
+
+  // ==== Asyncify setjmp ====
+
+  /// `setjmp` for the asyncify build configuration, where wasm exceptions are not available:
+  /// records the current call stack in `snapshot`. Returns 0, and later 1 when `stack-restore`
+  /// resumes it, with the value it was given written to `val`. Only for asyncify modules;
+  /// others get `-EOPNOTSUPP` (a host may advertise support with
+  /// `WASIX_HWCAP2_ASYNCIFY_SETJMP` in `AT_HWCAP2`; its absence does not mean none). Returns 0,
+  /// 1 or `-errno`: `-EFAULT` if `snapshot` cannot be written (the saved stack is discarded), or,
+  /// on the resumed call, if `val` cannot be written.
+  stack-save: func(snapshot: stack-snapshot-ptr, val: s32-ptr) -> slong;
+
+  /// `longjmp` for the asyncify build configuration: resumes the `stack-save` that filled
+  /// `snapshot`, which returns 1 there with `val` written. Only for asyncify modules.
+  ///
+  /// A snapshot may be restored only on the thread (instance) that saved it, and only while
+  /// the `stack-save` call's frame is live; anything else is a fault, like a corrupt `jmp_buf`.
+  /// Snapshots do not survive `execve`; after `fork`, the child's copies are valid in the child
+  /// for the frames it inherited. A stack deeper than the host's unwind buffer faults.
+  /// @noreturn
+  stack-restore: func(snapshot: const-stack-snapshot-ptr, val: s32);
+
+  // ==== Coroutines ====
+
+  /// Creates a suspended coroutine context and writes its id to `id`. Its first
+  /// resumption calls the function at table index `entry` (`fn()`) on a fresh wasm call stack; the
+  /// guest provides the shadow stack. Carried over from wasixv1 (wasix-libc's `wasix/context.h`):
+  /// greenlet uses it directly, and libc builds `makecontext` and `swapcontext` on top of it.
+  /// Returns 0 or `-errno`: `-EINVAL` if `entry` is not a `fn()`; `-EOPNOTSUPP` where contexts
+  /// are unavailable (the engine, a retired group, an instance borrowed by a vfork child).
+  ///
+  /// Context contract: ids belong to one task's context group and cannot be passed to another
+  /// thread, exec image or process. Contexts share linear memory, tables and globals; the
+  /// guest switches whatever shadow stack and TLS state it wants. Returning from a context's
+  /// entry function is a fatal fault. Only the main context may create a
+  /// process; `fork` inherits only the running main context, so copied ids name nothing in
+  /// the child, and `execve` and process exit end every context. While a signal handler runs
+  /// on the task, nested or not, `context-switch` and `context-destroy` return `-EOPNOTSUPP`
+  /// without changing any context, so a switch cannot suspend the handler's delivery; a
+  /// `siglongjmp` out of the last handler lifts this.
+  context-create: func(entry: table-index, id: u64-ptr) -> slong;
+
+  /// Suspends the current context and resumes context `id`, from where it last
+  /// suspended or from its entry point. Switching to the current context does nothing. Returns
+  /// 0 once another context switches back to this one, or `-errno`: `-EINVAL` for an unknown
+  /// id; `-EOPNOTSUPP` inside a signal handler or where contexts are unavailable.
+  context-switch: func(id: u64) -> slong;
+
+  /// Destroys a suspended or finished context and releases its resources. Returns 0, or
+  /// `-EINVAL` for the current or the main context, an unknown id or one already destroyed;
+  /// `-EOPNOTSUPP` inside a signal handler or where contexts are unavailable.
+  context-destroy: func(id: u64) -> slong;
+
+  // ==== Dynamic linking ====
+  //
+  // The host instantiates and links side modules; libc2 decides policy and runs constructors.
+  // See docs/architecture/execution.md#dynamic-linking. Side modules must export
+  // `__wasm_init_tls`, `__tls_size` and `__tls_align`. During a link the host calls only
+  // functions wasm-ld synthesizes, never user code.
+
+  /// `dlopen`: loads `file` and the modules it needs into every instance of the
+  /// process, unless they are loaded already, links them, and writes the handle of `file`'s
+  /// module to `handle`.
+  ///
+  /// `file` NULL is the main program. A `file` containing `/` is opened as is, relative to the
+  /// working directory; otherwise each directory of `search-path` is tried in order.
+  ///
+  /// `search-path` is a colon-separated list, or NULL for none: libc passes `LD_LIBRARY_PATH` as
+  /// read at startup, then the default directories. A needed module is searched in the needing
+  /// module's runtime path, then in `search-path`. Every candidate is opened as `openat` would,
+  /// with the process's credentials and working directory.
+  ///
+  /// `flags` are `RTLD_*`, with musl's meaning. Symbols are bound at load time either way. With
+  /// `RTLD_LAZY`, a function or GOT reference to a missing symbol does not fail the load: it is
+  /// resolved when a later `RTLD_GLOBAL` load defines the symbol, and calling a function that
+  /// never appears kills the process. With `RTLD_NOW`, a missing symbol fails the load.
+  /// A bit outside `dl-flags`, or neither `RTLD_LAZY` nor `RTLD_NOW`, is `-EINVAL`.
+  ///
+  /// `caller-addr` is a linear-memory *data* address inside the calling module, such as its
+  /// `__dso_handle`, or 0 for the main program; never a function pointer, whose table index
+  /// would be ambiguous with a memory address. It selects the module whose runtime path and
+  /// `$ORIGIN` apply. A host that cannot attribute a non-zero address returns `-EOPNOTSUPP`;
+  /// libc passes 0.
+  ///
+  /// Constructors are not run: newly loaded modules are queued, in initialization order, for
+  /// `dl-next-init`. On failure other than `-EFAULT` for `err` itself, writes a message for
+  /// `dlerror` into `err`: at most `err-len - 1` bytes and a NUL, nothing if `err-len` is 0.
+  /// Returns 0 or `-errno`: `-ENAMETOOLONG` if `file` with its NUL is longer than 4096
+  /// bytes (`PATH_MAX`) or `search-path` with its NUL longer than 65536; `-ENOEXEC` if a
+  /// module is not a loadable side module, including one whose `wasixv2.abi` descriptor the host
+  /// refuses; `-EOPNOTSUPP` on an image that is not dynamically linked.
+  /// @slice(err, err-len)
+  dl-open: func(
+    file: cstr,
+    %flags: dl-flags,
+    search-path: cstr,
+    caller-addr: uptr,
+    handle: dl-handle-ptr,
+    err: buf,
+    err-len: usize,
+  ) -> slong;
+
+  /// `dlsym`: looks up `symbol` and writes its address to `addr`: a linear memory
+  /// address for data, or a function-table index for a function, which is placed in the table of
+  /// every instance if it is not there yet.
+  ///
+  /// `handle` is a module, searched with its dependencies; `RTLD_DEFAULT`, the global scope; or
+  /// `RTLD_NEXT`, the global scope after the caller's module, which `caller-addr` (as for
+  /// `dl-open`) names: a host that cannot attribute it returns `-EOPNOTSUPP` for `RTLD_NEXT`.
+  /// Symbol precedence and weak symbols follow ELF rules. On failure, writes a message for
+  /// `dlerror` into `err` as `dl-open` does. Returns 0 or `-errno`: `-EINVAL` for an unknown
+  /// handle; `-ENAMETOOLONG` if `symbol` with its NUL is longer than 4096 bytes; `-EOPNOTSUPP`
+  /// on an image that is not dynamically linked.
+  /// @slice(err, err-len)
+  dl-sym: func(
+    handle: dl-handle,
+    symbol: cstr,
+    caller-addr: uptr,
+    addr: uptr-ptr,
+    err: buf,
+    err-len: usize,
+  ) -> slong;
+
+  /// `dlclose`: drops a reference to `handle` that `dl-open` returned. Code is never unloaded.
+  /// Returns 0, or `-EINVAL` if `handle` is unknown or has no reference left: n successful
+  /// `dl-open`s of a module allow n `dl-close`s. On an image that is not dynamically linked,
+  /// `-EOPNOTSUPP`.
+  dl-close: func(handle: dl-handle) -> slong;
+
+  /// Takes the next queued module whose constructors have not run, in initialization
+  /// order, and writes the function-table index of its `__wasm_call_ctors` to `ctors`, or 0 if it
+  /// has none. Returns 1 when it took a module, 0 when the queue is empty (always, on an image
+  /// that is not dynamically linked), or `-errno`.
+  ///
+  /// libc calls this until the queue is empty after every successful `dl-open`, and before
+  /// `main` for the libraries loaded at startup, then calls each `ctors` function. No host lock is
+  /// held then, so constructors may call `dlopen`; libc serializes loading with its own lock.
+  dl-next-init: func(ctors: table-index-ptr) -> slong;
+}
+
+/// The exports of a `wasixv2` program that the host calls into or reads.
+///
+/// The host checks an export when a use first needs it, before any side effect: `_start` for
+/// every process image, `wasixv2_thread_start` when a task is started on shared memory (else
+/// the spawn fails with `EOPNOTSUPP`), `wasixv2_vfork_return` when a vfork is requested (else
+/// the vfork fails with `EOPNOTSUPP`), `__stack_pointer` when a signal trampoline is
+/// registered (else `signal-callback-register` fails with `EOPNOTSUPP`) or a task is started on
+/// shared memory. A dynamically linked image may import a required global or table from `env`
+/// instead of exporting it: the host's loader supplies it, and so has it. An export that is
+/// present must have the declared core type, or the image fails to start.
+/// @guest-exports
+/// @required-global(__stack_pointer, mut uptr, signal)
+/// @required-global(__tls_base, mut uptr, thread)
+/// @required-table(__indirect_function_table, function-table)
+interface guest {
+  use types.{pid, uptr};
+
+  /// The process entry point. It must end the process with `exit_group` or replace the image
+  /// with `execve`: a return is a fault, as a returning ELF entry point is on Linux.
+  /// @export(_start)
+  /// @noreturn
+  /// @required-for(process)
+  start: func();
+
+  /// The entry point of a task started with `thread-spawn`, called with the task's id as it
+  /// sees it and the `arg` of its `thread-start`. `__stack_pointer` and `__tls_base` are set
+  /// when it runs. It must end with `exit`, `exit_group` or `execve`; a return or a trap ends
+  /// the thread group, as a fault does.
+  /// @noreturn
+  /// @required-for(thread)
+  wasixv2-thread-start: func(tid: s32, arg: uptr);
+
+  /// Resumes a vfork parent: called in the parent's instance, from within the child's last
+  /// call, with the child's pid. It unwinds to the vfork point and must not return.
+  /// @noreturn
+  /// @required-for(vfork)
+  wasixv2-vfork-return: func(child: pid);
+}
+
+/// A `wasixv2` program: the imports it may use and the exports the host calls into.
+world wasixv2-program {
+  import types;
+  import syscalls;
+  import ext;
+  export guest;
+}

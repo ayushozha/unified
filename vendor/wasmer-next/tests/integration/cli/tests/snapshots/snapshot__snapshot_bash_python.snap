@@ -1,0 +1,25 @@
+---
+source: tests/integration/cli/tests/snapshot.rs
+assertion_line: 1189
+expression: snapshot
+---
+{
+  "spec": {
+    "name": "snapshot::test_snapshot_bash_python",
+    "use_packages": [
+      "wasmer/coreutils",
+      "python/python@3.13.5"
+    ],
+    "cli_args": [],
+    "stdin_hash": "2146faa59fd97ad4f02ff493e0a5481a",
+    "enable_threads": true,
+    "enable_network": false
+  },
+  "result": {
+    "Success": {
+      "stdout": "10\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  }
+}

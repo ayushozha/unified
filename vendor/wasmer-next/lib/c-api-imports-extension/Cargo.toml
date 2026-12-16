@@ -1,0 +1,37 @@
+[package]
+name = "wasmer-c-api-imports-extension"
+description = "Instance extension for host-provided WebAssembly C API imports"
+categories = ["wasm", "api-bindings"]
+keywords = ["wasm", "webassembly", "runtime", "wasix"]
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer-api = { workspace = true, default-features = false }
+wasmer-c-api-imports.workspace = true
+wasmer-extension.workspace = true
+
+[dev-dependencies]
+wasix-runtime = { path = "../wasix/runtime" }
+wasmer-sdk = { path = "../sdk/native" }
+tempfile.workspace = true
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "macros",
+], default-features = false }
+wat.workspace = true
+
+[features]
+default = ["wat", "sys-default", "cranelift"]
+wat = ["wasmer-c-api-imports/wat"]
+sys = ["wasmer-c-api-imports/sys"]
+sys-default = ["sys", "wasmer-c-api-imports/sys-default"]
+cranelift = ["wasmer-c-api-imports/cranelift"]
+v8 = ["wasmer-c-api-imports/v8"]
+v8-default = ["v8", "wasmer-c-api-imports/v8-default"]

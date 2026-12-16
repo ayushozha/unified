@@ -1,0 +1,24 @@
+[package]
+name = "wasix-tests"
+version = "0.0.0"
+description = "The WASIX test suite for wasm32-wasixv2 guests, and its runner"
+publish = false
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/wasmerio/wasmer-next"
+rust-version = "1.96"
+
+# Keep the suite and its runner independent of the root Cargo workspace.
+[workspace]
+
+[dependencies]
+anyhow = "1.0"
+libtest-mimic = "0.8.2"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+tempfile = "3.6.0"
+walkdir = "2.3.2"
+wasmparser = { version = "0.259.0", default-features = false, features = [
+  "std",
+  "simd",
+] }

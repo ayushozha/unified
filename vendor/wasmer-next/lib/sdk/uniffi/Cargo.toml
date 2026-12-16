@@ -1,0 +1,55 @@
+[package]
+name = "wasmer-sdk-uniffi"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "UniFFI facade for wasmer-sdk"
+license-file = "LICENSE"
+repository = "https://github.com/wasmerio/wasmer-sdk"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen-cli"]
+
+[features]
+# `napi-v8` is opt-in: Cargo unifies features, so as a default it would build V8's
+# C++ in every workspace-wide command. `lib/sdk/python/scripts/build.py` picks one.
+default = ["sys"]
+# The native host, whose sandboxes get the wasm C API imports (`wasm_c_api_v0`).
+sys = [
+  "wasmer-sdk/sys",
+  "wasmer-sdk/wasix",
+  "dep:wasmer-c-api-imports-extension",
+]
+# Gives every sandbox the N-API extension, on V8.
+napi-v8 = ["sys", "dep:wasmer-napi"]
+bindgen-cli = ["uniffi/cli"]
+
+[dependencies]
+futures.workspace = true
+http.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "sync"] }
+uniffi.workspace = true
+wasmer-sdk = { version = "=8.0.0-alpha.1", path = "../native", default-features = false }
+wasmer-c-api-imports-extension = { version = "=8.0.0-alpha.1", path = "../../c-api-imports-extension", default-features = false, features = [
+  "sys",
+], optional = true }
+wasmer-napi = { version = "=0.800.0-alpha.1", path = "../../napi", default-features = false, features = [
+  "extension",
+], optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+wat.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"

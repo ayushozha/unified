@@ -1,0 +1,321 @@
+name: NAPI Darwin native v2 (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_ref:
+        description: Candidate branch or commit to test
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  macos-arm64:
+    name: NAPI native arm64 on macOS 15 (deployment target 13)
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - name: Check cross-dependency app credentials
+        shell: bash
+        env:
+          APP_CLIENT_ID: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+            echo "::error::Cross-dependency GitHub App secrets are unavailable; cargo cannot fetch wasmerio/wasmer-engine. Configure CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY. Fork PRs require a trusted run with these secrets."
+            exit 1
+          fi
+      - name: Mint cross-dependency token
+        id: cross-dependency-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          owner: wasmerio
+          repositories: |
+            gui
+            media
+            wasmer-engine
+            webgpu
+          permission-contents: read
+      - name: Use kernel Git mirror
+        shell: bash
+        run: git config --global url."https://kernel.googlesource.com/pub/scm/".insteadOf https://git.kernel.org/pub/scm/
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        timeout-minutes: 3
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ inputs.candidate_ref }}
+          path: candidate
+          # libaio on pagure.io uses dumb HTTP and cannot be shallow-cloned.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Configure private runtime access
+        uses: ./candidate/.github/actions/setup-runtime
+        with:
+          path: candidate
+          token: ${{ steps.cross-dependency-token.outputs.token }}
+      - name: Create task-local build context and disk guard
+        shell: bash
+        timeout-minutes: 1
+        run: |
+          set -euo pipefail
+          cargo_home="$RUNNER_TEMP/napi-cargo-home"
+          rustup_home="$RUNNER_TEMP/napi-rustup-home"
+          target_dir="$RUNNER_TEMP/napi-target"
+          cargo_context="$RUNNER_TEMP/napi-cargo-context"
+          evidence="$RUNNER_TEMP/napi-evidence"
+          mkdir -p "$cargo_home/bin" "$rustup_home" "$target_dir" "$cargo_context" "$evidence" "$RUNNER_TEMP/napi-disk-baselines"
+          chmod 700 "$cargo_home" "$rustup_home" "$cargo_context" "$evidence"
+          test ! -e "$cargo_home/config"
+          test ! -e "$cargo_home/config.toml"
+          cat > "$RUNNER_TEMP/napi-disk-guard.py" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+
+          if len(sys.argv) != 4 or sys.argv[1] not in {"before", "after"}:
+              raise SystemExit("usage: disk-guard.py before|after PHASE MAX_GROWTH_BYTES")
+          mode, phase, raw_limit = sys.argv[1:]
+          limit = int(raw_limit)
+          reserve = 2 * 1024**3
+          stats = os.statvfs(os.environ["RUNNER_TEMP"])
+          available = stats.f_bavail * stats.f_frsize
+          marker = Path(os.environ["RUNNER_TEMP"]) / "napi-disk-baselines" / f"{phase}.bytes"
+          if mode == "before":
+              required = limit + reserve
+              print(f"disk_phase={phase} available={available} max_growth={limit} reserve={reserve} required={required}")
+              if available < required:
+                  raise SystemExit(88)
+              marker.write_text(str(available))
+          else:
+              if not marker.exists():
+                  raise SystemExit(f"missing disk baseline for {phase}")
+              initial = int(marker.read_text())
+              growth = max(0, initial - available)
+              print(f"disk_phase={phase} initial={initial} available={available} growth={growth} max_growth={limit} reserve={reserve}")
+              marker.unlink()
+              if growth > limit or available < reserve:
+                  raise SystemExit(88)
+          PY
+          printf 'CARGO_HOME=%s\nRUSTUP_HOME=%s\nCARGO_TARGET_DIR=%s\nCANDIDATE_DIR=%s\nNAPI_CARGO_CONTEXT=%s\nNAPI_EVIDENCE=%s\n' \
+            "$cargo_home" "$rustup_home" "$target_dir" "$GITHUB_WORKSPACE/candidate" "$cargo_context" "$evidence" >> "$GITHUB_ENV"
+      - name: Install the repository Rust toolchain under RUNNER_TEMP
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          toolchain="$(python3 - "$CANDIDATE_DIR/rust-toolchain.toml" <<'PY'
+          import sys, tomllib
+          with open(sys.argv[1], "rb") as source:
+              print(tomllib.load(source)["toolchain"]["channel"])
+          PY
+          )"
+          rustup_bin="$(command -v rustup)"
+          test -x "$rustup_bin"
+          python3 "$RUNNER_TEMP/napi-disk-guard.py" before rustup 1073741824
+          "$rustup_bin" toolchain install "$toolchain" --profile minimal --component rustfmt --component clippy --no-self-update
+          cargo_bin="$("$rustup_bin" which --toolchain "$toolchain" cargo)"
+          toolchain_bin="$(dirname "$cargo_bin")"
+          for tool in cargo rustc rustdoc rustfmt clippy-driver cargo-clippy; do
+            test -x "$toolchain_bin/$tool"
+          done
+          echo "$toolchain_bin" >> "$GITHUB_PATH"
+          printf 'RUSTUP_TOOLCHAIN=%s\n' "$toolchain" >> "$GITHUB_ENV"
+          python3 "$RUNNER_TEMP/napi-disk-guard.py" after rustup 1073741824
+          "$toolchain_bin/rustc" -Vv | tee "$NAPI_EVIDENCE/rust-toolchain.txt"
+          "$cargo_bin" -V | tee -a "$NAPI_EVIDENCE/rust-toolchain.txt"
+      - name: Record candidate, local WLK lock, runner, and preinstalled LLVM 18
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          {
+            printf 'candidate_sha=%s\n' "$(git -C "$CANDIDATE_DIR" rev-parse HEAD)"
+            sw_vers -productVersion
+            uname -m
+            xcrun --sdk macosx --show-sdk-version
+          } | tee "$NAPI_EVIDENCE/runner-and-candidate.txt"
+          cargo metadata --manifest-path "$CANDIDATE_DIR/Cargo.toml" --locked --all-features --filter-platform aarch64-apple-darwin --format-version=1 > "$NAPI_EVIDENCE/metadata.json"
+          python3 - "$CANDIDATE_DIR" "$NAPI_EVIDENCE" <<'PYCODE'
+          import json, sys, tomllib
+          from pathlib import Path
+          candidate, evidence = map(Path, sys.argv[1:])
+          declared = tomllib.loads((candidate / "Cargo.toml").read_text())["workspace"]["dependencies"]
+          names = {name for name, value in declared.items()
+                   if isinstance(value, dict) and value.get("path", "").startswith("wlk/crates/")}
+          locked = [p for p in tomllib.loads((candidate / "Cargo.lock").read_text())["package"] if p["name"] in names]
+          packages = [p for p in json.loads((evidence / "metadata.json").read_text())["packages"] if p["name"] in names]
+          root = (candidate / "wlk/crates").resolve()
+          if len(names) != 21 or len(locked) != 21 or any("source" in p for p in locked):
+              raise SystemExit("expected exactly 21 source-free WLK lock packages")
+          if len(packages) != 21 or any(p.get("source") is not None or not Path(p["manifest_path"]).resolve().is_relative_to(root) for p in packages):
+              raise SystemExit("expected exactly 21 local WLK manifests under wlk/crates")
+          lines = [f"{p['name']} {p['version']} {Path(p['manifest_path']).resolve().relative_to(candidate.resolve())}" for p in sorted(packages, key=lambda p: p["name"])]
+          (evidence / "wlk-lock.txt").write_text("\n".join(lines) + "\n")
+          print("verified_wlk_packages=21 source=local")
+          print("\n".join(lines))
+          PYCODE
+          llvm_bin="$(brew --prefix llvm@18)/bin"
+          for tool in llvm-objcopy llvm-nm llvm-ar; do
+            test -x "$llvm_bin/$tool"
+            version="$("$llvm_bin/$tool" --version)"
+            printf '%s\n%s\n' "$tool" "$version" | tee -a "$NAPI_EVIDENCE/llvm-tools.txt"
+            printf '%s\n' "$version" | grep -Eq 'LLVM version 18\.'
+          done
+          {
+            printf 'OBJCOPY=%s/llvm-objcopy\n' "$llvm_bin"
+            printf 'NM=%s/llvm-nm\n' "$llvm_bin"
+            printf 'AR=%s/llvm-ar\n' "$llvm_bin"
+          } >> "$GITHUB_ENV"
+          printf '%s\n' "$llvm_bin" >> "$GITHUB_PATH"
+      - name: Fetch locked dependency graph
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          # Cargo config discovery follows this task-local cwd, not the candidate manifest path.
+          python3 "$RUNNER_TEMP/napi-disk-guard.py" before cargo-fetch 4294967296
+          set +e
+          cargo fetch --manifest-path "$CANDIDATE_DIR/lib/napi/Cargo.toml" --locked --target aarch64-apple-darwin > "$NAPI_EVIDENCE/cargo-fetch.log" 2>&1
+          status=$?
+          set -e
+          cat "$NAPI_EVIDENCE/cargo-fetch.log"
+          python3 "$RUNNER_TEMP/napi-disk-guard.py" after cargo-fetch 4294967296
+          exit "$status"
+      - name: Check disk budget for native build and V8 archive fetch
+        shell: bash
+        timeout-minutes: 1
+        run: python3 "$RUNNER_TEMP/napi-disk-guard.py" before native-build 8589934592
+      - name: Build the native library (includes pinned V8 fetch and extraction)
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          # Cargo --offline blocks Cargo's network access; napi build.rs still fetches its pinned V8 archive through ureq.
+          cargo check --manifest-path "$CANDIDATE_DIR/Cargo.toml" --offline --locked \
+            -p wasmer-napi --features cli --lib \
+            > "$NAPI_EVIDENCE/native-check.log" 2>&1 || { cat "$NAPI_EVIDENCE/native-check.log"; exit 1; }
+          cat "$NAPI_EVIDENCE/native-check.log"
+      - name: Verify disk growth and 2 GiB reserve after native build
+        if: always()
+        shell: bash
+        timeout-minutes: 1
+        run: python3 "$RUNNER_TEMP/napi-disk-guard.py" after native-build 8589934592
+      - name: Check disk budget for native test binaries and runtime suite
+        shell: bash
+        timeout-minutes: 1
+        run: python3 "$RUNNER_TEMP/napi-disk-guard.py" before native-tests 6442450944
+      - name: Run the NAPI library tests
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          run_logged() {
+            name="$1"
+            shift
+            if "$@" > "$NAPI_EVIDENCE/$name.log" 2>&1; then
+              cat "$NAPI_EVIDENCE/$name.log"
+            else
+              status=$?
+              cat "$NAPI_EVIDENCE/$name.log"
+              return "$status"
+            fi
+          }
+          manifest="$CANDIDATE_DIR/Cargo.toml"
+          # Engine-internal forced-unwind unit checks live in wasmer-engine CI.
+          # Only the unit tests: lib/napi has no facade, lease, pending, native-frame or JSPI integration targets.
+          run_logged napi-library cargo test --manifest-path "$manifest" --offline --locked -p wasmer-napi \
+            --features cli --lib -- --test-threads=1
+      - name: Verify disk growth and 2 GiB reserve after runtime gates
+        if: always()
+        shell: bash
+        timeout-minutes: 1
+        run: python3 "$RUNNER_TEMP/napi-disk-guard.py" after native-tests 6442450944
+      - name: Audit the pinned V8 archive and the linked test binary's deployment target
+        if: always()
+        shell: bash
+        working-directory: ${{ runner.temp }}/napi-cargo-context
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          python3 - "$CARGO_TARGET_DIR" "$NAPI_EVIDENCE" <<'PY'
+          import hashlib, os, subprocess, sys
+          from pathlib import Path
+
+          target = Path(sys.argv[1])
+          evidence = Path(sys.argv[2])
+          # SHA-256 of v8-darwin-aarch64.tar.xz in wasmerio/v8-custom-builds release 15.9.111.2.
+          expected_archive_sha = "8ef80a6665058a6b7a6d5156f3ee21a54a139fc459bd9c19235ef8c3fd048a88"
+          outs = sorted((target / "debug/build").glob("wasmer-napi-*/out"))
+          archives = []
+          for out in outs:
+              source = out / "v8-prebuilt/15.9.111.2/darwin-arm64/lib/libv8.a"
+              if source.is_file():
+                  archives.append(source)
+          if not archives:
+              raise SystemExit("pinned Darwin V8 archive missing; the prebuilt fetch did not run")
+          if len(archives) != 1:
+              raise SystemExit(f"expected one fresh NAPI V8 output, found {len(archives)} archives")
+          # build.rs keeps the release archive it downloaded next to what it unpacked from it.
+          download = archives[0].parent.parent / "v8-darwin-aarch64.tar.xz"
+          def digest(path):
+              h = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          with (evidence / "v8-archive-files.sha256").open("w") as report:
+              for path in [download] + archives:
+                  value = digest(path)
+                  print(f"{value}  {path}", file=report)
+                  print(f"{value}  {path}")
+                  if path == download and value != expected_archive_sha:
+                      raise SystemExit("pinned source V8 archive hash mismatch")
+          test_names = ["wasmer_napi"]
+          deps = target / "debug/deps"
+          binaries = []
+          for name in test_names:
+              choices = [p for p in deps.glob(name + "-*" ) if p.is_file() and os.access(p, os.X_OK)]
+              if not choices:
+                  raise SystemExit(f"missing linked test binary for {name}")
+              binaries.append(max(choices, key=lambda p: p.stat().st_mtime))
+          with (evidence / "linked-binary-builds.txt").open("w") as report:
+              for binary in binaries:
+                  file_output = subprocess.check_output(["file", str(binary)], text=True).strip()
+                  if "arm64" not in file_output:
+                      raise SystemExit(f"non-arm64 test binary: {file_output}")
+                  build = subprocess.check_output(["xcrun", "vtool", "-show-build", str(binary)], text=True)
+                  if not any(line.strip() == "minos 13.0" for line in build.splitlines()):
+                      raise SystemExit(f"binary does not declare macOS minimum 13.0: {binary}")
+                  report.write(file_output + "\n" + build + "\n")
+              print(f"audited {len(binaries)} arm64 test binaries with minos 13.0")
+          PY
+      - name: Upload bounded native evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: napi-macos-arm64-native-v2-evidence
+          path: ${{ runner.temp }}/napi-evidence
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove task-local build state
+        if: always()
+        shell: bash
+        timeout-minutes: 2
+        run: |
+          rm -rf -- "$RUNNER_TEMP/napi-cargo-home" "$RUNNER_TEMP/napi-rustup-home" \
+            "$RUNNER_TEMP/napi-target" "$RUNNER_TEMP/napi-cargo-context" \
+            "$RUNNER_TEMP/napi-disk-baselines" "$RUNNER_TEMP/napi-disk-guard.py"

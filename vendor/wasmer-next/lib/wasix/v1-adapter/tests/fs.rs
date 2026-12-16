@@ -1,0 +1,1409 @@
+//! WASIX v1 filesystem calls from WAT guests on a `wasix_runtime::Machine`, and wasix-libc C programs
+//! when a v1 toolchain is available (see [`c_programs`]).
+//!
+//! Each WAT guest checks its own results and exits with the number of the first check that
+//! failed, or 0.
+
+#![recursion_limit = "256"]
+
+use std::{
+    io,
+    path::Path,
+    process::Command,
+    sync::{Arc, Mutex},
+};
+
+use wasix_runtime::{ByteSink, EmptySource, LocalFuture, Machine, ProcessConfig, Stdio};
+
+#[derive(Default)]
+struct Capture(Mutex<Vec<u8>>);
+
+impl ByteSink for Capture {
+    fn write<'a>(&'a self, data: &'a [u8]) -> LocalFuture<'a, io::Result<usize>> {
+        self.0.lock().unwrap().extend_from_slice(data);
+        Box::pin(async move { Ok(data.len()) })
+    }
+}
+
+/// Runs `wasm` and returns its exit status, stdout and stderr.
+fn run(wasm: &[u8]) -> (i32, Vec<u8>, Vec<u8>) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let local = tokio::task::LocalSet::new();
+    local.block_on(&runtime, async {
+        let machine = Machine::new();
+        let stdout = Arc::new(Capture::default());
+        let stderr = Arc::new(Capture::default());
+        let config = ProcessConfig {
+            args: vec!["main".to_string()],
+            env: Vec::new(),
+            stdio: Stdio {
+                stdin: Arc::new(EmptySource),
+                stdout: stdout.clone(),
+                stderr: stderr.clone(),
+            },
+        };
+        let status = machine.run_process(wasm, config).await.unwrap();
+        let out = stdout.0.lock().unwrap().clone();
+        let err = stderr.0.lock().unwrap().clone();
+        (status, out, err)
+    })
+}
+
+/// The imports, memory and helpers every WAT guest here shares; `body` is the `_start` body
+/// and `data` supplies extra imports and data segments (strings from 1024 up).
+fn guest(module: &str, data: &str, body: &str) -> Vec<u8> {
+    let wat = format!(
+        r#"
+(module
+  (import "{module}" "fd_write" (func $fd_write (param i32 i32 i32 i32) (result i32)))
+  (import "{module}" "fd_read" (func $fd_read (param i32 i32 i32 i32) (result i32)))
+  (import "{module}" "fd_close" (func $fd_close (param i32) (result i32)))
+  (import "{module}" "fd_seek" (func $fd_seek (param i32 i64 i32 i32) (result i32)))
+  (import "{module}" "fd_tell" (func $fd_tell (param i32 i32) (result i32)))
+  (import "{module}" "fd_pread" (func $fd_pread (param i32 i32 i32 i64 i32) (result i32)))
+  (import "{module}" "fd_pwrite" (func $fd_pwrite (param i32 i32 i32 i64 i32) (result i32)))
+  (import "{module}" "fd_filestat_get" (func $fd_filestat_get (param i32 i32) (result i32)))
+  (import "{module}" "fd_filestat_set_size" (func $fd_filestat_set_size (param i32 i64) (result i32)))
+  (import "{module}" "fd_filestat_set_times" (func $fd_filestat_set_times (param i32 i64 i64 i32) (result i32)))
+  (import "{module}" "fd_fdstat_get" (func $fd_fdstat_get (param i32 i32) (result i32)))
+  (import "{module}" "fd_fdstat_set_flags" (func $fd_fdstat_set_flags (param i32 i32) (result i32)))
+  (import "{module}" "fd_fdstat_set_rights" (func $fd_fdstat_set_rights (param i32 i64 i64) (result i32)))
+  (import "{module}" "fd_allocate" (func $fd_allocate (param i32 i64 i64) (result i32)))
+  (import "{module}" "fd_advise" (func $fd_advise (param i32 i64 i64 i32) (result i32)))
+  (import "{module}" "fd_sync" (func $fd_sync (param i32) (result i32)))
+  (import "{module}" "fd_datasync" (func $fd_datasync (param i32) (result i32)))
+  (import "{module}" "fd_readdir" (func $fd_readdir (param i32 i32 i32 i64 i32) (result i32)))
+  (import "{module}" "fd_renumber" (func $fd_renumber (param i32 i32) (result i32)))
+  (import "{module}" "path_open" (func $path_open (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "{module}" "path_filestat_get" (func $path_filestat_get (param i32 i32 i32 i32 i32) (result i32)))
+  (import "{module}" "path_filestat_set_times" (func $path_filestat_set_times (param i32 i32 i32 i32 i64 i64 i32) (result i32)))
+  (import "{module}" "path_create_directory" (func $path_create_directory (param i32 i32 i32) (result i32)))
+  (import "{module}" "path_remove_directory" (func $path_remove_directory (param i32 i32 i32) (result i32)))
+  (import "{module}" "path_unlink_file" (func $path_unlink_file (param i32 i32 i32) (result i32)))
+  (import "{module}" "path_rename" (func $path_rename (param i32 i32 i32 i32 i32 i32) (result i32)))
+  (import "{module}" "path_link" (func $path_link (param i32 i32 i32 i32 i32 i32 i32) (result i32)))
+  (import "{module}" "path_symlink" (func $path_symlink (param i32 i32 i32 i32 i32) (result i32)))
+  (import "{module}" "path_readlink" (func $path_readlink (param i32 i32 i32 i32 i32 i32) (result i32)))
+  (import "{module}" "fd_prestat_get" (func $fd_prestat_get (param i32 i32) (result i32)))
+  (import "{module}" "proc_exit" (func $proc_exit (param i32)))
+  {data}
+  (memory (export "memory") 1)
+  ;; Exits with `step` unless `errno` is 0.
+  (func $ok (param $step i32) (param $errno i32)
+    (if (local.get $errno) (then (call $proc_exit (local.get $step)))))
+  ;; Exits with `step` unless `a == b`.
+  (func $eq (param $step i32) (param $a i32) (param $b i32)
+    (if (i32.ne (local.get $a) (local.get $b)) (then (call $proc_exit (local.get $step)))))
+  (func $eq64 (param $step i32) (param $a i64) (param $b i64)
+    (if (i64.ne (local.get $a) (local.get $b)) (then (call $proc_exit (local.get $step)))))
+  ;; One iovec at 0 for `len` bytes at `buf`.
+  (func $iov (param $buf i32) (param $len i32)
+    (i32.store (i32.const 0) (local.get $buf))
+    (i32.store (i32.const 4) (local.get $len)))
+  (func (export "_start")
+    {body}
+    (call $proc_exit (i32.const 0))))
+"#
+    );
+    wat::parse_str(wat).unwrap()
+}
+
+const PREVIEW1: &str = "wasi_snapshot_preview1";
+
+/// Rights wasix-libc asks for when it opens for reading and writing.
+const RW: &str = "(i64.const 0x1fffffff)";
+
+#[test]
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+fn host_preopen_rights_reach_guest_fdstat_in_order_even_with_closed_stdio() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use wasix_exec::{Abis, HostEnvironment};
+    use wasix_v1_adapter::{PreopenRights, StartupInput, Wasix1, abi::fs::Rights, imports};
+    use wasmer::{AsStoreMut, Instance, Module, Store, Value};
+    use wlk_abi::Fd;
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Layer, Layered, MaybeFuture, SysResult, Syscall, SyscallRet, Syscalls,
+    };
+
+    struct CloseStdio(AtomicBool);
+    impl Layer<Kernel> for CloseStdio {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                if matches!(call, Syscall::Openat { .. }) && self.0.swap(false, Ordering::AcqRel) {
+                    let unbound = Caller::new(caller.task(), caller.memory());
+                    for fd in [0, 1, 2] {
+                        next.close(&unbound, Fd(fd)).await?;
+                    }
+                }
+                Dispatch.call(caller, call, next).await
+            }))
+        }
+    }
+    let rights = [
+        PreopenRights {
+            base: Rights::FD_READ.0,
+            inheriting: Rights::FD_WRITE.0,
+        },
+        PreopenRights {
+            base: Rights::PATH_OPEN.0,
+            inheriting: Rights::FD_FILESTAT_GET.0,
+        },
+    ];
+    let wasm = wat::parse_str(format!(
+        r#"(module
+      (import "wasi_snapshot_preview1" "fd_fdstat_get" (func $get (param i32 i32) (result i32)))
+      (memory (export "memory") 1)
+      (func (export "probe") (result i32)
+        (if (call $get (i32.const 3) (i32.const 0)) (then (return (i32.const 1))))
+        (if (call $get (i32.const 4) (i32.const 24)) (then (return (i32.const 2))))
+        (if (i64.ne (i64.load (i32.const 8)) (i64.const {})) (then (return (i32.const 3))))
+        (if (i64.ne (i64.load (i32.const 16)) (i64.const {})) (then (return (i32.const 4))))
+        (if (i64.ne (i64.load (i32.const 32)) (i64.const {})) (then (return (i32.const 5))))
+        (if (i64.ne (i64.load (i32.const 40)) (i64.const {})) (then (return (i32.const 6))))
+        i32.const 0))"#,
+        rights[0].base, rights[0].inheriting, rights[1].base, rights[1].inheriting,
+    ))
+    .unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let local = tokio::task::LocalSet::new();
+    local.block_on(&runtime, async {
+        for close_stdio in [false, true] {
+            let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+            let root = Arc::new(wlk_vfs_mem::MemFs::new(
+                Arc::new(HostClock(host.clone())),
+                0o777,
+                1,
+                1,
+            ));
+            let wasi = Arc::new(Wasix1::new());
+            let mut abis = Abis::new();
+            abis.push(wasi.clone());
+            let abis = Arc::new(abis);
+            let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+            let task = kernel
+                .spawn(ProcessConfig {
+                    args: vec!["rights".into()],
+                    env: vec![],
+                    stdio: Stdio::from_fns(|_| {}, |_| {}),
+                })
+                .unwrap();
+            let process = wasi.host_process(task);
+            process
+                .set_startup_input_with_preopen_rights(
+                    StartupInput {
+                        preopens: vec![
+                            (b"/".to_vec(), b"first".to_vec()),
+                            (b"/".to_vec(), b"second".to_vec()),
+                        ],
+                        ..StartupInput::default()
+                    },
+                    rights.to_vec(),
+                )
+                .unwrap();
+            let syscalls = Arc::new(Layered::new(
+                SyscallEntry(CloseStdio(AtomicBool::new(close_stdio))),
+                kernel,
+            ));
+            let mut store = Store::default();
+            let environment =
+                HostEnvironment::new(&mut store.as_store_mut(), syscalls, task, host, abis);
+            let imports = imports::namespace(
+                &mut store.as_store_mut(),
+                environment.environment(),
+                imports::Module::Preview1,
+            );
+            let module = Module::new(&store, &wasm).unwrap();
+            let instance = Instance::new(&mut store, &module, &imports).unwrap();
+            let binding = process.attach(&instance, &mut store.as_store_mut());
+            environment
+                .initialize(&mut store.as_store_mut(), &instance, binding)
+                .unwrap();
+            let probe = instance.exports.get_function("probe").unwrap().clone();
+            let mut shared = store.into_shared();
+            let result = probe.call_async(&mut shared, &[]).await;
+            shared
+                .try_with(|mut store| environment.deactivate(&mut store))
+                .unwrap();
+            assert_eq!(
+                result.unwrap().as_ref(),
+                &[Value::I32(0)],
+                "closed stdio: {close_stdio}"
+            );
+        }
+    });
+}
+
+#[test]
+fn descriptor_rights_reduce_independently_and_deny_path_effects_before_creation() {
+    use wasix_v1_adapter::abi::fs::Rights;
+    let read = (Rights::FD_READ | Rights::FD_FILESTAT_GET).0;
+    let write = Rights::FD_WRITE.0;
+    let dir = (Rights::PATH_OPEN | Rights::PATH_CREATE_FILE | Rights::PATH_FILESTAT_SET_SIZE).0;
+    let wat = format!(
+        r#"
+(module
+  (import "wasix_32v1" "path_open" (func $open (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+  (import "wasix_32v1" "path_create_directory" (func $mkdir (param i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "path_filestat_get" (func $stat (param i32 i32 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdstat_get" (func $get (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdstat_set_rights" (func $reduce (param i32 i64 i64) (result i32)))
+  (import "wasix_32v1" "fd_dup" (func $dup (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_renumber" (func $renumber (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_close" (func $close (param i32) (result i32)))
+  (import "wasix_32v1" "fd_write" (func $write (param i32 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "proc_exit2" (func $exit (param i32)))
+  (memory (export "memory") 1)
+  (data (i32.const 1024) "filedir/blockedno")
+  (func $check (param $step i32) (param $actual i32) (param $expected i32)
+    (if (i32.ne (local.get $actual) (local.get $expected)) (then (call $exit (local.get $step)))))
+  (func (export "_start") (local $fd i32) (local $alias i32) (local $dir i32)
+    (call $check (i32.const 1) (call $open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 4) (i32.const 1) (i64.const {file}) (i64.const 0) (i32.const 0) (i32.const 16)) (i32.const 0))
+    (local.set $fd (i32.load (i32.const 16)))
+    (call $check (i32.const 2) (call $dup (local.get $fd) (i32.const 20)) (i32.const 0))
+    (local.set $alias (i32.load (i32.const 20)))
+    (call $check (i32.const 3) (call $reduce (local.get $fd) (i64.const {read}) (i64.const 0)) (i32.const 0))
+    (call $check (i32.const 4) (call $get (local.get $fd) (i32.const 128)) (i32.const 0))
+    (if (i64.ne (i64.load (i32.const 136)) (i64.const {read})) (then (call $exit (i32.const 5))))
+    (if (i64.ne (i64.load (i32.const 144)) (i64.const 0)) (then (call $exit (i32.const 6))))
+    (i32.store (i32.const 0) (i32.const 1024)) (i32.store (i32.const 4) (i32.const 4))
+    (call $check (i32.const 7) (call $write (local.get $fd) (i32.const 0) (i32.const 1) (i32.const 24)) (i32.const 2))
+    (call $check (i32.const 8) (call $write (local.get $alias) (i32.const 0) (i32.const 1) (i32.const 24)) (i32.const 0))
+    (call $check (i32.const 9) (call $reduce (local.get $fd) (i64.const {write}) (i64.const 0)) (i32.const 76))
+    (call $check (i32.const 10) (call $renumber (local.get $alias) (i32.const 20)) (i32.const 0))
+    (call $check (i32.const 11) (call $reduce (local.get $alias) (i64.const 0) (i64.const 0)) (i32.const 0))
+    (call $check (i32.const 12) (call $write (i32.const 20) (i32.const 0) (i32.const 1) (i32.const 24)) (i32.const 0))
+    (call $check (i32.const 13) (call $mkdir (i32.const 3) (i32.const 1028) (i32.const 3)) (i32.const 0))
+    (call $check (i32.const 14) (call $open (i32.const 3) (i32.const 1) (i32.const 1028) (i32.const 3) (i32.const 2) (i64.const {dir}) (i64.const {read}) (i32.const 0) (i32.const 28)) (i32.const 0))
+    (local.set $dir (i32.load (i32.const 28)))
+    (call $check (i32.const 15) (call $reduce (local.get $dir) (i64.const {path_open}) (i64.const {read})) (i32.const 0))
+    (call $check (i32.const 16) (call $open (local.get $dir) (i32.const 1) (i32.const 1032) (i32.const 7) (i32.const 1) (i64.const {read}) (i64.const 0) (i32.const 0) (i32.const 32)) (i32.const 2))
+    (call $check (i32.const 17) (call $stat (i32.const 3) (i32.const 1) (i32.const 1028) (i32.const 11) (i32.const 256)) (i32.const 44))
+    (call $check (i32.const 18) (call $open (local.get $dir) (i32.const 1) (i32.const 1039) (i32.const 2) (i32.const 0) (i64.const {write}) (i64.const 0) (i32.const 0) (i32.const 32)) (i32.const 76))
+    (call $check (i32.const 19) (call $renumber (i32.const 20) (local.get $fd)) (i32.const 0))
+    (call $check (i32.const 20) (call $close (local.get $fd)) (i32.const 0))
+    (call $check (i32.const 21) (call $get (local.get $fd) (i32.const 128)) (i32.const 8))
+    (call $exit (i32.const 0))))
+"#,
+        file = read | write,
+        path_open = Rights::PATH_OPEN.0
+    );
+    assert_eq!(run(&wat::parse_str(wat).unwrap()).0, 0);
+}
+
+#[test]
+fn path_open_trunc_requires_delegated_write() {
+    use wasix_v1_adapter::abi::fs::Rights;
+
+    let read = Rights::FD_READ.0;
+    let write = Rights::FD_WRITE.0;
+    let dir = (Rights::PATH_OPEN | Rights::PATH_CREATE_FILE | Rights::PATH_FILESTAT_SET_SIZE).0;
+    let data = r#"
+  (import "wasix_32v1" "path_open2" (func $path_open2 (param i32 i32 i32 i32 i32 i64 i64 i32 i32 i32) (result i32)))
+  (data (i32.const 1024) "dir")
+  (data (i32.const 1032) "file")
+  (data (i32.const 1040) "keep")
+  (data (i32.const 1060) "dir/file")
+"#;
+    let body = format!(
+        r#"
+    (call $ok (i32.const 1) (call $path_create_directory (i32.const 3) (i32.const 1024) (i32.const 3)))
+    (call $ok (i32.const 2) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 3) (i32.const 2) (i64.const {dir}) (i64.const {both}) (i32.const 0) (i32.const 16)))
+    (call $ok (i32.const 3) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 3) (i32.const 2) (i64.const {dir}) (i64.const {read}) (i32.const 0) (i32.const 20)))
+    (call $ok (i32.const 4) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1060) (i32.const 8) (i32.const 1) (i64.const {write}) (i64.const 0) (i32.const 0) (i32.const 24)))
+    (call $iov (i32.const 1040) (i32.const 4))
+    (call $ok (i32.const 5) (call $fd_write (i32.load (i32.const 24)) (i32.const 0) (i32.const 1) (i32.const 28)))
+    (call $eq (i32.const 6) (i32.load (i32.const 28)) (i32.const 4))
+    (call $ok (i32.const 7) (call $fd_close (i32.load (i32.const 24))))
+
+    (call $ok (i32.const 8) (call $path_open (i32.load (i32.const 20)) (i32.const 1) (i32.const 1032) (i32.const 4) (i32.const 8) (i64.const {read}) (i64.const 0) (i32.const 0) (i32.const 24)))
+    (call $iov (i32.const 80) (i32.const 4))
+    (call $ok (i32.const 9) (call $fd_read (i32.load (i32.const 24)) (i32.const 0) (i32.const 1) (i32.const 28)))
+    (call $eq (i32.const 10) (i32.load (i32.const 28)) (i32.const 4))
+    (call $eq (i32.const 11) (i32.load (i32.const 80)) (i32.load (i32.const 1040)))
+
+    (call $ok (i32.const 12) (call $fd_close (i32.load (i32.const 24))))
+    ;; CREAT | TRUNC also preserves an existing file without delegated write.
+    (call $ok (i32.const 13) (call $path_open (i32.load (i32.const 20)) (i32.const 1) (i32.const 1032) (i32.const 4) (i32.const 9) (i64.const {read}) (i64.const 0) (i32.const 0) (i32.const 24)))
+    (call $ok (i32.const 14) (call $fd_read (i32.load (i32.const 24)) (i32.const 0) (i32.const 1) (i32.const 28)))
+    (call $eq (i32.const 15) (i32.load (i32.const 28)) (i32.const 4))
+    (call $eq (i32.const 16) (i32.load (i32.const 80)) (i32.load (i32.const 1040)))
+
+    ;; TRUNC implies write when the parent delegates it, even for requested read rights.
+    (call $ok (i32.const 17) (call $path_open2 (i32.load (i32.const 16)) (i32.const 1) (i32.const 1032) (i32.const 4) (i32.const 8) (i64.const {read}) (i64.const 0) (i32.const 0) (i32.const 0) (i32.const 24)))
+    (call $ok (i32.const 18) (call $fd_read (i32.load (i32.const 24)) (i32.const 0) (i32.const 1) (i32.const 28)))
+    (call $eq (i32.const 19) (i32.load (i32.const 28)) (i32.const 0))
+"#,
+        both = read | write,
+    );
+    assert_eq!(run(&guest("wasix_32v1", data, &body)).0, 0);
+}
+
+#[test]
+fn descriptor_concurrent_guest_reductions_cannot_restore_each_others_removed_rights() {
+    use wasix_v1_adapter::abi::fs::Rights;
+    let read = Rights::FD_READ.0;
+    let write = Rights::FD_WRITE.0;
+    let wat = format!(
+        r#"(module
+      (import "env" "memory" (memory 1 1 shared))
+      (import "wasix_32v1" "path_open" (func $open (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+      (import "wasix_32v1" "fd_fdstat_set_rights" (func $reduce (param i32 i64 i64) (result i32)))
+      (import "wasix_32v1" "fd_fdstat_get" (func $get (param i32 i32) (result i32)))
+      (import "wasix_32v1" "thread_spawn_v2" (func $spawn (param i32 i32) (result i32)))
+      (import "wasix_32v1" "thread_join" (func $join (param i32) (result i32)))
+      (import "wasix_32v1" "proc_exit2" (func $exit (param i32)))
+      (data (i32.const 1024) "race")
+      (func (export "wasi_thread_start") (param i32) (param $which i32)
+        (block $ready (loop $wait
+          (br_if $ready (i32.atomic.load (i32.const 80)))
+          (drop (memory.atomic.wait32 (i32.const 80) (i32.const 0) (i64.const -1)))
+          (br $wait)))
+        (i32.atomic.store (i32.add (i32.const 128) (i32.mul (local.get $which) (i32.const 4)))
+          (call $reduce (i32.atomic.load (i32.const 64))
+            (if (result i64) (i32.eq (local.get $which) (i32.const 1)) (then (i64.const {read})) (else (i64.const {write})))
+            (i64.const 0))))
+      (func (export "_start") (local $a i32) (local $b i32)
+        (if (call $open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 4) (i32.const 1) (i64.const {both}) (i64.const 0) (i32.const 0) (i32.const 64)) (then (call $exit (i32.const 1))))
+        (if (call $spawn (i32.const 1) (i32.const 104)) (then (call $exit (i32.const 2))))
+        (if (call $spawn (i32.const 2) (i32.const 108)) (then (call $exit (i32.const 3))))
+        (i32.atomic.store (i32.const 80) (i32.const 1))
+        (drop (memory.atomic.notify (i32.const 80) (i32.const 2)))
+        (if (call $join (i32.load (i32.const 104))) (then (call $exit (i32.const 4))))
+        (if (call $join (i32.load (i32.const 108))) (then (call $exit (i32.const 5))))
+        (local.set $a (i32.atomic.load (i32.const 132))) (local.set $b (i32.atomic.load (i32.const 136)))
+        (if (i32.ne (i32.add (local.get $a) (local.get $b)) (i32.const 76)) (then (call $exit (i32.const 6))))
+        (if (i32.and (local.get $a) (local.get $b)) (then (call $exit (i32.const 7))))
+        (if (call $get (i32.load (i32.const 64)) (i32.const 256)) (then (call $exit (i32.const 8))))
+        (if (i64.ne (i64.load (i32.const 264))
+          (if (result i64) (i32.eqz (local.get $a)) (then (i64.const {read})) (else (i64.const {write}))))
+          (then (call $exit (i32.const 9))))
+        (call $exit (i32.const 0))))"#,
+        both = read | write
+    );
+    assert_eq!(run(&wat::parse_str(wat).unwrap()).0, 0);
+}
+
+#[tokio::test]
+async fn descriptor_compat_read_uses_its_authorized_pipe_after_a_layer_reuses_the_fd() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use wlk_abi::{EventfdFlags, Fd};
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Layer, Layered, MaybeFuture, SysResult, Syscall, SyscallRet, Syscalls, UserSlice,
+    };
+    struct Reuse(AtomicBool);
+    impl Layer<Kernel> for Reuse {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                if let Syscall::Readv { fd, .. } = call
+                    && !self.0.swap(true, Ordering::AcqRel)
+                {
+                    // The v1 adapter authorized its pipe already. A sibling could perform
+                    // this exact close/reuse before the underlying kernel read selects it.
+                    let unbound = Caller::new(caller.task(), caller.memory());
+                    next.close(&unbound, fd).await?;
+                    let replacement = next
+                        .eventfd2(&unbound, 0, EventfdFlags::EFD_NONBLOCK)
+                        .await?;
+                    assert_eq!(replacement, fd);
+                    next.write(&unbound, Fd(fd.0 + 1), UserSlice::new(1024, 1))
+                        .await?;
+                }
+                Dispatch.call(caller, call, next).await
+            }))
+        }
+    }
+    let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+    let root = Arc::new(wlk_vfs_mem::MemFs::new(
+        Arc::new(HostClock(host.clone())),
+        0o777,
+        1,
+        1,
+    ));
+    let mut abis = wasix_exec::Abis::new();
+    abis.push(Arc::new(wasix_v1_adapter::Wasix1::new()));
+    let abis = Arc::new(abis);
+    let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+    let task = kernel
+        .spawn(ProcessConfig {
+            args: vec!["reuse".into()],
+            env: vec![],
+            stdio: Stdio::from_fns(|_| {}, |_| {}),
+        })
+        .unwrap();
+    let syscalls = Arc::new(Layered::new(
+        SyscallEntry(Reuse(AtomicBool::new(false))),
+        kernel,
+    ));
+    let store = wasmer::Store::default();
+    let module = wasix_exec::load(store.engine(), &wat::parse_str(r#"(module
+      (import "wasix_32v1" "fd_pipe" (func $pipe (param i32 i32) (result i32)))
+      (import "wasix_32v1" "fd_read" (func $read (param i32 i32 i32 i32) (result i32)))
+      (import "wasix_32v1" "proc_exit2" (func $exit (param i32)))
+      (memory (export "memory") 1)
+      (data (i32.const 1024) "*")
+      (func (export "_start")
+        (if (call $pipe (i32.const 64) (i32.const 68)) (then (call $exit (i32.const 1))))
+        (i32.store (i32.const 0) (i32.const 2048)) (i32.store (i32.const 4) (i32.const 1))
+        (if (call $read (i32.load (i32.const 64)) (i32.const 0) (i32.const 1) (i32.const 72)) (then (call $exit (i32.const 2))))
+        (if (i32.ne (i32.load (i32.const 72)) (i32.const 1)) (then (call $exit (i32.const 3))))
+        (if (i32.ne (i32.load8_u (i32.const 2048)) (i32.const 42)) (then (call $exit (i32.const 4))))
+        (call $exit (i32.const 0))))"#).unwrap()).unwrap();
+    assert_eq!(
+        wasix_exec::run_with_abis(store, &module, syscalls, task, host, abis)
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+/// The ABI authorizes a replaceable stdio target, then a suspended layer installs
+/// a named directory there. The kernel must reject the stale target under its install lock.
+#[tokio::test]
+async fn descriptor_renumber_does_not_overwrite_a_named_target_installed_while_pending() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use wlk_abi::{Errno, Fd, OpenFlags};
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Control, DescriptorUpdate, Layer, Layered, MaybeFuture, SysResult, Syscall,
+        SyscallRet, Syscalls,
+    };
+    struct PauseDup(Arc<AtomicBool>);
+    impl Layer<Kernel> for PauseDup {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                if let Syscall::Dup3 {
+                    oldfd: Fd(1),
+                    newfd: Fd(20),
+                    ..
+                } = call
+                    && !self.0.swap(true, Ordering::AcqRel)
+                {
+                    let original = caller.descriptors().unwrap();
+                    assert!(original.get(Fd(20)).unwrap().present);
+                    let plan = caller.descriptor_installations().unwrap();
+                    assert!(plan.result(0).is_none());
+                    // This is after the ABI's target-kind check, before kernel dup3.
+                    // Pend once and wake the syscall directly. Tokio's yield defers
+                    // the wake until this same blocked thread returns to its runtime.
+                    let mut first = true;
+                    std::future::poll_fn(|cx| {
+                        if std::mem::take(&mut first) {
+                            cx.waker().wake_by_ref();
+                            std::task::Poll::Pending
+                        } else {
+                            std::task::Poll::Ready(())
+                        }
+                    })
+                    .await;
+                    let directory = next.snapshot_descriptors(caller.task(), &[Fd(3)]).unwrap();
+                    let named = wasix_v1_adapter::PreopenRights::ALL
+                        .named_attachment(b"protected")
+                        .unwrap();
+                    assert_eq!(
+                        next.replace_descriptor_attachment(
+                            caller.task(),
+                            &directory,
+                            Fd(3),
+                            Some(named.clone()),
+                        ),
+                        Ok(DescriptorUpdate::Replaced)
+                    );
+                    let unbound = Caller::new(caller.task(), caller.memory());
+                    assert_eq!(
+                        next.dup3(&unbound, Fd(3), Fd(20), OpenFlags(0)).await,
+                        Ok(Fd(20))
+                    );
+                    let result = Dispatch.call(caller, call, next).await;
+                    assert!(matches!(
+                        result,
+                        Err(wlk_syscalls::SysErr::Errno(Errno::EAGAIN))
+                    ));
+                    assert!(
+                        plan.result(0).is_none(),
+                        "failed replacement must not publish outputs"
+                    );
+                    let current = next.snapshot_descriptors(caller.task(), &[Fd(20)]).unwrap();
+                    assert!(
+                        current
+                            .get(Fd(20))
+                            .unwrap()
+                            .attachment
+                            .as_ref()
+                            .unwrap()
+                            .ptr_eq(&named)
+                    );
+                    return result;
+                }
+                Dispatch.call(caller, call, next).await
+            }))
+        }
+    }
+    let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+    let root = Arc::new(wlk_vfs_mem::MemFs::new(
+        Arc::new(HostClock(host.clone())),
+        0o777,
+        1,
+        1,
+    ));
+    let mut abis = wasix_exec::Abis::new();
+    abis.push(Arc::new(wasix_v1_adapter::Wasix1::new()));
+    let abis = Arc::new(abis);
+    let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+    let task = kernel
+        .spawn(ProcessConfig {
+            args: vec!["conditional-destination".into()],
+            env: vec![],
+            stdio: Stdio::from_fns(|_| {}, |_| {}),
+        })
+        .unwrap();
+    let interleaved = Arc::new(AtomicBool::new(false));
+    let syscalls = Arc::new(Layered::new(
+        SyscallEntry(PauseDup(interleaved.clone())),
+        kernel,
+    ));
+    let store = wasmer::Store::default();
+    let module = wasix_exec::load(store.engine(), &wat::parse_str(r#"(module
+      (import "wasix_32v1" "fd_renumber" (func $renumber (param i32 i32) (result i32)))
+      (import "wasix_32v1" "fd_prestat_get" (func $prestat (param i32 i32) (result i32)))
+      (import "wasix_32v1" "fd_prestat_dir_name" (func $name (param i32 i32 i32) (result i32)))
+      (import "wasix_32v1" "fd_fdstat_get" (func $stat (param i32 i32) (result i32)))
+      (import "wasix_32v1" "proc_exit2" (func $exit (param i32)))
+      (memory (export "memory") 1)
+      (func $check (param $step i32) (param $actual i32) (param $expected i32)
+        (if (i32.ne (local.get $actual) (local.get $expected)) (then (call $exit (local.get $step)))))
+      (func (export "_start")
+        (call $check (i32.const 1) (call $renumber (i32.const 0) (i32.const 20)) (i32.const 0))
+        (call $check (i32.const 2) (call $renumber (i32.const 1) (i32.const 20)) (i32.const 6))
+        (call $check (i32.const 3) (call $prestat (i32.const 20) (i32.const 0)) (i32.const 0))
+        (call $check (i32.const 4) (i32.load (i32.const 4)) (i32.const 9))
+        (call $check (i32.const 5) (call $name (i32.const 20) (i32.const 64) (i32.const 9)) (i32.const 0))
+        (call $check (i32.const 6) (i32.load (i32.const 64)) (i32.const 0x746f7270))
+        (call $check (i32.const 7) (i32.load (i32.const 68)) (i32.const 0x65746365))
+        (call $check (i32.const 8) (i32.load8_u (i32.const 72)) (i32.const 100))
+        (call $check (i32.const 9) (call $stat (i32.const 20) (i32.const 128)) (i32.const 0))
+        (call $check (i32.const 10) (i32.load8_u (i32.const 128)) (i32.const 3))
+        (call $check (i32.const 11) (call $renumber (i32.const 1) (i32.const 20)) (i32.const 58))
+        (call $check (i32.const 12) (call $renumber (i32.const -1) (i32.const 20)) (i32.const 8))
+        (call $exit (i32.const 0))))"#).unwrap()).unwrap();
+    assert_eq!(
+        wasix_exec::run_with_abis(store, &module, syscalls, task, host, abis)
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(
+        interleaved.load(Ordering::Acquire),
+        "the guarded kernel call must actually be reached"
+    );
+}
+
+#[tokio::test]
+async fn named_cloexec_retries_attachment_conflict() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use wasix_v1_adapter::{PreopenRights, abi::fs::Rights};
+    use wlk_abi::{FcntlCmd, Fd, OpenFlags};
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Control, DescriptorUpdate, Layer, Layered, MaybeFuture, SysResult, Syscall,
+        SyscallRet, Syscalls,
+    };
+
+    struct Reduce(AtomicUsize, bool);
+    impl Layer<Kernel> for Reduce {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                if let Syscall::Fcntl64 {
+                    fd: Fd(3),
+                    cmd: FcntlCmd::F_SETFD,
+                    ..
+                } = call
+                {
+                    match self.0.fetch_add(1, Ordering::Relaxed) {
+                        0 => {
+                            let reduced = PreopenRights {
+                                base: Rights::FD_FDSTAT_SET_FLAGS.0,
+                                inheriting: 0,
+                            };
+                            assert_eq!(
+                                next.replace_descriptor_attachment(
+                                    caller.task(),
+                                    caller.descriptors().unwrap(),
+                                    Fd(3),
+                                    Some(reduced.named_attachment(b"/").unwrap()),
+                                ),
+                                Ok(DescriptorUpdate::Replaced)
+                            );
+                        }
+                        1 if self.1 => {
+                            let unbound = Caller::new(caller.task(), caller.memory());
+                            next.dup3(&unbound, Fd(1), Fd(3), OpenFlags::O_CLOEXEC)
+                                .await?;
+                        }
+                        _ => (),
+                    }
+                }
+                Dispatch.call(caller, call, next).await
+            }))
+        }
+    }
+    for replace_slot in [false, true] {
+        let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+        let root = Arc::new(wlk_vfs_mem::MemFs::new(
+            Arc::new(HostClock(host.clone())),
+            0o777,
+            1,
+            1,
+        ));
+        let mut abis = wasix_exec::Abis::new();
+        abis.push(Arc::new(wasix_v1_adapter::Wasix1::new()));
+        let abis = Arc::new(abis);
+        let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+        let task = kernel
+            .spawn(ProcessConfig {
+                args: vec!["named-cloexec".into()],
+                env: vec![],
+                stdio: Stdio::from_fns(|_| {}, |_| {}),
+            })
+            .unwrap();
+        let syscalls = Arc::new(Layered::new(
+            SyscallEntry(Reduce(AtomicUsize::new(0), replace_slot)),
+            kernel,
+        ));
+        let data = r#"
+  (import "wasix_32v1" "fd_fdflags_set" (func $set (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdflags_get" (func $get (param i32 i32) (result i32)))
+"#;
+        let errno = if replace_slot { 8 } else { 0 };
+        let rights = Rights::FD_FDSTAT_SET_FLAGS.0;
+        let body = format!(
+            r#"
+    (call $eq (i32.const 1) (call $set (i32.const 3) (i32.const 1)) (i32.const {errno}))
+    (call $ok (i32.const 2) (call $get (i32.const 3) (i32.const 64)))
+    (call $eq (i32.const 3) (i32.load16_u (i32.const 64)) (i32.const 1))
+    (if (i32.eqz (i32.const {errno}))
+      (then
+        (call $ok (i32.const 4) (call $fd_fdstat_get (i32.const 3) (i32.const 128)))
+        (call $eq64 (i32.const 5) (i64.load (i32.const 136)) (i64.const {rights}))))
+"#
+        );
+        let store = wasmer::Store::default();
+        let module = wasix_exec::load(store.engine(), &guest(PREVIEW1, data, &body)).unwrap();
+        assert_eq!(
+            wasix_exec::run_with_abis(store, &module, syscalls, task, host, abis)
+                .await
+                .unwrap(),
+            0
+        );
+    }
+}
+
+/// A file whose metadata reads fail with ESTALE, as on network storage, fails `fd_filestat_get`
+/// and `fd_allocate` with `STALE`, and `fd_allocate`'s fallback does not size the file without
+/// that metadata.
+/// See <https://github.com/wasmerio/wasmer/pull/7038>.
+#[tokio::test]
+async fn stale_file_metadata_fails_fd_allocate_without_truncating() {
+    use wlk_abi::{AtFlags, Errno};
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Layer, Layered, MaybeFuture, SysErr, SysResult, Syscall, SyscallRet,
+    };
+
+    /// `statx` of an open descriptor (`fstat`) is stale, and `fallocate` is unsupported so
+    /// `fd_allocate` falls back to growing the file from its size.
+    struct Stale;
+    impl Layer<Kernel> for Stale {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                match call {
+                    Syscall::Statx { flags, .. } if flags.contains(AtFlags::AT_EMPTY_PATH) => {
+                        Err(SysErr::Errno(Errno::ESTALE))
+                    }
+                    Syscall::Fallocate { .. } => Err(SysErr::Errno(Errno::EOPNOTSUPP)),
+                    _ => Dispatch.call(caller, call, next).await,
+                }
+            }))
+        }
+    }
+    let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+    let root = Arc::new(wlk_vfs_mem::MemFs::new(
+        Arc::new(HostClock(host.clone())),
+        0o777,
+        1,
+        1,
+    ));
+    let mut abis = wasix_exec::Abis::new();
+    abis.push(Arc::new(wasix_v1_adapter::Wasix1::new()));
+    let abis = Arc::new(abis);
+    let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+    let task = kernel
+        .spawn(ProcessConfig {
+            args: vec!["stale".into()],
+            env: vec![],
+            stdio: Stdio::from_fns(|_| {}, |_| {}),
+        })
+        .unwrap();
+    let syscalls = Arc::new(Layered::new(SyscallEntry(Stale), kernel));
+    let data = r#"
+  (data (i32.const 1024) "f")
+  (data (i32.const 1040) "12345678")
+"#;
+    let body = format!(
+        r#"
+    ;; path_open(3, follow, "f", CREAT|TRUNC, rw) -> fd at 16; write 8 bytes
+    (call $ok (i32.const 1) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 1)
+      (i32.const 9) {RW} {RW} (i32.const 0) (i32.const 16)))
+    (call $iov (i32.const 1040) (i32.const 8))
+    (call $ok (i32.const 2) (call $fd_write (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i32.const 20)))
+    (call $eq (i32.const 3) (i32.load (i32.const 20)) (i32.const 8))
+    ;; both are STALE (72)
+    (call $eq (i32.const 4) (call $fd_filestat_get (i32.load (i32.const 16)) (i32.const 64)) (i32.const 72))
+    (call $eq (i32.const 5) (call $fd_allocate (i32.load (i32.const 16)) (i64.const 0) (i64.const 4)) (i32.const 72))
+    ;; the file still has 8 bytes
+    (call $ok (i32.const 6) (call $path_filestat_get (i32.const 3) (i32.const 0) (i32.const 1024) (i32.const 1) (i32.const 64)))
+    (call $eq64 (i32.const 7) (i64.load (i32.const 96)) (i64.const 8))
+"#
+    );
+    let store = wasmer::Store::default();
+    let module = wasix_exec::load(store.engine(), &guest(PREVIEW1, data, &body)).unwrap();
+    assert_eq!(
+        wasix_exec::run_with_abis(store, &module, syscalls, task, host, abis)
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+/// Create, write, seek, read, pread, pwrite, stat and truncate a file under `/tmp` through the
+/// root preopen.
+#[test]
+fn file_io_and_stat() {
+    let data = r#"
+  (data (i32.const 1024) "tmp/a.txt")
+  (data (i32.const 1040) "hello")
+"#;
+    let body = format!(
+        r#"
+    ;; path_open(3, follow, "tmp/a.txt", CREAT|TRUNC, rw) -> fd at 16
+    (call $ok (i32.const 1) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 9)
+      (i32.const 9) {RW} {RW} (i32.const 0) (i32.const 16)))
+    (call $iov (i32.const 1040) (i32.const 5))
+    (call $ok (i32.const 2) (call $fd_write (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i32.const 20)))
+    (call $eq (i32.const 3) (i32.load (i32.const 20)) (i32.const 5))
+    ;; fd_tell is 5, fd_seek(SET 1) is 1
+    (call $ok (i32.const 4) (call $fd_tell (i32.load (i32.const 16)) (i32.const 24)))
+    (call $eq64 (i32.const 5) (i64.load (i32.const 24)) (i64.const 5))
+    (call $ok (i32.const 6) (call $fd_seek (i32.load (i32.const 16)) (i64.const 1) (i32.const 0) (i32.const 24)))
+    (call $eq64 (i32.const 7) (i64.load (i32.const 24)) (i64.const 1))
+    ;; read 4 bytes: "ello"
+    (call $iov (i32.const 2048) (i32.const 4))
+    (call $ok (i32.const 8) (call $fd_read (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i32.const 20)))
+    (call $eq (i32.const 9) (i32.load (i32.const 2048)) (i32.const 0x6f6c6c65))
+    ;; pwrite "he" at 5, pread 3 at 4: "ohe"
+    (call $iov (i32.const 1040) (i32.const 2))
+    (call $ok (i32.const 10) (call $fd_pwrite (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i64.const 5) (i32.const 20)))
+    (call $iov (i32.const 2048) (i32.const 3))
+    (call $ok (i32.const 11) (call $fd_pread (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i64.const 4) (i32.const 20)))
+    (call $eq (i32.const 12) (i32.load (i32.const 20)) (i32.const 3))
+    (call $eq (i32.const 13) (i32.load16_u (i32.const 2048)) (i32.const 0x686f))
+    ;; filestat: regular file (4) of 7 bytes, one link
+    (call $ok (i32.const 14) (call $fd_filestat_get (i32.load (i32.const 16)) (i32.const 64)))
+    (call $eq (i32.const 15) (i32.load8_u (i32.const 80)) (i32.const 4))
+    (call $eq64 (i32.const 16) (i64.load (i32.const 88)) (i64.const 1))
+    (call $eq64 (i32.const 17) (i64.load (i32.const 96)) (i64.const 7))
+    ;; fdstat: regular file, FD_READ and FD_WRITE and FD_SEEK
+    (call $ok (i32.const 18) (call $fd_fdstat_get (i32.load (i32.const 16)) (i32.const 128)))
+    (call $eq (i32.const 19) (i32.load8_u (i32.const 128)) (i32.const 4))
+    (call $eq64 (i32.const 20) (i64.and (i64.load (i32.const 136)) (i64.const 0x46)) (i64.const 0x46))
+    ;; set_size 2, then path_filestat_get sees 2 bytes
+    (call $ok (i32.const 21) (call $fd_filestat_set_size (i32.load (i32.const 16)) (i64.const 2)))
+    (call $ok (i32.const 22) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 9) (i32.const 64)))
+    (call $eq64 (i32.const 23) (i64.load (i32.const 96)) (i64.const 2))
+    ;; set mtime to 5 s, atime now
+    (call $ok (i32.const 24) (call $fd_filestat_set_times (i32.load (i32.const 16)) (i64.const 0) (i64.const 5000000000) (i32.const 6)))
+    (call $ok (i32.const 25) (call $fd_filestat_get (i32.load (i32.const 16)) (i32.const 64)))
+    (call $eq64 (i32.const 26) (i64.load (i32.const 112)) (i64.const 5000000000))
+    ;; allocate grows to 10, advise, sync
+    (call $ok (i32.const 27) (call $fd_allocate (i32.load (i32.const 16)) (i64.const 0) (i64.const 10)))
+    (call $ok (i32.const 28) (call $fd_filestat_get (i32.load (i32.const 16)) (i32.const 64)))
+    (call $eq64 (i32.const 29) (i64.load (i32.const 96)) (i64.const 10))
+    (call $ok (i32.const 30) (call $fd_advise (i32.load (i32.const 16)) (i64.const 0) (i64.const 0) (i32.const 1)))
+    (call $eq (i32.const 31) (call $fd_advise (i32.load (i32.const 16)) (i64.const 0) (i64.const 0) (i32.const 9)) (i32.const 28))
+    (call $ok (i32.const 32) (call $fd_sync (i32.load (i32.const 16))))
+    (call $ok (i32.const 33) (call $fd_datasync (i32.load (i32.const 16))))
+    ;; append mode via set_flags, reported back
+    (call $ok (i32.const 34) (call $fd_fdstat_set_flags (i32.load (i32.const 16)) (i32.const 1)))
+    (call $ok (i32.const 35) (call $fd_fdstat_get (i32.load (i32.const 16)) (i32.const 128)))
+    (call $eq (i32.const 36) (i32.load16_u (i32.const 130)) (i32.const 1))
+    ;; rights: a subset is fine, more than the file has is NOTCAPABLE (76)
+    (call $ok (i32.const 37) (call $fd_fdstat_set_rights (i32.load (i32.const 16)) (i64.const 2) (i64.const 0)))
+    (call $eq (i32.const 38) (call $fd_fdstat_set_rights (i32.load (i32.const 16)) (i64.const 0x4000) (i64.const 0)) (i32.const 76))
+    (call $ok (i32.const 39) (call $fd_close (i32.load (i32.const 16))))
+    ;; bad whence (3) is INVAL (28); closed descriptor is BADF (8)
+    (call $eq (i32.const 40) (call $fd_seek (i32.const 1) (i64.const 0) (i32.const 3) (i32.const 24)) (i32.const 28))
+    (call $eq (i32.const 41) (call $fd_tell (i32.load (i32.const 16)) (i32.const 24)) (i32.const 8))
+"#
+    );
+    assert_eq!(run(&guest(PREVIEW1, data, &body)).0, 0);
+}
+
+/// Directories, renames, links and symlinks, and `fd_readdir` with its cookies and truncation.
+#[test]
+fn directories_and_links() {
+    let data = r#"
+  (data (i32.const 1024) "tmp/d")
+  (data (i32.const 1040) "tmp/d/f")
+  (data (i32.const 1056) "tmp/d/g")
+  (data (i32.const 1072) "tmp/d/h")
+  (data (i32.const 1088) "tmp/d/l")
+  (data (i32.const 1104) "g")
+"#;
+    let body = format!(
+        r#"
+    (call $ok (i32.const 1) (call $path_create_directory (i32.const 3) (i32.const 1024) (i32.const 5)))
+    ;; EXIST (20) the second time
+    (call $eq (i32.const 2) (call $path_create_directory (i32.const 3) (i32.const 1024) (i32.const 5)) (i32.const 20))
+    ;; create f, rename it to g, hard link g as h, symlink l -> g
+    (call $ok (i32.const 3) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1040) (i32.const 7)
+      (i32.const 1) {RW} {RW} (i32.const 0) (i32.const 16)))
+    (call $ok (i32.const 4) (call $fd_close (i32.load (i32.const 16))))
+    (call $ok (i32.const 5) (call $path_rename (i32.const 3) (i32.const 1040) (i32.const 7) (i32.const 3) (i32.const 1056) (i32.const 7)))
+    (call $ok (i32.const 6) (call $path_link (i32.const 3) (i32.const 0) (i32.const 1056) (i32.const 7) (i32.const 3) (i32.const 1072) (i32.const 7)))
+    (call $ok (i32.const 7) (call $path_symlink (i32.const 1104) (i32.const 1) (i32.const 3) (i32.const 1088) (i32.const 7)))
+    ;; readlink: "g", 1 byte
+    (call $ok (i32.const 8) (call $path_readlink (i32.const 3) (i32.const 1088) (i32.const 7) (i32.const 2048) (i32.const 64) (i32.const 20)))
+    (call $eq (i32.const 9) (i32.load (i32.const 20)) (i32.const 1))
+    (call $eq (i32.const 10) (i32.load8_u (i32.const 2048)) (i32.const 0x67))
+    ;; nofollow stat of l is a symlink (7), follow is a file (4) with two links
+    (call $ok (i32.const 11) (call $path_filestat_get (i32.const 3) (i32.const 0) (i32.const 1088) (i32.const 7) (i32.const 64)))
+    (call $eq (i32.const 12) (i32.load8_u (i32.const 80)) (i32.const 7))
+    (call $ok (i32.const 13) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1088) (i32.const 7) (i32.const 64)))
+    (call $eq (i32.const 14) (i32.load8_u (i32.const 80)) (i32.const 4))
+    (call $eq64 (i32.const 15) (i64.load (i32.const 88)) (i64.const 2))
+    ;; opening the symlink without SYMLINK_FOLLOW is LOOP (32)
+    (call $eq (i32.const 16) (call $path_open (i32.const 3) (i32.const 0) (i32.const 1088) (i32.const 7)
+      (i32.const 0) (i64.const 2) (i64.const 2) (i32.const 0) (i32.const 16)) (i32.const 32))
+    ;; open the directory and list it: ".", "..", "g", "h", "l" = 5 entries of 24 + names
+    (call $ok (i32.const 17) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 5)
+      (i32.const 2) (i64.const 0x4000) {RW} (i32.const 0) (i32.const 16)))
+    (call $ok (i32.const 18) (call $fd_readdir (i32.load (i32.const 16)) (i32.const 4096) (i32.const 1024) (i64.const 0) (i32.const 20)))
+    (call $eq (i32.const 19) (i32.load (i32.const 20)) (i32.const 126))
+    ;; the first entry's d_next resumes after it: four entries left
+    (call $ok (i32.const 20) (call $fd_readdir (i32.load (i32.const 16)) (i32.const 8192) (i32.const 1024)
+      (i64.load (i32.const 4096)) (i32.const 20)))
+    (call $eq (i32.const 21) (i32.load (i32.const 20)) (i32.const 101))
+    ;; a buffer that cuts an entry is filled to the last byte
+    (call $ok (i32.const 22) (call $fd_readdir (i32.load (i32.const 16)) (i32.const 8192) (i32.const 30) (i64.const 0) (i32.const 20)))
+    (call $eq (i32.const 23) (i32.load (i32.const 20)) (i32.const 30))
+    ;; the directory reports itself as one, with readdir rights; it is not a file to read
+    (call $ok (i32.const 24) (call $fd_fdstat_get (i32.load (i32.const 16)) (i32.const 128)))
+    (call $eq (i32.const 25) (i32.load8_u (i32.const 128)) (i32.const 3))
+    (call $eq64 (i32.const 26) (i64.and (i64.load (i32.const 136)) (i64.const 0x4000)) (i64.const 0x4000))
+    (call $ok (i32.const 27) (call $fd_close (i32.load (i32.const 16))))
+    ;; NOTEMPTY (55), then clean up
+    (call $eq (i32.const 28) (call $path_remove_directory (i32.const 3) (i32.const 1024) (i32.const 5)) (i32.const 55))
+    (call $ok (i32.const 29) (call $path_unlink_file (i32.const 3) (i32.const 1056) (i32.const 7)))
+    (call $ok (i32.const 30) (call $path_unlink_file (i32.const 3) (i32.const 1072) (i32.const 7)))
+    (call $ok (i32.const 31) (call $path_unlink_file (i32.const 3) (i32.const 1088) (i32.const 7)))
+    (call $ok (i32.const 32) (call $path_remove_directory (i32.const 3) (i32.const 1024) (i32.const 5)))
+    ;; gone: NOENT (44); an empty path is NOENT too
+    (call $eq (i32.const 33) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 5) (i32.const 64)) (i32.const 44))
+    (call $eq (i32.const 34) (call $path_open (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)
+      (i32.const 0) (i64.const 0) (i64.const 0) (i32.const 0) (i32.const 16)) (i32.const 44))
+    ;; a directory cannot be opened for writing: ISDIR (31)
+    (call $eq (i32.const 35) (call $path_open (i32.const 5) (i32.const 0) (i32.const 1024) (i32.const 3)
+      (i32.const 0) (i64.const 64) (i64.const 0) (i32.const 0) (i32.const 16)) (i32.const 31))
+"#
+    );
+    assert_eq!(run(&guest(PREVIEW1, data, &body)).0, 0);
+}
+
+/// `wasi_unstable` numbers `whence` CUR, END, SET and has a 56-byte `filestat` with a 32-bit
+/// link count.
+#[test]
+fn snapshot0_layouts() {
+    let data = r#"
+  (data (i32.const 1024) "tmp/s")
+  (data (i32.const 1040) "abcdef")
+"#;
+    let body = format!(
+        r#"
+    (call $ok (i32.const 1) (call $path_open (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 5)
+      (i32.const 1) {RW} {RW} (i32.const 0) (i32.const 16)))
+    (call $iov (i32.const 1040) (i32.const 6))
+    (call $ok (i32.const 2) (call $fd_write (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i32.const 20)))
+    ;; whence 2 is SET here
+    (call $ok (i32.const 3) (call $fd_seek (i32.load (i32.const 16)) (i64.const 2) (i32.const 2) (i32.const 24)))
+    (call $eq64 (i32.const 4) (i64.load (i32.const 24)) (i64.const 2))
+    ;; whence 1 is END
+    (call $ok (i32.const 5) (call $fd_seek (i32.load (i32.const 16)) (i64.const -1) (i32.const 1) (i32.const 24)))
+    (call $eq64 (i32.const 6) (i64.load (i32.const 24)) (i64.const 5))
+    ;; filestat: type at 16, nlink (u32) at 20, size at 24
+    (call $ok (i32.const 7) (call $fd_filestat_get (i32.load (i32.const 16)) (i32.const 64)))
+    (call $eq (i32.const 8) (i32.load8_u (i32.const 80)) (i32.const 4))
+    (call $eq (i32.const 9) (i32.load (i32.const 84)) (i32.const 1))
+    (call $eq64 (i32.const 10) (i64.load (i32.const 88)) (i64.const 6))
+    (call $ok (i32.const 11) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 5) (i32.const 64)))
+    (call $eq64 (i32.const 12) (i64.load (i32.const 88)) (i64.const 6))
+"#
+    );
+    assert_eq!(run(&guest("wasi_unstable", data, &body)).0, 0);
+}
+
+#[test]
+fn path_set_times_with_both_omitted_preserves_metadata() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    tokio::task::LocalSet::new().block_on(&runtime, async {
+        let machine = Machine::new();
+        machine
+            .mount_host_dir("/readonly", Path::new(env!("CARGO_MANIFEST_DIR")), true)
+            .await
+            .unwrap();
+        let body = r#"
+    (call $ok (i32.const 1) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 19) (i32.const 64)))
+    (call $ok (i32.const 2) (call $path_filestat_set_times (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 19) (i64.const 0) (i64.const 0) (i32.const 0)))
+    (call $ok (i32.const 3) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 19) (i32.const 128)))
+    (call $eq64 (i32.const 4) (i64.load (i32.const 104)) (i64.load (i32.const 168)))
+    (call $eq64 (i32.const 5) (i64.load (i32.const 112)) (i64.load (i32.const 176)))
+    (call $eq64 (i32.const 6) (i64.load (i32.const 120)) (i64.load (i32.const 184)))
+    (call $eq (i32.const 7) (call $path_filestat_set_times (i32.const 3) (i32.const 1) (i32.const 1044) (i32.const 17) (i64.const 0) (i64.const 0) (i32.const 0)) (i32.const 44))
+    (call $ok (i32.const 8) (call $fd_fdstat_set_rights (i32.const 3) (i64.const 0) (i64.const 0)))
+    (call $eq (i32.const 9) (call $path_filestat_set_times (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 19) (i64.const 0) (i64.const 0) (i32.const 0)) (i32.const 2))
+"#;
+        let data = r#"
+    (data (i32.const 1024) "readonly/Cargo.toml")
+    (data (i32.const 1044) "readonly/no-such!")
+"#;
+        let status = machine
+            .run_process(
+                &guest(PREVIEW1, data, body),
+                ProcessConfig {
+                    args: vec!["omit-times".into()],
+                    env: vec![],
+                    stdio: Stdio::from_fns(|_| {}, |_| {}),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(status, 0);
+    });
+}
+
+/// `fd_renumber` copies (v1's `dup2`). Preopens survive both close and attempted replacement.
+#[test]
+fn renumber_and_preopens() {
+    let data = r#"
+  (import "wasi_snapshot_preview1" "fd_prestat_dir_name" (func $name (param i32 i32 i32) (result i32)))
+  (data (i32.const 1024) "tmp")
+"#;
+    let body = r#"
+    ;; renumber stdout onto 10; both work
+    (call $ok (i32.const 1) (call $fd_renumber (i32.const 1) (i32.const 10)))
+    (call $ok (i32.const 2) (call $fd_fdstat_get (i32.const 10) (i32.const 128)))
+    (call $ok (i32.const 3) (call $fd_fdstat_get (i32.const 1) (i32.const 128)))
+    ;; onto itself: success; a closed one: BADF (8)
+    (call $ok (i32.const 4) (call $fd_renumber (i32.const 10) (i32.const 10)))
+    (call $eq (i32.const 5) (call $fd_renumber (i32.const 77) (i32.const 77)) (i32.const 8))
+    (call $eq (i32.const 6) (call $fd_renumber (i32.const 1) (i32.const -1)) (i32.const 8))
+    ;; closing every preopen succeeds; they still resolve paths
+    (call $ok (i32.const 7) (call $fd_close (i32.const 3)))
+    (call $ok (i32.const 8) (call $fd_close (i32.const 4)))
+    (call $ok (i32.const 9) (call $fd_close (i32.const 5)))
+    (call $ok (i32.const 10) (call $path_filestat_get (i32.const 3) (i32.const 1) (i32.const 1024) (i32.const 3) (i32.const 64)))
+    (call $eq (i32.const 11) (i32.load8_u (i32.const 80)) (i32.const 3))
+    (call $ok (i32.const 12) (call $fd_prestat_get (i32.const 5) (i32.const 64)))
+    (call $ok (i32.const 13) (call $name (i32.const 5) (i32.const 96) (i32.const 1)))
+    (call $eq (i32.const 14) (i32.load8_u (i32.const 96)) (i32.const 47))
+    (call $ok (i32.const 15) (call $fd_renumber (i32.const 5) (i32.const 5)))
+    (call $eq (i32.const 16) (call $fd_renumber (i32.const 1) (i32.const 5)) (i32.const 58))
+    (call $ok (i32.const 17) (call $name (i32.const 5) (i32.const 97) (i32.const 1)))
+    (call $eq (i32.const 18) (i32.load8_u (i32.const 97)) (i32.load8_u (i32.const 96)))
+    (call $ok (i32.const 19) (call $path_filestat_get (i32.const 5) (i32.const 1) (i32.const 1024) (i32.const 3) (i32.const 64)))
+    ;; Replacing and closing an ordinary slot still works.
+    (call $ok (i32.const 20) (call $fd_renumber (i32.const 0) (i32.const 10)))
+    (call $ok (i32.const 21) (call $fd_close (i32.const 10)))
+    (call $eq (i32.const 22) (call $fd_close (i32.const 10)) (i32.const 8))
+"#;
+    assert_eq!(run(&guest(PREVIEW1, data, body)).0, 0);
+}
+
+/// wasi-libc reads its preopen's fdstat before every open. A preopen is a directory, so its
+/// fdstat, and a duplicate's, takes no `statx` (here every `fstat` fails), and still reads the
+/// status flags the two share.
+#[tokio::test]
+async fn preopen_fdstat_takes_no_statx() {
+    use wlk_abi::{AtFlags, Errno};
+    use wlk_kernel::{Dispatch, HostClock, Kernel, SyscallEntry};
+    use wlk_syscalls::{
+        Caller, Layer, Layered, MaybeFuture, SysErr, SysResult, Syscall, SyscallRet,
+    };
+
+    struct NoFstat;
+    impl Layer<Kernel> for NoFstat {
+        fn call<'a>(
+            &'a self,
+            caller: &'a Caller<'_>,
+            call: Syscall,
+            next: &'a Kernel,
+        ) -> MaybeFuture<'a, SysResult<SyscallRet>> {
+            MaybeFuture::Future(Box::pin(async move {
+                match call {
+                    Syscall::Statx { flags, .. } if flags.contains(AtFlags::AT_EMPTY_PATH) => {
+                        Err(SysErr::Errno(Errno::ESTALE))
+                    }
+                    _ => Dispatch.call(caller, call, next).await,
+                }
+            }))
+        }
+    }
+    let host: Arc<dyn wasix_runtime::Host> = Arc::new(wasix_runtime::TokioHost::default());
+    let root = Arc::new(wlk_vfs_mem::MemFs::new(
+        Arc::new(HostClock(host.clone())),
+        0o777,
+        1,
+        1,
+    ));
+    let mut abis = wasix_exec::Abis::new();
+    abis.push(Arc::new(wasix_v1_adapter::Wasix1::new()));
+    let abis = Arc::new(abis);
+    let kernel = Kernel::new(host.clone(), root).with_binfmt(abis.clone());
+    let task = kernel
+        .spawn(ProcessConfig {
+            args: vec!["preopen-fdstat".into()],
+            env: vec![],
+            stdio: Stdio::from_fns(|_| {}, |_| {}),
+        })
+        .unwrap();
+    let syscalls = Arc::new(Layered::new(SyscallEntry(NoFstat), kernel));
+    let data = r#"
+  (import "wasix_32v1" "fd_dup" (func $dup (param i32 i32) (result i32)))
+  (data (i32.const 1024) ".")
+"#;
+    let body = r#"
+    ;; the preopen: DIRECTORY (3), no flags
+    (call $ok (i32.const 1) (call $fd_fdstat_get (i32.const 3) (i32.const 128)))
+    (call $eq (i32.const 2) (i32.load8_u (i32.const 128)) (i32.const 3))
+    (call $eq (i32.const 3) (i32.load16_u (i32.const 130)) (i32.const 0))
+    ;; NONBLOCK (4) set through a duplicate shows on both
+    (call $ok (i32.const 4) (call $dup (i32.const 3) (i32.const 64)))
+    (call $ok (i32.const 5) (call $fd_fdstat_set_flags (i32.load (i32.const 64)) (i32.const 4)))
+    (call $ok (i32.const 6) (call $fd_fdstat_get (i32.load (i32.const 64)) (i32.const 128)))
+    (call $eq (i32.const 7) (i32.load8_u (i32.const 128)) (i32.const 3))
+    (call $eq (i32.const 8) (i32.load16_u (i32.const 130)) (i32.const 4))
+    (call $ok (i32.const 9) (call $fd_fdstat_get (i32.const 3) (i32.const 128)))
+    (call $eq (i32.const 10) (i32.load16_u (i32.const 130)) (i32.const 4))
+    ;; the same directory opened again is no preopen: its fdstat needs the failing fstat (STALE)
+    (call $ok (i32.const 11) (call $path_open (i32.const 3) (i32.const 0) (i32.const 1024) (i32.const 1)
+      (i32.const 2) (i64.const 0x4000) (i64.const 0) (i32.const 0) (i32.const 64)))
+    (call $eq (i32.const 12) (call $fd_fdstat_get (i32.load (i32.const 64)) (i32.const 128)) (i32.const 72))
+"#;
+    let store = wasmer::Store::default();
+    let module = wasix_exec::load(store.engine(), &guest(PREVIEW1, data, body)).unwrap();
+    assert_eq!(
+        wasix_exec::run_with_abis(store, &module, syscalls, task, host, abis)
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+#[test]
+fn descriptor_allocation_reaches_v1_soft_limit() {
+    let data = r#"
+  (import "wasix_32v1" "fd_dup" (func $dup (param i32 i32) (result i32)))
+"#;
+    let body = r#"
+    (loop $fill
+      (call $ok (i32.const 1) (call $dup (i32.const 3) (i32.const 64)))
+      (br_if $fill (i32.lt_u (i32.load (i32.const 64)) (i32.const 4095))))
+    (call $eq (i32.const 2) (call $dup (i32.const 3) (i32.const 64)) (i32.const 33))
+"#;
+    assert_eq!(run(&guest(PREVIEW1, data, body)).0, 0);
+}
+
+#[test]
+fn stdio_and_pipe_stat_types() {
+    let wat = r#"
+(module
+  (import "wasix_32v1" "fd_fdstat_get" (func $fdstat (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_filestat_get" (func $filestat (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_pipe" (func $pipe (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_renumber" (func $renumber (param i32 i32) (result i32)))
+  (import "wasix_32v1" "proc_exit" (func $exit (param i32)))
+  (memory (export "memory") 1)
+  (func $eq (param $step i32) (param $a i32) (param $b i32)
+    (if (i32.ne (local.get $a) (local.get $b)) (then (call $exit (local.get $step)))))
+  (func $types (param $step i32) (param $fd i32) (param $fdtype i32) (param $filetype i32)
+    (call $eq (local.get $step) (call $fdstat (local.get $fd) (i32.const 32)) (i32.const 0))
+    (call $eq (local.get $step) (i32.load8_u (i32.const 32)) (local.get $fdtype))
+    (call $eq (local.get $step) (call $filestat (local.get $fd) (i32.const 64)) (i32.const 0))
+    (call $eq (local.get $step) (i32.load8_u (i32.const 80)) (local.get $filetype)))
+  ;; A host stdio pipe reports REGULAR_FILE for EdgeJS, with FD_SEEK and FD_TELL
+  ;; (bits 2 and 5 in fs_rights_base) clear.
+  (func $stdio (param $step i32) (param $fd i32)
+    (call $eq (local.get $step) (call $fdstat (local.get $fd) (i32.const 32)) (i32.const 0))
+    (call $eq (local.get $step) (i32.load8_u (i32.const 32)) (i32.const 4))
+    (call $eq (local.get $step) (i32.and (i32.load (i32.const 40)) (i32.const 36)) (i32.const 0))
+    (call $eq (local.get $step) (call $filestat (local.get $fd) (i32.const 64)) (i32.const 0))
+    (call $eq (local.get $step) (i32.load8_u (i32.const 80)) (i32.load8_u (i32.const 32))))
+  (func (export "_start")
+    (call $stdio (i32.const 1) (i32.const 0))
+    (call $stdio (i32.const 2) (i32.const 1))
+    (call $stdio (i32.const 3) (i32.const 2))
+    ;; Both ordinary pipe ends report UNKNOWN.
+    (call $eq (i32.const 4) (call $pipe (i32.const 16) (i32.const 20)) (i32.const 0))
+    (call $types (i32.const 5) (i32.load (i32.const 16)) (i32.const 0) (i32.const 0))
+    (call $types (i32.const 6) (i32.load (i32.const 20)) (i32.const 0) (i32.const 0))
+    ;; A stdout alias keeps the host stream's REGULAR_FILE type in fdstat and filestat outside slot 1.
+    (call $eq (i32.const 7) (call $renumber (i32.const 1) (i32.const 10)) (i32.const 0))
+    (call $types (i32.const 8) (i32.const 10) (i32.const 4) (i32.const 4))
+    ;; Redirect stdout onto a pipe: it is not a terminal, so fdstat and filestat both report
+    ;; a host stream's REGULAR_FILE rather than a character device. The pipe's other end,
+    ;; outside the stdio slots, stays UNKNOWN.
+    (call $eq (i32.const 9) (call $renumber (i32.load (i32.const 20)) (i32.const 1)) (i32.const 0))
+    (call $types (i32.const 10) (i32.const 1) (i32.const 4) (i32.const 4))
+    (call $types (i32.const 11) (i32.load (i32.const 16)) (i32.const 0) (i32.const 0))
+    (call $types (i32.const 14) (i32.const 10) (i32.const 4) (i32.const 4))
+    (call $exit (i32.const 0))))
+"#;
+    // The native debug build needs a larger host stack for exec admission.
+    let status = std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || run(&wat::parse_str(wat).unwrap()).0)
+        .unwrap()
+        .join()
+        .unwrap();
+    assert_eq!(status, 0);
+}
+
+#[test]
+fn sock_addr_local_writes_legacy_ip_address() {
+    let data = r#"
+    (import "wasix_32v1" "sock_open" (func $open (param i32 i32 i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_bind" (func $bind (param i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_addr_local" (func $local (param i32 i32) (result i32)))
+    ;; 127.0.0.1 and ::1, port 8080 in host order.
+    (data (i32.const 1024) "\01\00\90\1f\7f\00\00\01")
+    (data (i32.const 1152) "\02\00\90\1f\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\01")
+    "#;
+    let body = r#"
+    (call $ok (i32.const 1) (call $open (i32.const 1) (i32.const 1) (i32.const 6) (i32.const 0)))
+    (memory.copy (i32.const 65516) (i32.const 1024) (i32.const 20))
+    (call $ok (i32.const 2) (call $bind (i32.load (i32.const 0)) (i32.const 65516)))
+    ;; The 20-byte result fits at the end of the page. Port bytes are 1f 90.
+    (call $ok (i32.const 3) (call $local (i32.load (i32.const 0)) (i32.const 65516)))
+    (call $eq (i32.const 4) (i32.load (i32.const 65516)) (i32.const 0x901f0001))
+    (call $eq (i32.const 5) (i32.load (i32.const 65520)) (i32.const 0x0100007f))
+    (call $ok (i32.const 6) (call $open (i32.const 2) (i32.const 1) (i32.const 6) (i32.const 4)))
+    (memory.copy (i32.const 65516) (i32.const 1152) (i32.const 20))
+    (call $ok (i32.const 7) (call $bind (i32.load (i32.const 4)) (i32.const 65516)))
+    (call $ok (i32.const 8) (call $local (i32.load (i32.const 4)) (i32.const 65516)))
+    (call $eq (i32.const 9) (i32.load (i32.const 65516)) (i32.const 0x901f0002))
+    (call $eq64 (i32.const 10) (i64.load (i32.const 65520)) (i64.const 0))
+    (call $eq64 (i32.const 11) (i64.load (i32.const 65528)) (i64.const 0x0100000000000000))
+    (i32.store (i32.const 148) (i32.const 0x12345678))
+    (call $ok (i32.const 12) (call $local (i32.load (i32.const 4)) (i32.const 128)))
+    (call $eq (i32.const 13) (i32.load (i32.const 148)) (i32.const 0x12345678))
+    "#;
+    assert_eq!(run(&guest("wasix_32v1", data, body)).0, 0);
+}
+
+#[test]
+fn sock_accept_v2_preserves_fd_beside_legacy_peer_address() {
+    let data = r#"
+    (import "wasix_32v1" "sock_open" (func $open (param i32 i32 i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_bind" (func $bind (param i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_listen" (func $listen (param i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_connect" (func $connect (param i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_accept_v2" (func $accept (param i32 i32 i32 i32) (result i32)))
+    (import "wasix_32v1" "sock_status" (func $status (param i32 i32) (result i32)))
+    (data (i32.const 1024) "\01\00\90\1f\7f\00\00\01")
+    "#;
+    let body = r#"
+    (local $fd i32)
+    (call $ok (i32.const 1) (call $open (i32.const 1) (i32.const 1) (i32.const 6) (i32.const 0)))
+    (memory.copy (i32.const 65516) (i32.const 1024) (i32.const 20))
+    (call $ok (i32.const 2) (call $bind (i32.load (i32.const 0)) (i32.const 65516)))
+    (call $ok (i32.const 3) (call $listen (i32.load (i32.const 0)) (i32.const 1)))
+    (call $ok (i32.const 4) (call $open (i32.const 1) (i32.const 1) (i32.const 6) (i32.const 4)))
+    (call $ok (i32.const 5) (call $connect (i32.load (i32.const 4)) (i32.const 65516)))
+    ;; The accepted fd and a guard immediately follow the 20-byte peer address.
+    (i32.store (i32.const 152) (i32.const 0x12345678))
+    (call $ok (i32.const 6) (call $accept (i32.load (i32.const 0)) (i32.const 0) (i32.const 148) (i32.const 128)))
+    (call $eq (i32.const 7) (i32.load16_u (i32.const 128)) (i32.const 1))
+    (call $eq (i32.const 8) (i32.load (i32.const 132)) (i32.const 0x0100007f))
+    (local.set $fd (i32.load (i32.const 148)))
+    ;; Frozen libc uses fdstat for SO_TYPE when Python wraps the accepted fd.
+    (call $ok (i32.const 9) (call $fd_fdstat_get (local.get $fd) (i32.const 32)))
+    (call $eq (i32.const 10) (i32.load8_u (i32.const 32)) (i32.const 6))
+    (call $ok (i32.const 11) (call $status (local.get $fd) (i32.const 64)))
+    (call $eq (i32.const 12) (i32.load8_u (i32.const 64)) (i32.const 1))
+    (call $eq (i32.const 13) (i32.load (i32.const 152)) (i32.const 0x12345678))
+    "#;
+    assert_eq!(run(&guest("wasix_32v1", data, body)).0, 0);
+}
+
+/// The `wasix_32v1` descriptor calls: pipes, dup, descriptor flags, `path_open2`, cwd.
+#[test]
+fn wasix_descriptor_calls() {
+    let wat = r#"
+(module
+  (import "wasix_32v1" "fd_pipe" (func $fd_pipe (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_dup" (func $fd_dup (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_dup2" (func $fd_dup2 (param i32 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdflags_get" (func $fd_fdflags_get (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdflags_set" (func $fd_fdflags_set (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_fdstat_get" (func $fd_fdstat_get (param i32 i32) (result i32)))
+  (import "wasix_32v1" "path_open2" (func $path_open2 (param i32 i32 i32 i32 i32 i64 i64 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "getcwd" (func $getcwd (param i32 i32) (result i32)))
+  (import "wasix_32v1" "chdir" (func $chdir (param i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_write" (func $fd_write (param i32 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "fd_read" (func $fd_read (param i32 i32 i32 i32) (result i32)))
+  (import "wasix_32v1" "proc_exit" (func $proc_exit (param i32)))
+  (memory (export "memory") 1)
+  (data (i32.const 1024) "/tmp")
+  (data (i32.const 1040) "ping")
+  (data (i32.const 1056) "tmp/c")
+  (func $ok (param $step i32) (param $errno i32)
+    (if (local.get $errno) (then (call $proc_exit (local.get $step)))))
+  (func $eq (param $step i32) (param $a i32) (param $b i32)
+    (if (i32.ne (local.get $a) (local.get $b)) (then (call $proc_exit (local.get $step)))))
+  (func (export "_start")
+    ;; a pipe carries "ping"
+    (call $ok (i32.const 1) (call $fd_pipe (i32.const 16) (i32.const 20)))
+    (i32.store (i32.const 0) (i32.const 1040))
+    (i32.store (i32.const 4) (i32.const 4))
+    (call $ok (i32.const 2) (call $fd_write (i32.load (i32.const 20)) (i32.const 0) (i32.const 1) (i32.const 24)))
+    (i32.store (i32.const 0) (i32.const 2048))
+    (call $ok (i32.const 3) (call $fd_read (i32.load (i32.const 16)) (i32.const 0) (i32.const 1) (i32.const 24)))
+    (call $eq (i32.const 4) (i32.load (i32.const 2048)) (i32.const 0x676e6970))
+    ;; a pipe is no tty: type UNKNOWN (0); the read end is read-only
+    (call $ok (i32.const 5) (call $fd_fdstat_get (i32.load (i32.const 16)) (i32.const 128)))
+    (call $eq (i32.const 6) (i32.load8_u (i32.const 128)) (i32.const 0))
+    (call $eq (i32.const 7) (i32.wrap_i64 (i64.and (i64.load (i32.const 136)) (i64.const 0x42))) (i32.const 2))
+    ;; dup2 from 100 with cloexec lands on 100 and has CLOEXEC; dup has not
+    (call $ok (i32.const 8) (call $fd_dup2 (i32.load (i32.const 16)) (i32.const 100) (i32.const 1) (i32.const 28)))
+    (call $eq (i32.const 9) (i32.load (i32.const 28)) (i32.const 100))
+    (call $ok (i32.const 10) (call $fd_fdflags_get (i32.const 100) (i32.const 32)))
+    (call $eq (i32.const 11) (i32.load16_u (i32.const 32)) (i32.const 1))
+    (call $ok (i32.const 12) (call $fd_fdflags_set (i32.const 100) (i32.const 0)))
+    (call $ok (i32.const 13) (call $fd_fdflags_get (i32.const 100) (i32.const 32)))
+    (call $eq (i32.const 14) (i32.load16_u (i32.const 32)) (i32.const 0))
+    (call $ok (i32.const 15) (call $fd_dup (i32.const 100) (i32.const 28)))
+    (call $ok (i32.const 16) (call $fd_fdflags_get (i32.load (i32.const 28)) (i32.const 32)))
+    (call $eq (i32.const 17) (i32.load16_u (i32.const 32)) (i32.const 0))
+    ;; dup2 to a minimum past the descriptor limit is INVAL (28)
+    (call $eq (i32.const 18) (call $fd_dup2 (i32.const 1) (i32.const 1048576) (i32.const 0) (i32.const 28)) (i32.const 28))
+    ;; path_open2 with CLOEXEC
+    (call $ok (i32.const 19) (call $path_open2 (i32.const 3) (i32.const 1) (i32.const 1056) (i32.const 5)
+      (i32.const 1) (i64.const 0x46) (i64.const 0x46) (i32.const 0) (i32.const 1) (i32.const 28)))
+    (call $ok (i32.const 20) (call $fd_fdflags_get (i32.load (i32.const 28)) (i32.const 32)))
+    (call $eq (i32.const 21) (i32.load16_u (i32.const 32)) (i32.const 1))
+    ;; getcwd: "/" (len 1); too small is RANGE (68) with the size needed
+    (i32.store (i32.const 40) (i32.const 64))
+    (call $ok (i32.const 22) (call $getcwd (i32.const 3072) (i32.const 40)))
+    (call $eq (i32.const 23) (i32.load (i32.const 40)) (i32.const 1))
+    (call $eq (i32.const 24) (i32.load16_u (i32.const 3072)) (i32.const 0x2f))
+    (call $ok (i32.const 25) (call $chdir (i32.const 1024) (i32.const 4)))
+    (i32.store (i32.const 40) (i32.const 2))
+    (call $eq (i32.const 26) (call $getcwd (i32.const 3072) (i32.const 40)) (i32.const 68))
+    (call $eq (i32.const 27) (i32.load (i32.const 40)) (i32.const 5))
+    (call $ok (i32.const 28) (call $getcwd (i32.const 3072) (i32.const 40)))
+    (call $eq (i32.const 29) (i32.load (i32.const 40)) (i32.const 4))
+    (call $eq (i32.const 30) (i32.load (i32.const 3072)) (i32.const 0x706d742f))
+    (call $proc_exit (i32.const 0))))
+"#;
+    assert_eq!(run(&wat::parse_str(wat).unwrap()).0, 0);
+}
+
+/// Builds and runs the wasix-libc programs in `tests/c` when `WASIX1_TEST_CC` names a
+/// `wasixcc` set up for the WASIX v1 sysroot (`WASIXCC_SYSROOT` and friends in the
+/// environment); skipped otherwise. Each program prints what it checks; the expected output
+/// is in its `//# expect: ...` lines (clang-format leaves `//#` pragmas alone).
+#[test]
+fn c_programs() {
+    let Some(cc) = std::env::var_os("WASIX1_TEST_CC")
+        .filter(|cc| !cc.is_empty())
+        .or_else(|| std::env::var_os("WASIX1_WASIXCC").filter(|cc| !cc.is_empty()))
+    else {
+        eprintln!("skipped: set WASIX1_TEST_CC to a v1 wasixcc to build the C programs");
+        return;
+    };
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/c");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("wasix1-c");
+    std::fs::create_dir_all(&out).unwrap();
+    let mut sources: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "c"))
+        .collect();
+    sources.sort();
+    let mut tested = 0;
+    for source in sources {
+        let text = std::fs::read_to_string(&source).unwrap();
+        let expected: String = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("//# expect: "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        if expected.is_empty() {
+            continue;
+        }
+        tested += 1;
+        let name = source.file_stem().unwrap().to_str().unwrap().to_string();
+        let wasm = out.join(format!("{name}.wasm"));
+        let status = Command::new(&cc)
+            .arg("-O1")
+            .arg(&source)
+            .arg("-o")
+            .arg(&wasm)
+            .status()
+            .unwrap();
+        assert!(status.success(), "building {name}");
+        let (status, stdout, stderr) = run(&std::fs::read(&wasm).unwrap());
+        let stdout = String::from_utf8_lossy(&stdout);
+        assert_eq!(
+            (status, stdout.as_ref()),
+            (0, expected.as_str()),
+            "{name}; stderr: {}",
+            String::from_utf8_lossy(&stderr)
+        );
+    }
+    assert!(tested > 0, "no C filesystem fixtures with expected output");
+}

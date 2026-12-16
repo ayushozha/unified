@@ -1,0 +1,31 @@
+[package]
+name = "zero-copy"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Same version and features as the WebGPU sibling host (minus vulkan/dx12,
+# which are inert on macOS).
+wgpu = { version = "=29.0.4", default-features = false, features = [
+  "std",
+  "parking_lot",
+  "wgsl",
+  "metal",
+] }
+pollster = "0.4"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+# wgpu-hal 29.0.4 depends on objc2-metal 0.3.2 WITHOUT "objc2-io-surface", so
+# `newTextureWithDescriptor:iosurface:plane:` and `MTLTexture::iosurface` are
+# compiled out unless the embedding crate turns the feature on itself.
+objc2-metal = { version = "=0.3.2", features = ["objc2-io-surface"] }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["IOSurfaceRef", "objc2"] }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+debug = 1

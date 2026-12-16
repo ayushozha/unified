@@ -1,0 +1,162 @@
+name: wasmer-next around this checkout
+description: >-
+  This crate is built as wasmer-next's lib/webgpu: its manifest takes the
+  engine, the WASIX crates and wasmer-gui from that checkout. Check this
+  repository out at wasmer-next/lib/webgpu first; this action then checks
+  wasmer-next out around it, with the submodules the build needs, lets git and
+  cargo read wasmer's private repositories, moves Cargo.lock to wasmer-next's
+  engine, and installs the toolchain wasmer-next pins.
+inputs:
+  app-client-id:
+    description: Client ID of the GitHub App that reads wasmer's private repositories
+    required: true
+  app-private-key:
+    description: Private key of that GitHub App
+    required: true
+  ref:
+    description: The wasmer-next branch to build in
+    default: main
+  submodules:
+    description: wasmer-next's submodules the build needs besides this one, separated by spaces
+    default: lib/gui
+  tracking-submodules:
+    description: >-
+      Of those, the ones to take at the branch wasmer-next's .gitmodules
+      tracks for them (gui's next), not at the commit wasmer-next pins.
+      webgpu's next follows gui's next, which wasmer-next's pin catches up
+      with later.
+    default: lib/gui
+  targets:
+    description: Rust targets to install besides the host's, separated by commas
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Check the GitHub App's credentials
+      shell: bash
+      env:
+        APP_CLIENT_ID: ${{ inputs.app-client-id }}
+        APP_PRIVATE_KEY: ${{ inputs.app-private-key }}
+      run: |
+        if [ -z "$APP_CLIENT_ID" ] || [ -z "$APP_PRIVATE_KEY" ]; then
+          echo "::error::The secrets CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID and CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY are unavailable: they have to be shared with this repository, and pull requests from forks don't get them."
+          exit 1
+        fi
+
+    - id: token
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ inputs.app-client-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: wasmerio
+        repositories: |
+          wasmer-next
+          wasmer-engine
+          gui
+          media
+          webgpu
+        permission-contents: read
+
+    - name: Let git and cargo read wasmer's private repositories
+      shell: bash
+      env:
+        PRIVATE_TOKEN: ${{ steps.token.outputs.token }}
+        PUBLIC_TOKEN: ${{ github.token }}
+      run: |
+        set -Eeuo pipefail
+        auth="$RUNNER_TEMP/git-auth"
+        (umask 077 && mkdir -p "$auth" &&
+          printf '%s' "$PRIVATE_TOKEN" > "$auth/private" &&
+          printf '%s' "$PUBLIC_TOKEN" > "$auth/public")
+        helper() {
+          # shellcheck disable=SC2016 # git expands it, when it asks
+          printf '!f() { echo username=x-access-token; echo "password=$(cat %s)"; }; f' "'$1'"
+        }
+        git config --global credential.useHttpPath true
+        # wasmer-runtime is the engine's former name, which lockfiles still use.
+        for repository in wasmer-next wasmer-engine wasmer-runtime gui media webgpu; do
+          for url in "https://github.com/wasmerio/$repository" "https://github.com/wasmerio/$repository.git"; do
+            git config --global "credential.$url.helper" "$(helper "$auth/private")"
+            # Keep checkout's GITHUB_TOKEN from standing in for these.
+            git config --global "http.$url.extraheader" ''
+          done
+        done
+        # Everything else on github.com (public submodules and git
+        # dependencies), so that it isn't fetched anonymously and rate-limited.
+        git config --global credential.https://github.com.helper "$(helper "$auth/public")"
+        echo CARGO_NET_GIT_FETCH_WITH_CLI=true >> "$GITHUB_ENV"
+
+    - name: Check wasmer-next out around this repository
+      shell: bash
+      working-directory: wasmer-next
+      env:
+        REF: ${{ inputs.ref }}
+        SUBMODULES: ${{ inputs.submodules }}
+        TRACKING: ${{ inputs.tracking-submodules }}
+      run: |
+        set -Eeuo pipefail
+        export GIT_TERMINAL_PROMPT=0
+        git init -q
+        git remote add origin https://github.com/wasmerio/wasmer-next
+        git fetch -q --depth 1 origin "$REF"
+        # lib/webgpu is a submodule there: the checkout leaves this one be.
+        git checkout -q FETCH_HEAD
+        echo "wasmer-next $REF at $(git rev-parse HEAD)"
+        if [ -n "$SUBMODULES" ]; then
+          # shellcheck disable=SC2086 # a list of paths
+          git submodule update --init --depth 1 -- $SUBMODULES
+        fi
+        # A shallow clone has only the submodule's default branch, so
+        # `submodule update --remote` would not find the tracked one: fetch it.
+        for path in $TRACKING; do
+          name=$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' |
+            awk -v p="$path" '$2 == p { sub(/^submodule\./, "", $1); sub(/\.path$/, "", $1); print $1 }')
+          branch=$(git config -f .gitmodules --get "submodule.$name.branch" || true)
+          if [ -z "$branch" ]; then
+            echo "::error::wasmer-next's .gitmodules tracks no branch for $path"
+            exit 1
+          fi
+          git submodule update --init --depth 1 -- "$path"
+          git -C "$path" fetch -q --depth 1 origin "$branch"
+          git -C "$path" checkout -q FETCH_HEAD
+          echo "$path at $branch, $(git -C "$path" rev-parse HEAD) (wasmer-next pins $(git rev-parse "HEAD:$path"))"
+        done
+
+    - id: toolchain
+      name: Read the toolchain wasmer-next pins
+      shell: bash
+      working-directory: wasmer-next
+      run: |
+        channel=$(sed -nE 's/^channel[[:space:]]*=[[:space:]]*["'"'"']([^"'"'"']+)["'"'"'].*/\1/p' rust-toolchain.toml)
+        if [ -z "$channel" ]; then
+          echo "::error::No channel in wasmer-next's rust-toolchain.toml"
+          exit 1
+        fi
+        echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ steps.toolchain.outputs.channel }}
+        components: rustfmt, clippy
+        targets: ${{ inputs.targets }}
+
+    - name: Build on wasmer-next's engine
+      shell: bash
+      working-directory: wasmer-next/lib/webgpu
+      run: |
+        set -Eeuo pipefail
+        # This workspace has a Cargo.lock of its own, but a build has one
+        # engine: the one wasmer-next's Cargo.lock pins.
+        engine() {
+          awk '/^name = "wasmer-engine"$/ { found = 1 }
+               found && /^source = / { sub(/.*#/, ""); sub(/"$/, ""); print; exit }' "$1"
+        }
+        wanted=$(engine ../../Cargo.lock)
+        if [ -z "$wanted" ]; then
+          echo "::error::wasmer-next's Cargo.lock names no wasmer-engine revision"
+          exit 1
+        fi
+        if [ "$(engine Cargo.lock)" != "$wanted" ]; then
+          echo "::notice::Cargo.lock moves to wasmer-next's engine, $wanted"
+          cargo update -p wasmer-engine --precise "$wanted"
+        fi

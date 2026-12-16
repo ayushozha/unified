@@ -1,0 +1,126 @@
+[package]
+name = "wasmer-webgpu"
+version = "0.800.0-alpha.1"
+description = "WebGPU (webgpu.h) for WASIX guests running on the Wasmer WebAssembly runtime"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/wasmerio/webgpu"
+exclude = ["tests/programs/out", "tests/browser/node_modules", "tests/browser/out", "examples/out", "integrations/gui", "lib", "dist"]
+
+[features]
+default = ["compiler", "dawn", "surfaces"]
+# The engine's default compiler (Cranelift) on native targets. An embedder that
+# brings its own backend, such as the Wasmer CLI with V8 on Windows, where Cranelift
+# is not available, turns default features off.
+compiler = ["wasmer/sys-default"]
+# Standalone runner (`webgpu_wasmer`) and the helpers the manifest tests use.
+cli = [
+  "compiler",
+  "surfaces",
+  "dep:tokio",
+  "dep:wasix-runtime",
+]
+# Uses the JavaScript realm's `navigator.gpu` when this crate is compiled as part
+# of a wasm32-unknown-unknown wasm-bindgen module. Inert on native targets.
+js = [
+  "dep:js-sys",
+  "dep:wasm-bindgen",
+  "dep:wasm-bindgen-futures",
+  "wasmer/async",
+  "wasmer/js-default",
+]
+# Surfaces: guests present to targets the embedder provides
+# (`WebGpuCtxBuilder::surface_provider`), headless by default. Without it, the
+# Dawn host (on platforms other than Apple's) refuses every surface and
+# builds no crate of Wasmer GUI.
+surfaces = ["dep:wasmer-gui-surface", "dep:raw-window-handle"]
+# Opens host windows for guest surfaces (native only).
+window = ["surfaces", "dep:winit"]
+# The default native host on Dawn (Chromium's WebGPU). Needs a Dawn
+# build: `make dawn`, or WASMER_WEBGPU_DAWN_DIR (see build.rs, docs/dawn.md).
+dawn = ["dep:cc"]
+# The alternate native host. Select with --no-default-features --features wgpu.
+wgpu = ["surfaces", "dep:wgpu", "dep:pollster", "dep:objc2-io-surface", "dep:objc2-metal"]
+
+[dependencies]
+anyhow = "1"
+# This manifest is consumed as `wasmer-next/lib/webgpu`. It names the engine as
+# that workspace does, so that a build has one engine, and takes the WASIX
+# crates and the GUI's surface types from that checkout. The engine's API crate
+# is the package `wasmer-engine`, named `wasmer` here as there.
+wasmer = { version = "8.0.0-alpha.1", package = "wasmer-engine", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false }
+# `WebGpuExtension` is an instance extension, of the WASIX v2 runtime or any other.
+wasmer-extension = { version = "=8.0.0-alpha.1", path = "../extension" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmer = { version = "8.0.0-alpha.1", package = "wasmer-engine", git = "https://github.com/wasmerio/wasmer-runtime", branch = "main", default-features = false, features = ["sys"] }
+wasix-runtime = { version = "=0.800.0-alpha.1", path = "../wasix/runtime", optional = true }
+# Not wgpu 30 yet: it requires js-sys 0.3.104 (wasm-bindgen 0.2.127), and a
+# lockfile records that even where wgpu is never built for the web. The Wasmer
+# SDK shares its lockfile with this crate and pins wasm-bindgen 0.2.126.
+wgpu = { version = "29.0.4", default-features = false, optional = true, features = [
+  "std",
+  "parking_lot",
+  "wgsl",
+  "metal",
+  "vulkan",
+  "dx12",
+] }
+pollster = { version = "0.4", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+# Presentation targets, shared with Wasmer GUI. Optional: an embedder that
+# offers guests no surfaces (a server) builds without the GUI's crates.
+wasmer-gui-surface = { version = "=0.800.0-alpha.1", path = "../gui/surface", optional = true }
+winit = { version = "0.30", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread"], optional = true }
+
+# Autorelease pools for the native hosts' GPU calls; the Dawn host also makes
+# the CAMetalLayer a window's surface presents to.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2 = "0.6"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wasmer-gui-surface = { version = "=0.800.0-alpha.1", path = "../gui/surface", features = ["iosurface"], optional = true }
+objc2-io-surface = { version = "0.3.2", default-features = false, features = ["IOSurfaceRef"], optional = true }
+objc2-metal = { version = "0.3.2", default-features = false, features = ["MTLAllocation", "MTLDevice", "MTLPixelFormat", "MTLResource", "MTLTexture", "objc2-io-surface"], optional = true }
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = { version = "0.3", optional = true }
+wasm-bindgen = { version = "0.2.120", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wat = "1"
+
+[[bin]]
+name = "webgpu_wasmer"
+path = "src/bin/webgpu_wasmer.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "manifest_tests"
+path = "tests/manifest_tests.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "embedder_tests"
+path = "tests/embedder_tests.rs"
+required-features = ["cli"]
+
+# The extension in a browser: built for wasm32-unknown-unknown by
+# tests/browser/build-runtime-hooks.sh, and run by tests/browser/run.mjs.
+[[example]]
+name = "runtime_hooks"
+path = "tests/browser/runtime_hooks.rs"
+crate-type = ["cdylib"]
+required-features = ["js"]
+
+# A workspace of its own, which wasmer-next's excludes: the default backend
+# needs a Dawn build, and that workspace builds its members without one.
+[workspace]
+members = ["integrations/gui"]

@@ -1,0 +1,70 @@
+[package]
+name = "wasix-exec"
+version = "0.800.0-alpha.1"
+description = "Runs WASIX tasks on the wasm engine"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { workspace = true }
+wlk-syscalls = { workspace = true }
+wlk-host = { workspace = true }
+wlk-pages = { workspace = true }
+wasmer = { workspace = true, default-features = false, features = ["async"] }
+wasmer-asyncify.workspace = true
+wasmer-extension.workspace = true
+wasmer-types = { workspace = true, default-features = false }
+thiserror.workspace = true
+tracing.workspace = true
+wasmparser.workspace = true
+js-sys = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+wat = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+wasix-codegen = { path = "../codegen" }
+futures.workspace = true
+wat.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "cranelift",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "v8-default",
+] }
+
+[features]
+default = ["sys"]
+sys = ["wasmer/sys", "wasmer/headless"]
+# The JavaScript engine. Host-agnostic: the browser coordinator stays behind
+# `wasixv2/browser`.
+js = ["wasmer/js-default", "dep:js-sys", "dep:wasm-bindgen"]
+
+# Engine APIs that runtime `main` does not provide yet. Off, the native code paths that
+# need them take their fallbacks.
+native-invocation = ["sys"]
+host-memory = ["sys"]
+
+# Source-built threaded regression artifact; never enabled by embedders.
+browser-memory-test = ["js", "wlk-host/browser", "dep:wat"]
+
+[[example]]
+name = "browser-memory"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+required-features = ["browser-memory-test"]

@@ -1,0 +1,147 @@
+[package]
+name = "wasix-runtime"
+version = "0.800.0-alpha.1"
+description = "Embedding facade that assembles and boots a WASIX machine"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { workspace = true }
+wlk-syscalls = { workspace = true }
+wlk-trace = { workspace = true }
+wlk-host = { workspace = true }
+wlk-wait = { workspace = true }
+wlk-vfs = { workspace = true }
+wlk-vfs-mem = { workspace = true }
+wlk-vfs-host = { workspace = true }
+wlk-vfs-overlay = { workspace = true }
+wlk-vfs-package = { workspace = true }
+wlk-vnet = { workspace = true }
+wlk-vnet-host = { workspace = true, optional = true }
+wlk-vnet-web = { workspace = true, optional = true }
+wlk-vfs-web = { workspace = true, optional = true }
+wlk-stdio-web = { workspace = true, optional = true }
+wlk-kernel = { workspace = true }
+wlk-pages = { workspace = true }
+wasix-exec = { version = "=0.800.0-alpha.1", path = "../exec", default-features = false }
+wasix-dylink = { version = "=0.800.0-alpha.1", path = "../dylink", default-features = false }
+wasix-load = { version = "=0.800.0-alpha.1", path = "../load", default-features = false }
+wasmer-module-cache = { version = "=8.0.0-alpha.1", path = "../../module-cache", default-features = false }
+wasix-v1-adapter = { version = "=0.800.0-alpha.1", path = "../v1-adapter", default-features = false, optional = true }
+wasmer = { workspace = true, default-features = false }
+shared-buffer.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+wasmparser.workspace = true
+webc.workspace = true
+wasmer-package = { workspace = true, features = [
+  "acquisition",
+], optional = true }
+wasmer-types = { workspace = true, optional = true, default-features = false }
+wasmer-config = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+async-trait.workspace = true
+wasm-bindgen = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# The browser-facade example builds its machine's network on a switch.
+wlk-vnet-switch = { workspace = true }
+wasmer-types = { workspace = true, default-features = false }
+tempfile.workspace = true
+wat.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+tokio = { workspace = true, optional = true, features = [
+  "fs",
+  "io-util",
+  "sync",
+] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+futures-util.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+criterion.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "cranelift",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "v8-default",
+] }
+
+[features]
+resolved-packages = [
+  "dep:wasmer-package",
+  "dep:wasmer-config",
+  "dep:futures-util",
+  "dep:bytes",
+  "dep:wasmer-types",
+]
+default = ["sys", "tokio", "host-network", "wasix1"]
+sys = [
+  "wasmer/sys",
+  "wasmer/headless",
+  "wasix-exec/sys",
+  "wasix-dylink/sys",
+  "wasix-load/sys",
+  "wasix-v1-adapter?/sys",
+]
+js = [
+  "wasmer/js-default",
+  "wasix-exec/js",
+  "wasix-dylink/js",
+  "wasix-load/js",
+  "wasix-v1-adapter?/js",
+]
+# Engine APIs that runtime `main` does not provide yet; see `wasix-exec`.
+native-invocation = [
+  "wasix-exec/native-invocation",
+  "wasix-v1-adapter?/native-invocation",
+]
+host-memory = ["wasix-exec/host-memory", "wasix-v1-adapter?/host-memory"]
+# Runs WASIX v1 (and plain WASI preview1) programs too.
+wasix1 = ["dep:wasix-v1-adapter"]
+# `Machine::new` and `Stdio::inherit` on a tokio runtime.
+tokio = ["wlk-host/tokio"]
+# Inherited native terminal policy and shared raw-mode leases, independent of the engine.
+terminal = ["wlk-host/terminal", "dep:tokio"]
+# Guest traffic leaving the machine goes through host sockets (Unix only). Without it the
+# network is loopback-only.
+host-network = ["dep:wlk-vnet-host"]
+# `WebHost`, for embedders on a JavaScript event loop; pair with `js` on wasm32.
+web = ["wlk-host/web"]
+# Full shared-runtime worker profile. Disable defaults when targeting the browser.
+browser-drivers = ["dep:wlk-vnet-web", "dep:wlk-vfs-web", "dep:wlk-stdio-web"]
+browser = [
+  "js",
+  "web",
+  "wlk-host/browser",
+  "browser-drivers",
+  "dep:futures-util",
+  "dep:wasm-bindgen",
+]
+
+[[example]]
+name = "browser-facade"
+crate-type = ["cdylib"]
+required-features = ["browser", "wasix1"]
+
+[[bench]]
+name = "syscalls"
+harness = false
+required-features = ["sys", "tokio", "wasix1"]

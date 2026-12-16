@@ -1,0 +1,24 @@
+---
+source: tests/integration/cli/tests/snapshot.rs
+assertion_line: 1196
+expression: snapshot
+---
+{
+  "spec": {
+    "name": "snapshot::test_snapshot_bash_bash",
+    "use_packages": [
+      "wasmer/bash"
+    ],
+    "cli_args": [],
+    "stdin_hash": "eb83da76ee5fbab28288ecf6385c69db",
+    "enable_threads": true,
+    "enable_network": false
+  },
+  "result": {
+    "Success": {
+      "stdout": "hi\nhi2\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  }
+}

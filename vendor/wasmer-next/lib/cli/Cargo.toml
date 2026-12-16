@@ -1,0 +1,330 @@
+[package]
+name = "wasmer-cli"
+description = "Wasmer CLI"
+categories = ["wasm", "command-line-interface"]
+keywords = ["wasm", "webassembly", "cli"]
+readme = "README.md"
+default-run = "wasmer"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "wasmer"
+path = "src/bin/wasmer.rs"
+doc = false
+required-features = ["backend"]
+
+[[bin]]
+name = "wasmer-headless"
+path = "src/bin/wasmer_headless.rs"
+doc = false
+required-features = ["headless"]
+
+[features]
+# Don't add the compiler features in default, please add them on the Makefile
+# since we might want to autoconfigure them depending on the availability on the host.
+default = [
+  "sys",
+  "wat",
+  "wast",
+  "wasmer-artifact-create",
+  "static-artifact-create",
+]
+
+backend = []
+# Kept for builds that pass it: `wasmer run` has no Wasm coredump.
+coredump = []
+sys = ["compiler", "dep:wasmer-vm"]
+v8 = ["backend", "wasmer/v8"]
+# Enable V8 and explicitly select it as the default backend.
+v8-default = ["v8", "wasmer/v8-default"]
+wast = ["wasmer-wast"]
+# Kept for builds that pass it: `wasmer run` runs on the SDK, whose native host always
+# reaches the host's network.
+host-net = []
+wat = ["wasmer/wat"]
+compiler = [
+  "backend",
+  "wasmer/compiler",
+  "wasmer-compiler/translator",
+  "wasmer-compiler/compiler",
+  "sys",
+]
+wasmer-artifact-create = [
+  "compiler",
+  "wasmer/wasmer-artifact-load",
+  "wasmer/wasmer-artifact-create",
+  "wasmer-compiler/wasmer-artifact-load",
+  "wasmer-compiler/wasmer-artifact-create",
+]
+static-artifact-create = [
+  "compiler",
+  "wasmer/static-artifact-load",
+  "wasmer/static-artifact-create",
+  "wasmer-compiler/static-artifact-load",
+  "wasmer-compiler/static-artifact-create",
+]
+wasmer-artifact-load = [
+  "compiler",
+  "wasmer/wasmer-artifact-load",
+  "wasmer-compiler/wasmer-artifact-load",
+]
+static-artifact-load = [
+  "compiler",
+  "wasmer/static-artifact-load",
+  "wasmer-compiler/static-artifact-load",
+]
+singlepass = ["wasmer-compiler-singlepass", "compiler", "wasmer/singlepass"]
+cranelift = ["wasmer-compiler-cranelift", "compiler", "wasmer/cranelift"]
+llvm = ["wasmer-compiler-llvm", "compiler", "wasmer/llvm"]
+disable-all-logging = [
+  "tracing/release_max_level_off",
+  "tracing/max_level_off",
+  "log/release_max_level_off",
+]
+headless = ["dep:wasmer-vm", "wasmer/sys"]
+headless-minimal = ["headless", "disable-all-logging"]
+telemetry = []
+
+# Windows, input and the clipboard (<wasmer/gui.h>) for guests. On its own the
+# windows are headless: they work, and nobody sees them.
+gui = ["sys", "dep:wasmer-gui"]
+# Opens the windows of GUI guests on the desktop, with the system clipboard.
+# WebGPU guests draw on them, and so do guests without a GPU.
+gui-window = [
+  "gui",
+  "webgpu",
+  "wasmer-gui/clipboard",
+  "wasmer-gui/pixels",
+  "wasmer-gui/surface",
+  "wasmer-gui/winit",
+]
+# WebGPU (webgpu.h) for guests, on Dawn. Needs a Dawn build: see
+# `lib/webgpu/docs/dawn.md`. Guests present to surfaces, headless unless
+# `webgpu-window` or `gui-window` shows them.
+webgpu = [
+  "sys",
+  "dep:wasmer-webgpu",
+  "wasmer-webgpu/dawn",
+  "wasmer-webgpu/surfaces",
+]
+# Shows the surfaces of WebGPU guests in windows.
+webgpu-window = ["webgpu", "wasmer-webgpu/window"]
+# Audio and video (<wasmer/media.h>) for guests. Only macOS has codecs and an
+# audio output; elsewhere every call answers that it is not implemented.
+media = ["sys", "dep:wasmer-media", "wasmer-media/apple-host"]
+
+# N-API (`napi`, `napi_extension_wasmer_v0`) for guests, on V8, whose build downloads a
+# prebuilt V8.
+napi-v8 = ["sys", "dep:wasmer-napi"]
+
+# Optional
+# Kept for builds that pass it: `wasmer run` always serves the wasm C API imports of
+# guests (`wasm_c_api_v0`).
+wasm-c-api = []
+enable-serde = [
+  "wasmer/enable-serde",
+  "wasmer-vm/enable-serde",
+  "wasmer-compiler/enable-serde",
+]
+
+tokio-subscriber = ["dep:console-subscriber", "tokio/tracing"]
+
+[dependencies]
+# Repo-local dependencies.
+
+wasmer = { workspace = true, default-features = false, features = [
+  "headless",
+  "wat",
+] }
+wasmer-compiler = { workspace = true, default-features = true, features = [
+  "compiler",
+], optional = true }
+wasmer-compiler-cranelift = { workspace = true, optional = true }
+wasmer-compiler-singlepass = { workspace = true, optional = true }
+wasmer-compiler-llvm = { workspace = true, optional = true }
+wasmer-package = { workspace = true, features = [
+  "authoring",
+  "acquisition-thread",
+  "http-client",
+] }
+wasmer-vm = { workspace = true, optional = true }
+wasmer-wast = { workspace = true, optional = true }
+wasmer-types = { workspace = true, default-features = true, features = [
+  "enable-serde",
+  "detect-wasm-features",
+] }
+# `wasmer run` runs WASIX and WASI programs on the WASIX v2 kernel, through the SDK: it is
+# the CLI's only way to the kernel's crates.
+wasmer-sdk = { version = "=8.0.0-alpha.1", path = "../sdk/native", default-features = false, features = [
+  "sys",
+  "wasix",
+] }
+# The extensions `wasmer run` gives its programs besides WASIX: the wasm C API imports
+# (`wasm_c_api_v0`) always, and N-API when it is built in and the run asks for it.
+wasmer-c-api-imports-extension = { version = "=8.0.0-alpha.1", path = "../c-api-imports-extension", default-features = false, features = [
+  "sys",
+] }
+wasmer-napi = { version = "=0.800.0-alpha.1", path = "../napi", default-features = false, features = [
+  "extension",
+], optional = true }
+wasmer-gui = { version = "=0.800.0-alpha.1", path = "../gui", default-features = false, optional = true }
+wasmer-webgpu = { version = "=0.800.0-alpha.1", path = "../webgpu", default-features = false, optional = true }
+wasmer-media = { version = "=0.800.0-alpha.1", path = "../media", default-features = false, optional = true }
+# Wasmer-owned dependencies.
+
+webc.workspace = true
+wasmer-backend-api = { version = "=0.800.0-alpha.1", path = "../backend-api" }
+wasmer-package-sdk = { version = "=8.0.0-alpha.1", path = "../package-sdk" }
+wasmer-config = { version = "=0.800.0-alpha.1", path = "../config", features = [
+  "network-rules",
+] }
+
+# Third-party dependencies.
+
+http.workspace = true
+colored.workspace = true
+anyhow.workspace = true
+bytesize.workspace = true
+tempfile.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+path-clean.workspace = true
+target-lexicon = { workspace = true, features = ["std"] }
+indexmap.workspace = true
+walkdir.workspace = true
+toml.workspace = true
+url.workspace = true
+libc.workspace = true
+dialoguer.workspace = true
+flate2.workspace = true
+cargo_metadata.workspace = true
+tar.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
+log.workspace = true
+semver.workspace = true
+sha2.workspace = true
+tracing = { workspace = true, features = ["log"] }
+tracing-subscriber = { workspace = true, features = [
+  "env-filter",
+  "fmt",
+  "json",
+  "ansi",
+] }
+async-trait.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
+indicatif.workspace = true
+opener.workspace = true
+hyper = { workspace = true, features = ["server"] }
+hyper-util = { workspace = true, features = [
+  "tokio",
+  "server",
+  "server-graceful",
+] }
+http-body-util.workspace = true
+futures.workspace = true
+humantime.workspace = true
+time = { workspace = true, features = ["macros", "parsing"] }
+serde_yaml.workspace = true
+yaml-edit.workspace = true
+base64.workspace = true
+comfy-table.workspace = true
+git-version.workspace = true
+itertools.workspace = true
+futures-util.workspace = true
+
+clap_complete.workspace = true
+clap_mangen.workspace = true
+zip = { workspace = true, features = ["deflate"] }
+console.workspace = true
+dotenvy.workspace = true
+lzma-rs.workspace = true
+
+console-subscriber = { workspace = true, optional = true }
+
+# NOTE: Must use different features for clap because the "color" feature does not
+# work on wasi due to the anstream dependency not compiling.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+clap = { workspace = true, default-features = true, features = [
+  "derive",
+  "env",
+] }
+[target.'cfg(target_family = "wasm")'.dependencies]
+clap = { workspace = true, default-features = false, features = [
+  "std",
+  "help",
+  "usage",
+  "error-context",
+  "suggestions",
+  "derive",
+  "env",
+] }
+
+[target.'cfg(not(any(target_arch = "riscv64", target_arch = "loongarch64")))'.dependencies]
+reqwest = { workspace = true, default-features = false, features = [
+  "rustls",
+  "json",
+  "multipart",
+  "gzip",
+  "zstd",
+] }
+
+[target.'cfg(any(target_arch = "riscv64", target_arch = "loongarch64"))'.dependencies]
+reqwest = { workspace = true, default-features = false, features = [
+  "native-tls",
+  "json",
+  "multipart",
+  "zstd",
+] }
+
+[build-dependencies]
+jiff = { workspace = true, features = ["std"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+unix_mode.workspace = true
+
+
+[dev-dependencies]
+assert_cmd.workspace = true
+predicates.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+colored.workspace = true
+
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-darwin-arm64.{ archive-format }"
+bin-dir = "bin/{ bin }"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-linux-aarch64.{ archive-format }"
+bin-dir = "bin/{ bin }"
+
+[package.metadata.binstall.overrides.riscv64gc-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-linux-riscv64gc.{ archive-format }"
+bin-dir = "bin/{ bin }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-linux-amd64.{ archive-format }"
+bin-dir = "bin/{ bin }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-linux-musl-amd64.{ archive-format }"
+bin-dir = "bin/{ bin }"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/wasmer-windows-amd64.{ archive-format }"
+bin-dir = "bin/{ bin }.exe"
+
+[package.metadata.docs.rs]
+rustc-args = ["--cfg", "docsrs"]
+features = ["wasmer/cranelift"]

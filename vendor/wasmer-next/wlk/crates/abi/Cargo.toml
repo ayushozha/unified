@@ -1,0 +1,13 @@
+[package]
+name = "wlk-abi"
+version.workspace = true
+description = "Guest-visible WASIX ABI: constants, errno values, flags and struct layouts"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]

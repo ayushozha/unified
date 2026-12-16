@@ -1,0 +1,53 @@
+[package]
+name = "wasmer-module-cache"
+description = "Layered, asynchronous module cache for the Wasmer runtime"
+categories = ["wasm", "caching"]
+keywords = ["wasm", "webassembly", "cache"]
+readme = "README.md"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer = { workspace = true, default-features = false }
+wasmer-types = { workspace = true, default-features = true }
+async-trait.workspace = true
+bytes.workspace = true
+dashmap.workspace = true
+futures.workspace = true
+thiserror.workspace = true
+tracing = { workspace = true, features = ["attributes", "std"] }
+tempfile = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["rt"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[target.'cfg(not(target_os = "windows"))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "sys",
+  "cranelift",
+  "wat",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "sys",
+  "v8",
+  "wat",
+] }
+
+[features]
+default = []
+# The versioned on-disk artifact store, `FileSystemCache`.
+filesystem = ["dep:tempfile", "dep:tokio", "tokio/fs", "tokio/io-util"]
+sys = ["wasmer/sys"]
+
+[package.metadata.docs.rs]
+features = ["filesystem", "wasmer/sys", "wasmer/compiler", "wasmer/cranelift"]
+rustc-args = ["--cfg", "docsrs"]

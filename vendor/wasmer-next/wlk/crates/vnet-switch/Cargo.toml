@@ -1,0 +1,15 @@
+[package]
+name = "wlk-vnet-switch"
+version.workspace = true
+description = "Socket-level virtual switch connecting WASIX machines"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-vnet = { version = "=0.0.2", path = "../vnet" }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }

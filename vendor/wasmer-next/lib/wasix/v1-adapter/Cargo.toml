@@ -1,0 +1,74 @@
+[package]
+name = "wasix-v1-adapter"
+version = "0.800.0-alpha.1"
+description = "The WASIX v1 guest ABI, served by the WASIX v2 kernel"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { workspace = true }
+wlk-syscalls = { workspace = true }
+wlk-host = { workspace = true }
+wlk-vnet = { workspace = true }
+wasix-dylink = { version = "=0.800.0-alpha.1", path = "../dylink", default-features = false }
+wasix-exec = { version = "=0.800.0-alpha.1", path = "../exec", default-features = false }
+wasmer = { workspace = true, default-features = false, features = ["async"] }
+wasmer-types.workspace = true
+tracing.workspace = true
+wasmparser.workspace = true
+serde = { workspace = true, features = ["derive"], optional = true }
+serde_json = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[dev-dependencies]
+wat.workspace = true
+futures.workspace = true
+wlk-kernel = { workspace = true }
+wlk-vfs-mem = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+anyhow.workspace = true
+tempfile.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+wasix-runtime = { path = "../runtime", default-features = false, features = [
+  "js",
+  "web",
+  "wasix1",
+] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# Layout conformance only; never a runtime dependency.
+wasix-v1-types = { path = "../v1-types" }
+wasix-runtime = { path = "../runtime" }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "windows")))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "cranelift",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "v8-default",
+] }
+
+[features]
+default = ["sys"]
+sys = ["wasmer/sys", "wasmer/headless", "wasix-exec/sys", "wasix-dylink/sys"]
+native-invocation = ["wasix-exec/native-invocation"]
+host-memory = ["wasix-exec/host-memory"]
+js = [
+  "wasmer/js-default",
+  "wasix-exec/js",
+  "wasix-dylink/js",
+  "dep:serde",
+  "dep:serde_json",
+  "dep:wasm-bindgen",
+]

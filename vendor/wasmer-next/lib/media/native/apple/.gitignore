@@ -1,0 +1,4 @@
+*.o
+*.a
+/test_media_apple
+/test_media_apple.dSYM/

@@ -1,0 +1,45 @@
+[package]
+name = "wasmer-media"
+version = "0.800.0-alpha.1"
+edition = "2021"
+description = "Audio and video host imports for WASIX guests"
+license = "MIT"
+repository = "https://github.com/wasmerio/media"
+
+[features]
+default = ["default-compiler"]
+# The engine's default compiler, on native targets. A browser build turns default
+# features off.
+default-compiler = ["wasmer?/sys-default"]
+# The imports on Wasmer, and `MediaExtension`, which gives them to the guests of what runs
+# instance extensions (a WASIX v2 machine, for one): on the engine's native backend, and
+# on its JavaScript one with `js`.
+wasmer-runtime = ["dep:wasmer", "dep:wasmer-extension"]
+apple-host = ["wasmer-runtime"]
+# The browser: `browser::BrowserMediaExtension`, which gives guests the page's media host
+# (`browser/`), when this crate is compiled into a wasm32-unknown-unknown wasm-bindgen
+# module, with default features off. Inert on native targets.
+js = ["wasmer-runtime", "dep:js-sys", "dep:wasm-bindgen"]
+
+# This manifest is consumed as `wasmer-next/lib/media`, so its Wasmer and WASIX
+# dependencies come from that workspace.
+[dependencies]
+wasmer = { workspace = true, optional = true, default-features = false, features = ["async"] }
+wasmer-extension = { version = "=8.0.0-alpha.1", path = "../extension", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmer = { workspace = true, optional = true, default-features = false, features = ["sys"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasmer = { workspace = true, optional = true, default-features = false, features = ["js-default"] }
+js-sys = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+wat = { workspace = true }
+
+[[test]]
+name = "browser"
+path = "tests/browser.rs"
+required-features = ["js"]

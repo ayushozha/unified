@@ -1,0 +1,20 @@
+[package]
+name = "wlk-vfs-web"
+version.workspace = true
+description = "Browser filesystem provider driver for the WASIX VFS"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-vfs = { version = "=0.0.2", path = "../vfs" }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-vfs-mem = { version = "=0.0.2", path = "../vfs-mem" }
+async-trait.workspace = true
+futures.workspace = true
+
+[dev-dependencies]
+wlk-vfs-overlay = { path = "../vfs-overlay" }

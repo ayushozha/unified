@@ -1,0 +1,24 @@
+---
+source: tests/integration/cli/tests/snapshot.rs
+assertion_line: 1161
+expression: snapshot
+---
+{
+  "spec": {
+    "name": "snapshot::test_snapshot_bash_cd_ls",
+    "use_packages": [
+      "wasmer/bash"
+    ],
+    "cli_args": [],
+    "stdin_hash": "862caddcc944cee7b673a57ec2f866e5",
+    "enable_threads": true,
+    "enable_network": false
+  },
+  "result": {
+    "Success": {
+      "stdout": "[\narch\nb2sum\nbase32\nbase64\nbasename\nbasenc\nbash\ncat\ncksum\ncomm\ncoreutils\ncp\ncsplit\ncut\ndate\ndd\ndir\ndircolors\ndirname\necho\nenv\nexpand\nexpr\nfactor\nfalse\nfmt\nfold\nhead\nhostid\njoin\nlink\nln\nls\nmd5sum\nmkdir\nmktemp\nmv\nnice\nnl\nnohup\nnproc\nnumfmt\nod\npaste\npathchk\npr\nprintenv\nprintf\nptx\npwd\nreadlink\nrealpath\nrm\nrmdir\nseq\nsh\nsha1sum\nsha224sum\nsha256sum\nsha384sum\nsha512sum\nshred\nshuf\nsleep\nsort\nsplit\nsum\ntac\ntail\ntee\ntest\ntouch\ntr\ntrue\ntruncate\ntsort\ntty\nuname\nunexpand\nuniq\nunlink\nvdir\nwc\nyes\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  }
+}

@@ -1,0 +1,235 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - next
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+  # Backtraces keep their files and lines; the full debug info of the engine
+  # and wasmer-next's crates, in every feature set a job builds, does not fit
+  # on a Linux runner.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  WASIXCC_VERSION: v0.4.3
+
+# The crate is built as wasmer-next's lib/webgpu, inside a checkout of
+# wasmer-next (.github/actions/wasmer-next). Reading wasmer's private
+# repositories takes the GitHub App wasmer-next's CI uses: its client ID and
+# private key have to be shared with this repository, and the app installed on
+# wasmer-next, wasmer-engine, gui, media and webgpu.
+defaults:
+  run:
+    working-directory: wasmer-next/lib/webgpu
+
+jobs:
+  check:
+    name: Generated files, formatting, lints
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/webgpu
+      - uses: ./wasmer-next/lib/webgpu/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next/lib/webgpu -> target
+      - name: Install the window system's development files
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev libxkbcommon-dev libx11-dev
+      - run: make check
+
+  native:
+    name: Native host (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # No GPU on the Linux runners: Mesa's software Vulkan stands in.
+          - os: ubuntu-24.04
+            fallback_adapter: "1"
+            test: make test-wgpu
+          # The macOS runners have no Metal device at all, so the programs
+          # cannot run there. Everything is still compiled (the Metal backend,
+          # the window host), and what needs no adapter is tested.
+          - os: macos-15
+            fallback_adapter: ""
+            test: >-
+              cargo build --no-default-features --features cli,window,wgpu --all-targets &&
+              cargo test --no-default-features --features cli,wgpu --lib --test abi_sweep
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/webgpu
+      - uses: ./wasmer-next/lib/webgpu/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next/lib/webgpu -> target
+      # The runner's Android, .NET, GHC and CodeQL, for the debug builds.
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Install a software Vulkan driver
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1
+          xvfb libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxkbcommon-x11-0
+          libwayland-dev libxkbcommon-dev libx11-dev
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      - name: Build the guest library, the conformance programs and the examples
+        run: make programs examples
+      - name: Test
+        env:
+          WEBGPU_TEST_FALLBACK_ADAPTER: ${{ matrix.fallback_adapter }}
+        run: ${{ matrix.test }}
+      - name: Build the GUI runner and GPU tests
+        run: >-
+          cargo test --locked -p wasmer-webgpu-gui --no-default-features
+          --features wgpu,display-link,clipboard,pixels --no-run
+      - name: Test WebGPU presentation to GUI windows
+        if: runner.os == 'Linux'
+        env:
+          WEBGPU_TEST_FALLBACK_ADAPTER: "1"
+          GUI_CARGO_FLAGS: --no-default-features --features wgpu
+        run: |
+          make test-gui
+          xvfb-run -a -s "-screen 0 1280x800x24" make test-gui-windows
+
+  dawn:
+    name: Dawn host (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # As for the wgpu host, Mesa's software Vulkan stands in for a GPU,
+          # but not as a fallback adapter: Dawn's only one is SwiftShader. As
+          # the runner's only adapter, Dawn hands it out anyway. (The tests
+          # take an empty WEBGPU_TEST_FALLBACK_ADAPTER as unset.)
+          - os: ubuntu-24.04
+            fallback_adapter: ""
+            test: make test
+          # No Metal device on the macOS runners: everything is compiled
+          # (Dawn's Metal backend, the window host), and what needs no
+          # adapter is tested.
+          - os: macos-15
+            fallback_adapter: ""
+            test: >-
+              cargo build --features cli,window --all-targets &&
+              cargo test --features cli --lib --test abi_sweep
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/webgpu
+      - uses: ./wasmer-next/lib/webgpu/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next/lib/webgpu -> target
+          key: dawn
+      - name: Install Dawn's build tools, the window system's files and a software Vulkan driver
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y ninja-build mesa-vulkan-drivers libvulkan1
+          libx11-dev libx11-xcb-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+          libwayland-dev libxkbcommon-dev
+      - name: Install Dawn's build tools
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      # Dawn takes a while to build: keep it for as long as the revision
+      # (pinned in the script) and the header it implements stay the same.
+      - name: Cache Dawn
+        uses: actions/cache@v4
+        with:
+          path: wasmer-next/lib/webgpu/third_party/dawn/install
+          key: dawn-${{ runner.os }}-${{ hashFiles('wasmer-next/lib/webgpu/scripts/build-dawn.sh', 'wasmer-next/lib/webgpu/spec/webgpu.h') }}
+      - name: Build Dawn
+        run: make dawn
+      # From here on only the install is used (build-dawn.sh keeps an install
+      # of its revision). Dawn's checkout and build tree, and on Linux the
+      # runner's Android, .NET, GHC and CodeQL, take the space that the
+      # debug builds of the engine and the WASIX crates need.
+      - name: Free disk space
+        run: |
+          rm -rf third_party/dawn/src third_party/dawn/out
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          fi
+          df -h .
+      - name: Lints
+        run: make lint-dawn
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      - name: Build the guest library, the conformance programs and the examples
+        run: make programs examples
+      - name: Test
+        env:
+          WEBGPU_TEST_FALLBACK_ADAPTER: ${{ matrix.fallback_adapter }}
+        run: ${{ matrix.test }}
+      - name: Build the GUI runner and GPU tests
+        run: >-
+          cargo test --locked -p wasmer-webgpu-gui
+          --features display-link,clipboard,pixels --no-run
+      - name: Test WebGPU presentation to headless GUI windows
+        if: runner.os == 'Linux'
+        run: make test-gui
+
+  browser:
+    name: Browser host (Chrome)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: wasmer-next/lib/webgpu
+      - uses: ./wasmer-next/lib/webgpu/.github/actions/wasmer-next
+        with:
+          app-client-id: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CROSS_DEPENDENCY_GITHUB_APP_PRIVATE_KEY }}
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: wasmer-next/lib/webgpu -> target
+      - name: Install wasm-bindgen, at the version of Cargo.lock
+        run: cargo install wasm-bindgen-cli --locked --version "$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p;}' Cargo.lock)"
+      - name: Install wasixcc
+        uses: wasix-org/wasixcc@v0.4.3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          version: ${{ env.WASIXCC_VERSION }}
+      - name: Test
+        run: make test-browser

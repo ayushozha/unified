@@ -1,0 +1,22 @@
+[package]
+name = "wlk-vfs-package"
+version.workspace = true
+description = "Read-only package filesystem driver for the WASIX VFS"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-vfs = { version = "=0.0.2", path = "../vfs" }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+async-trait.workspace = true
+shared-buffer.workspace = true
+thiserror.workspace = true
+webc.workspace = true
+
+[dev-dependencies]
+futures.workspace = true

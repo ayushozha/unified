@@ -1,0 +1,2432 @@
+//! Ordered, store-local custom bindings, independent of the selected process ABI.
+
+use std::sync::{Arc, Mutex};
+use wasmer::{
+    AsyncEnv, Function, FunctionEnv, Imports, Instance, Memory, Module, RuntimeError, SharedStore,
+    Store, StoreMut,
+};
+use wlk_syscalls::{Caller, Control, Syscalls};
+
+use crate::{ExecEnv, GuestMemory, ImportEnv, WorkFlag};
+
+/// Instantiates `module` as it was built: the engine runs its start function. The instance
+/// can then be asked, by name, for what it imported from `env` and does not export itself.
+/// A position-independent module imports its memory, function table, stack pointer and
+/// exception tags; its ABI looks them up as it does a static module's exports.
+#[allow(clippy::result_large_err)]
+pub fn instantiate_module(
+    store: &mut impl wasmer::AsStoreMut,
+    module: &Module,
+    imports: &Imports,
+) -> Result<Instance, wasmer::InstantiationError> {
+    let mut instance = Instance::new(store, module, imports)?;
+    let mut exports: Option<wasmer::Exports> = None;
+    for import in module.imports() {
+        if import.module() != "env"
+            || matches!(import.ty(), wasmer::ExternType::Function(_))
+            || instance.exports.contains(import.name())
+        {
+            continue;
+        }
+        let Some(value) = imports.get_export("env", import.name()) else {
+            continue;
+        };
+        exports
+            .get_or_insert_with(|| {
+                let own = instance.exports.iter();
+                own.map(|(name, value)| (name.clone(), value.clone()))
+                    .collect()
+            })
+            .insert(import.name(), value);
+    }
+    if let Some(exports) = exports {
+        instance.exports = exports.into();
+    }
+    Ok(instance)
+}
+
+/// Owned state paired with one hook's preparation and one actual instance. Here `configure`
+/// runs after memory/ABI binding, before Wasm start and ABI entry (including explicit
+/// initializers), and is skipped for commands without attached memory.
+pub use wasmer_extension::InstanceAttachment;
+
+/// A custom binding that reads the kernel's side of its instance, [`ExecEnv`]. A binding
+/// that needs none of it is a [`wasmer_extension::InstanceExtension`], which names no runtime
+/// and registers here just the same.
+///
+/// Adds imports after ABI preparation. Existing imports must remain unchanged.
+/// Each successful preparation returns state belonging to this exact instance and Store.
+/// Modules compiled with [`crate::load`] or [`crate::instrument`] run their start
+/// function after configuration, with the actual guest memory and kernel attachment.
+/// A hook must not retain an owning Store/SharedStore, including indirectly: images
+/// retain registered hooks for declarations and their Stores retain bound hook state.
+pub trait InstantiationHook<S>: Send + Sync + 'static {
+    /// The host guarantee of [`wasmer_extension::InstanceExtension::preserves_table_signatures`].
+    fn preserves_table_signatures(&self) -> bool {
+        false
+    }
+
+    /// Requires each initial/native task Store to be constructed inside the
+    /// executor's owning-thread factory. This fixed registry requirement also
+    /// applies when only a later side module imports the binding.
+    fn requires_owning_thread(&self) -> bool {
+        false
+    }
+
+    /// Declares host imports for plain command admission and dynamic linking.
+    /// This pure declaration stays fixed for the image lifetime and leaves
+    /// infrastructure imports and guest definitions intact.
+    fn provides_import(&self, _namespace: &str, _name: &str) -> bool {
+        false
+    }
+
+    /// Host-only preparation: do not call guest functions or retain borrowed Store access.
+    /// On failure, the hook must clean up its own partial preparation.
+    fn prepare_imports(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        env: &FunctionEnv<ExecEnv<S>>,
+        imports: &mut Imports,
+    ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError>;
+}
+
+/// Every instance extension is a hook of this runtime, on every instance it creates.
+impl<S, H> InstantiationHook<S> for H
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+    H: wasmer_extension::InstanceExtension,
+{
+    fn preserves_table_signatures(&self) -> bool {
+        wasmer_extension::InstanceExtension::preserves_table_signatures(self)
+    }
+
+    fn provides_import(&self, namespace: &str, name: &str) -> bool {
+        wasmer_extension::InstanceExtension::provides_import(self, namespace, name)
+    }
+
+    fn prepare_imports(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        env: &FunctionEnv<ExecEnv<S>>,
+        imports: &mut Imports,
+    ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+        let context: Arc<dyn wasmer_extension::InstanceContext> =
+            Arc::new(Context(Mutex::new(env.clone())));
+        wasmer_extension::InstanceExtension::prepare_imports(self, module, store, &context, imports)
+    }
+}
+
+/// An instance's [`ExecEnv`], as an instance extension sees it.
+struct Context<S>(Mutex<FunctionEnv<ExecEnv<S>>>);
+
+impl<S> Context<S> {
+    fn env(&self) -> FunctionEnv<ExecEnv<S>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
+impl<S> wasmer_extension::InstanceContext for Context<S>
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    fn pending_work(&self, store: &mut StoreMut<'_>) -> Arc<dyn wasmer_extension::PendingWork> {
+        Arc::new(Work(self.env().as_ref(store).work_flag().clone()))
+    }
+
+    // The limit of the instance's ABI: WASIX v1 keeps the top of the address space for itself.
+    fn memory_limit(&self, store: &mut StoreMut<'_>) -> Option<u64> {
+        self.env().as_ref(store).abi().map(|abi| abi.memory_limit())
+    }
+
+    // Made for the instance, whatever its ABI and whether or not it imports a `sched_yield` of
+    // its own: every ABI's system calls return to the guest the same way.
+    fn system_yield(&self, store: &mut StoreMut<'_>) -> Option<Function> {
+        Some(crate::syscall_import::syscall_import(
+            store,
+            &self.env(),
+            system_yield::<S>,
+        ))
+    }
+}
+
+/// `sched_yield` for an extension's import, which runs the work pending for the calling thread
+/// on its way back ([`wasmer_extension::InstanceContext::system_yield`]).
+async fn system_yield<S>(cx: &mut AsyncEnv<ExecEnv<S>>) -> Result<i32, RuntimeError>
+where
+    S: Syscalls + Control + Send + Sync + 'static,
+{
+    let env = ImportEnv::new(cx);
+    let (syscalls, task, eligibility) = crate::caller_parts(&env);
+    let memory = GuestMemory { env: &env };
+    let caller = eligibility.apply(Caller::new(task, &memory));
+    loop {
+        let ret = Syscalls::sched_yield(&*syscalls, &caller).await;
+        if let Some(ret) = crate::return_to_guest(&env, &*syscalls, task, ret).await {
+            return ret;
+        }
+    }
+}
+
+/// A task's work flag, read on every call: an instance changes tasks.
+struct Work(Arc<WorkFlag>);
+
+impl wasmer_extension::PendingWork for Work {
+    fn is_pending(&self) -> bool {
+        self.0.is_raised()
+    }
+}
+
+/// Owns only native generation metadata, outside the Store's ExecEnv.
+/// The existing attachment guard transfers it with cleanup on cancellation.
+#[derive(Default)]
+pub(crate) struct NativeInvocations {
+    #[cfg(feature = "native-invocation")]
+    inner: Option<wasmer::sys::NativeInvocationScope>,
+}
+
+impl NativeInvocations {
+    pub(crate) fn bind(store: &mut Store, required: bool) -> Result<Self, crate::ExecError> {
+        if !required && !crate::cleanup::RunCleanup::needs_native_owner(store.engine()) {
+            return Ok(Self::default());
+        }
+        #[cfg(feature = "native-invocation")]
+        {
+            wasmer::sys::NativeInvocationScope::bind(store)
+                .map(|inner| Self { inner: Some(inner) })
+                .map_err(crate::ExecError::StoreMode)
+        }
+        // The engine has no scope to bind: a store never leaves the thread that made it,
+        // and its calls nest, so they are over when the runner's own call returns
+        // (wasmerio/wasmer-engine#72).
+        #[cfg(not(feature = "native-invocation"))]
+        {
+            let _ = store;
+            Ok(Self::default())
+        }
+    }
+
+    pub(crate) fn bind_with_cleanup(
+        store: &mut Store,
+        required: bool,
+        cleanup: &crate::cleanup::RunCleanup,
+    ) -> Result<Self, crate::ExecError> {
+        #[cfg(feature = "native-invocation")]
+        if crate::cleanup::RunCleanup::needs_native_owner(store.engine()) {
+            return wasmer::sys::NativeInvocationScope::bind_with_cleanup(store, cleanup.owner())
+                .map(|inner| Self { inner: Some(inner) })
+                .map_err(crate::ExecError::StoreMode);
+        }
+        let _ = cleanup;
+        Self::bind(store, required)
+    }
+
+    pub(crate) fn is_some(&self) -> bool {
+        #[cfg(feature = "native-invocation")]
+        {
+            self.inner.is_some()
+        }
+        #[cfg(not(feature = "native-invocation"))]
+        {
+            false
+        }
+    }
+
+    pub(crate) fn close(&self) {
+        #[cfg(feature = "native-invocation")]
+        if let Some(inner) = &self.inner {
+            inner.close();
+        }
+    }
+
+    async fn settle(&mut self) {
+        #[cfg(feature = "native-invocation")]
+        if let Some(inner) = &mut self.inner {
+            // This observer belongs to the runner's external cleanup custody.
+            // Its poll may be nested in a foreign executor Waker callback.
+            inner.close_and_wait_for_cleanup().await;
+        }
+    }
+}
+
+/// Store-independent declarations retained by an image's symbol planner.
+#[derive(Clone)]
+pub struct ImportDeclarations {
+    hooks: Arc<Vec<Arc<dyn Declaration>>>,
+    identities: Arc<Vec<usize>>,
+}
+trait Declaration: Send + Sync {
+    fn provides_import(&self, namespace: &str, name: &str) -> bool;
+}
+struct Declared<S>(Arc<dyn InstantiationHook<S>>);
+impl<S: Send + Sync + 'static> Declaration for Declared<S> {
+    fn provides_import(&self, namespace: &str, name: &str) -> bool {
+        self.0.provides_import(namespace, name)
+    }
+}
+impl ImportDeclarations {
+    pub(crate) fn new<S: Send + Sync + 'static>(hooks: &[Arc<dyn InstantiationHook<S>>]) -> Self {
+        Self {
+            identities: Arc::new(
+                hooks
+                    .iter()
+                    .map(|hook| Arc::as_ptr(hook) as *const () as usize)
+                    .collect(),
+            ),
+            hooks: Arc::new(
+                hooks
+                    .iter()
+                    .map(|hook| Arc::new(Declared(hook.clone())) as Arc<dyn Declaration>)
+                    .collect(),
+            ),
+        }
+    }
+    pub fn provides_import(&self, namespace: &str, name: &str) -> bool {
+        self.hooks
+            .iter()
+            .any(|hook| hook.provides_import(namespace, name))
+    }
+    /// Whether peer Stores use the exact same ordered registration objects.
+    pub fn same_hooks(&self, other: &Self) -> bool {
+        self.identities == other.identities
+    }
+}
+
+type Cell = Arc<Mutex<Option<Box<dyn InstanceAttachment>>>>;
+
+/// The custom bindings of one actual instance. Clones share idempotent deactivation.
+#[derive(Clone, Default)]
+pub struct InstanceAttachments {
+    cells: Vec<Cell>,
+}
+
+impl InstanceAttachments {
+    pub fn configure(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        instance: &Instance,
+        memory: &Memory,
+    ) -> Result<(), RuntimeError> {
+        for cell in &self.cells {
+            if let Some(attachment) = cell.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                attachment.configure(module, store, instance, memory)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn deactivate(&self, store: &mut StoreMut<'_>) {
+        let mut panics = Vec::new();
+        for cell in self.cells.iter().rev() {
+            let attachment = cell.lock().unwrap_or_else(|e| e.into_inner()).take();
+            if let Some(mut attachment) = attachment {
+                if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    attachment.deactivate(store)
+                })) {
+                    panics.push(panic);
+                }
+                if let Err(panic) =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(attachment)))
+                {
+                    panics.push(panic);
+                }
+            }
+        }
+        if !panics.is_empty() {
+            let first = panics.remove(0);
+            // All attachments have settled. Recursive panics from adversarial payload
+            // destructors follow ordinary Rust panic behavior.
+            for panic in panics {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(panic)));
+            }
+            std::panic::resume_unwind(first);
+        }
+    }
+}
+
+/// A store's hook registry. It retains successful state through unpublished staging,
+/// and contains only store-local handles, never an owning Store reference.
+#[derive(Clone)]
+pub struct InstanceHooks {
+    declarations: ImportDeclarations,
+    hooks: Vec<Arc<dyn BoundHook>>,
+    attached: Arc<Mutex<InstanceAttachments>>,
+}
+
+trait BoundHook: Send + Sync {
+    fn prepare(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        imports: &mut Imports,
+    ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError>;
+}
+
+struct Hook<S> {
+    hook: Arc<dyn InstantiationHook<S>>,
+    env: Mutex<FunctionEnv<ExecEnv<S>>>,
+}
+
+impl<S: Send + Sync + 'static> BoundHook for Hook<S> {
+    fn prepare(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        imports: &mut Imports,
+    ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+        let env = self.env.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        self.hook.prepare_imports(module, store, &env, imports)
+    }
+}
+
+impl InstanceHooks {
+    pub(crate) fn new<S: Send + Sync + 'static>(
+        hooks: Vec<Arc<dyn InstantiationHook<S>>>,
+        env: FunctionEnv<ExecEnv<S>>,
+    ) -> Self {
+        Self {
+            declarations: ImportDeclarations::new(&hooks),
+            hooks: hooks
+                .into_iter()
+                .map(|hook| {
+                    Arc::new(Hook {
+                        hook,
+                        env: Mutex::new(env.clone()),
+                    }) as Arc<dyn BoundHook>
+                })
+                .collect(),
+            attached: Arc::default(),
+        }
+    }
+
+    /// Declarations contain only original registered hooks, never this Store's env.
+    pub fn declarations(&self) -> ImportDeclarations {
+        self.declarations.clone()
+    }
+
+    pub fn prepare(
+        &self,
+        module: &Module,
+        store: &mut StoreMut<'_>,
+        imports: &mut Imports,
+    ) -> Result<InstanceAttachments, RuntimeError> {
+        self.attached
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .cells
+            .retain(|cell| cell.lock().unwrap_or_else(|e| e.into_inner()).is_some());
+        let mut prepared = InstanceAttachments::default();
+        for hook in &self.hooks {
+            let prior = imports.clone();
+            let result = hook.prepare(module, store, imports);
+            match result {
+                Ok(Some(attachment)) => {
+                    let cell = Arc::new(Mutex::new(Some(attachment)));
+                    self.attached
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .cells
+                        .push(cell.clone());
+                    prepared.cells.push(cell);
+                }
+                Ok(None) => (),
+                Err(error) => {
+                    prepared.deactivate(store);
+                    return Err(error);
+                }
+            }
+            if prior.into_iter().any(|((module, name), value)| {
+                imports.get_export(&module, &name).as_ref() != Some(&value)
+            }) {
+                prepared.deactivate(store);
+                return Err(RuntimeError::new(
+                    "an instantiation hook replaced an earlier import",
+                ));
+            }
+        }
+        Ok(prepared)
+    }
+
+    pub(crate) fn deactivate(&self, store: &mut StoreMut<'_>) {
+        let attached =
+            std::mem::take(&mut *self.attached.lock().unwrap_or_else(|e| e.into_inner()));
+        attached.deactivate(store);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn guard(
+        &self,
+        store: &SharedStore,
+        scope: Arc<wlk_host::LoaderCleanup>,
+    ) -> AttachmentGuard {
+        AttachmentGuard::new(
+            Some(self.clone()),
+            store,
+            scope,
+            NativeInvocations::default(),
+        )
+    }
+}
+
+/// Cancellation transfers the actual state and Store to the runner's cleanup queue.
+pub(crate) struct AttachmentGuard {
+    hooks: Option<InstanceHooks>,
+    store: SharedStore,
+    scope: Arc<wlk_host::LoaderCleanup>,
+    invocations: NativeInvocations,
+    settled: bool,
+    contexts: Option<Arc<crate::contexts::Shared>>,
+    outcome: Option<Result<(), RuntimeError>>,
+    local_cleanup: Option<wlk_host::LocalCleanupRunner>,
+    transferred: bool,
+}
+
+impl AttachmentGuard {
+    pub(crate) fn for_store(
+        hooks: Option<InstanceHooks>,
+        store: &SharedStore,
+        scope: Arc<wlk_host::LoaderCleanup>,
+        invocations: NativeInvocations,
+    ) -> Option<Self> {
+        if hooks.is_none() && !invocations.is_some() {
+            return None;
+        }
+        Some(Self::new(hooks, store, scope, invocations))
+    }
+
+    pub(crate) fn new(
+        hooks: Option<InstanceHooks>,
+        store: &SharedStore,
+        scope: Arc<wlk_host::LoaderCleanup>,
+        invocations: NativeInvocations,
+    ) -> Self {
+        let settled = !invocations.is_some();
+        Self {
+            hooks,
+            store: store.clone(),
+            scope: scope.clone(),
+            invocations,
+            settled,
+            contexts: None,
+            outcome: None,
+            local_cleanup: crate::local_cleanup_runner(store, scope.clone()),
+            transferred: false,
+        }
+    }
+
+    pub(crate) fn retain_contexts(&mut self, contexts: Arc<crate::contexts::Shared>) {
+        assert!(self.contexts.replace(contexts).is_none());
+    }
+
+    pub(crate) async fn finish(
+        &mut self,
+        result: Result<(), RuntimeError>,
+    ) -> Result<(), RuntimeError> {
+        // Own the cooperative driver's outcome before any pending fence. Drop
+        // transfers it with this same guard if the runner is canceled here.
+        self.outcome = Some(result);
+        self.settle().await;
+        let result = self.outcome.take().expect("runner outcome retained");
+        match self.contexts.take() {
+            Some(contexts) => contexts.resolve(result),
+            None => result,
+        }
+    }
+
+    pub(crate) async fn settle(&mut self) {
+        if self.settled {
+            return;
+        }
+        // Physical settlement fences every attachment and memory retirement. No call
+        // holds the store while it waits, so there is no lock left to wait on.
+        self.invocations.settle().await;
+        self.settled = true;
+    }
+
+    pub(crate) async fn deactivate(&mut self) {
+        self.settle().await;
+        if let Some(hooks) = self.hooks.take() {
+            let deactivated = crate::asyncify::slice(&self.store, |store| hooks.deactivate(store));
+            crate::asyncify::report_skipped("the deactivation of instance hooks", deactivated);
+        }
+        self.invocations = NativeInvocations::default();
+        drop(self.contexts.take());
+        drop(self.outcome.take());
+    }
+
+    pub(crate) fn disarm(&mut self) -> NativeInvocations {
+        self.hooks = None;
+        std::mem::take(&mut self.invocations)
+    }
+}
+
+impl Drop for AttachmentGuard {
+    fn drop(&mut self) {
+        let hooks = self.hooks.take();
+        let invocations = std::mem::take(&mut self.invocations);
+        let contexts = self.contexts.take();
+        let outcome = self.outcome.take();
+        let attached = hooks.as_ref().is_some_and(|hooks| {
+            hooks
+                .attached
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .cells
+                .iter()
+                .any(|cell| cell.lock().unwrap_or_else(|e| e.into_inner()).is_some())
+        });
+        if !attached && !invocations.is_some() && contexts.is_none() && outcome.is_none() {
+            return;
+        }
+        let scoped = invocations.is_some() || contexts.is_some() || outcome.is_some();
+        let unwinding = std::thread::panicking();
+        let closing = if scoped {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| invocations.close()))
+        } else {
+            Ok(())
+        };
+        if !scoped {
+            let store = self.store.clone();
+            let future = Box::pin(async move {
+                if let Some(hooks) = hooks {
+                    let deactivated =
+                        crate::asyncify::slice(&store, |store| hooks.deactivate(store));
+                    crate::asyncify::report_skipped(
+                        "the deactivation of instance hooks",
+                        deactivated,
+                    );
+                }
+            });
+            match &self.local_cleanup {
+                Some(local) => local.spawn(future),
+                None => self.scope.spawn(future),
+            }
+            return;
+        }
+        // A transferred guard with no local runner was submitted once already. An executor
+        // that discards that job ends the custody here, rather than being handed it again:
+        // the attachments leave the store if it is free, and the rest drops.
+        if self.transferred && self.local_cleanup.is_none() {
+            if let Some(hooks) = hooks {
+                let deactivated = self
+                    .store
+                    .try_with(|mut store| hooks.deactivate(&mut store));
+                if deactivated.is_err() {
+                    tracing::warn!("a discarded attachment guard left its attachments active");
+                }
+            }
+            return;
+        }
+        // Keep cancellation custody inside the queued continuation too. A valid
+        // waiter callback can panic while polling it: dropping that future then
+        // transfers this same guard before its old job completion is released.
+        let mut pending = Self {
+            hooks,
+            store: self.store.clone(),
+            scope: self.scope.clone(),
+            invocations,
+            settled: self.settled,
+            contexts,
+            outcome,
+            local_cleanup: self.local_cleanup.clone(),
+            transferred: true,
+        };
+        // close can invoke user Wakers. Transfer the exact owner before any
+        // caught failure escapes, including a notification after job admission.
+        let spawned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let future = Box::pin(async move {
+                pending.deactivate().await;
+            });
+            match &self.local_cleanup {
+                Some(local) if self.transferred => {
+                    if let Err(future) = local.retain_existing(future) {
+                        // Closed scopes cannot admit managed work. Preserve the
+                        // existing trusted-host path for a late unmanaged owner.
+                        self.scope.spawn(future);
+                    }
+                }
+                Some(local) => local.spawn_with_fallback(future),
+                None => self.scope.spawn(future),
+            }
+        }));
+        let mut failures: Vec<_> = [closing, spawned]
+            .into_iter()
+            .filter_map(Result::err)
+            .collect();
+        if !failures.is_empty() {
+            let first = failures.remove(0);
+            for failure in failures {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(failure)));
+            }
+            if unwinding {
+                // Preserve the guest failure already unwinding through this Drop.
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(first)));
+            } else {
+                std::panic::resume_unwind(first);
+            }
+        }
+    }
+}
+
+#[cfg(all(test, feature = "sys"))]
+pub(crate) mod tests {
+    use super::*;
+    use crate::{
+        Abis, ExecError, Wasixv2,
+        process::tests::{NoThreads, Recorder},
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use wasmer::{Function, FunctionEnvMut, Store};
+    use wlk_syscalls::TaskId;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Failure {
+        None,
+        Prepare,
+        Configure,
+        Replace,
+    }
+
+    struct ProbeHook {
+        next: Arc<AtomicUsize>,
+        events: Arc<Mutex<Vec<(usize, &'static str)>>>,
+        failure: Failure,
+        define: bool,
+    }
+
+    struct State {
+        id: usize,
+        configured: bool,
+    }
+    struct Attachment {
+        id: usize,
+        env: FunctionEnv<State>,
+        events: Arc<Mutex<Vec<(usize, &'static str)>>>,
+        failure: Failure,
+    }
+
+    impl InstantiationHook<Recorder> for ProbeHook {
+        fn prepare_imports(
+            &self,
+            _: &Module,
+            store: &mut StoreMut<'_>,
+            _: &FunctionEnv<ExecEnv<Recorder>>,
+            imports: &mut Imports,
+        ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+            if self.failure == Failure::Prepare {
+                return Err(RuntimeError::new("prepare proof"));
+            }
+            let id = self.next.fetch_add(1, Ordering::SeqCst);
+            self.events.lock().unwrap().push((id, "prepare"));
+            let env = FunctionEnv::new(
+                store,
+                State {
+                    id,
+                    configured: false,
+                },
+            );
+            if self.define || self.failure == Failure::Replace {
+                imports.define(
+                    "custom",
+                    "value",
+                    Function::new_typed_with_env(
+                        store,
+                        &env,
+                        |env: FunctionEnvMut<State>| -> Result<i32, RuntimeError> {
+                            if !env.data().configured {
+                                return Err(RuntimeError::new("binding is not configured"));
+                            }
+                            Ok(env.data().id as i32)
+                        },
+                    ),
+                );
+            } else {
+                assert!(imports.get_export("custom", "value").is_some());
+            }
+            Ok(Some(Box::new(Attachment {
+                id,
+                env,
+                events: self.events.clone(),
+                failure: self.failure,
+            })))
+        }
+    }
+
+    impl InstanceAttachment for Attachment {
+        fn configure(
+            &mut self,
+            _: &Module,
+            store: &mut StoreMut<'_>,
+            instance: &Instance,
+            memory: &Memory,
+        ) -> Result<(), RuntimeError> {
+            assert_eq!(instance.exports.get_memory("memory").unwrap(), memory);
+            assert_eq!(self.env.as_ref(store).id, self.id);
+            self.events.lock().unwrap().push((self.id, "configure"));
+            if self.failure == Failure::Configure {
+                return Err(RuntimeError::new("configure proof"));
+            }
+            self.env.as_mut(store).configured = true;
+            Ok(())
+        }
+        fn deactivate(&mut self, store: &mut StoreMut<'_>) {
+            assert_eq!(self.env.as_ref(store).id, self.id);
+            self.env.as_mut(store).configured = false;
+            self.events.lock().unwrap().push((self.id, "deactivate"));
+        }
+    }
+
+    struct ThreadOnlyHook(Arc<AtomicUsize>);
+    impl InstantiationHook<Recorder> for ThreadOnlyHook {
+        fn requires_owning_thread(&self) -> bool {
+            true
+        }
+        fn prepare_imports(
+            &self,
+            _: &Module,
+            _: &mut StoreMut<'_>,
+            _: &FunctionEnv<ExecEnv<Recorder>>,
+            _: &mut Imports,
+        ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            panic!("rejected thread profiles must not prepare bindings");
+        }
+    }
+
+    fn thread_registry(prepared: Arc<AtomicUsize>) -> Arc<Abis<Recorder>> {
+        let mut abis = Abis::wasixv2();
+        abis.push_instantiation_hook(Arc::new(ThreadOnlyHook(prepared)));
+        Arc::new(abis)
+    }
+
+    #[test]
+    fn prebuilt_store_cannot_borrow_an_ambient_thread_profile() {
+        let store = Store::default();
+        let module = module(&store);
+        let prepared = Arc::new(AtomicUsize::new(0));
+        let control = Arc::new(Recorder::default());
+        let task = TaskId(41);
+        let owner = crate::thread::OwningThread::acquire().unwrap();
+        let result = futures::executor::block_on(crate::run_with_abis(
+            store,
+            &module,
+            control.clone(),
+            task,
+            Arc::new(NoThreads),
+            thread_registry(prepared.clone()),
+        ));
+        assert!(matches!(result, Err(ExecError::OwningThreadRequired)));
+        assert_eq!(prepared.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            *control.faulted.lock().unwrap(),
+            [(task, wlk_abi::Signal::SIGSEGV.0)]
+        );
+        assert_eq!(*control.released.lock().unwrap(), [task]);
+        owner.authorize().unwrap();
+    }
+
+    #[test]
+    fn failed_thread_factory_releases_the_task_without_preparing_bindings() {
+        let store = Store::default();
+        let module = module(&store);
+        let engine = store.engine().clone();
+        drop(store);
+        let prepared = Arc::new(AtomicUsize::new(0));
+        let control = Arc::new(Recorder::default());
+        let task = TaskId(42);
+        let result = futures::executor::block_on(crate::run_on_owning_thread(
+            engine,
+            &module,
+            control.clone(),
+            task,
+            Arc::new(NoThreads),
+            thread_registry(prepared.clone()),
+        ));
+        assert!(matches!(result, Err(ExecError::OwningThreadSpawn(_))));
+        assert_eq!(prepared.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            *control.faulted.lock().unwrap(),
+            [(task, wlk_abi::Signal::SIGSEGV.0)]
+        );
+        assert_eq!(*control.released.lock().unwrap(), [task]);
+    }
+
+    #[test]
+    fn occupied_factory_thread_releases_the_task_without_preparing_bindings() {
+        struct OccupiedThread;
+        impl wlk_host::Host for OccupiedThread {
+            fn realtime(&self) -> std::time::Duration {
+                std::time::Duration::ZERO
+            }
+            fn monotonic(&self) -> std::time::Duration {
+                std::time::Duration::ZERO
+            }
+            fn sleep(&self, _: std::time::Duration) -> wlk_host::LocalFuture<'_, ()> {
+                Box::pin(async {})
+            }
+            fn random(&self, _: &mut [u8]) {}
+            fn executor(&self) -> &dyn wlk_host::Executor {
+                self
+            }
+        }
+        impl wlk_host::Executor for OccupiedThread {
+            fn spawn_local(&self, _: wlk_host::LocalFuture<'static, ()>) {
+                panic!("rejected factory must not start local work");
+            }
+            fn spawn_blocking(
+                &self,
+                _: Box<dyn FnOnce() + Send>,
+            ) -> wlk_host::LocalFuture<'static, ()> {
+                panic!("rejected factory must not start blocking work");
+            }
+            fn spawn_thread(&self, start: wlk_host::ThreadStart) -> std::io::Result<()> {
+                // A host may select an existing worker. Admission must reject
+                // this worker's second root before constructing any Store.
+                let mut run = start();
+                assert!(
+                    run.as_mut()
+                        .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+                        .is_ready()
+                );
+                Ok(())
+            }
+        }
+        let store = Store::default();
+        let module = module(&store);
+        let engine = store.engine().clone();
+        drop(store);
+        let prepared = Arc::new(AtomicUsize::new(0));
+        let control = Arc::new(Recorder::default());
+        let task = TaskId(43);
+        let owner = crate::thread::OwningThread::acquire().unwrap();
+        let result = futures::executor::block_on(crate::run_on_owning_thread(
+            engine,
+            &module,
+            control.clone(),
+            task,
+            Arc::new(OccupiedThread),
+            thread_registry(prepared.clone()),
+        ));
+        assert!(matches!(result, Err(ExecError::OwningThreadBusy)));
+        assert_eq!(prepared.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            *control.faulted.lock().unwrap(),
+            [(task, wlk_abi::Signal::SIGSEGV.0)]
+        );
+        assert_eq!(*control.released.lock().unwrap(), [task]);
+        owner.authorize().unwrap();
+    }
+
+    fn module(store: &Store) -> Module {
+        Module::new(
+            store,
+            wat::parse_str(
+                r#"(module
+            (import "custom" "value" (func $value (result i32)))
+            (import "wasixv2" "exit_group" (func $exit (param i32)))
+            (memory (export "memory") 1)
+            (func (export "_start") call $value call $exit))"#,
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    }
+
+    fn registry(
+        events: Arc<Mutex<Vec<(usize, &'static str)>>>,
+        second: Failure,
+    ) -> Arc<Abis<Recorder>> {
+        registry_with_abi(events, second, Arc::new(Wasixv2))
+    }
+
+    fn registry_with_abi(
+        events: Arc<Mutex<Vec<(usize, &'static str)>>>,
+        second: Failure,
+        abi: Arc<dyn crate::Abi<Recorder>>,
+    ) -> Arc<Abis<Recorder>> {
+        let mut abis = Abis::new();
+        abis.push(abi);
+        let next = Arc::new(AtomicUsize::new(11));
+        abis.push_instantiation_hook(Arc::new(ProbeHook {
+            next: next.clone(),
+            events: events.clone(),
+            failure: Failure::None,
+            define: true,
+        }));
+        abis.push_instantiation_hook(Arc::new(ProbeHook {
+            next,
+            events,
+            failure: second,
+            define: false,
+        }));
+        Arc::new(abis)
+    }
+
+    fn instantiate(
+        store: Store,
+        module: &Module,
+        abis: Arc<Abis<Recorder>>,
+    ) -> Result<crate::Ready<Recorder>, ExecError> {
+        futures::executor::block_on(crate::instantiate(
+            store,
+            module,
+            Arc::new(Recorder::default()),
+            TaskId(1),
+            Arc::new(NoThreads),
+            abis,
+            wlk_host::LoaderCleanup::new(Arc::new(NoThreads)),
+            None,
+        ))
+    }
+
+    #[test]
+    fn same_module_instances_keep_exact_paired_state_and_earlier_imports() {
+        let first_store = Store::default();
+        let second_store = Store::new(first_store.engine().clone());
+        let module = module(&first_store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let abis = registry(events.clone(), Failure::None);
+        let first = instantiate(first_store, &module, abis.clone()).unwrap();
+        let second = instantiate(second_store, &module, abis).unwrap();
+        assert!(matches!(
+            futures::executor::block_on(second.start()).unwrap(),
+            crate::Ended::Exited(13)
+        ));
+        assert!(matches!(
+            futures::executor::block_on(first.start()).unwrap(),
+            crate::Ended::Exited(11)
+        ));
+        let retired: Vec<_> = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, event)| *event == "deactivate")
+            .map(|(id, _)| *id)
+            .collect();
+        assert_eq!(retired, [14, 13, 12, 11]);
+    }
+
+    #[test]
+    fn prepare_setup_and_import_replacement_fail_before_entry_and_reverse_cleanup() {
+        for (failure, expected) in [
+            (Failure::Prepare, vec![11]),
+            (Failure::Configure, vec![12, 11]),
+            (Failure::Replace, vec![12, 11]),
+        ] {
+            let store = Store::default();
+            let module = module(&store);
+            let events = Arc::new(Mutex::new(Vec::new()));
+            assert!(matches!(
+                instantiate(store, &module, registry(events.clone(), failure)),
+                Err(ExecError::CustomBinding(_))
+            ));
+            let retired: Vec<_> = events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(_, event)| *event == "deactivate")
+                .map(|(id, _)| *id)
+                .collect();
+            assert_eq!(retired, expected);
+        }
+    }
+
+    /// An instance extension, which names no runtime: it reads its instance's context instead.
+    struct PortableExtension(Arc<Mutex<Vec<&'static str>>>);
+    struct PortableAttachment {
+        events: Arc<Mutex<Vec<&'static str>>>,
+        context: Arc<dyn wasmer_extension::InstanceContext>,
+    }
+
+    impl wasmer_extension::InstanceExtension for PortableExtension {
+        fn provides_import(&self, namespace: &str, name: &str) -> bool {
+            (namespace, name) == ("custom", "value")
+        }
+
+        fn prepare_imports(
+            &self,
+            _: &Module,
+            store: &mut StoreMut<'_>,
+            context: &Arc<dyn wasmer_extension::InstanceContext>,
+            imports: &mut Imports,
+        ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+            self.0.lock().unwrap().push("prepare");
+            imports.define("custom", "value", Function::new_typed(store, || 7));
+            Ok(Some(Box::new(PortableAttachment {
+                events: self.0.clone(),
+                context: context.clone(),
+            })))
+        }
+    }
+
+    impl InstanceAttachment for PortableAttachment {
+        fn configure(
+            &mut self,
+            _: &Module,
+            store: &mut StoreMut<'_>,
+            _: &Instance,
+            _: &Memory,
+        ) -> Result<(), RuntimeError> {
+            // The recorder's work flag is always raised, and `wasixv2` keeps all 4 GiB.
+            assert!(self.context.pending_work(store).is_pending());
+            assert_eq!(self.context.memory_limit(store), Some(1 << 32));
+            self.events.lock().unwrap().push("configure");
+            Ok(())
+        }
+        fn deactivate(&mut self, _: &mut StoreMut<'_>) {
+            self.events.lock().unwrap().push("deactivate");
+        }
+    }
+
+    #[test]
+    fn an_instance_extension_registers_as_it_is_and_reads_its_context() {
+        let store = Store::default();
+        let module = module(&store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut abis = Abis::<Recorder>::wasixv2();
+        abis.push_instantiation_hook(Arc::new(PortableExtension(events.clone())));
+        let ready = instantiate(store, &module, Arc::new(abis)).unwrap();
+        assert!(matches!(
+            futures::executor::block_on(ready.start()).unwrap(),
+            crate::Ended::Exited(7)
+        ));
+        assert_eq!(
+            *events.lock().unwrap(),
+            ["prepare", "configure", "deactivate"]
+        );
+    }
+
+    #[test]
+    fn the_engine_runs_a_start_function_when_it_instantiates() {
+        let store = Store::default();
+        let module = Module::new(
+            &store,
+            wat::parse_str(
+                r#"(module
+            (import "wasixv2" "exit_group" (func (param i32)))
+            (memory (export "memory") 1)
+            (global $started (export "started") (mut i32) (i32.const 0))
+            (func $init (global.set $started (i32.const 1))) (start $init)
+            (func (export "_start")))"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut ready = match instantiate(store, &module, registry(events, Failure::None)) {
+            Ok(ready) => ready,
+            Err(error) => panic!("a module with a start function instantiates: {error}"),
+        };
+        let started = ready.instance.exports.get_global("started").unwrap();
+        assert_eq!(started.get(ready.store.as_mut().unwrap()).i32(), Some(1));
+    }
+
+    // Same explicit local queue as dylink's lease_cancellation_tests; no detached jobs.
+    thread_local! {
+        static JOBS: std::cell::RefCell<Vec<wlk_host::LocalFuture<'static, ()>>> = const { std::cell::RefCell::new(Vec::new()) };
+        static DISCARD_JOBS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    // Poll every accepted job together: a final drain may depend on another
+    // job in the same queue, and teardown can enqueue a later generation.
+    pub(crate) fn drain_jobs(mut jobs: Vec<wlk_host::LocalFuture<'static, ()>>) {
+        use std::{
+            task::{Context, Waker},
+            time::{Duration, Instant},
+        };
+        let deadline = Instant::now() + Duration::from_secs(30);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            jobs.extend(JOBS.with(|queue| std::mem::take(&mut *queue.borrow_mut())));
+            let mut pending = Vec::new();
+            for mut job in std::mem::take(&mut jobs) {
+                if job.as_mut().poll(&mut cx).is_pending() {
+                    pending.push(job);
+                }
+            }
+            jobs = pending;
+            jobs.extend(JOBS.with(|queue| std::mem::take(&mut *queue.borrow_mut())));
+            if jobs.is_empty() {
+                return;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "native teardown queue did not drain"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    pub(crate) struct QueueHost;
+    impl wlk_host::Host for QueueHost {
+        fn realtime(&self) -> std::time::Duration {
+            std::time::Duration::ZERO
+        }
+        fn monotonic(&self) -> std::time::Duration {
+            std::time::Duration::ZERO
+        }
+        fn sleep(&self, _: std::time::Duration) -> wlk_host::LocalFuture<'_, ()> {
+            Box::pin(async {})
+        }
+        fn random(&self, _: &mut [u8]) {}
+        fn executor(&self) -> &dyn wlk_host::Executor {
+            self
+        }
+        fn report(&self, _: &str) {}
+    }
+    impl wlk_host::Executor for QueueHost {
+        fn spawn_local(&self, future: wlk_host::LocalFuture<'static, ()>) {
+            if DISCARD_JOBS.with(std::cell::Cell::get) {
+                drop(future);
+            } else {
+                JOBS.with(|jobs| jobs.borrow_mut().push(future));
+            }
+        }
+        fn spawn_blocking(
+            &self,
+            work: Box<dyn FnOnce() + Send>,
+        ) -> wlk_host::LocalFuture<'static, ()> {
+            Box::pin(async move { work() })
+        }
+    }
+
+    #[test]
+    fn owning_thread_reports_runner_panics_only_after_transferred_cleanup_retires() {
+        use std::{
+            future::Future,
+            panic::{AssertUnwindSafe, catch_unwind},
+            pin::Pin,
+            task::{Context, Poll, Waker},
+        };
+        struct Guest {
+            panic_on_poll: bool,
+        }
+        impl Future for Guest {
+            type Output = ();
+            fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<()> {
+                assert!(!self.panic_on_poll, "guest poll proof");
+                Poll::Ready(())
+            }
+        }
+        impl Drop for Guest {
+            fn drop(&mut self) {
+                panic!("guest destructor proof");
+            }
+        }
+        for panic_on_poll in [false, true] {
+            assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+            let scope =
+                crate::cleanup::RunCleanup::from(wlk_host::LoaderCleanup::new(Arc::new(QueueHost)));
+            let completed = Arc::new(AtomicUsize::new(0));
+            let job_completed = completed.clone();
+            let (send, receive) = futures::channel::oneshot::channel::<()>();
+            assert!(
+                scope
+                    .submit(Box::new(move || {
+                        Box::pin(async move {
+                            receive.await.unwrap();
+                            job_completed.fetch_add(1, Ordering::SeqCst);
+                        })
+                    }))
+                    .is_ok()
+            );
+            let profile = crate::thread::OwningThread::acquire().unwrap();
+            let mut run = Box::pin(profile.run(&scope, Guest { panic_on_poll }));
+            let mut cx = Context::from_waker(Waker::noop());
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            assert!(matches!(
+                crate::thread::OwningThread::acquire(),
+                Err(ExecError::OwningThreadBusy)
+            ));
+            assert!(scope.is_open());
+            assert_eq!(completed.load(Ordering::SeqCst), 0);
+            let mut jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+            assert_eq!(jobs.len(), 2, "exact cleanup and transferred drain");
+            for job in &mut jobs {
+                assert!(job.as_mut().poll(&mut cx).is_pending());
+            }
+            send.send(()).unwrap();
+            for job in jobs {
+                futures::executor::block_on(job);
+            }
+            assert_eq!(completed.load(Ordering::SeqCst), 1);
+            assert!(!scope.is_open());
+            let panic = catch_unwind(AssertUnwindSafe(|| run.as_mut().poll(&mut cx)))
+                .expect_err("report the original panic after retirement");
+            let expected = if panic_on_poll {
+                "guest poll proof"
+            } else {
+                "guest destructor proof"
+            };
+            assert_eq!(panic.downcast_ref::<&str>(), Some(&expected));
+            drop(run);
+            crate::thread::OwningThread::acquire()
+                .unwrap()
+                .authorize()
+                .unwrap();
+        }
+    }
+
+    // Deactivation no longer waits for the store: it finishes in its first poll, so it
+    // cannot be cancelled midway. What is left to cover is a guard dropped before it
+    // deactivated.
+    #[test]
+    fn guard_dropped_before_deactivation_keeps_exact_store_and_reverse_cleanup_in_runner_custody() {
+        let store = Store::default();
+        let module = module(&store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut ready =
+            instantiate(store, &module, registry(events.clone(), Failure::None)).unwrap();
+        let hooks = ready
+            .env
+            .as_ref(ready.store.as_ref().unwrap())
+            .instance_hooks()
+            .unwrap()
+            .clone();
+        let store = ready.store.take().unwrap().into_shared();
+        let scope = wlk_host::LoaderCleanup::new(Arc::new(QueueHost));
+        let guard = hooks.guard(&store, scope.clone());
+        drop(guard);
+        assert!(
+            !events
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(_, event)| *event == "deactivate")
+        );
+        let jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+        assert_eq!(
+            jobs.len(),
+            1,
+            "cancellation must transfer one owned continuation"
+        );
+        for job in jobs {
+            futures::executor::block_on(job);
+        }
+        assert_eq!(futures::executor::block_on(scope.run(async { 41 })), 41);
+        assert!(!scope.is_open());
+        let retired: Vec<_> = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, event)| *event == "deactivate")
+            .map(|(id, _)| *id)
+            .collect();
+        assert_eq!(retired, [12, 11]);
+        crate::asyncify::slice(&store, |store| hooks.deactivate(store)).unwrap();
+        assert_eq!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(_, event)| *event == "deactivate")
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn dropping_a_ready_instance_deactivates_on_its_actual_store_without_entry() {
+        let store = Store::default();
+        let module = module(&store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let ready = instantiate(store, &module, registry(events.clone(), Failure::None)).unwrap();
+        drop(ready);
+        let retired: Vec<_> = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, event)| *event == "deactivate")
+            .map(|(id, _)| *id)
+            .collect();
+        assert_eq!(retired, [12, 11]);
+    }
+    // Match custom_bindings' bounded child ownership: a broken settlement fence
+    // must fail the test rather than hang this test process during stack teardown.
+    #[cfg(feature = "native-invocation")]
+    fn native_scope_subprocess(name: &str) -> bool {
+        const CHILD: &str = "WASIXV2_NATIVE_SCOPE_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            return true;
+        }
+        struct OwnedChild(std::process::Child);
+        impl Drop for OwnedChild {
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let mut child = OwnedChild(
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", name, "--nocapture"])
+                .env(CHILD, "1")
+                .spawn()
+                .unwrap(),
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            match child.0.try_wait() {
+                Ok(Some(status)) => {
+                    assert!(status.success(), "native cleanup proof failed: {status}");
+                    return false;
+                }
+                Ok(None) if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                result => panic!("native cleanup proof did not finish: {result:?}"),
+            }
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    type RetainedCall = std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<Box<[wasmer::Value]>, RuntimeError>>>,
+    >;
+    #[cfg(feature = "native-invocation")]
+    thread_local! {
+        static NATIVE_WAKER: std::cell::RefCell<Option<std::task::Waker>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_CALL: std::cell::RefCell<Option<RetainedCall>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_ROOT: std::cell::RefCell<Option<wasmer::sys::WeakNativeInvocation>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_FRAME: std::cell::RefCell<Option<wasmer::sys::NativeFrameGuard>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_WEAK: std::cell::RefCell<Option<wasmer::WeakAsyncFunctionEnvMut<ExecEnv<Recorder>>>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_OUTCOME: std::cell::RefCell<Option<Result<(), RuntimeError>>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_STACK_ERROR: std::cell::RefCell<Option<RuntimeError>> = const { std::cell::RefCell::new(None) };
+        static NATIVE_OBSERVED_STORE: std::cell::RefCell<Option<SharedStore>> = const { std::cell::RefCell::new(None) };
+        static OBSERVE_NATIVE_STORE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum RetainedPhase {
+        StartError,
+        StartPending,
+        StartPanic,
+        StartOutcome,
+        PreparationError,
+    }
+
+    #[cfg(feature = "native-invocation")]
+    async fn retain_pending_invocation(env: FunctionEnv<ExecEnv<Recorder>>, store: SharedStore) {
+        use std::task::{Context, Waker};
+        let function = {
+            let mut store_lock = store.write_lock().await;
+            let stacked = NATIVE_STACK_ERROR.with(|slot| slot.borrow().is_some());
+            if stacked || OBSERVE_NATIVE_STORE.with(std::cell::Cell::get) {
+                NATIVE_OBSERVED_STORE.with(|slot| *slot.borrow_mut() = Some(store.store()));
+            }
+            let store = &mut store_lock.as_store_mut();
+            if stacked {
+                let owner = env.as_ref(&*store).contexts.clone();
+                Function::new_typed(store, move || -> Result<i32, RuntimeError> {
+                    let context = owner.upgrade().unwrap().current();
+                    let error = NATIVE_STACK_ERROR.with(|slot| slot.borrow_mut().take().unwrap());
+                    let custody = crate::contexts::PendingError::new(
+                        Some((owner.clone(), context)),
+                        Some(&error),
+                    );
+                    drop(error);
+                    // Match API cross_store_proof: the foreign synchronous suffix
+                    // retains this physical frame while releasing A's actual lock.
+                    let mut foreign = Store::default();
+                    let pending = Function::new_async(
+                        &mut foreign,
+                        wasmer::FunctionType::new([], [wasmer::Type::I32]),
+                        |_| {
+                            NATIVE_ROOT.with(|slot| {
+                                *slot.borrow_mut() = wasmer::sys::WeakNativeInvocation::current()
+                            });
+                            std::future::pending::<Result<Vec<wasmer::Value>, RuntimeError>>()
+                        },
+                    );
+                    let module = Module::new(
+                        &foreign,
+                        wat::parse_str(
+                            r#"(module
+                        (import "test" "pending" (func $pending (result i32)))
+                        (func (export "run") (result i32) (call $pending)))"#,
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap();
+                    let instance = Instance::new(
+                        &mut foreign,
+                        &module,
+                        &wasmer::imports! { "test" => { "pending" => pending } },
+                    )
+                    .unwrap();
+                    let result = instance
+                        .exports
+                        .get_typed_function::<(), i32>(&foreign, "run")
+                        .unwrap()
+                        .call(&mut foreign);
+                    drop(custody);
+                    result
+                })
+            } else {
+                Function::new_typed_with_env_async(
+                    store,
+                    &env,
+                    |env: wasmer::AsyncFunctionEnvMut<ExecEnv<Recorder>>| {
+                        NATIVE_ROOT.with(|slot| {
+                            *slot.borrow_mut() = wasmer::sys::WeakNativeInvocation::current()
+                        });
+                        NATIVE_WEAK.with(|slot| *slot.borrow_mut() = env.downgrade());
+                        std::future::pending::<Result<i32, RuntimeError>>()
+                    },
+                )
+            }
+        };
+        let mut call: RetainedCall =
+            Box::pin(async move { function.call_async(&store, vec![]).await });
+        let waker = NATIVE_WAKER
+            .with(|slot| slot.borrow_mut().take())
+            .unwrap_or_else(|| Waker::noop().clone());
+        let polled = call.as_mut().poll(&mut Context::from_waker(&waker));
+        assert!(
+            polled.is_pending(),
+            "retained native call returned {polled:?}"
+        );
+        let root = NATIVE_ROOT.with(|slot| slot.borrow_mut().take().unwrap());
+        // Model a caller-held external native scope. Until it exits, this
+        // test never independently parks another physical native root.
+        let frame = unsafe { root.enter_descendant_frame() }.unwrap();
+        NATIVE_FRAME.with(|slot| *slot.borrow_mut() = Some(frame));
+        NATIVE_CALL.with(|slot| *slot.borrow_mut() = Some(call));
+    }
+
+    // An ABI can fail while an externally owned invocation still retains its
+    // physical stack. This owner is deliberately outside Store/attachment state.
+    #[cfg(feature = "native-invocation")]
+    struct RetainedInvocation(Arc<dyn crate::AbiInstance<Recorder>>, RetainedPhase);
+    #[cfg(feature = "native-invocation")]
+    impl crate::AbiInstance<Recorder> for RetainedInvocation {
+        fn start<'a>(
+            &'a self,
+            entry: &'a crate::Entry<'a, Recorder>,
+        ) -> wlk_syscalls::LocalFuture<'a, Result<(), RuntimeError>> {
+            Box::pin(async move {
+                retain_pending_invocation(entry.cx().env.clone(), entry.store()).await;
+                if self.1 == RetainedPhase::StartOutcome {
+                    return NATIVE_OUTCOME.with(|slot| slot.borrow_mut().take().unwrap());
+                }
+                if self.1 == RetainedPhase::StartPending {
+                    return std::future::pending().await;
+                }
+                assert!(
+                    self.1 != RetainedPhase::StartPanic,
+                    "retained native guest panic"
+                );
+                Err(RuntimeError::new(
+                    "ABI failed with a retained native invocation",
+                ))
+            })
+        }
+        fn on_entry_return(&self) -> crate::EntryReturn {
+            self.0.on_entry_return()
+        }
+        fn start_thread<'a>(
+            &'a self,
+            entry: &'a crate::Entry<'a, Recorder>,
+            tid: i32,
+            arg: u32,
+        ) -> wlk_syscalls::LocalFuture<'a, Result<(), RuntimeError>> {
+            self.0.start_thread(entry, tid, arg)
+        }
+        fn on_thread_return(&self) -> crate::EntryReturn {
+            self.0.on_thread_return()
+        }
+        fn deliver_signal<'a>(
+            &'a self,
+            env: &'a ImportEnv<'_, Recorder>,
+            frame: &'a wlk_syscalls::SignalFrame,
+            restart: bool,
+        ) -> wlk_syscalls::LocalFuture<'a, Result<crate::Sigreturn, RuntimeError>> {
+            self.0.deliver_signal(env, frame, restart)
+        }
+        fn vfork_resume<'a>(
+            &'a self,
+            env: &'a ImportEnv<'_, Recorder>,
+            child: TaskId,
+            pid: i32,
+        ) -> wlk_syscalls::LocalFuture<'a, crate::VforkResume> {
+            self.0.vfork_resume(env, child, pid)
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn context_outcomes_retain_owned_exit_and_exec_downcasts_after_physical_settlement() {
+        if !native_scope_subprocess(
+            "instantiation::tests::context_outcomes_retain_owned_exit_and_exec_downcasts_after_physical_settlement",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Waker},
+        };
+        for exec in [false, true] {
+            assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+            let store = Store::default();
+            let module = module(&store);
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let mut ready =
+                instantiate(store, &module, registry(events.clone(), Failure::None)).unwrap();
+            ready.abi = Arc::new(RetainedInvocation(
+                ready.abi.clone(),
+                RetainedPhase::StartOutcome,
+            ));
+            let error = if exec {
+                let handoff = Arc::new(crate::process::Handoff::default());
+                handoff
+                    .publish(crate::process::PendingOutcome::Exec {
+                        task: TaskId(1),
+                        image: wlk_syscalls::Image::copied(vec![17, 23]).into(),
+                    })
+                    .unwrap();
+                crate::host_abort(Box::new(crate::process::ExecNew(handoff)))
+            } else {
+                RuntimeError::user(Box::new(crate::Exited(37)))
+            };
+            NATIVE_OUTCOME.with(|slot| *slot.borrow_mut() = Some(Err(error)));
+            let mut run = Box::pin(ready.start());
+            let mut cx = Context::from_waker(Waker::noop());
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+            match (exec, futures::executor::block_on(run).unwrap()) {
+                (false, crate::Ended::Exited(37)) => (),
+                (true, crate::Ended::Exec(image)) => assert_eq!(image.bytes(), [17, 23]),
+                _ => panic!("physical settlement must release every error transport clone"),
+            }
+            NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[derive(Debug, thiserror::Error)]
+    #[error("original retired context error")]
+    struct ContextPayload(Arc<AtomicUsize>);
+    #[cfg(feature = "native-invocation")]
+    impl Drop for ContextPayload {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn context_error_custody_outlives_canceled_runner_and_escaped_native_frame() {
+        if !native_scope_subprocess(
+            "instantiation::tests::context_error_custody_outlives_canceled_runner_and_escaped_native_frame",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Waker},
+        };
+        for cancel in [false, true] {
+            assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+            let store = Store::default();
+            let module = module(&store);
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let cleanup = wlk_host::LoaderCleanup::new(Arc::new(QueueHost));
+            let mut ready = futures::executor::block_on(crate::instantiate(
+                store,
+                &module,
+                Arc::new(Recorder::default()),
+                TaskId(1),
+                Arc::new(QueueHost),
+                registry(events, Failure::None),
+                cleanup,
+                None,
+            ))
+            .unwrap();
+            ready.abi = Arc::new(RetainedInvocation(
+                ready.abi.clone(),
+                RetainedPhase::StartOutcome,
+            ));
+            let dropped = Arc::new(AtomicUsize::new(0));
+            let error = RuntimeError::user(Box::new(ContextPayload(dropped.clone())));
+            if cancel {
+                NATIVE_OUTCOME.with(|slot| *slot.borrow_mut() = Some(Err(error)));
+            } else {
+                NATIVE_STACK_ERROR.with(|slot| *slot.borrow_mut() = Some(error));
+                NATIVE_OUTCOME.with(|slot| *slot.borrow_mut() = Some(Ok(())));
+            }
+            let mut run = Box::pin(ready.start());
+            let mut cx = Context::from_waker(Waker::noop());
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            assert_eq!(dropped.load(Ordering::SeqCst), 0);
+            if cancel {
+                drop(run);
+                assert_eq!(
+                    dropped.load(Ordering::SeqCst),
+                    0,
+                    "the attachment retains terminal custody"
+                );
+                let mut jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+                assert_eq!(jobs.len(), 1);
+                for job in &mut jobs {
+                    assert!(job.as_mut().poll(&mut cx).is_pending());
+                }
+                assert_eq!(
+                    dropped.load(Ordering::SeqCst),
+                    0,
+                    "the escaped frame still owns settlement"
+                );
+                drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+                for job in jobs {
+                    futures::executor::block_on(job);
+                }
+            } else {
+                let observed = NATIVE_OBSERVED_STORE.with(|slot| slot.borrow_mut().take().unwrap());
+                let mut lock = Box::pin(observed.write_lock());
+                let writable = match lock.as_mut().poll(&mut cx) {
+                    std::task::Poll::Ready(guard) => {
+                        drop(guard);
+                        true
+                    }
+                    std::task::Poll::Pending => false,
+                };
+                drop(lock);
+                drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+                let ended = futures::executor::block_on(run).unwrap();
+                assert!(
+                    writable,
+                    "A's Store lock must be free while its physical frame remains pinned"
+                );
+                let crate::Ended::Fault { report, .. } = ended else {
+                    panic!("late original error must replace successful logical return");
+                };
+                assert!(report.contains("original retired context error"));
+            }
+            assert_eq!(dropped.load(Ordering::SeqCst), 1);
+            NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn late_original_wasm_trap_keeps_guest_origin_through_physical_settlement() {
+        if !native_scope_subprocess(
+            "instantiation::tests::late_original_wasm_trap_keeps_guest_origin_through_physical_settlement",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Waker},
+        };
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+        let mut store = Store::default();
+        // Retain a genuine engine-produced trap, rather than a message resembling one.
+        let trapping = Module::new(
+            &store,
+            wat::parse_str(r#"(module (func (export "trap") unreachable))"#).unwrap(),
+        )
+        .unwrap();
+        let instance = Instance::new(&mut store, &trapping, &Imports::new()).unwrap();
+        let error = instance
+            .exports
+            .get_typed_function::<(), ()>(&store, "trap")
+            .unwrap()
+            .call(&mut store)
+            .unwrap_err();
+        drop(instance);
+        drop(trapping);
+        let module = module(&store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let control = Arc::new(Recorder::default());
+        let mut ready = futures::executor::block_on(crate::instantiate(
+            store,
+            &module,
+            control.clone(),
+            TaskId(1),
+            Arc::new(QueueHost),
+            registry(events, Failure::None),
+            wlk_host::LoaderCleanup::new(Arc::new(QueueHost)),
+            None,
+        ))
+        .unwrap();
+        ready.abi = Arc::new(RetainedInvocation(
+            ready.abi.clone(),
+            RetainedPhase::StartOutcome,
+        ));
+        NATIVE_STACK_ERROR.with(|slot| *slot.borrow_mut() = Some(error));
+        // Logical success is replaced by the original trap only during physical settlement.
+        NATIVE_OUTCOME.with(|slot| *slot.borrow_mut() = Some(Ok(())));
+        let mut run = Box::pin(ready.start());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        assert!(control.fault_causes.lock().unwrap().is_empty());
+        drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+        let crate::Ended::Fault { signal, .. } = futures::executor::block_on(run).unwrap() else {
+            panic!("late original trap must replace successful logical return");
+        };
+        assert_eq!(signal, wlk_abi::Signal::SIGILL.0);
+        assert_eq!(
+            *control.fault_causes.lock().unwrap(),
+            [(TaskId(1), wlk_syscalls::ExecutionFault::WasmTrap)]
+        );
+        NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        NATIVE_OBSERVED_STORE.with(|slot| drop(slot.borrow_mut().take()));
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn rejected_cleanup_jobs_keep_native_frame_error_attachments_and_thread_lease() {
+        if !native_scope_subprocess(
+            "instantiation::tests::rejected_cleanup_jobs_keep_native_frame_error_attachments_and_thread_lease",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Waker},
+        };
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                DISCARD_JOBS.with(|value| value.set(false));
+                OBSERVE_NATIVE_STORE.with(|value| value.set(false));
+            }
+        }
+        let _reset = Reset;
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+        let store = Store::default();
+        let module = module(&store);
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let cleanup =
+            crate::cleanup::RunCleanup::from(wlk_host::LoaderCleanup::new(Arc::new(QueueHost)));
+        let mut ready = futures::executor::block_on(crate::instantiate(
+            store,
+            &module,
+            Arc::new(Recorder::default()),
+            TaskId(1),
+            Arc::new(QueueHost),
+            registry(events.clone(), Failure::None),
+            cleanup.clone(),
+            None,
+        ))
+        .unwrap();
+        ready.abi = Arc::new(RetainedInvocation(
+            ready.abi.clone(),
+            RetainedPhase::StartOutcome,
+        ));
+        let dropped = Arc::new(AtomicUsize::new(0));
+        NATIVE_OUTCOME.with(|slot| {
+            *slot.borrow_mut() = Some(Err(RuntimeError::user(Box::new(ContextPayload(
+                dropped.clone(),
+            )))))
+        });
+        OBSERVE_NATIVE_STORE.with(|value| value.set(true));
+        let profile = crate::thread::OwningThread::acquire().unwrap();
+        let mut run = Box::pin(profile.run(&cleanup, ready.start()));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        let observed = NATIVE_OBSERVED_STORE.with(|slot| slot.borrow_mut().take().unwrap());
+        drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        let held = futures::executor::block_on(observed.write_lock());
+        DISCARD_JOBS.with(|value| value.set(true));
+        drop(run);
+        assert!(
+            JOBS.with(|jobs| jobs.borrow().is_empty()),
+            "the host discarded every queued task"
+        );
+        assert_eq!(dropped.load(Ordering::SeqCst), 0);
+        assert!(
+            !events
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(_, event)| *event == "deactivate")
+        );
+        assert!(matches!(
+            crate::thread::OwningThread::acquire(),
+            Err(ExecError::OwningThreadBusy)
+        ));
+        drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+        assert_eq!(
+            dropped.load(Ordering::SeqCst),
+            0,
+            "the actual Store fence still retains outcome custody"
+        );
+        assert!(matches!(
+            crate::thread::OwningThread::acquire(),
+            Err(ExecError::OwningThreadBusy)
+        ));
+        drop(held); // No executor or later Store use: actual unlock is the final event.
+        assert_eq!(dropped.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(_, event)| *event == "deactivate")
+                .map(|(id, _)| *id)
+                .collect::<Vec<_>>(),
+            [12, 11]
+        );
+        assert!(!cleanup.is_open());
+        crate::thread::OwningThread::acquire()
+            .unwrap()
+            .authorize()
+            .unwrap();
+        NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn native_invocations_settle_before_task_fault_and_attachment_deactivation() {
+        if !native_scope_subprocess(
+            "instantiation::tests::native_invocations_settle_before_task_fault_and_attachment_deactivation",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Wake, Waker},
+        };
+        struct PendingWaiter {
+            dropped: Arc<AtomicUsize>,
+            woke: Arc<AtomicUsize>,
+        }
+        impl Wake for PendingWaiter {
+            fn wake(self: Arc<Self>) {
+                self.wake_by_ref();
+            }
+            fn wake_by_ref(self: &Arc<Self>) {
+                self.woke.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        impl Drop for PendingWaiter {
+            fn drop(&mut self) {
+                self.dropped.fetch_add(1, Ordering::SeqCst);
+                panic!("cleanup waiter drop");
+            }
+        }
+        for cancel in [false, true] {
+            assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+            let store = Store::default();
+            let module = module(&store);
+            let recorder = Arc::new(Recorder::default());
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let cleanup =
+                crate::cleanup::RunCleanup::from(wlk_host::LoaderCleanup::new(Arc::new(QueueHost)));
+            let mut ready = futures::executor::block_on(crate::instantiate(
+                store,
+                &module,
+                recorder.clone(),
+                TaskId(1),
+                Arc::new(QueueHost),
+                registry(events.clone(), Failure::None),
+                cleanup.clone(),
+                None,
+            ))
+            .unwrap();
+            // Every native runner already owns its invocation generation.
+            assert!(ready.invocations.is_some());
+            ready.abi = Arc::new(RetainedInvocation(
+                ready.abi.clone(),
+                if cancel {
+                    RetainedPhase::StartPending
+                } else {
+                    RetainedPhase::StartError
+                },
+            ));
+            let profile = crate::thread::OwningThread::acquire().unwrap();
+            let mut run = Box::pin(profile.run(&cleanup, ready.start()));
+            let mut cx = Context::from_waker(Waker::noop());
+            assert!(run.as_mut().poll(&mut cx).is_pending());
+            assert!(
+                recorder.faulted.lock().unwrap().is_empty(),
+                "ended must wait for physical settlement"
+            );
+            assert!(
+                !events
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|(_, event)| *event == "deactivate")
+            );
+            let initially_closed =
+                NATIVE_WEAK.with(|slot| slot.borrow().as_ref().unwrap().upgrade().is_none());
+            let mut canceled_before_job_poll = true;
+            drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+            assert!(
+                run.as_mut().poll(&mut cx).is_pending(),
+                "frame pin still owns the native stack"
+            );
+            if cancel {
+                drop(run);
+                canceled_before_job_poll =
+                    NATIVE_WEAK.with(|slot| slot.borrow().as_ref().unwrap().upgrade().is_none());
+                let jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+                assert!(!jobs.is_empty(), "cancellation must retain cleanup custody");
+                let waiter_drops = Arc::new(AtomicUsize::new(0));
+                let waiter_wakes = Arc::new(AtomicUsize::new(0));
+                let waiter = Waker::from(Arc::new(PendingWaiter {
+                    dropped: waiter_drops.clone(),
+                    woke: waiter_wakes.clone(),
+                }));
+                let mut pending = Vec::new();
+                for mut job in jobs {
+                    if job
+                        .as_mut()
+                        .poll(&mut Context::from_waker(&waiter))
+                        .is_pending()
+                    {
+                        pending.push(job);
+                    }
+                }
+                drop(waiter);
+                let mut failures = Vec::new();
+                let mut jobs = Vec::new();
+                for mut job in pending {
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        job.as_mut().poll(&mut cx)
+                    })) {
+                        Ok(std::task::Poll::Pending) => jobs.push(job),
+                        Ok(std::task::Poll::Ready(())) => {}
+                        Err(panic) => {
+                            // Executor disposal transfers the SAME native guard.
+                            drop(job);
+                            failures.push(panic);
+                        }
+                    }
+                }
+                assert_eq!(
+                    failures.len(),
+                    1,
+                    "the retained waiter destructor must panic once"
+                );
+                let panic = failures.pop().unwrap();
+                let replacement = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+                // The existing native owner may retain cleanup without adding
+                // another host job. The lease and deactivation checks below
+                // verify custody through frame release and the complete drain.
+                for job in replacement.into_iter().rev() {
+                    jobs.insert(0, job);
+                }
+                let mut pending = Vec::new();
+                for mut job in jobs {
+                    if job.as_mut().poll(&mut cx).is_pending() {
+                        pending.push(job);
+                    }
+                }
+                let busy = matches!(
+                    crate::thread::OwningThread::acquire(),
+                    Err(ExecError::OwningThreadBusy)
+                );
+                let early_deactivation = events
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|(_, event)| *event == "deactivate");
+                drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+                drain_jobs(pending);
+                assert!(
+                    busy,
+                    "thread lease stays registered while its native stack is pinned"
+                );
+                assert!(!early_deactivation);
+                assert_eq!(panic.downcast_ref::<&str>(), Some(&"cleanup waiter drop"));
+                assert_eq!(waiter_drops.load(Ordering::SeqCst), 1);
+                assert_eq!(waiter_wakes.load(Ordering::SeqCst), 0);
+                assert!(recorder.faulted.lock().unwrap().is_empty());
+                crate::thread::OwningThread::acquire()
+                    .unwrap()
+                    .authorize()
+                    .unwrap();
+            } else {
+                drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+                assert!(matches!(
+                    futures::executor::block_on(run).unwrap(),
+                    crate::Ended::Fault { .. }
+                ));
+                assert_eq!(recorder.faulted.lock().unwrap().len(), 1);
+            }
+            assert_eq!(
+                events
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|(_, event)| *event == "deactivate")
+                    .map(|(id, _)| *id)
+                    .collect::<Vec<_>>(),
+                [12, 11]
+            );
+            NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+            assert_eq!(
+                initially_closed, !cancel,
+                "normal completion closes native callback admission before ended"
+            );
+            assert!(
+                canceled_before_job_poll,
+                "cancellation closes callback admission before the cleanup job is polled"
+            );
+            futures::executor::block_on(cleanup.run(async {}));
+            assert!(!cleanup.is_open());
+        }
+    }
+    struct ScopeOnlyHook;
+    impl InstantiationHook<Recorder> for ScopeOnlyHook {
+        fn requires_owning_thread(&self) -> bool {
+            true
+        }
+        fn prepare_imports(
+            &self,
+            _: &Module,
+            _: &mut StoreMut<'_>,
+            _: &FunctionEnv<ExecEnv<Recorder>>,
+            _: &mut Imports,
+        ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+            Ok(None)
+        }
+    }
+
+    #[test]
+    #[cfg_attr(
+        not(feature = "native-invocation"),
+        ignore = "asserts the cleanup transfer of the old engine's native-invocation API"
+    )]
+    fn preparation_transfers_scope_without_attachments_on_cancel_and_busy_consume() {
+        use crate::preparation::tests::{Mode, setup, take_retained_store};
+        use std::{
+            future::Future,
+            task::{Context, Waker},
+        };
+        for mode in [Mode::Pending, Mode::RetainedStore] {
+            assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+            let (store, module, recorder, probe, mut abis) = setup(mode);
+            Arc::get_mut(&mut abis)
+                .unwrap()
+                .push_instantiation_hook(Arc::new(ScopeOnlyHook));
+            let cleanup = wlk_host::LoaderCleanup::new(Arc::new(QueueHost));
+            let mut instantiate = Box::pin(crate::instantiate(
+                store,
+                &module,
+                recorder.clone(),
+                TaskId(1),
+                Arc::new(QueueHost),
+                abis,
+                cleanup.clone(),
+                None,
+            ));
+            if mode == Mode::Pending {
+                assert!(
+                    instantiate
+                        .as_mut()
+                        .poll(&mut Context::from_waker(Waker::noop()))
+                        .is_pending()
+                );
+                drop(instantiate);
+                let jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+                assert_eq!(
+                    jobs.len(),
+                    1,
+                    "scope-only preparation still owns a cleanup continuation"
+                );
+                for job in jobs {
+                    futures::executor::block_on(job);
+                }
+            } else {
+                let error = match futures::executor::block_on(instantiate) {
+                    Err(error) => error,
+                    Ok(_) => {
+                        panic!("retained preparation Store must prevent exclusive consumption")
+                    }
+                };
+                assert!(matches!(
+                    error,
+                    ExecError::Load(crate::LoadError::Format(wlk_syscalls::Errno::EBUSY))
+                ));
+                let retained = take_retained_store();
+                crate::asyncify::slice(&retained, |store| {
+                    let fresh = Function::new_typed(store, || -> i32 { 42 });
+                    assert!(
+                        crate::is_host_abort(&fresh.call(store, &[]).unwrap_err()),
+                        "the exact failed preparation generation remains closed"
+                    );
+                })
+                .unwrap();
+                drop(retained);
+                assert!(
+                    JOBS.with(|jobs| jobs.borrow().is_empty()),
+                    "busy cleanup completed before returning the owned error"
+                );
+            }
+            assert_eq!(probe.guest_calls.load(Ordering::Relaxed), 0);
+            assert!(!recorder.loader.as_ref().unwrap().busy());
+            futures::executor::block_on(cleanup.run(async {}));
+            assert!(!cleanup.is_open());
+        }
+    }
+    #[cfg(feature = "native-invocation")]
+    struct RetainedAbi(RetainedPhase);
+    #[cfg(feature = "native-invocation")]
+    impl crate::Abi<Recorder> for RetainedAbi {
+        fn prepare<'a>(
+            &'a self,
+            cx: &'a crate::Preparation<'a, Recorder>,
+        ) -> wlk_syscalls::LocalFuture<
+            'a,
+            Result<Option<Box<dyn crate::PreparedImage<Recorder>>>, ExecError>,
+        > {
+            Box::pin(async move {
+                if self.0 == RetainedPhase::PreparationError {
+                    // This private test seam deliberately exercises a backend's
+                    // retained-root error. Public preparation remains host-only.
+                    let store = crate::preparation::tests::store_for_retirement_proof(cx);
+                    retain_pending_invocation(cx.environment().clone(), store).await;
+                    return Err(ExecError::Load(crate::LoadError::Format(
+                        wlk_syscalls::Errno::EINVAL,
+                    )));
+                }
+                Ok(None)
+            })
+        }
+        fn name(&self) -> &'static str {
+            "native-retirement-panic-proof"
+        }
+        fn matches(&self, module: &Module) -> bool {
+            <Wasixv2 as crate::Abi<Recorder>>::matches(&Wasixv2, module)
+        }
+        fn matches_image(&self, image: &[u8]) -> bool {
+            <Wasixv2 as crate::Abi<Recorder>>::matches_image(&Wasixv2, image)
+        }
+        fn imports(
+            &self,
+            store: &mut StoreMut<'_>,
+            env: &FunctionEnv<ExecEnv<Recorder>>,
+            module: &Module,
+        ) -> Imports {
+            <Wasixv2 as crate::Abi<Recorder>>::imports(&Wasixv2, store, env, module)
+        }
+        fn bind(
+            &self,
+            instance: &Instance,
+            store: &mut StoreMut<'_>,
+            task: TaskId,
+            role: crate::Role,
+        ) -> Result<Arc<dyn crate::AbiInstance<Recorder>>, ExecError> {
+            let inner =
+                <Wasixv2 as crate::Abi<Recorder>>::bind(&Wasixv2, instance, store, task, role)?;
+            Ok(Arc::new(RetainedInvocation(inner, self.0)))
+        }
+        fn low_guard(&self) -> bool {
+            <Wasixv2 as crate::Abi<Recorder>>::low_guard(&Wasixv2)
+        }
+    }
+
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn profiled_panic_reports_to_kernel_only_after_native_cleanup_and_lease_retirement() {
+        if !native_scope_subprocess(
+            "instantiation::tests::profiled_panic_reports_to_kernel_only_after_native_cleanup_and_lease_retirement",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Wake, Waker},
+        };
+        struct ClosePanic(Arc<AtomicUsize>);
+        impl Wake for ClosePanic {
+            fn wake(self: Arc<Self>) {
+                self.wake_by_ref();
+            }
+            fn wake_by_ref(self: &Arc<Self>) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                panic!("secondary scope notification panic");
+            }
+        }
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+        let profile = crate::thread::OwningThread::acquire().unwrap();
+        let store = Store::default();
+        let module = module(&store);
+        let recorder = Arc::new(Recorder::default());
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut abis = registry_with_abi(
+            events.clone(),
+            Failure::None,
+            Arc::new(RetainedAbi(RetainedPhase::StartPanic)),
+        );
+        Arc::get_mut(&mut abis)
+            .unwrap()
+            .push_instantiation_hook(Arc::new(ScopeOnlyHook));
+        let wakes = Arc::new(AtomicUsize::new(0));
+        NATIVE_WAKER.with(|slot| {
+            *slot.borrow_mut() = Some(Waker::from(Arc::new(ClosePanic(wakes.clone()))))
+        });
+        let mut run = Box::pin(crate::run_with_abis_profiled(
+            store,
+            &module,
+            false,
+            recorder.clone(),
+            TaskId(1),
+            Arc::new(QueueHost),
+            abis,
+            Some(profile),
+        ));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        let early_faults = recorder.faulted.lock().unwrap().len();
+        let early_releases = recorder.released.lock().unwrap().len();
+        assert_eq!(
+            wakes.load(Ordering::SeqCst),
+            1,
+            "Drop closes admission even while the original guest panic unwinds"
+        );
+        NATIVE_WEAK.with(|slot| assert!(slot.borrow().as_ref().unwrap().upgrade().is_none()));
+        let mut jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+        assert!(
+            !jobs.is_empty(),
+            "panic teardown must retain cleanup custody"
+        );
+        jobs.retain_mut(|job| job.as_mut().poll(&mut cx).is_pending());
+        assert!(
+            !events
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|(_, event)| *event == "deactivate")
+        );
+        assert!(matches!(
+            crate::thread::OwningThread::acquire(),
+            Err(ExecError::OwningThreadBusy)
+        ));
+        drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+        drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+        drain_jobs(jobs);
+        let error = futures::executor::block_on(run).unwrap_err();
+        assert!(
+            matches!(error, ExecError::Panic(message) if message == "retained native guest panic")
+        );
+        assert_eq!(recorder.faulted.lock().unwrap().len(), 1);
+        assert_eq!(*recorder.released.lock().unwrap(), [TaskId(1)]);
+        assert_eq!(
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(_, event)| *event == "deactivate")
+                .map(|(id, _)| *id)
+                .collect::<Vec<_>>(),
+            [12, 11]
+        );
+        NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        crate::thread::OwningThread::acquire()
+            .unwrap()
+            .authorize()
+            .unwrap();
+        // Capture before cleanup, assert afterward so a regression still retires
+        // every owned test stack before reporting this controlled failure.
+        assert_eq!(
+            early_faults, 0,
+            "kernel fault must follow actual native retirement"
+        );
+        assert_eq!(
+            early_releases, 0,
+            "task release must follow actual native retirement"
+        );
+    }
+    #[cfg(feature = "native-invocation")]
+    #[test]
+    fn ordinary_preparation_error_waits_for_its_native_invocation_before_task_release() {
+        if !native_scope_subprocess(
+            "instantiation::tests::ordinary_preparation_error_waits_for_its_native_invocation_before_task_release",
+        ) {
+            return;
+        }
+        use std::{
+            future::Future,
+            task::{Context, Poll, Waker},
+        };
+        assert!(JOBS.with(|jobs| jobs.borrow().is_empty()));
+        let profile = crate::thread::OwningThread::acquire().unwrap();
+        let store = Store::default();
+        let module = module(&store);
+        let recorder = Arc::new(Recorder::default());
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let mut abis = registry_with_abi(
+            events.clone(),
+            Failure::None,
+            Arc::new(RetainedAbi(RetainedPhase::PreparationError)),
+        );
+        Arc::get_mut(&mut abis)
+            .unwrap()
+            .push_instantiation_hook(Arc::new(ScopeOnlyHook));
+        let mut run = Box::pin(crate::run_with_abis_profiled(
+            store,
+            &module,
+            false,
+            recorder.clone(),
+            TaskId(1),
+            Arc::new(QueueHost),
+            abis,
+            Some(profile),
+        ));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(run.as_mut().poll(&mut cx).is_pending());
+        let early_faults = recorder.faulted.lock().unwrap().len();
+        let early_releases = recorder.released.lock().unwrap().len();
+        NATIVE_WEAK.with(|slot| assert!(slot.borrow().as_ref().unwrap().upgrade().is_none()));
+        assert!(
+            events.lock().unwrap().is_empty(),
+            "instance hooks have not run during ABI preparation"
+        );
+        assert!(matches!(
+            crate::thread::OwningThread::acquire(),
+            Err(ExecError::OwningThreadBusy)
+        ));
+        drop(NATIVE_CALL.with(|slot| slot.borrow_mut().take().unwrap()));
+        drop(NATIVE_FRAME.with(|slot| slot.borrow_mut().take().unwrap()));
+        let mut result = None;
+        for _ in 0..4 {
+            let polled = run.as_mut().poll(&mut cx);
+            let jobs = JOBS.with(|jobs| std::mem::take(&mut *jobs.borrow_mut()));
+            for job in jobs {
+                futures::executor::block_on(job);
+            }
+            if let Poll::Ready(value) = polled {
+                result = Some(value);
+                break;
+            }
+        }
+        assert!(matches!(
+            result.expect("bounded cleanup completes after final pin release"),
+            Err(ExecError::Load(crate::LoadError::Format(
+                wlk_syscalls::Errno::EINVAL
+            )))
+        ));
+        drop(run);
+        assert_eq!(recorder.faulted.lock().unwrap().len(), 1);
+        assert_eq!(*recorder.released.lock().unwrap(), [TaskId(1)]);
+        NATIVE_WEAK.with(|slot| drop(slot.borrow_mut().take()));
+        crate::thread::OwningThread::acquire()
+            .unwrap()
+            .authorize()
+            .unwrap();
+        assert_eq!(
+            early_faults, 0,
+            "ordinary setup errors must wait for physical retirement"
+        );
+        assert_eq!(
+            early_releases, 0,
+            "ordinary setup errors must retain the task until then"
+        );
+    }
+}

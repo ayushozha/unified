@@ -1,0 +1,15 @@
+{
+  "name": "@wasmer/media",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npm run test:transport && npm run test:codecs && npm run test:output",
+    "test:transport": "node tests/worker-transport-wait.mjs",
+    "test:codecs": "node tests/browser-codecs.mjs",
+    "test:output": "node tests/browser-output.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0"
+  }
+}

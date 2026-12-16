@@ -1,0 +1,59 @@
+[package]
+name = "wlk-host"
+version.workspace = true
+description = "Host services required by the WASIX kernel"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-pages = { version = "=0.0.2", path = "../pages" }
+getrandom = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = [
+  "io-std",
+  "io-util",
+  "rt",
+  # The runtime whose workers drive the I/O of guest threads blocked in syscalls.
+  "rt-multi-thread",
+  "sync",
+  "time",
+] }
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true, optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tokio = { workspace = true, features = [
+  "macros",
+  "rt",
+  "rt-multi-thread",
+  "test-util",
+  "time",
+] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
+wlk-vnet = { path = "../vnet" }
+wlk-abi = { path = "../abi" }
+
+[features]
+default = []
+tokio = ["dep:tokio", "dep:getrandom", "dep:libc"]
+# Native inherited-terminal handles and shared raw-mode leases; no engine or executor.
+terminal = ["dep:libc"]
+# A host on the JavaScript event loop, for wasm32-unknown-unknown in browsers and node.
+web = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
+# Dedicated blocking workers sharing a threaded Rust runtime heap.
+browser = ["web"]
+
+[[example]]
+name = "browser"
+crate-type = ["cdylib"]
+required-features = ["browser"]

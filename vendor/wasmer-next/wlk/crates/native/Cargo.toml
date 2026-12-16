@@ -1,0 +1,35 @@
+[package]
+name = "wlk-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "wlk-native"
+path = "src/main.rs"
+
+[dependencies]
+async-trait.workspace = true
+libc = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = [
+  "rt",
+  "rt-multi-thread",
+  "time",
+  "sync",
+  "io-util",
+  "io-std",
+  "net",
+  "macros",
+] }
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-host = { version = "=0.0.2", path = "../host", features = ["tokio"] }
+wlk-kernel = { version = "=0.0.2", path = "../kernel" }
+wlk-pages = { version = "=0.0.2", path = "../pages" }
+wlk-syscalls = { version = "=0.0.2", path = "../syscalls" }
+wlk-vfs = { version = "=0.0.2", path = "../vfs" }
+wlk-vfs-host = { version = "=0.0.2", path = "../vfs-host" }
+wlk-vfs-mem = { version = "=0.0.2", path = "../vfs-mem" }
+wlk-vnet = { version = "=0.0.2", path = "../vnet" }
+wlk-vnet-host = { version = "=0.0.2", path = "../vnet-host" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }

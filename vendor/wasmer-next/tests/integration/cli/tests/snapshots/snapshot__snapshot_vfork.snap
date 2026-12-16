@@ -1,0 +1,22 @@
+---
+source: tests/integration/cli/tests/snapshot.rs
+expression: snapshot
+---
+{
+  "spec": {
+    "name": "snapshot::test_snapshot_vfork",
+    "use_packages": [
+      "wasmer/coreutils"
+    ],
+    "cli_args": [],
+    "enable_threads": true,
+    "enable_network": false
+  },
+  "result": {
+    "Success": {
+      "stdout": "Parent waiting on Child(3)\nChild(3) exited with 10\n",
+      "stderr": "",
+      "exit_code": 0
+    }
+  }
+}

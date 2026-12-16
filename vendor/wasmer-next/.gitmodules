@@ -1,0 +1,37 @@
+[submodule "wasmer-test-files"]
+	path = wasmer-test-files
+	url = https://github.com/wasmerio/wasmer-test-files.git
+	update = none
+[submodule "tests/wasixv2/upstream/ltp"]
+	path = tests/wasix/upstream/ltp
+	url = https://github.com/wasix-org/ltp.git
+	branch = wasixv2
+	update = none
+[submodule "tests/wasixv2/upstream/libc-test"]
+	path = tests/wasix/upstream/libc-test
+	url = https://repo.or.cz/libc-test.git
+	update = none
+[submodule "tests/wasixv2/upstream/libcap"]
+	path = tests/wasix/upstream/libcap
+	url = https://kernel.googlesource.com/pub/scm/libs/libcap/libcap
+	update = none
+[submodule "tests/wasixv2/upstream/libaio"]
+	path = tests/wasix/upstream/libaio
+	url = https://pagure.io/libaio.git
+	update = none
+[submodule "lib/napi"]
+	path = lib/napi
+	url = https://github.com/wasmerio/napi.git
+	branch = next
+[submodule "lib/webgpu"]
+	path = lib/webgpu
+	url = https://github.com/wasmerio/webgpu.git
+	branch = next
+[submodule "lib/gui"]
+	path = lib/gui
+	url = https://github.com/wasmerio/gui.git
+	branch = next
+[submodule "lib/media"]
+	path = lib/media
+	url = https://github.com/wasmerio/media.git
+	branch = next

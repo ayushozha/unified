@@ -1,0 +1,4 @@
+/.wasmer/
+/node_modules/
+/pkg/
+/dist/

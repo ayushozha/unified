@@ -1,0 +1,11 @@
+[package]
+name = "wlk-policy"
+version.workspace = true
+description = "Placeholder for the WASIX syscall filtering layer; not implemented yet"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true

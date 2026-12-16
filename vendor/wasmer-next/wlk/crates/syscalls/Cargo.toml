@@ -1,0 +1,20 @@
+[package]
+name = "wlk-syscalls"
+version.workspace = true
+description = "WASIX syscall trait, request types and layering"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wlk-abi = { version = "=0.0.2", path = "../abi" }
+wlk-pages = { version = "=0.0.2", path = "../pages" }
+wlk-wait = { version = "=0.0.2", path = "../wait" }
+sha2.workspace = true
+
+[dev-dependencies]
+futures.workspace = true

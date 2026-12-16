@@ -1,0 +1,209 @@
+//! Host stdio: readiness, `O_NONBLOCK` and signals on descriptor 0.
+
+use std::{
+    pin::pin,
+    sync::atomic::{AtomicBool, Ordering},
+    task::{Context, Poll, Wake, Waker},
+};
+
+use wlk_abi::{FcntlCmd, FileMode, Statx, StatxMask};
+use wlk_wait::{PollMask, Pollable};
+
+use super::*;
+use crate::sync::MutexExt;
+use crate::tests::ipc::errno;
+
+/// Host input the test hands over piece by piece; until then reads find nothing.
+#[derive(Default)]
+struct Feed(Mutex<FeedState>);
+
+#[derive(Default)]
+struct FeedState {
+    data: Vec<u8>,
+    closed: bool,
+    waker: Option<Waker>,
+}
+
+impl Feed {
+    fn update(&self, f: impl FnOnce(&mut FeedState)) {
+        let waker = {
+            let mut state = self.0.lock_or_recover();
+            f(&mut state);
+            state.waker.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+
+    fn send(&self, data: &[u8]) {
+        self.update(|state| state.data.extend_from_slice(data));
+    }
+
+    fn close(&self) {
+        self.update(|state| state.closed = true);
+    }
+}
+
+impl ByteSource for Feed {
+    fn poll_read(&self, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<io::Result<usize>> {
+        let mut state = self.0.lock_or_recover();
+        if !state.data.is_empty() {
+            let n = buf.len().min(state.data.len());
+            buf[..n].copy_from_slice(&state.data[..n]);
+            state.data.drain(..n);
+            return Poll::Ready(Ok(n));
+        }
+        if state.closed {
+            return Poll::Ready(Ok(0));
+        }
+        state.waker = Some(cx.waker().clone());
+        Poll::Pending
+    }
+}
+
+fn machine_with_feed() -> (Kernel, TaskId, FlatMemory, Arc<Feed>) {
+    let feed = Arc::new(Feed::default());
+    let (kernel, task, _) = spawn_with_stdin(feed.clone(), &[], &[]);
+    (kernel, task, FlatMemory(RefCell::new(vec![0; 4096])), feed)
+}
+
+fn readable(kernel: &Kernel, task: TaskId) -> bool {
+    let stdin = kernel.file(task, Fd(0)).unwrap();
+    stdin.poll(None).contains(PollMask::IN)
+}
+
+#[test]
+fn host_stdio_has_fifo_modes_and_pipe_access_flags() {
+    let (kernel, task, memory, _) = machine_with_feed();
+    let caller = Caller::new(task, &memory);
+    for (fd, access) in [
+        (Fd(0), OpenFlags::O_RDONLY),
+        (Fd(1), OpenFlags::O_WRONLY),
+        (Fd(2), OpenFlags::O_WRONLY),
+    ] {
+        let stat = GuestPtrMut::new(0x100);
+        assert_eq!(
+            block_on(kernel.statx(
+                &caller,
+                fd,
+                GuestPtr::NULL,
+                AtFlags::AT_EMPTY_PATH,
+                StatxMask::STATX_TYPE,
+                stat,
+            )),
+            Ok(0)
+        );
+        let stat: Statx =
+            block_on(wlk_syscalls::read_value(&memory, GuestPtr::new(0x100))).unwrap();
+        assert_eq!(
+            FileMode(stat.stx_mode as u32) & FileMode::S_IFMT,
+            FileMode::S_IFIFO
+        );
+        let flags = block_on(kernel.fcntl64(&caller, fd, FcntlCmd::F_GETFL, 0)).unwrap();
+        assert_eq!(OpenFlags(flags as u32) & OpenFlags::O_ACCMODE, access);
+    }
+}
+
+#[test]
+fn host_input_reports_readiness_and_honours_o_nonblock() {
+    let (kernel, task, memory, feed) = machine_with_feed();
+    let caller = Caller::new(task, &memory);
+    let read = || block_on(kernel.read(&caller, Fd(0), UserSliceMut::new(0x100, 8)));
+
+    assert!(!readable(&kernel, task));
+    let nonblock = OpenFlags::O_NONBLOCK.0;
+    assert_eq!(
+        block_on(kernel.fcntl64(&caller, Fd(0), FcntlCmd::F_SETFL, nonblock)),
+        Ok(0)
+    );
+    assert_eq!(errno(read()), Errno::EAGAIN);
+
+    feed.send(b"hi");
+    assert!(readable(&kernel, task));
+    assert_eq!(read(), Ok(2));
+    assert_eq!(memory.0.borrow()[0x100..0x102], *b"hi");
+    assert!(!readable(&kernel, task));
+
+    // End of stream is readable, and reported once per host read that returned it.
+    feed.close();
+    assert!(readable(&kernel, task));
+    assert_eq!(read(), Ok(0));
+}
+
+#[test]
+fn a_blocked_host_read_waits_for_input_and_ends_on_a_signal() {
+    let (kernel, task, memory, feed) = machine_with_feed();
+    let caller = Caller::new(task, &memory);
+    let read = || block_on(kernel.read(&caller, Fd(0), UserSliceMut::new(0x100, 8)));
+
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(20));
+            feed.send(b"line\n");
+        });
+        assert_eq!(read(), Ok(5));
+    });
+
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(20));
+            kernel.kill(task, Signal::SIGUSR1).unwrap();
+        });
+        assert_eq!(read(), Err(SysErr::Restart));
+    });
+}
+
+/// See <https://github.com/wasmerio/wasmer/pull/7057>.
+#[test]
+fn ended_blocking_reads_release_signal_waiters() {
+    #[derive(Default)]
+    struct Woken(AtomicBool);
+
+    impl Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+
+    let (kernel, task, memory, feed) = machine_with_feed();
+    let caller = Caller::new(task, &memory);
+    let signals = kernel.task_signals(task);
+    let queue = signals.sent();
+    let read = || kernel.read(&caller, Fd(0), UserSliceMut::new(0x100, 8));
+
+    for _ in 0..100 {
+        let waker = Waker::from(Arc::new(Woken::default()));
+        let mut cx = Context::from_waker(&waker);
+        let mut pending_read = pin!(read());
+        assert!(pending_read.as_mut().poll(&mut cx).is_pending());
+        assert!(queue.is_active());
+
+        feed.send(b"x");
+        assert_eq!(pending_read.as_mut().poll(&mut cx), Poll::Ready(Ok(1)));
+        assert!(!queue.is_active());
+
+        // A read abandoned while blocked leaves nothing behind either.
+        {
+            let mut abandoned = pin!(read());
+            assert!(abandoned.as_mut().poll(&mut cx).is_pending());
+            assert!(queue.is_active());
+        }
+        assert!(!queue.is_active());
+    }
+
+    let woken = Arc::new(Woken::default());
+    let waker = Waker::from(woken.clone());
+    let mut cx = Context::from_waker(&waker);
+    let mut pending_read = pin!(read());
+    assert!(pending_read.as_mut().poll(&mut cx).is_pending());
+    assert!(!woken.0.load(Ordering::Relaxed));
+
+    kernel.kill(task, Signal::SIGUSR1).unwrap();
+    assert!(woken.0.load(Ordering::Relaxed));
+    assert_eq!(
+        pending_read.as_mut().poll(&mut cx),
+        Poll::Ready(Err(SysErr::Restart))
+    );
+    assert!(!queue.is_active());
+}

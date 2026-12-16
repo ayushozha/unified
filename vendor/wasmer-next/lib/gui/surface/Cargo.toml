@@ -1,0 +1,16 @@
+[package]
+name = "wasmer-gui-surface"
+version = "0.800.0-alpha.1"
+description = "Presentation targets shared by Wasmer GUI and renderer adapters"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/wasmerio/gui"
+
+[features]
+iosurface = ["dep:cc"]
+
+[dependencies]
+raw-window-handle = "0.6"
+
+[build-dependencies]
+cc = { version = "1", optional = true }

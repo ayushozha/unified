@@ -1,0 +1,39 @@
+[package]
+name = "wasix-load"
+version = "0.800.0-alpha.1"
+description = "Module loading for WASIX: identity, cache keys, the module cache, the compile seam"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+wasix-exec = { version = "=0.800.0-alpha.1", path = "../exec", default-features = false }
+wlk-host = { workspace = true }
+wlk-syscalls = { workspace = true }
+wasmer = { workspace = true, default-features = false }
+wasmer-types = { workspace = true, default-features = false }
+wasmer-module-cache = { version = "=8.0.0-alpha.1", path = "../../module-cache", default-features = false }
+futures.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The cache key reads compiler feature settings even in builds with no backend.
+wasmer-compiler = { workspace = true, features = ["compiler"], optional = true }
+
+[dev-dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+wat.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+wasmer = { workspace = true, default-features = false, features = [
+  "cranelift",
+] }
+
+[features]
+default = ["sys"]
+sys = ["dep:wasmer-compiler", "wasmer/sys", "wasix-exec/sys"]
+js = ["wasix-exec/js"]
