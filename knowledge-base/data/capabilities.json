@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:55:54Z",
+  "updated_at_utc": "2026-12-16T18:59:18Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3214,14 +3214,18 @@
       "description": "world.step()",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "benchmarks/wlk/world_step.py"
       ],
       "evidence": [
-        "env_step"
+        "env_step",
+        "records/SDK-06/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Standardize Gymnasium-compatible step signature."
+      "gaps": "Scalar numeric environment protocol verified in Rust and Python. Gymnasium adapters are tracked under INT-07."
     },
     {
       "id": "SDK-07",

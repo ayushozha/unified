@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:55:54Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:59:18Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `99` | `35.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `100` | `36.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `49` | `17.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `48` | `17.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `121` | `43.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 7 | 0 | 0 | 6 | 5 |
+| 11. Developer SDKs & APIs | **18** | 8 | 0 | 0 | 5 | 5 |
 | 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -301,7 +301,7 @@
 | `SDK-03` | JavaScript SDK | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/napi/`, `vendor/wasmer-next/lib/sdk/js/`, `napi and JS bindings crates present` | Expose snapshot/fork/rewind APIs to Node/TS. |
 | `SDK-04` | Environment creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Rust and Python can create bounded worlds directly or from reusable immutable builder configurations. Resource policies beyond pages and fuel are tracked under SDK-15. |
 | `SDK-05` | Execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `exec_python` | Support code, CLI command, and typed function calls. |
-| `SDK-06` | Environment stepping | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `env_step` | Standardize Gymnasium-compatible step signature. |
+| `SDK-06` | Environment stepping | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Scalar numeric environment protocol verified in Rust and Python. Gymnasium adapters are tracked under INT-07. |
 | `SDK-07` | Batch execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `16-thread parallel fleet step` | Expose GIL-free parallel batch call in PyO3. |
 | `SDK-08` | Snapshot creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `85.7 us CoW snapshot` | Wrap in opaque SnapshotHandle in Python/Rust SDKs. |
 | `SDK-09` | Branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `231,556 worlds/sec CoW fork` | Expose world.fork(n=K, reseed=...) in SDK. |
