@@ -1,0 +1,7 @@
+# Grant named host tools before dispatch or replay
+
+On main vendor/wasmer-next/wlk/crates/policy/src/lib.rs is a placeholder. The unmerged Capabilities::from_json and permits_launch check archives, entrypoints and stdin. In lib/sdk/rl-python/src/commands/rpc.rs::execute and Exchange::pump, an admitted guest may ask for any callable in the host map. There is no service grant in a restricted manifest. The existing TLS fixture checks a direct single-port network rule. It does not grant or mediate host functions. No matching broker interface was found in the project, PRs or relevant ticket results.
+
+Use the same [Serde strict fields](https://serde.rs/container-attrs.html) and exact BTreeSet membership as the existing command policy. Add host_tools to the manifest. Supplying a manifest without a service grant must deny that service. Check the entire binding map before guest launch and the decoded name before releasing any replay result. Do not change callers that omit the manifest, extend the direct socket policy, or authorize code by prefix. Preserve UTF-8 RPC names and the byte limit. This tightens the behavior of explicitly restricted RPC worlds and requires their owners to list desired tools.
+
+Verify valid, revoked, missing, overlong and confusable names, nested requests, post-error recovery and a replay from a less restricted environment. Measure identical live and replayed results across the policy change. Credential resolution and TLS injection remain a separate sub-feature.
