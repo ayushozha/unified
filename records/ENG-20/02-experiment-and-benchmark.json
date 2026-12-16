@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-20",
+  "capability_ids": [
+    "ENG-20",
+    "CHK-23",
+    "CHK-16",
+    "CHK-26",
+    "SEC-14",
+    "SEC-23"
+  ],
+  "timestamp_utc": "2026-12-16T10:11:21Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin 25.3.0)"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && ./scripts/setup_fixtures.sh && cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --eng20-bench records/ENG-20/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "description": "Cold Cranelift compilation of 11 WebAssembly modules (python313_unmodified.wasm + 10 WASIX .so extension wheels) without ContentAddressedArtifactCache, and naive storage of 64 branched 8-instance CPython 3.13 + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WAL snapshots as 64 independent .wchk archives without chunk deduplication",
+    "python313_wasm_bytes": 18086812,
+    "python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "wasmu_deserialize_cold_ms": 10.762,
+    "wasmu_deserialize_warm_ms": 8.549,
+    "eleven_modules_cold_compile_ms": 2682.645,
+    "single_8_instance_committed_memory_bytes": 34340864,
+    "single_8_instance_lz4_wchk_bytes": 8146400,
+    "naive_64_snapshots_raw_committed_memory_bytes": 2197815296,
+    "naive_64_snapshots_raw_committed_memory_mb": 2096.000,
+    "naive_64_independent_lz4_wchk_bytes": 521369600,
+    "naive_64_independent_lz4_wchk_mb": 497.217
+  },
+  "candidate_metrics": {
+    "content_addressed_artifact_cache_eng20": {
+      "cached_module_count": 11,
+      "total_cached_wasmu_bytes": 84925092,
+      "total_cached_wasmu_mb": 80.991,
+      "warm_11_modules_load_p50_ms": 26.928,
+      "warm_11_modules_load_p95_ms": 28.424,
+      "compile_to_cache_load_speedup_x": 99.62,
+      "concurrent_8_os_processes_succeeded": "8/8",
+      "concurrent_8_os_processes_race_errors": 0,
+      "concurrent_worker_11_module_load_p50_ms": 34.740,
+      "concurrent_8_os_processes_wall_ms": 41.456
+    },
+    "blake3_checkpoint_dag_store_chk23": {
+      "chunk_size_bytes": 4096,
+      "active_wasm_instances_per_node": 8,
+      "dag_nodes_stored": 64,
+      "dag_topology": "1_root_8_depth1_55_depth2_leaves",
+      "unique_4k_chunks_and_l1_buckets": 8144,
+      "pack_files_count": 64,
+      "total_dag_disk_bytes": 34105145,
+      "total_dag_disk_mb": 32.525,
+      "storage_reduction_vs_64_independent_wchk_x": 15.29,
+      "storage_reduction_vs_64_raw_committed_memory_x": 64.44,
+      "root_node_commit_ms": 76.269,
+      "incremental_branch_commit_p50_ms": 12.104,
+      "incremental_branch_commit_p95_ms": 31.630,
+      "incremental_branch_commit_p99_ms": 33.228,
+      "incremental_branch_commit_mean_ms": 14.708,
+      "dag_leaf_restore_p50_ms": 62.190,
+      "dag_leaf_restore_p95_ms": 86.199,
+      "dag_leaf_restore_verified_nodes": "16/16",
+      "gc_retained_nodes": 17,
+      "gc_deleted_losing_leaf_nodes": 47,
+      "gc_reclaimed_unique_chunks": 2761,
+      "gc_reclaimed_disk_bytes": 17878141,
+      "gc_reclaimed_disk_mb": 17.050,
+      "gc_compaction_ms": 49.382,
+      "post_gc_disk_mb": 15.475
+    },
+    "portable_cross_worker_bundle_and_sanitize_chk16_chk26": {
+      "scrubbed_secret_env_vars": 3,
+      "scrubbed_secret_vfs_files_including_open_fds": 2,
+      "closed_ephemeral_socket_fds": 2,
+      "secret_bytes_leaked_in_bundle_or_ciphertext": 0,
+      "portable_bundle_plain_bytes": 9479952,
+      "portable_bundle_encrypted_bytes": 9480088,
+      "isolated_worker_process_b_runs": "5/5",
+      "isolated_worker_process_b_ready_p50_ms": 123.057,
+      "isolated_worker_process_b_ready_p95_ms": 126.470,
+      "isolated_worker_process_b_phys_footprint_mb": 129.05,
+      "isolated_worker_process_b_rss_mb": 145.58,
+      "cross_worker_sqlite_wal_and_numpy_svd_sha256": "ca721dd69b5fc0abe4468c53e977"
+    },
+    "per_tenant_aead_encryption_sec14": {
+      "cipher_suite": "BLAKE3-Keyed-XOF-256-Encrypt-then-MAC (192-bit CSPRNG nonce, constant-time 256-bit MAC)",
+      "encrypt_p50_ms": 14.815,
+      "encrypt_throughput_mb_per_s": 610.2,
+      "decrypt_and_verify_p50_ms": 14.724,
+      "decrypt_throughput_mb_per_s": 614.0
+    },
+    "zero_data_retention_volatile_scrubbing_sec23": {
+      "overhead_when_disabled_pct": 0.0,
+      "full_32_75_mib_arena_scrub_p50_us": 4199.17,
+      "full_32_75_mib_arena_scrub_p95_us": 4557.83,
+      "scrub_cost_per_64kib_wasm_page_us": 8.014,
+      "worker_b_drop_scrubbed_memory_bytes": 68681728,
+      "worker_b_drop_scrubbed_vfs_bytes": 107315
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "eng20_lock_free_multiprocess_wasmu_cache_and_lru_eviction",
+      "passed": true,
+      "detail": "11 unmodified Wasm/WASIX binaries cached atomically (80.99 MiB), loading in 26.93 ms (99.62x faster than 2682.6 ms cold compile) with 8/8 concurrent child OS processes succeeding race-free"
+    },
+    {
+      "name": "chk23_64_world_8_instance_blake3_dag_deduplication_and_gc",
+      "passed": true,
+      "detail": "64 branched 8-instance CPython+NumPy+scikit-learn+SQLite-WAL snapshots stored in 32.53 MiB (15.29x smaller than 497.22 MiB independent .wchk archives), 16/16 leaf restores bit-exact, and GC pruned 47 losing leaves reclaiming 17.05 MiB"
+    },
+    {
+      "name": "chk16_portable_worker_bundle_cross_process_restore_and_abi_validation",
+      "passed": true,
+      "detail": "PortableWorkerBundle validated 8 module BLAKE3 hashes + CPU/OS/Engine ABI and restored into 5/5 isolated Worker B OS processes in 123.06 ms p50 with bit-identical SQLite WAL COMMIT + NumPy SVD digest ca721dd69b5fc0abe4468c53e977"
+    },
+    {
+      "name": "chk26_ephemeral_token_secret_file_and_socket_fd_scrubbing",
+      "passed": true,
+      "detail": "RestoreSanitizePolicy scrubbed 3 live API/session env vars, 2 secret VFS files (including an open .secret_token FD), and 2 ephemeral socket FDs with 0 secret bytes present in bundle or Worker B"
+    },
+    {
+      "name": "sec14_per_tenant_encrypt_then_mac_and_sec23_zdr_volatile_zeroization",
+      "passed": true,
+      "detail": "Per-tenant AEAD encrypted at 610.2 MB/s and authenticated/decrypted at 614.0 MB/s prior to decompression; SEC-23 volatile-scrubbed 68681728 memory bytes + 107315 VFS bytes on Worker B teardown (4199.2 us per 32.75 MiB arena)"
+    }
+  ],
+  "verdict": "PASS"
+}
