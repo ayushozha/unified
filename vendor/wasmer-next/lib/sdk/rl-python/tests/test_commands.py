@@ -122,3 +122,20 @@ except OSError:
         result = guest.exec_code(probe)
         assert result["code"] == 0, result["stderr"]
         assert result["stdout"] == expected
+
+
+def test_world_config_applies_permissions_deadline_and_output():
+    from wasmer_rl import WorldConfig
+
+    package = UTILS.read_bytes()
+    manifest = json.dumps({"package_sha256": [hashlib.sha256(package).hexdigest()],
+                           "commands": ["echo", "sleep"]})
+    cfg = WorldConfig(timeout_ms=30000, output_bytes=3, manifest=manifest)
+    with cfg.sandbox([package]) as guest:
+        with pytest.raises(PermissionError):
+            guest.exec("cat")
+        with pytest.raises(ValueError):
+            guest.exec("echo", "too long", timeout_ms=30001)
+        result = guest.exec("echo", "hello")
+        assert result["stdout"] == b"hel" and result["stdout_truncated"]
+        assert guest.exec("sleep", "5", timeout_ms=200)["reason"] == "timeout"

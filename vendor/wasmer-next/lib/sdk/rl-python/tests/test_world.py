@@ -402,3 +402,50 @@ def test_trace_and_failed_resets_do_not_refund_spent_fuel():
     assert budget.remaining == (3000, 3)
     w.step(1)
     assert 2000 < budget.remaining[0] < 3000
+
+
+def test_world_config_caps_and_timeout_rollback():
+    cfg = rl.WorldConfig(pages=1, fuel=50_000_000_000, timeout_ms=30)
+    with pytest.raises(AttributeError):
+        cfg.pages = 2
+    world = cfg.create(MODULE)
+    assert world.call("grow", 1) == -1
+    before = world.snapshot()
+    with pytest.raises(TimeoutError, match="deadline"):
+        world.call("spin")
+    assert world.diff(before)["identical"]
+    assert world.call("step", 4) == 5
+    assert cfg.compile(MODULE.encode()).create().call("read", 0) == 0
+    with pytest.raises(TimeoutError, match="instruction"):
+        rl.WorldConfig(fuel=1).create(MODULE).call("step", 1)
+
+
+def test_world_config_rejects_limits_it_cannot_enforce():
+    for options in ({"timeout_ms": 0}, {"pages": True}, {"output_bytes": -1}, {"fuel": 1.5}):
+        with pytest.raises(ValueError):
+            rl.WorldConfig(**options)
+    with pytest.raises(ValueError):
+        rl.WorldConfig(fuel=2**63).create(MODULE)
+    for options in ({"manifest": "{}"}, {"output_bytes": 0}):
+        with pytest.raises(ValueError, match="command sandbox"):
+            rl.WorldConfig(**options).create(MODULE)
+    for options in ({"fuel": 1000}, {"pages": 1}):
+        with pytest.raises(ValueError, match="numeric world"):
+            rl.WorldConfig(**options).sandbox([b"invalid"])
+
+
+def test_branch_timeout_and_recovery_on_separate_workers():
+    cfg = rl.WorldConfig(timeout_ms=40, fuel=50_000_000_000)
+    parent = cfg.create(MODULE)
+    barrier = Barrier(4)
+
+    def run(i):
+        world = parent.fork()
+        barrier.wait(timeout=10)
+        with pytest.raises(TimeoutError, match="deadline"):
+            world.call("spin")
+        return world.call("step", i)
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        assert list(workers.map(run, range(4))) == [1, 2, 3, 4]
+    assert parent.call("read", 0) == 0
