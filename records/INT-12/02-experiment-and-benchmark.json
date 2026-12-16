@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-12",
+  "capability_ids": [
+    "INT-12"
+  ],
+  "timestamp_utc": "2026-12-16T21:39:06Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/fastmcp_provider.py",
+  "method": "Use the release SDK, fastmcp[code-mode]==3.4.16 and the pinned WASMER_TEST_FILES. Compare the built-in Monty provider with the Wasmer integration sequentially. One in-process client per provider, one fresh sandbox per execute. Warm timings include sandbox setup, two awaited tool calls and result conversion. Measure host physical footprint and RSS while the client is live. Peaks and compression were not measured. This is a short latency smoke test.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 27577875,
+      "p50": 27577875,
+      "p95": 27577875,
+      "p99": 27577875
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 39519208,
+      "p50": 39519208,
+      "p95": 39519208,
+      "p99": 39519208
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 1313916.4,
+      "p50": 1365916,
+      "p95": 1501750,
+      "p99": 1501750
+    },
+    "verified_steps_per_second": 761.08,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 79168064,
+        "rss": 94748672
+      },
+      "live": {
+        "ri_phys_footprint": 83198576,
+        "rss": 101957632
+      }
+    },
+    "sha256": "2dc0269fa54d269a87536810ec453cb095b4b92f45e63826a21dff1c2e76f169"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 19894667,
+      "p50": 19894667,
+      "p95": 19894667,
+      "p99": 19894667
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1702762500,
+      "p50": 1702762500,
+      "p95": 1702762500,
+      "p99": 1702762500
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 1899701066.6,
+      "p50": 1855221958,
+      "p95": 2022858500,
+      "p99": 2022858500
+    },
+    "verified_steps_per_second": 0.53,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 83198576,
+        "rss": 102023168
+      },
+      "live": {
+        "ri_phys_footprint": 788629088,
+        "rss": 1058865152
+      }
+    },
+    "sha256": "2dc0269fa54d269a87536810ec453cb095b4b92f45e63826a21dff1c2e76f169"
+  },
+  "correctness_checks": [
+    {
+      "name": "Official client replies and two-step dispatch",
+      "passed": true,
+      "detail": "Verified 6 successful execute requests per provider. Both calls received exactly the expected arguments."
+    }
+  ],
+  "verdict": "PASS"
+}

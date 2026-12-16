@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-12",
+  "timestamp_utc": "2026-12-16T21:39:41Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/fastmcp_provider.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/code_mode.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_code_mode_guest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/code_mode.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_code_mode.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.code_mode.WasmerSandboxProvider.run"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Each request creates one checkout. Keep host work bounded by a deadline and close the session on cancellation.",
+      "verification": "Confirmed cleanup after an interrupted asynchronous callback and a blocked guest. Memory peaks were not measured. Final physical footprint and RSS were 83,198,576 and 101,957,632 bytes, then 788,629,088 and 1,058,865,152 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Every request gets new guest state. Tool authority stays with its request.",
+      "verification": "Verified a fresh workspace and rejection of a handler from an earlier request."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Host tools receive untrusted arguments. The client must not obtain a hidden tool by naming it.",
+      "verification": "The real FastMCP catalog blocked an unauthorized tool, missing arguments and a third call beyond the configured two. The guest did not see a host environment marker or host exception details."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "This provider uses Python and the existing guest interpreter.",
+      "verification": "macOS arm64 verified locally. Linux remains unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No runtime compiler changes.",
+      "verification": "Staged the provider sources with the unchanged optimized INT-12a extension. No other compiler tier was tested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use FastMCP 3.4.16's SandboxProvider protocol.",
+      "verification": "The client worked with the built-in 0.0.17 provider and with the new implementation. It returned 81 for a request that called square twice starting at 3."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "New guest startup is costly. The median full request took 1.86 s in the new provider and 1.37 ms in the built-in provider.",
+      "verification": "Both series include request dispatch and two tool calls. Only five warm samples per path. These timings do not establish production capacity. Warm p50 / p95 / p99 were 1,365,916 / 1,501,750 / 1,501,750 ns, then 1,855,221,958 / 2,022,858,500 / 2,022,858,500 ns. Throughput was 761.08 and 0.53 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_code_mode.py",
+      "passed": true,
+      "summary": "8 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "FastMCP execute returned 81."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/fastmcp_provider.py",
+      "passed": true,
+      "summary": "Six requests per provider yielded identical text and exactly twelve authorized tool calls per provider. Full-client cancellation and authorization behavior were tested separately."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
