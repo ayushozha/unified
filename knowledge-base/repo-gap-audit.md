@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:44:18Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:46:01Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `124` | `44.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `127` | `46.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `107` | `38.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `105` | `38.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -23,10 +23,10 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 5 | 1 | 0 | 1 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 16 | 0 | 0 | 5 | 7 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 3 | 0 | 0 | 5 | 17 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
+| 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 4 | 0 | 0 | 0 | 14 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
@@ -205,7 +205,7 @@
 | `AGT-05` | Agent recovery | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory rewind after crash/bankruptcy working` | Automate supervisor crash-restart from disk checkpoint. |
 | `AGT-06` | Persistent workspaces | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-overlay/` | Persist OverlayFs upper layers across restarts. |
 | `AGT-07` | Tool execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_tools.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py` | Ran real WASIX Python, dash, jq, SQLite and a local ASGI API in one shared workspace. Verified rollback and workspace separation. No external network or durable recovery implied. |
-| `AGT-08` | External tool connectivity | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Wire allow-listed egress + host RPC gateway. |
+| `AGT-08` | External tool connectivity | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py` | The RPC gateway grants exact read operations with host-selected HTTPS endpoints. A guest cannot supply headers, URLs or bodies. General socket egress and write idempotency remain separate. |
 | `AGT-09` | MCP integration | `P1` | **Not Implemented** | — | Expose MCP client/server transport over WASIX stdio/SSE. |
 | `AGT-10` | Agent branching | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Live Python+SQLite+VFS branching validated` | Expose high-level agent speculative branch API. |
 | `AGT-11` | Multi-agent orchestration | `P1` | **Not Implemented** | — | Build supervisor DAG/swarm router over WorldPool. |
@@ -222,7 +222,7 @@
 | `AGT-22` | Outbound HTTP cassette proxy & idempotency gateway | `P0-Scale` | **Not Implemented** | — | Build host HTTP/TLS intercepting cassette proxy. |
 | `AGT-23` | Speculative dry-run world fork | `P1` | **Not Implemented** | — | Add world.fork(dry_run=True) with outbound network blocked. |
 | `AGT-24` | Live code & schema hot-migration | `P1` | **Not Implemented** | — | Decouple code base image upgrades from persistent data overlay. |
-| `AGT-25` | Zero-secret host credential broker | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs` | The manifest supports exact service names and checks replay. Credentials still need a host-side HTTPS integration. |
+| `AGT-25` | Zero-secret host credential broker | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs` | Fixed HTTPS reads with bearer and X-API-Key authentication were verified against a private TLS service. The endpoint and response projection must be trusted. No customer credentials were used. |
 
 ### 8. Real-Time Execution Infrastructure
 
@@ -276,7 +276,7 @@
 | `SEC-06` | Execution interruption | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs`, `vendor/wasmer-engine/lib/vm/src/interrupt_registry/unix.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs` |  |
 | `SEC-07` | Crash containment | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `850/850 valid tasks completed alongside 150 fatal C traps in 27.1 ms` | Test Cython/C-extension segfault containment under dlopen. |
 | `SEC-08` | Capability-based permissions | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/`, `vendor/wasmer-next/wlk/crates/policy/src/lib.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs` | Explicit Python permission manifests tested on macOS arm64 with exact archive hashes, command and stdin gates, private workspace and sandbox-only loopback. The command gate covers top-level launches. |
-| `SEC-09` | Secrets management | `P1` | **Not Implemented** | — | Implement via Zero-Secret Host Credential Broker (AGT-25). |
+| `SEC-09` | Secrets management | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/credential_service.py` | Synthetic credential rotation, environment separation and reflection rejection passed at the host broker. The host owns secret storage and protects previous recordings. |
 | `SEC-10` | Private verifier isolation | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-tampering exploits blocked` | Formalize Split-Memory Verifier Vault API. |
 | `SEC-11` | Cross-branch isolation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `32,768 diverged branches + COMMIT vs ROLLBACK zero cross-talk (vs os.fork file corruption!)` | Verify across dlopen side-module globals & WAL files. |
 | `SEC-12` | Unprivileged execution | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `4,096 sandboxes ran in 326.7 ms inside OS non-root network-denied sandbox-exec where Docker & Firecracker failed` | Validate inside Linux Apptainer/Slurm and K8s restricted pods. |

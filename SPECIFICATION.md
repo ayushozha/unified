@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:44:18Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:46:01Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -173,7 +173,7 @@
 | `AGT-05` | **Agent recovery** | Restore the last valid checkpoint after failure. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `AGT-06` | **Persistent workspaces** | Preserve code, files and databases. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `AGT-07` | **Tool execution** | Execute Python, shell-compatible operations, SQL and APIs. | `P0` | `P0-Launch` | **Validated** |
-| `AGT-08` | **External tool connectivity** | Connect agents to approved external services. | `P1` | `P1` | **Not Implemented** |
+| `AGT-08` | **External tool connectivity** | Connect agents to approved external services. | `P1` | `P1` | **Validated** |
 | `AGT-09` | **MCP integration** | Provide standardized access to external tools. | `P1` | `P1` | **Not Implemented** |
 | `AGT-10` | **Agent branching** | Explore alternative approaches without losing progress. | `P1` | `P1` | **Validated** |
 | `AGT-11` | **Multi-agent orchestration** | Coordinate multiple autonomous agents. | `P1` | `P1` | **Not Implemented** |
@@ -190,7 +190,7 @@
 | `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-23` | **Speculative dry-run world fork** | Test risky code/SQL edits on a CoW clone before live commit. | `P1` | `P1` | **Not Implemented** |
 | `AGT-24` | **Live code & schema hot-migration** | Upgrade agent code without wiping persisted workspace state. | `P1` | `P1` | **Not Implemented** |
-| `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Validated** |
 
 ## 8. Real-Time Execution Infrastructure
 
@@ -244,7 +244,7 @@
 | `SEC-06` | **Execution interruption** | Terminate infinite loops and stalled workloads. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-07` | **Crash containment** | Prevent individual workload failures from crashing workers. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-08` | **Capability-based permissions** | Explicitly control what each environment can access. | `P0` | `P0-Launch` | **Validated** |
-| `SEC-09` | **Secrets management** | Protect credentials and sensitive information. | `P1` | `P1` | **Not Implemented** |
+| `SEC-09` | **Secrets management** | Protect credentials and sensitive information. | `P1` | `P1` | **Validated** |
 | `SEC-10` | **Private verifier isolation** | Prevent agents from accessing grading information. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-11` | **Cross-branch isolation** | Prevent branches from corrupting one another. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-12` | **Unprivileged execution** | Operate without root, privileged Docker or KVM. | `P0` | `P0-Launch` | **Validated** |

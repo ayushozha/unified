@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:44:18Z",
+  "updated_at_utc": "2026-12-16T21:46:01Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2254,12 +2254,19 @@
       "description": "Connect agents to approved external services.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/policy/"
+        "vendor/wasmer-next/wlk/crates/policy/",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/credential_service.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/credentials.md",
+        "benchmarks/wlk/credential_broker.py"
       ],
-      "evidence": [],
-      "gaps": "Wire allow-listed egress + host RPC gateway."
+      "evidence": [
+        "records/AGT-25/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The RPC gateway grants exact read operations with host-selected HTTPS endpoints. A guest cannot supply headers, URLs or bodies. General socket egress and write idempotency remain separate."
     },
     {
       "id": "AGT-09",
@@ -2475,7 +2482,7 @@
       "description": "Inject OAuth/API headers outside guest Wasm memory.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/wlk/crates/policy/src/lib.rs",
         "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
@@ -2483,12 +2490,18 @@
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_tool_grants.py",
         "vendor/wasmer-next/lib/sdk/rl-python/README.md",
         "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
-        "benchmarks/wlk/tool_grants.py"
+        "benchmarks/wlk/tool_grants.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/credential_service.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/credentials.md",
+        "benchmarks/wlk/credential_broker.py"
       ],
       "evidence": [
-        "records/AGT-25a/02-experiment-and-benchmark.json"
+        "records/AGT-25a/02-experiment-and-benchmark.json",
+        "records/AGT-25/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The manifest supports exact service names and checks replay. Credentials still need a host-side HTTPS integration."
+      "gaps": "Fixed HTTPS reads with bearer and X-API-Key authentication were verified against a private TLS service. The endpoint and response projection must be trusted. No customer credentials were used."
     },
     {
       "id": "RT-01",
@@ -3050,10 +3063,18 @@
       "description": "Protect credentials and sensitive information.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Implement via Zero-Secret Host Credential Broker (AGT-25)."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/credential_service.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/credentials.md",
+        "benchmarks/wlk/credential_broker.py"
+      ],
+      "evidence": [
+        "records/AGT-25/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Synthetic credential rotation, environment separation and reflection rejection passed at the host broker. The host owns secret storage and protects previous recordings."
     },
     {
       "id": "SEC-10",

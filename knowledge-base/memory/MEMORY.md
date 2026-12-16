@@ -67,3 +67,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-061-cancel-guest.md](mem-061-cancel-guest.md) | **INT-12a** · INT-12a stopped eight waiting guests and replayed each previous tool reply without a second invocation. |
 | [mem-062-fastmcp-code-mode.md](mem-062-fastmcp-code-mode.md) | **INT-12** · INT-12 verified the real FastMCP client, session separation, filtered tool catalog, call limit and cancellation. |
 | [mem-063-service-grants.md](mem-063-service-grants.md) | **AGT-25a** · AGT-25a tested explicit host tool names before dispatch and before replay, including denial after a permission was revoked. |
+| [mem-064-credential-broker.md](mem-064-credential-broker.md) | **AGT-25** · AGT-25, AGT-08 and SEC-09 share the verified path for named HTTPS reads with credentials held by the host. |
