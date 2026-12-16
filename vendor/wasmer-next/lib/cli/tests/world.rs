@@ -77,3 +77,30 @@ fn offline_parity_returns_json_and_a_nonzero_status_on_mismatch() {
         .failure()
         .stdout(predicates::str::contains("\"field\":\"reward\""));
 }
+
+#[test]
+fn bench_counts_observations_before_estimating_rare_percentiles() {
+    for count in [999, 1_000, 9_999, 10_000] {
+        let stats = json(cmd("bench").args(["--iterations", &count.to_string(), "--action", "1"]));
+        assert_eq!(stats["verified"], count);
+        let hdr = &stats["latency_hdr"];
+        assert_eq!(hdr["n"], count);
+        assert_eq!(hdr["unit"], "ns");
+        for (name, old, threshold) in [
+            ("p50", "p50", 2),
+            ("p95", "p95", 20),
+            ("p99", "p99", 100),
+            ("p99.9", "p99_9", 1_000),
+            ("p99.99", "p99_99", 10_000),
+        ] {
+            let exact = stats["rewind_step_ns"][old].as_u64().expect("legacy rank");
+            if count < threshold {
+                assert_eq!(hdr.get(name), Some(&Value::Null));
+            } else {
+                let estimate = hdr[name].as_u64().expect("histogram value");
+                assert!(estimate >= exact && estimate - exact <= exact / 1000);
+                assert!(estimate <= hdr["max"].as_u64().expect("observed maximum"));
+            }
+        }
+    }
+}

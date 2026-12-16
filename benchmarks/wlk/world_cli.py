@@ -19,8 +19,8 @@ STEPS = 1001
 REPEATS = 7
 
 
-def execute(source):
-    command = [BINARY, "world", "bench", MODULE, "--action", "1", "--iterations", str(STEPS), *source]
+def execute(source, *, steps=STEPS):
+    command = [BINARY, "world", "bench", MODULE, "--action", "1", "--iterations", str(steps), *source]
     counters = (ctypes.c_uint64 * 64)()
     usage = ctypes.CDLL(None).proc_pid_rusage
     peak = [0, 0]
@@ -37,7 +37,7 @@ def execute(source):
             raise RuntimeError(f"native command failed with status {process.returncode}")
         output = json.load(process.stdout)
     elapsed = perf_counter_ns() - start
-    if output["verified"] != STEPS or min(peak) <= 0:
+    if output["verified"] != steps or min(peak) <= 0:
         raise ValueError("missing verified steps or memory samples")
     return output, peak, elapsed
 
