@@ -73,3 +73,50 @@ The linked target uses the compiler's Asyncify path for fork. The build
 disables memfd_create so dash uses pipes for here-documents. From the
 repository root run `python3 benchmarks/wlk/wasix_dash.py` to compare the
 same four commands with identical input and separate host processes.
+
+## Offline Git
+
+With the same prerequisites as dash, build the Git package and verify it
+from the images directory. Leave at least 90 seconds for a cold command.
+
+```sh
+python prepare_command.py git "$WASMER_RL_WHEELS" --wasmer /path/to/wasmer
+python -I -B -m pytest -p no:cacheprovider test_git_image.py
+```
+
+```python
+import os
+from shell_image import shell_image
+
+with shell_image(os.environ["WASMER_RL_WHEELS"], commands=("dash", "git"), timeout_ms=90_000) as guest:
+    script = """
+git init -q --template= -b main
+cat > note
+git add -- note
+git -c user.name=Offline -c user.email=offline@example.invalid commit -qm initial
+git fsck --full
+git show HEAD:note
+"""
+    result = guest.exec("dash", "-ec", script, stdin=b"initial text\n")
+    assert result["reason"] == "exited" and result["code"] == 0, result
+    assert result["stdout"] == b"initial text\n" and not result["stderr"], result
+```
+
+The build verifies the [Git 2.56.1 archive](https://www.kernel.org/pub/software/scm/git/sha256sums.asc)
+and [zlib 1.4](https://zlib.net/). The private source copy has two
+adaptations. Git reads standard input as a stream because WASIX reports a
+pipe as a zero-length regular file. Internal Git commands call the guest
+`/bin/git` directly because file metadata lacks the execute bit. The
+upstream NO_POSIX_GOODIES flag keeps maintenance in the foreground.
+
+This package provides local built-ins. Use `--template=` to start without
+external templates. The image does not include host configuration, network
+remotes, credential helpers, HTTP transport, external language runtimes or
+a signing agent. Use separate contexts for separate repositories. Avoid
+running scripts from untrusted repositories with sensitive data present.
+Review git-COPYING and zlib-LICENSE in the cache and provide the complete
+corresponding source and build instructions if redistributing.
+
+From the repository root, `python3 benchmarks/wlk/wasix_git.py` compares
+one command per file with processing four files together. Both modes
+write the objects and compare their identifiers against the exact bytes.

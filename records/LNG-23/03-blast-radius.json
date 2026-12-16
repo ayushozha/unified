@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-23",
+  "timestamp_utc": "2026-12-16T20:14:37Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_git.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_command.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_git_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "prepare_command.build_git",
+    "shell_image"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Process overhead exceeds the size of the files in this experiment.",
+      "verification": "The batched process had higher final physical footprint and lower RSS. Neither peak memory nor compression was measured. Final physical footprint and RSS were 332,530,816 and 673,939,456 bytes, then 468,173,952 and 443,678,720 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Check content IDs independently of timestamps and commit metadata.",
+      "verification": "Tested empty, binary and ordinary text through both a pipe and the SDK. A second guest could not discover the first repository. Commit dates are not fixed."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Verify source archives and final bytes. Build without host user configuration. No host mounts or guest networking.",
+      "verification": "A modified archive failed verification. A literal dash-prefixed path with spaces remained data. The Git executable can run other guest programs, so use fresh contexts for unrelated repositories."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Build the portable package using wasixcc 0.4.7 and host build tools.",
+      "verification": "Verified macOS arm64 only. An output digest mismatch on another host stops preparation."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use static WASIX zlib, the upstream Git C build and the default native Wasmer compiler.",
+      "verification": "The standard foreground fallback allowed two commits and full repository integrity checks. Other runtime compilers were not tested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No host ABI changes. Git alone gets two source adaptations inside the temporary build directory.",
+      "verification": "Reading fd 0 as a stream avoided silently hashing an empty file. Calling /bin/git allowed internal commands to execute even with incomplete mode bits."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compare four independent writes with one four-file write.",
+      "verification": "Fifteen warm groups per mode, excluding creation of the files. Disk caches and OS scheduling can affect results. File contents differ every group. Warm p50 / p95 / p99 were 699,040,375 / 1,052,641,083 / 1,052,641,083 ns, then 175,357,583 / 349,214,333 / 349,214,333 ns. Throughput was 1.33 and 4.75 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_git_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_git.py",
+      "passed": true,
+      "summary": "Verified all 128 Git blob IDs against independently encoded content across two runs. Both ordered output digests matched."
+    },
+    {
+      "command": "python prepare_command.py git \"$WASMER_RL_WHEELS\" --wasmer /path/to/wasmer",
+      "passed": true,
+      "summary": "Rebuilt Git and zlib from their upstream distributions and verified the package digest."
+    },
+    {
+      "command": "Run the offline Git example in shell.md",
+      "passed": true,
+      "summary": "A fresh repository committed the sample file and passed git fsck --full."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider test_shell_image.py test_dash_image.py test_git_image.py",
+      "passed": true,
+      "summary": "All ten tests for the combined toolset passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

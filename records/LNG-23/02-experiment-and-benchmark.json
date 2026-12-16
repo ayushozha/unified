@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-23",
+  "capability_ids": [
+    "LNG-23"
+  ],
+  "timestamp_utc": "2026-12-16T20:13:47Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_git.py",
+  "method": "Initialize an empty repository with the prepared WASMER_RL_WHEELS cache. Each sample stores 4 files, using separate commands or a single Git invocation. Exclude file creation and the first group from timing. Each mode uses its own process. Compiled code may be cached. Live memory includes the object store. Compression is unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 3051869167,
+      "p50": 3051869167,
+      "p95": 3051869167,
+      "p99": 3051869167
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 625877000,
+      "p50": 625877000,
+      "p95": 625877000,
+      "p99": 625877000
+    },
+    "warm_step_ns": {
+      "n": 15,
+      "mean": 752685011.07,
+      "p50": 699040375,
+      "p95": 1052641083,
+      "p99": 1052641083
+    },
+    "verified_steps_per_second": 1.33,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 173687768,
+        "rss": 502628352
+      },
+      "live": {
+        "ri_phys_footprint": 332530816,
+        "rss": 673939456
+      }
+    },
+    "sha256": "1aec9c626f0c1478386ce38c3b6dd1b1573005dd6e669e244a84453a1dcd8fd6"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 3827806542,
+      "p50": 3827806542,
+      "p95": 3827806542,
+      "p99": 3827806542
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 309696834,
+      "p50": 309696834,
+      "p95": 309696834,
+      "p99": 309696834
+    },
+    "warm_step_ns": {
+      "n": 15,
+      "mean": 210341819.4,
+      "p50": 175357583,
+      "p95": 349214333,
+      "p99": 349214333
+    },
+    "verified_steps_per_second": 4.75,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 161907696,
+        "rss": 476823552
+      },
+      "live": {
+        "ri_phys_footprint": 468173952,
+        "rss": 443678720
+      }
+    },
+    "sha256": "1aec9c626f0c1478386ce38c3b6dd1b1573005dd6e669e244a84453a1dcd8fd6"
+  },
+  "correctness_checks": [
+    {
+      "name": "Stored blob IDs",
+      "passed": true,
+      "detail": "Each mode wrote 64 unique objects and independently verified all IDs."
+    }
+  ],
+  "verdict": "PASS"
+}
