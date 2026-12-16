@@ -238,3 +238,6 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Vec<Event<'_>>, Error> {
     }
     Ok(events)
 }
+
+#[cfg(test)]
+mod tests;
