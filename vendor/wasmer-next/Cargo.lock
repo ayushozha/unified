@@ -7963,6 +7963,7 @@ name = "wasmer-rl-python"
 version = "8.0.0-alpha.1"
 dependencies = [
  "pyo3",
+ "semver 1.0.28",
  "tempfile",
  "tokio",
  "wasmer-sdk",

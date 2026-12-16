@@ -17,3 +17,4 @@ wasmer-world = { path = "../world" }
 wasmer-sdk = { path = "../native" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+semver.workspace = true

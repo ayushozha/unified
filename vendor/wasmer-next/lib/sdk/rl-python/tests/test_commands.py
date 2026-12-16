@@ -24,11 +24,15 @@ def test_typed_exec_and_invalid_packages():
         World.sandbox([b"x"], timeout_ms=0)
     with pytest.raises(RuntimeError):
         World.sandbox([b"not a WebC archive"])
+    for name in ("../bad@1.0.0", "a/b/c@1.0.0", "name", "a/b@latest"):
+        with pytest.raises(ValueError):
+            World.sandbox([b"invalid"], dependencies={name: b"x"})
 
 
 def test_guest_command_arguments_output_exit_and_close(monkeypatch):
     monkeypatch.setenv("WORLD_TEST_HOST_ONLY", "must-stay-on-host")
-    with World.sandbox([BASH.read_bytes(), UTILS.read_bytes()], output_bytes=16) as guest:
+    deps = {"wasmer/coreutils@1.0.25": UTILS.read_bytes()}
+    with World.sandbox([BASH.read_bytes()], dependencies=deps, output_bytes=16) as guest:
         data = guest.exec("bash", "-c", 'printf "%s" "$1"', "arg0", "$HOME > file")
         assert data["stdout"] == b"$HOME > file"
         assert data["code"] == 0 and data["reason"] == "exited"
@@ -57,9 +61,11 @@ def test_python_code_and_private_workspace():
 
 
 def test_guest_timeout_and_clean_recovery():
-    with World.sandbox([UTILS.read_bytes()], timeout_ms=500) as guest:
+    with World.sandbox([UTILS.read_bytes()]) as guest:
         # Warm the module before checking the command deadline.
         assert guest.exec("echo", "warm")["stdout"] == b"warm\n"
-        result = guest.exec("sleep", "5")
+        with pytest.raises(ValueError):
+            guest.exec("echo", "blocked", timeout_ms=60000)
+        result = guest.exec("sleep", "5", timeout_ms=500)
         assert result["reason"] == "timeout" and result["code"] != 0
         assert guest.exec("cat", stdin=b"\x00\xfftest")["stdout"] == b"\x00\xfftest"

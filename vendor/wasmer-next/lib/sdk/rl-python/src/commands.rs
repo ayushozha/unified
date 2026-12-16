@@ -15,6 +15,32 @@ fn failure(error: wasmer_sdk::Error) -> PyErr {
     PyRuntimeError::new_err(error.to_string())
 }
 
+pub(super) type Dependencies = std::collections::BTreeMap<String, Vec<u8>>;
+
+fn index_dependencies(root: &std::path::Path, packages: &Dependencies) -> PyResult<()> {
+    for (id, bytes) in packages {
+        let invalid = || PyValueError::new_err("expected namespace/package@version");
+        let (name, version) = id.split_once('@').ok_or_else(invalid)?;
+        let (namespace, package) = name.split_once('/').ok_or_else(invalid)?;
+        for item in [namespace, package] {
+            if item.is_empty()
+                || matches!(item, "." | "..")
+                || !item
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"-_.".contains(&c))
+            {
+                return Err(invalid());
+            }
+        }
+        let version = version.parse::<semver::Version>().map_err(|_| invalid())?;
+        let directory = root.join(namespace).join(package);
+        std::fs::create_dir_all(&directory)?;
+        let mut file = std::fs::File::create_new(directory.join(format!("{version}.webc")))?;
+        std::io::Write::write_all(&mut file, bytes)?;
+    }
+    Ok(())
+}
+
 struct Runner {
     runtime: Runtime,
     client: Wasmer,
@@ -24,24 +50,32 @@ struct Runner {
 }
 
 impl Runner {
-    fn new(packages: Vec<Vec<u8>>, timeout_ms: u64, output_bytes: usize) -> PyResult<Self> {
+    fn new(
+        packages: Vec<Vec<u8>>,
+        timeout_ms: u64,
+        output_bytes: usize,
+        dependencies: Dependencies,
+    ) -> PyResult<Self> {
         if packages.is_empty() || timeout_ms == 0 {
             return Err(PyValueError::new_err(
                 "supply a local package and a positive deadline",
             ));
         }
-        let runtime = Builder::new_current_thread().enable_all().build()?;
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()?;
         let cache = tempfile::tempdir()?;
         let mut config = WasmerConfig::default();
         config.registry.offline = true;
         config.cache.root = cache.path().to_path_buf();
         config.output_bytes = output_bytes;
-        // A WebC can depend on another supplied package (Bash uses coreutils).
-        // Index the whole set before resolving any entrypoint, regardless of order.
-        for (index, package) in packages.iter().enumerate() {
-            let path = cache.path().join(format!("package-{index}.webc"));
-            std::fs::write(&path, package)?;
-            config.registry.local_packages.push(path);
+        // Some WebCs have hash-only identities. The local registry uses
+        // namespace/package/version.webc for their named dependency requests.
+        if !dependencies.is_empty() {
+            let root = cache.path().join("registry");
+            index_dependencies(&root, &dependencies)?;
+            config.registry.local_packages.push(root);
         }
         let client = Wasmer::with_config(config).map_err(failure)?;
         let mut builder = client
@@ -79,9 +113,17 @@ impl CommandWorld {
         packages: Vec<Vec<u8>>,
         timeout_ms: u64,
         output_bytes: usize,
+        dependencies: Option<Dependencies>,
     ) -> PyResult<Self> {
-        py.detach(move || Runner::new(packages, timeout_ms, output_bytes))
-            .map(|runner| Self(Some(runner)))
+        py.detach(move || {
+            Runner::new(
+                packages,
+                timeout_ms,
+                output_bytes,
+                dependencies.unwrap_or_default(),
+            )
+        })
+        .map(|runner| Self(Some(runner)))
     }
 
     fn shutdown(&mut self) -> PyResult<()> {
@@ -104,24 +146,33 @@ impl Drop for CommandWorld {
 #[pymethods]
 impl CommandWorld {
     /// Execute a guest program with literal arguments. No host shell is involved.
-    #[pyo3(signature = (command, *args, stdin=None))]
+    #[pyo3(signature = (command, *args, stdin=None, timeout_ms=None))]
     fn exec(
         &self,
         py: Python<'_>,
         command: String,
         args: Vec<String>,
         stdin: Option<Vec<u8>>,
+        timeout_ms: Option<u64>,
     ) -> PyResult<Py<PyDict>> {
         let runner = self
             .0
             .as_ref()
             .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
+        let timeout = timeout_ms
+            .map(Duration::from_millis)
+            .unwrap_or(runner.timeout);
+        if timeout.is_zero() || timeout > runner.timeout {
+            return Err(PyValueError::new_err(
+                "deadline must be positive and within the sandbox limit",
+            ));
+        }
         let output = py
             .detach(move || {
                 let mut cmd = runner.sandbox.command(command);
                 cmd.args(args)
                     .input(stdin.unwrap_or_default())
-                    .timeout(runner.timeout);
+                    .timeout(timeout);
                 runner.runtime.block_on(cmd.output())
             })
             .map_err(failure)?;
@@ -136,14 +187,21 @@ impl CommandWorld {
     }
 
     /// Run Python source through the supplied guest Python package.
-    #[pyo3(signature = (code, *, stdin=None))]
+    #[pyo3(signature = (code, *, stdin=None, timeout_ms=None))]
     fn exec_code(
         &self,
         py: Python<'_>,
         code: String,
         stdin: Option<Vec<u8>>,
+        timeout_ms: Option<u64>,
     ) -> PyResult<Py<PyDict>> {
-        self.exec(py, "python".into(), vec!["-c".into(), code], stdin)
+        self.exec(
+            py,
+            "python".into(),
+            vec!["-c".into(), code],
+            stdin,
+            timeout_ms,
+        )
     }
 
     fn close(&mut self, py: Python<'_>) -> PyResult<()> {
