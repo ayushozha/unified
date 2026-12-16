@@ -50,8 +50,11 @@ enum Store {
 
 /// The errno for a shared memory object the host failed to read, write or resize: like a page
 /// shmem could not allocate.
-fn host_errno(_: io::Error) -> Errno {
-    Errno::ENOMEM
+fn host_errno(err: io::Error) -> Errno {
+    match err.kind() {
+        io::ErrorKind::FileTooLarge => Errno::EFBIG,
+        _ => Errno::ENOMEM,
+    }
 }
 
 /// Makes `pages` at least `end` bytes long; it never shrinks.
@@ -186,16 +189,28 @@ impl Data {
             .ok_or(Errno::EFBIG)?;
         self.promote();
         let reached = match &self.store {
-            Store::Heap(_) => self.write_blocks(space, data, offset, end),
-            Store::Shared(_) => self.charge(space, offset, end),
-        }?;
-        if let Store::Shared(pages) = &self.store {
-            let pages = pages.clone();
-            self.extend(reached)?;
-            reach(&*pages, reached)?;
-            let data = &data[..(reached - offset) as usize];
-            pages.write_at(data, offset).map_err(host_errno)?;
-        }
+            Store::Heap(_) => self.write_blocks(space, data, offset, end)?,
+            Store::Shared(pages) => {
+                let (reached, reserved) = self.reserve(space, offset, end)?;
+                let data = &data[..(reached - offset) as usize];
+                let result = self
+                    .extend(reached)
+                    .and_then(|()| reach(&**pages, reached))
+                    .and_then(|()| pages.write_at(data, offset).map_err(host_errno));
+                if let Err(err) = result {
+                    if reserved != 0 {
+                        space.release_blocks(reserved);
+                    }
+                    return Err(err);
+                }
+                // Publish only after the host accepted the write. Existing
+                // blocks, including mapped holes, keep their original charge.
+                if reserved != 0 {
+                    self.alloc.insert(offset / BLOCK, reached.div_ceil(BLOCK));
+                }
+                reached
+            }
+        };
         self.size = self.size.max(reached);
         Ok((reached - offset) as usize)
     }
@@ -224,19 +239,24 @@ impl Data {
         Ok(pos)
     }
 
-    /// Charges the blocks under `offset..end` not charged yet, as far as the space holds them;
-    /// returns where it stopped.
-    fn charge(&mut self, space: &Charge<'_>, offset: u64, end: u64) -> FsResult<u64> {
+    /// Reserve missing blocks in order, returning the writable end and the
+    /// new charge to refund if the backing rejects a write.
+    fn reserve(&self, space: &Charge<'_>, offset: u64, end: u64) -> FsResult<(u64, u64)> {
+        let mut reserved = 0;
         for index in offset / BLOCK..end.div_ceil(BLOCK) {
             if !self.alloc.contains(index) {
                 if let Err(err) = space.charge_blocks(1) {
                     let pos = (index * BLOCK).max(offset);
-                    return if pos == offset { Err(err) } else { Ok(pos) };
+                    return if pos == offset {
+                        Err(err)
+                    } else {
+                        Ok((pos, reserved))
+                    };
                 }
-                self.alloc.insert(index, index + 1);
+                reserved += 1;
             }
         }
-        Ok(end)
+        Ok((end, reserved))
     }
 
     /// The heap block `index`, allocated and charged if it holds no data yet; `None` if the
@@ -260,7 +280,7 @@ impl Data {
     /// The size grows to `size`: in a shared object, whole pages past the old end that a
     /// mapping wrote (where Linux would have raised `SIGBUS`) read zero again, as every byte a
     /// file grows by must.
-    fn extend(&mut self, size: u64) -> FsResult<()> {
+    fn extend(&self, size: u64) -> FsResult<()> {
         let Store::Shared(pages) = &self.store else {
             return Ok(());
         };
