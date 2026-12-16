@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import math
 import os
 import sys
 from contextlib import contextmanager
@@ -54,6 +53,12 @@ def _lookup(data, bindings):
     return b""
 
 
+def _check_timeout(seconds):
+    if type(seconds) not in (int, float) or not 0.001 <= seconds <= 3600:
+        raise ValueError("invalid session deadline")
+    return seconds
+
+
 class Monty:
     """Each checkout owns a fresh sandbox with a single wall-clock deadline."""
 
@@ -62,14 +67,8 @@ class Monty:
             package = (Path(os.environ["WASMER_TEST_FILES"]) / PACKAGE).read_bytes()
         if type(package) is not bytes or hashlib.sha256(package).hexdigest() != DIGEST:
             raise ValueError("unexpected Python package")
-        if (
-            type(request_timeout) not in (float, int)
-            or not math.isfinite(request_timeout)
-            or not 0.001 <= request_timeout <= 3600
-        ):
-            raise ValueError("invalid session deadline")
         self._package = package
-        self._timeout = request_timeout
+        self._timeout = _check_timeout(request_timeout)
         self._active = False
 
     def __enter__(self):
