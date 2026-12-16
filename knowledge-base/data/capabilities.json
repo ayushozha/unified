@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:09:53Z",
+  "updated_at_utc": "2026-12-16T19:18:09Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3389,14 +3389,19 @@
       "description": "Create, execute, inspect and benchmark environments.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/cli/"
+        "vendor/wasmer-next/lib/cli/",
+        "vendor/wasmer-next/lib/cli/src/commands/world.rs",
+        "vendor/wasmer-next/lib/cli/tests/world.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/persistence.rs",
+        "benchmarks/wlk/world_cli.py"
       ],
       "evidence": [
-        "wasmer CLI builds and runs WASIX packages"
+        "wasmer CLI builds and runs WASIX packages",
+        "records/SDK-17/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add wasmer world {bench, snapshot, verify-parity} subcommands."
+      "gaps": "All five subcommands verified using a local macOS arm64 debug build. No installed release was changed."
     },
     {
       "id": "SDK-18",

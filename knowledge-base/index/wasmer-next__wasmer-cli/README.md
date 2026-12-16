@@ -1,10 +1,10 @@
 # Crate Index: `wasmer-cli` (`vendor/wasmer-next/lib/cli`)
 
-- **Source tree:** `wasmer-next` · **Files:** `120` · **Lines:** `22415` · **Functions:** `643` (`191` public)
+- **Source tree:** `wasmer-next` · **Files:** `121` · **Lines:** `22590` · **Functions:** `647` (`192` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
-| `src/backend.rs` | 876 | 22 (16) | `panics` | Common module with common used structures across different |
+| `src/backend.rs` | 871 | 22 (16) | `panics` | Common module with common used structures across different |
 | `src/bin/wasmer.rs` | 9 | 1 (0) | — | — |
 | `src/bin/wasmer_headless.rs` | 4 | 1 (0) | — | — |
 | `src/commands/add.rs` | 213 | 6 (0) | `panics` | Add a Wasmer package's bindings to your application. |
@@ -74,7 +74,7 @@
 | `src/commands/gen_manpage.rs` | 31 | 1 (1) | — | Where to store the generated file(s) to. |
 | `src/commands/init.rs` | 574 | 11 (0) | `panics` | CLI args for the `wasmer init` command |
 | `src/commands/inspect.rs` | 100 | 2 (1) | — | The options for the `wasmer validate` subcommand |
-| `src/commands/mod.rs` | 499 | 9 (1) | `panics` | The commands available in the Wasmer binary. |
+| `src/commands/mod.rs` | 505 | 9 (1) | `panics` | The commands available in the Wasmer binary. |
 | `src/commands/namespace/create.rs` | 109 | 7 (0) | — | Create a new namespace. |
 | `src/commands/namespace/get.rs` | 34 | 1 (0) | — | Show a namespace. |
 | `src/commands/namespace/list.rs` | 26 | 1 (0) | — | List namespaces. |
@@ -106,6 +106,7 @@
 | `src/commands/ssh.rs` | 184 | 3 (0) | — | Edge SSH command. |
 | `src/commands/validate.rs` | 40 | 2 (1) | — | The options for the `wasmer validate` subcommand |
 | `src/commands/wast.rs` | 43 | 2 (1) | — | Runs a .wast WebAssembly test suites |
+| `src/commands/world.rs` | 174 | 4 (1) | — | Local, metered environment commands. All guest calls use the host SDK. |
 | `src/common.rs` | 39 | 1 (1) | — | Common module with common used structures across different |
 | `src/config/env.rs` | 428 | 24 (14) | `panics` | Command-line flags for determining the local "Wasmer Environment". |
 | `src/config/mod.rs` | 351 | 20 (14) | `panics` | The default value for `$WASMER_DIR`. |

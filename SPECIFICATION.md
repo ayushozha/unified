@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:09:53Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:18:09Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -280,7 +280,7 @@
 | `SDK-14` | **Event subscription** | world.subscribe() | `P1` | `P1` | **Not Implemented** |
 | `SDK-15` | **Resource configuration** | CPU, RAM, permissions and execution limits. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `SDK-16` | **REST/gRPC APIs** | Remote execution and environment management. | `P1` | `P1` | **Not Implemented** |
-| `SDK-17` | **CLI** | Create, execute, inspect and benchmark environments. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `SDK-17` | **CLI** | Create, execute, inspect and benchmark environments. | `P0` | `P0-Launch` | **Validated** |
 | `SDK-18` | **Debugging tools** | Inspect snapshots, trajectories and execution failures. | `P1` | `P1` | **Not Implemented** |
 
 ## 12. Ecosystem Integrations
