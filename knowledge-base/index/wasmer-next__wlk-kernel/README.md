@@ -1,6 +1,6 @@
 # Crate Index: `wlk-kernel` (`vendor/wasmer-next/wlk/crates/kernel`)
 
-- **Source tree:** `wasmer-next` · **Files:** `192` · **Lines:** `162813` · **Functions:** `7125` (`1929` public)
+- **Source tree:** `wasmer-next` · **Files:** `192` · **Lines:** `162860` · **Functions:** `7126` (`1929` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -144,7 +144,7 @@
 | `src/tests/loader.rs` | 1051 | 39 (0) | `unsafe`, `mmap-cow`, `dlopen`, `locks`, `panics` | — |
 | `src/tests/loader_stop.rs` | 248 | 7 (0) | `unsafe`, `panics` | — |
 | `src/tests/lsm.rs` | 96 | 3 (0) | `panics` | The LSM syscalls and securityfs: capabilities, Yama and Landlock are listed, and none keeps |
-| `src/tests/mapped.rs` | 1308 | 65 (5) | `unsafe`, `mmap-cow`, `locks`, `panics` | Shared objects whose pages the memory shows itself: `MAP_SHARED \| MAP_ANONYMOUS` memory, |
+| `src/tests/mapped.rs` | 1355 | 66 (5) | `unsafe`, `mmap-cow`, `locks`, `panics` | Shared objects whose pages the memory shows itself: `MAP_SHARED \| MAP_ANONYMOUS` memory, |
 | `src/tests/mapping.rs` | 999 | 48 (2) | `mmap-cow`, `locks`, `panics` | File mappings: private copies, shared mappings kept coherent with the file, and `mmap`'s |
 | `src/tests/memfd.rs` | 261 | 15 (0) | `mmap-cow`, `panics` | memfd_create and file seals. |
 | `src/tests/mount.rs` | 1698 | 67 (0) | `panics` | Mount namespaces, the `mount` family of syscalls and `/proc/<pid>/mountinfo`. |

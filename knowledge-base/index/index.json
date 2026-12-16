@@ -1146,8 +1146,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/kernel",
       "files": 192,
-      "lines": 162813,
-      "fns": 7125,
+      "lines": 162860,
+      "fns": 7126,
       "pub_fns": 1929,
       "flag_file_counts": {
         "unsafe": 8,
@@ -1186,8 +1186,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/pages",
       "files": 3,
-      "lines": 1002,
-      "fns": 85,
+      "lines": 1160,
+      "fns": 93,
       "pub_fns": 7,
       "flag_file_counts": {
         "unsafe": 2,
@@ -1196,7 +1196,7 @@
         "tables": 0,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 1,
+        "locks": 2,
         "panics": 3
       }
     },
@@ -1346,7 +1346,7 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/vfs-mem",
       "files": 4,
-      "lines": 3412,
+      "lines": 3418,
       "fns": 198,
       "pub_fns": 27,
       "flag_file_counts": {
