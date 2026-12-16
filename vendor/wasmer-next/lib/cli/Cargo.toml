@@ -26,10 +26,12 @@ doc = false
 required-features = ["headless"]
 
 [features]
-# Don't add the compiler features in default, please add them on the Makefile
-# since we might want to autoconfigure them depending on the availability on the host.
+# Enable Cranelift by default for native Cargo builds (`ENG-06` / `EC-06`), matching
+# `wasmer-engine`, `wasmer-c-api`, and `wasmer-sdk`. Platform-specific builds (e.g. Windows V8
+# or `wasmer-headless`) pass `--no-default-features`.
 default = [
   "sys",
+  "cranelift",
   "wat",
   "wast",
   "wasmer-artifact-create",
