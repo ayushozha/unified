@@ -79,6 +79,10 @@ impl Instance {
             .collect::<Exports>()
     }
 
+    pub(crate) fn handle(&self) -> &StoreHandle<VMInstance> {
+        &self._handle
+    }
+
     pub(crate) fn snapshot_mutable_globals(
         &self,
         store: &impl AsStoreRef,

@@ -1496,6 +1496,40 @@ impl VMInstance {
         self.instance_mut().get_local_table(index)
     }
 
+    /// Returns `(num_imported_functions, total_functions)` declared by this instance's module.
+    pub(crate) fn function_counts(&self) -> Result<(u32, u32), String> {
+        let instance = self.instance();
+        let imported = u32::try_from(instance.module.num_imported_functions)
+            .map_err(|_| "module imported function count exceeds u32".to_string())?;
+        let total = u32::try_from(instance.module.functions.len())
+            .map_err(|_| "module function count exceeds u32".to_string())?;
+        Ok((imported, total))
+    }
+
+    /// Returns the contiguous slice of locally defined `VMCallerCheckedAnyfunc` records
+    /// owned by this instance (`LocalFunctionIndex(0)..`).
+    pub(crate) fn local_funcrefs_slice(&self) -> &[VMCallerCheckedAnyfunc] {
+        self.instance().funcrefs.values().as_slice()
+    }
+
+    /// Returns the contiguous slice of imported `VMCallerCheckedAnyfunc` pointers
+    /// bound to this instance (`FunctionIndex(0)..num_imported_functions`).
+    pub(crate) fn imported_funcrefs_slice(&self) -> &[NonNull<VMCallerCheckedAnyfunc>] {
+        self.instance().imported_funcrefs.values().as_slice()
+    }
+
+    /// Bounds-checked lookup of a `VMFuncRef` for `function_index` (either imported or local)
+    /// within this instance. Returns `None` if `function_index` is out of bounds.
+    pub(crate) fn checked_func_ref(&self, function_index: FunctionIndex) -> Option<VMFuncRef> {
+        let instance = self.instance();
+        if function_index == FunctionIndex::reserved_value()
+            || function_index.index() >= instance.module.functions.len()
+        {
+            return None;
+        }
+        instance.func_ref(function_index)
+    }
+
     /// Snapshots all mutable value-typed globals (both imported and non-exported
     /// internal local globals) of this instance as `(total_module_globals, Box<[(global_idx, ty, raw_u128)]>)`.
     ///

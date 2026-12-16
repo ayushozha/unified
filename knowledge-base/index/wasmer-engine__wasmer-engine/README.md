@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `36677` · **Functions:** `2111` (`1212` public)
+- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `36976` · **Functions:** `2123` (`1224` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -51,7 +51,7 @@
 | `src/backend/sys/entities/function/mod.rs` | 1802 | 53 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 116 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
-| `src/backend/sys/entities/instance.rs` | 127 | 8 (4) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
+| `src/backend/sys/entities/instance.rs` | 131 | 9 (5) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
 | `src/backend/sys/entities/memory/mod.rs` | 431 | 34 (18) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
@@ -59,7 +59,7 @@
 | `src/backend/sys/entities/module.rs` | 315 | 24 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Module` implementation. |
 | `src/backend/sys/entities/store/mod.rs` | 121 | 13 (7) | `panics` | Data types, functions and traits for `sys` runtime's `Store` implementation. |
 | `src/backend/sys/entities/store/obj.rs` | 27 | 3 (3) | `panics` | Consume store objects into [`crate::backend::sys::store::StoreObjects`]. |
-| `src/backend/sys/entities/table.rs` | 321 | 24 (18) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
+| `src/backend/sys/entities/table.rs` | 406 | 26 (20) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
 | `src/backend/sys/entities/tag.rs` | 75 | 6 (5) | `unsafe` | Data types, functions and traits for `sys` runtime's `Tag` implementation. |
 | `src/backend/sys/error.rs` | 25 | 2 (0) | `panics` | — |
 | `src/backend/sys/mod.rs` | 32 | 0 (0) | — | Data types, functions and traits for the `sys` runtime. |
@@ -131,13 +131,13 @@
 | `src/entities/store/obj.rs` | 125 | 8 (8) | `globals`, `tables`, `panics` | Set of objects managed by a context. |
 | `src/entities/store/store_ref.rs` | 289 | 28 (15) | `unsafe` | How a handle reached its store. |
 | `src/entities/table/inner.rs` | 293 | 15 (14) | `tables`, `panics` | The typed form of `element`, which `table` gave for `index`: what every |
-| `src/entities/table/mod.rs` | 255 | 14 (12) | `tables`, `panics` | A WebAssembly `table` instance. |
+| `src/entities/table/mod.rs` | 464 | 23 (21) | `tables`, `panics` | Portable symbolic reference to a WebAssembly or imported function owned by a |
 | `src/entities/tag/inner.rs` | 91 | 6 (5) | — | Create a new tag with event of type P -> [], that is a function that takes parameters `P` |
 | `src/entities/tag/mod.rs` | 72 | 6 (5) | — | A WebAssembly `tag` instance. |
 | `src/entities/trap.rs` | 112 | 8 (6) | `panics` | An enumeration of all the trap kinds supported by the runtimes. |
 | `src/entities/value.rs` | 633 | 41 (9) | `unsafe`, `panics` | WebAssembly computations manipulate values of basic value types: |
 | `src/error.rs` | 543 | 29 (16) | `panics` | The WebAssembly.LinkError object indicates an error during |
-| `src/lib.rs` | 537 | 0 (0) | `panics` | — |
+| `src/lib.rs` | 538 | 0 (0) | `panics` | — |
 | `src/utils/into_bytes.rs` | 64 | 9 (0) | — | Convert binary data into [`bytes::Bytes`]. |
 | `src/utils/macros/backend.rs` | 51 | 0 (0) | — | Automatically generate "backend" types. |
 | `src/utils/macros/mod.rs` | 2 | 0 (0) | — | — |

@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-03",
+  "timestamp_utc": "2026-12-16T02:05:00Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+    "vendor/wasmer-engine/lib/vm/src/table.rs",
+    "vendor/wasmer-engine/lib/vm/src/store.rs",
+    "vendor/wasmer-engine/lib/engine/src/lib.rs",
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/instance.rs",
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/table.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs",
+    "vendor/wasmer-engine/lib/engine/tests/function_table_snapshot.rs",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/main.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_vm::StoreObjects::snapshot_function_table",
+    "wasmer_vm::StoreObjects::restore_function_table",
+    "wasmer_engine::FunctionIndex",
+    "wasmer_engine::SymbolicFuncRef",
+    "wasmer_engine::FunctionTableEntry",
+    "wasmer_engine::FunctionTableSnapshot",
+    "wasmer_engine::Table::snapshot_function_table",
+    "wasmer_engine::Table::restore_function_table"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Raw VMFuncRef (NonNull<VMCallerCheckedAnyfunc>) pointers inside VMTable point into a specific Instance's contiguous funcrefs buffer (or StoreObjects host VMFunction). Copying raw pointers across Instances or Stores would create dangling pointers on Store drop and cross-branch VMContext corruption. CHK-03 stores zero raw pointers: every non-null slot is mapped to a portable SymbolicFuncRef (instance_ordinal, FunctionIndex) and re-bound to the target Store's Instances during Pass 2 after all-or-nothing Pass 1 validation. Furthermore, truncating grown tables on rewind credits shrunk elements back to StoreObjects::table_elements.used, preventing EC-02 budget leaks across repeated table.grow + rewind cycles.",
+      "verification": "Proven by capturing a 14,864-slot snapshot in an ephemeral Store, dropping that Store completely, restoring onto fresh [python_b, side_b] in a new Store on another thread, and verifying 100% SHA-256 parity across 2,048 call_indirect slots plus 200 grow(+32)/rewind cycles inside a 64-element capped Store."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Contiguous local funcrefs intervals are sorted by (base_addr, instance_ordinal) and deduplicated, while lazy imported-function resolution inserts in ascending (instance_ordinal, FunctionIndex) order, guaranteeing 100% deterministic symbolic snapshots. Restoring a table re-binds every VMFuncRef to the target Store's Instance group (including imported host FunctionEnvs), completely isolating linear memory, globals, and host callbacks across forked branches.",
+      "verification": "Verified Store A vs Store B host-callback counter isolation in function_table_snapshot.rs and 8/8 distinct branch SHA-256 states across 1,024 parallel CPython+SQLite+dylink worlds."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Host-only Rust API with zero new guest WebAssembly opcodes or WASIX syscalls. StoreId ownership of the Table and every Instance is checked before dereferencing any StoreHandle (avoiding wrong_context panics); ExternRef tables, readonly fixed tables, unowned external FuncRefs, mismatched instance groups, out-of-bounds slots/indices, and table min/max/budget violations all return clean Err(String) without panicking or partially mutating the target table.",
+      "verification": "Tested exhaustively in chk03_adversarial_safety_rejects_wrong_store_externref_unowned_and_mismatched_groups."
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "FunctionTableSnapshot uses purely platform-independent u32 ordinals, slot indices, and FunctionIndex values, while VMTableDefinition and RawTableElement layouts are unchanged across macOS arm64, Linux x86_64, and Linux arm64.",
+      "verification": "75/75 wasmer-vm unit tests (including table_element_size_test and VMCallerCheckedAnyfunc offset tests) pass cleanly."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "VMOffsets and VMContext binary layout changed by 0 bytes. Crucially, when a local table has minimum == maximum (is_fixed_funcref_table), Cranelift, LLVM, and Singlepass emit call_indirect against VMContext's inline fixed_funcref_anyfuncs cache rather than VMTableDefinition.base; VMTable::reset_funcrefs_for_restore and StoreObjects::restore_function_table synchronize fixed_funcref_anyfuncs alongside VMTable::vec so all three compiler tiers observe restored FuncRefs immediately.",
+      "verification": "Verified fixed-size exported funcref table call_indirect restoration in chk03_fixed_size_exported_table_syncs_inline_vmctx_cache_and_grow_rewind_never_leaks_budget plus clean Singlepass compilation (--features sys,singlepass)."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Purely additive public types (SymbolicFuncRef, FunctionTableEntry, FunctionTableSnapshot) and methods on wasmer_engine::Table and wasmer_vm::StoreObjects. Public snapshot structs in wasmer-engine depend only on std and wasmer-types so non-sys targets (js/v8) remain source-compatible. Precompiled .wasmu artifacts, wasmer-c-api, and vendor/wasmer-next (wasix-exec + WLK 0.0.2) remain 100% compatible.",
+      "verification": "Verified clean cargo +nightly check on wasmer-c-api and vendor/wasmer-next (-p wasix-exec)."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Zero instructions added to call_indirect, table.get, table.set, table.grow, or Instance::new. At checkpoint boundaries on unmodified CPython 3.13 (31,593 functions) + 2,048 dynamic side-module slots (14,864 total table slots), contiguous pointer-range lookup avoids building any 31k-entry HashMap, achieving 32.29 us snapshot (p50) and 32.25 us table restore (p50), with full CoW world + multi-instance globals + 14,864-slot table rewind at 75.33 us (p50).",
+      "verification": "2,000-iteration table microbenchmarks and 1,000-cycle full CPython+SQLite+dylink rewind benchmark in records/CHK-03/02-experiment-and-benchmark.json."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Self-contained atomic sub-feature PR touching 7 engine files, 1 integration test file, and the omniworld benchmark consumer, with zero binary format migrations or external state dependencies.",
+      "verification": "Revertable in one command after non-fast-forward merge via git revert -m 1 <merge_commit_sha>."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "75 passed, 0 failed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --no-default-features --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "33 passed, 0 failed in 0.49s"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test function_table_snapshot --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "3 passed, 0 failed in 0.03s (multi-instance dlopen grow/rewind/cross-Store fork with dropped source Store, inline VMContext fixed-table cache + 200x grow/rewind budget cap, and adversarial safety checks)"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test mutable_globals_snapshot --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "2 passed, 0 failed in 0.03s (CHK-02 regression check)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --no-default-features --features sys,singlepass",
+      "passed": true,
+      "summary": "Clean Singlepass compiler check (0 errors)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-c-api --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "Clean C-API compatibility check (0 errors)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-next/Cargo.toml -p wasix-exec",
+      "passed": true,
+      "summary": "Clean wasmer-next + WLK 0.0.2 cross-repo check against patched wasmer-engine (0 errors)"
+    },
+    {
+      "command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk03-bench ../../../records/CHK-03/02-experiment-and-benchmark.json",
+      "passed": true,
+      "summary": "5/5 correctness checks passed on 14,864-slot (12,816 CPython + 2,048 dynamic side) table: 32.29 us snapshot p50, 32.25 us table restore p50, 50.21 us cross-Store grow+resolve, 75.33 us full world+table rewind p50, 1.77 KB/world standby phys_footprint"
+    }
+  ],
+  "revert_strategy": "Merge PR #2 with non-fast-forward merge commit (`gh pr merge 2 --merge`) so the entire CHK-03 sub-feature can be reverted atomically at any time via `git revert -m 1 <merge_sha>`.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

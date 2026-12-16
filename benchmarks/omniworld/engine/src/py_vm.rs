@@ -726,6 +726,8 @@ pub struct ThreadWorldPool {
 pub struct PooledPythonWorld {
     pub ctx_data: Arc<GuestCtx>,
     pub mem: MachCowSharedMemory,
+    pub wasm_mem: Memory,
+    pub table: Table,
     pub fn_py_run: TypedFunction<i32, i32>,
     pub cmd_buf_ptr: i32,
     pub instance: Instance,
@@ -1622,16 +1624,16 @@ impl ThreadWorldPool {
         &mut self,
         ctx_data: &Arc<GuestCtx>,
         mem: &MachCowSharedMemory,
-    ) -> Imports {
+    ) -> (Imports, Memory, Table) {
         let mut imports = self.base_imports.clone();
         NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
         let host_mem = Memory::new(&mut self.store, mem.ty()).expect("create host MachCowSharedMemory");
-        imports.define("env", "memory", host_mem);
+        imports.define("env", "memory", host_mem.clone());
 
         let table_ty = TableType::new(Type::FuncRef, 12816, None);
         let table = Table::new(&mut self.store, table_ty, Value::FuncRef(None)).unwrap();
         *ctx_data.table.lock().unwrap() = Some(table.clone());
-        imports.define("env", "__indirect_function_table", table);
+        imports.define("env", "__indirect_function_table", table.clone());
 
         let g_stack_ptr = Global::new_mut(&mut self.store, Value::I32(MAIN_STACK_TOP)).unwrap();
         let g_stack_high = Global::new_mut(&mut self.store, Value::I32(MAIN_STACK_TOP)).unwrap();
@@ -1645,7 +1647,7 @@ impl ThreadWorldPool {
         imports.define("GOT.func", "_ZTH5errno", g_zth_errno);
         imports.define("GOT.func", "__cxa_thread_atexit_impl", g_cxa_atexit);
 
-        imports
+        (imports, host_mem, table)
     }
 
     pub fn boot_golden_master(&mut self, base_fs: Arc<BaseMemFs>, seed: u64) -> PooledPythonWorld {
@@ -1657,7 +1659,7 @@ impl ThreadWorldPool {
             table: Mutex::new(None),
             kernel: Mutex::new(KernelState::new(base_fs, seed)),
         });
-        let imports = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table) = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance =
@@ -1709,6 +1711,8 @@ impl ThreadWorldPool {
         PooledPythonWorld {
             ctx_data,
             mem,
+            wasm_mem,
+            table,
             fn_py_run,
             cmd_buf_ptr,
             instance,
@@ -1750,7 +1754,7 @@ impl ThreadWorldPool {
             table: Mutex::new(None),
             kernel: Mutex::new(kclone),
         });
-        let imports = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table) = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance = Instance::new(&mut self.store, &self.module, &imports)
@@ -1771,6 +1775,8 @@ impl ThreadWorldPool {
         PooledPythonWorld {
             ctx_data,
             mem,
+            wasm_mem,
+            table,
             fn_py_run,
             cmd_buf_ptr: snap.cmd_buf_ptr,
             instance,

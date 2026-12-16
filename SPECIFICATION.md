@@ -37,7 +37,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `CHK-01` | **Complete memory snapshots** | Save the entire application's memory state. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-02` | **Internal mutable globals** | Save and restore internal Wasm variables without modifying binaries. | `P0` | `P0-Launch` | **Validated** |
-| `CHK-03` | **Function table snapshots** | Preserve function references and dynamically linked calls. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CHK-03` | **Function table snapshots** | Preserve function references and dynamically linked calls. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-04` | **Multi-instance checkpointing** | Snapshot Python and all dynamically loaded libraries together. | `P0` | `P0-Launch` | **Not Implemented** |
 | `CHK-05` | **Filesystem snapshots** | Preserve files, directories and pending changes. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-06` | **File descriptor restoration** | Preserve open files and supported resource handles. | `P0` | `P0-Launch` | **Partially Implemented** |

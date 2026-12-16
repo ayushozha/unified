@@ -276,6 +276,293 @@ impl StoreObjects {
             self.globals[idx].vmglobal().as_mut().val = RawValue::from(val);
         }
     }
+
+    /// Captures a memory-safe symbolic snapshot of a `funcref` table across an ordered
+    /// slice of owning `VMInstance` handles inside this store (`CHK-03`).
+    ///
+    /// Returns `(table_size, instance_function_counts, entries)` where:
+    /// - `table_size` is the runtime length (`table.size()`) at snapshot time,
+    /// - `instance_function_counts` holds `(num_imported_functions, total_functions)` for each
+    ///   instance in `instances`, and
+    /// - `entries` holds sorted `(slot_index, instance_ordinal, FunctionIndex)` triples for
+    ///   every non-null `FuncRef` slot in `0..table_size`.
+    ///
+    /// Returns `Err` if `table` is not a `funcref` table or if any non-null slot holds an
+    /// external `VMFuncRef` not defined or imported by any instance in `instances`.
+    #[allow(clippy::type_complexity)]
+    pub fn snapshot_function_table(
+        &self,
+        table: InternalStoreHandle<VMTable>,
+        instances: &[InternalStoreHandle<VMInstance>],
+    ) -> Result<
+        (
+            u32,
+            Box<[(u32, u32)]>,
+            Box<[(u32, u32, wasmer_types::FunctionIndex)]>,
+        ),
+        String,
+    > {
+        struct LocalFuncrefRange {
+            base: usize,
+            end: usize,
+            ordinal: u32,
+            num_imported: u32,
+        }
+
+        let vm_table = self
+            .tables
+            .get(table.index() - 1)
+            .ok_or_else(|| "table handle out of range in StoreObjects".to_string())?;
+        let raw_slots = vm_table.raw_funcref_slice()?;
+        let table_size = vm_table.size();
+
+        let mut instance_counts = Vec::with_capacity(instances.len());
+        let mut local_ranges = Vec::with_capacity(instances.len());
+        for (ord_usize, &inst_handle) in instances.iter().enumerate() {
+            let ordinal = u32::try_from(ord_usize)
+                .map_err(|_| "instance group length exceeds u32".to_string())?;
+            let vm_inst = self
+                .instances
+                .get(inst_handle.index() - 1)
+                .ok_or_else(|| {
+                    format!("instance handle at ordinal {ordinal} out of range in StoreObjects")
+                })?;
+            let (num_imported, total_funcs) = vm_inst.function_counts()?;
+            instance_counts.push((num_imported, total_funcs));
+            let local_slice = vm_inst.local_funcrefs_slice();
+            if !local_slice.is_empty() {
+                let base = local_slice.as_ptr() as usize;
+                let end = base + std::mem::size_of_val(local_slice);
+                local_ranges.push(LocalFuncrefRange {
+                    base,
+                    end,
+                    ordinal,
+                    num_imported,
+                });
+            }
+        }
+
+        local_ranges.sort_unstable_by_key(|r| (r.base, r.ordinal));
+        local_ranges.dedup_by_key(|r| r.base);
+
+        let elem_size = std::mem::size_of::<crate::VMCallerCheckedAnyfunc>();
+        let mut imported_lookup: Option<
+            std::collections::HashMap<usize, (u32, wasmer_types::FunctionIndex)>,
+        > = None;
+        let mut entries = Vec::new();
+
+        for (slot_usize, raw_elem) in raw_slots.iter().enumerate() {
+            // SAFETY: `vm_table.raw_funcref_slice()` verified `vm_table.ty().ty() == Type::FuncRef`,
+            // so every `RawTableElement` union in `raw_slots` holds a valid `Option<VMFuncRef>`.
+            let Some(vm_funcref) = (unsafe { raw_elem.func_ref }) else {
+                continue;
+            };
+            let slot_idx = u32::try_from(slot_usize)
+                .map_err(|_| "table slot index exceeds u32".to_string())?;
+            let ptr = vm_funcref.0.as_ptr() as usize;
+
+            let matched_local = if local_ranges.len() <= 4 {
+                local_ranges.iter().find(|r| ptr >= r.base && ptr < r.end)
+            } else {
+                let pos = local_ranges.partition_point(|r| r.base <= ptr);
+                pos.checked_sub(1).and_then(|i| {
+                    let r = &local_ranges[i];
+                    (ptr < r.end).then_some(r)
+                })
+            };
+
+            if let Some(r) = matched_local {
+                let byte_off = ptr - r.base;
+                if byte_off % elem_size == 0 {
+                    let local_offset = u32::try_from(byte_off / elem_size)
+                        .map_err(|_| "local function index exceeds u32".to_string())?;
+                    let func_idx =
+                        wasmer_types::FunctionIndex::from_u32(r.num_imported + local_offset);
+                    entries.push((slot_idx, r.ordinal, func_idx));
+                    continue;
+                }
+            }
+
+            let map = imported_lookup.get_or_insert_with(|| {
+                let mut m = std::collections::HashMap::new();
+                for (ord_usize, &inst_handle) in instances.iter().enumerate() {
+                    let ordinal = u32::try_from(ord_usize).unwrap_or(u32::MAX);
+                    let vm_inst = &self.instances[inst_handle.index() - 1];
+                    for (imp_idx, imp_ptr) in vm_inst.imported_funcrefs_slice().iter().enumerate() {
+                        if let Ok(imp_u32) = u32::try_from(imp_idx) {
+                            m.entry(imp_ptr.as_ptr() as usize).or_insert((
+                                ordinal,
+                                wasmer_types::FunctionIndex::from_u32(imp_u32),
+                            ));
+                        }
+                    }
+                }
+                m
+            });
+
+            if let Some(&(ord, func_idx)) = map.get(&ptr) {
+                entries.push((slot_idx, ord, func_idx));
+            } else {
+                return Err(format!(
+                    "table slot {slot_idx} holds an external FuncRef not owned or imported by any provided Instance"
+                ));
+            }
+        }
+
+        Ok((
+            table_size,
+            instance_counts.into_boxed_slice(),
+            entries.into_boxed_slice(),
+        ))
+    }
+
+    /// Atomically validates and restores a symbolic `funcref` table snapshot onto `table`,
+    /// resolving every `(instance_ordinal, FunctionIndex)` against `instances` inside this store
+    /// and resizing or truncating `table` to `target_table_size` (`CHK-03`).
+    pub fn restore_function_table<I>(
+        &mut self,
+        table: InternalStoreHandle<VMTable>,
+        instances: &[InternalStoreHandle<VMInstance>],
+        target_table_size: u32,
+        expected_instance_counts: &[(u32, u32)],
+        entries: I,
+    ) -> Result<(), String>
+    where
+        I: IntoIterator<Item = (u32, u32, wasmer_types::FunctionIndex)> + Clone,
+    {
+        let table_vec_idx = table.index() - 1;
+        let Some(vm_table) = self.tables.get(table_vec_idx) else {
+            return Err("table handle out of range in StoreObjects".to_string());
+        };
+        if vm_table.ty().ty() != wasmer_types::Type::FuncRef {
+            return Err(format!(
+                "function table restore requires a funcref table, found {}",
+                vm_table.ty().ty()
+            ));
+        }
+        if vm_table.style().is_readonly() {
+            return Err("cannot restore into a readonly fixed funcref table".to_string());
+        }
+        let min_size = vm_table.ty().minimum();
+        if target_table_size < min_size {
+            return Err(format!(
+                "snapshot table size ({target_table_size}) is smaller than target table minimum ({min_size})"
+            ));
+        }
+        if let Some(max_size) = vm_table.ty().maximum()
+            && target_table_size > max_size
+        {
+            return Err(format!(
+                "snapshot table size ({target_table_size}) exceeds target table maximum ({max_size})"
+            ));
+        }
+        let old_size = vm_table.size();
+        if target_table_size > old_size {
+            let grow_delta = target_table_size - old_size;
+            let room = self.table_elements_room();
+            if grow_delta > room {
+                return Err(format!(
+                    "Table elements ({grow_delta}) exceed the room left in the store ({room})"
+                ));
+            }
+        }
+
+        if instances.len() != expected_instance_counts.len() {
+            return Err(format!(
+                "instance group length mismatch: provided {}, snapshot expected {}",
+                instances.len(),
+                expected_instance_counts.len()
+            ));
+        }
+        for (ord_usize, (&inst_handle, &(exp_imported, exp_total))) in instances
+            .iter()
+            .zip(expected_instance_counts.iter())
+            .enumerate()
+        {
+            let Some(vm_inst) = self.instances.get(inst_handle.index() - 1) else {
+                return Err(format!(
+                    "instance handle at ordinal {ord_usize} out of range in StoreObjects"
+                ));
+            };
+            let (act_imported, act_total) = vm_inst.function_counts()?;
+            if act_imported != exp_imported || act_total != exp_total {
+                return Err(format!(
+                    "instance ordinal {ord_usize} function count mismatch: instance has ({act_imported} imported, {act_total} total), snapshot expected ({exp_imported} imported, {exp_total} total)"
+                ));
+            }
+        }
+
+        // Pass 1: validate every slot and symbolic target before mutating any state.
+        let mut prev_slot: Option<u32> = None;
+        for (slot_idx, inst_ord, func_idx) in entries.clone() {
+            if slot_idx >= target_table_size {
+                return Err(format!(
+                    "snapshot table slot {slot_idx} out of bounds for table size {target_table_size}"
+                ));
+            }
+            if let Some(prev) = prev_slot
+                && slot_idx <= prev
+            {
+                return Err(format!(
+                    "snapshot table slots must be strictly ascending: {slot_idx} after {prev}"
+                ));
+            }
+            prev_slot = Some(slot_idx);
+            let Ok(ord_usize) = usize::try_from(inst_ord) else {
+                return Err("instance ordinal exceeds usize".to_string());
+            };
+            let Some(&(_, exp_total)) = expected_instance_counts.get(ord_usize) else {
+                return Err(format!(
+                    "snapshot entry at slot {slot_idx} references out-of-bounds instance ordinal {inst_ord}"
+                ));
+            };
+            if func_idx.as_u32() >= exp_total {
+                return Err(format!(
+                    "snapshot entry at slot {slot_idx} references out-of-bounds function index {} on instance ordinal {inst_ord} (total {exp_total})",
+                    func_idx.as_u32()
+                ));
+            }
+        }
+
+        // Pass 2: split-borrow `self.instances`, `self.tables`, and `self.table_elements`
+        // to resize/truncate, clear, and write resolved target `VMFuncRef`s with zero temporary allocations.
+        let instances_storage = &self.instances;
+        let vm_table_mut = &mut self.tables[table_vec_idx];
+        let (raw_slots, fixed_cache) = vm_table_mut.reset_funcrefs_for_restore(target_table_size)?;
+        if target_table_size > old_size {
+            self.table_elements.used += target_table_size - old_size;
+        } else if target_table_size < old_size {
+            self.table_elements.used = self
+                .table_elements
+                .used
+                .saturating_sub(old_size - target_table_size);
+        }
+
+        for (slot_idx, inst_ord, func_idx) in entries {
+            let inst_handle = instances[inst_ord as usize];
+            let vm_inst = &instances_storage[inst_handle.index() - 1];
+            let Some(funcref) = vm_inst.checked_func_ref(func_idx) else {
+                return Err(format!(
+                    "failed to resolve function {} on instance ordinal {inst_ord}",
+                    func_idx.as_u32()
+                ));
+            };
+            let slot_usize = slot_idx as usize;
+            raw_slots[slot_usize] = crate::table::RawTableElement {
+                func_ref: Some(funcref),
+            };
+            if let Some(base) = fixed_cache {
+                // SAFETY: `slot_usize < target_table_size` was validated in Pass 1 and
+                // `base` points to `target_table_size` inline `VMCallerCheckedAnyfunc` records.
+                unsafe {
+                    *base.as_ptr().add(slot_usize) =
+                        crate::table::anyfunc_from_funcref(Some(funcref));
+                }
+            }
+        }
+
+        Ok(())
+    }
 }
 
 /// Handle to an object managed by a context.

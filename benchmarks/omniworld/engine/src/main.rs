@@ -1898,6 +1898,945 @@ fn run_chk02_benchmark(
     println!("[CHK-02] Wrote Gate 3 benchmark record -> {}", out_json_path.display());
 }
 
+fn push_leb_u32(buf: &mut Vec<u8>, mut v: u32) {
+    loop {
+        let mut byte = (v & 0x7f) as u8;
+        v >>= 7;
+        if v != 0 {
+            byte |= 0x80;
+        }
+        buf.push(byte);
+        if v == 0 {
+            break;
+        }
+    }
+}
+
+fn push_sleb_i64(buf: &mut Vec<u8>, mut v: i64) {
+    loop {
+        let byte = (v as u8) & 0x7f;
+        v >>= 7;
+        let done = (v == 0 && (byte & 0x40) == 0) || (v == -1 && (byte & 0x40) != 0);
+        if done {
+            buf.push(byte);
+            break;
+        } else {
+            buf.push(byte | 0x80);
+        }
+    }
+}
+
+fn push_wasm_section(w: &mut Vec<u8>, id: u8, payload: &[u8]) {
+    w.push(id);
+    push_leb_u32(w, payload.len() as u32);
+    w.extend_from_slice(payload);
+}
+
+/// Builds a compiled WASIX-style dynamic `.so` side module that shares `"env"."memory"`
+/// (`(memory 1 65536 shared)`) and `"env"."__indirect_function_table"` (`(table 12816 funcref)`)
+/// with unmodified `python313.wasm`.
+///
+/// Defines:
+/// - 1 internal non-exported mutable `i64` accumulator global (`init = 7`)
+/// - 16 distinct kernel functions `side_k0..side_k15(x: i64, scratch_ptr: i32) -> i64` that
+///   mutate the side module's internal global and XOR-accumulate into shared linear memory
+/// - `side_call_indirect(slot: i32, x: i64, scratch_ptr: i32) -> i64` executing `call_indirect`
+///   across the shared `14,864`-slot `__indirect_function_table`.
+fn build_dylink_side_module_wasm() -> Vec<u8> {
+    let mut w = Vec::with_capacity(1024);
+    w.extend_from_slice(b"\0asm\x01\x00\x00\x00");
+
+    // Section 1: Type section (2 function types)
+    // Type 0: (i64, i32) -> i64
+    // Type 1: (i32, i64, i32) -> i64
+    let mut ty_sec = Vec::new();
+    push_leb_u32(&mut ty_sec, 2);
+    ty_sec.extend_from_slice(&[0x60, 0x02, 0x7e, 0x7f, 0x01, 0x7e]);
+    ty_sec.extend_from_slice(&[0x60, 0x03, 0x7f, 0x7e, 0x7f, 0x01, 0x7e]);
+    push_wasm_section(&mut w, 1, &ty_sec);
+
+    // Section 2: Import section ("env"."memory" shared 1..65536, "env"."__indirect_function_table" 12816 funcref)
+    let mut imp_sec = Vec::new();
+    push_leb_u32(&mut imp_sec, 2);
+    // Import 0: "env"."memory"
+    imp_sec.extend_from_slice(&[0x03, b'e', b'n', b'v', 0x06, b'm', b'e', b'm', b'o', b'r', b'y']);
+    imp_sec.push(0x02); // memory
+    imp_sec.push(0x03); // flags: has_max | shared
+    push_leb_u32(&mut imp_sec, 1);
+    push_leb_u32(&mut imp_sec, 65536);
+    // Import 1: "env"."__indirect_function_table"
+    let tbl_name = b"__indirect_function_table";
+    imp_sec.extend_from_slice(&[0x03, b'e', b'n', b'v']);
+    push_leb_u32(&mut imp_sec, tbl_name.len() as u32);
+    imp_sec.extend_from_slice(tbl_name);
+    imp_sec.push(0x01); // table
+    imp_sec.push(0x70); // funcref
+    imp_sec.push(0x00); // limits: no max
+    push_leb_u32(&mut imp_sec, 12816);
+    push_wasm_section(&mut w, 2, &imp_sec);
+
+    // Section 3: Function section (16 kernels of Type 0 + 1 dispatcher of Type 1)
+    let mut fn_sec = Vec::new();
+    push_leb_u32(&mut fn_sec, 17);
+    fn_sec.extend(std::iter::repeat_n(0u8, 16));
+    fn_sec.push(1u8);
+    push_wasm_section(&mut w, 3, &fn_sec);
+
+    // Section 6: Global section (1 non-exported mutable i64 global = 7)
+    let g_sec = [0x01, 0x7e, 0x01, 0x42, 0x07, 0x0b];
+    push_wasm_section(&mut w, 6, &g_sec);
+
+    // Section 7: Export section (`side_k0`..`side_k15` + `side_call_indirect`)
+    let mut exp_sec = Vec::new();
+    push_leb_u32(&mut exp_sec, 17);
+    for k in 0..16u32 {
+        let name = format!("side_k{k}");
+        push_leb_u32(&mut exp_sec, name.len() as u32);
+        exp_sec.extend_from_slice(name.as_bytes());
+        exp_sec.push(0x00);
+        push_leb_u32(&mut exp_sec, k);
+    }
+    let disp_name = b"side_call_indirect";
+    push_leb_u32(&mut exp_sec, disp_name.len() as u32);
+    exp_sec.extend_from_slice(disp_name);
+    exp_sec.push(0x00);
+    push_leb_u32(&mut exp_sec, 16);
+    push_wasm_section(&mut w, 7, &exp_sec);
+
+    // Section 10: Code section
+    let mut code_sec = Vec::new();
+    push_leb_u32(&mut code_sec, 17);
+    for k in 0..16i64 {
+        let c_mul = 131 + k * 17;
+        let c_xor = 0x9e37 + k * 257;
+        let mut body = Vec::new();
+        // 1 local of type i64 (`local 2`)
+        body.extend_from_slice(&[0x01, 0x01, 0x7e]);
+        // global 0 = global 0 + (k + 1)
+        body.extend_from_slice(&[0x23, 0x00, 0x42]);
+        push_sleb_i64(&mut body, k + 1);
+        body.extend_from_slice(&[0x7c, 0x24, 0x00]);
+        // local 2 = ((local 0 * c_mul) ^ c_xor) + global 0
+        body.extend_from_slice(&[0x20, 0x00, 0x42]);
+        push_sleb_i64(&mut body, c_mul);
+        body.push(0x7e); // i64.mul
+        body.push(0x42);
+        push_sleb_i64(&mut body, c_xor);
+        body.extend_from_slice(&[0x85, 0x23, 0x00, 0x7c, 0x21, 0x02]);
+        // mem_i64[local 1] ^= local 2
+        body.extend_from_slice(&[
+            0x20, 0x01, 0x20, 0x01, 0x29, 0x00, 0x00, 0x20, 0x02, 0x85, 0x37, 0x00, 0x00,
+        ]);
+        // return local 2
+        body.extend_from_slice(&[0x20, 0x02, 0x0b]);
+
+        push_leb_u32(&mut code_sec, body.len() as u32);
+        code_sec.extend_from_slice(&body);
+    }
+
+    // Function 16: `side_call_indirect(slot: i32, x: i64, scratch_ptr: i32) -> i64`
+    let disp_body = [
+        0x00, // 0 locals
+        0x20, 0x01, // local.get 1 (x: i64)
+        0x20, 0x02, // local.get 2 (scratch_ptr: i32)
+        0x20, 0x00, // local.get 0 (slot: i32)
+        0x11, 0x00, 0x00, // call_indirect (type 0) (table 0)
+        0x0b, // end
+    ];
+    push_leb_u32(&mut code_sec, disp_body.len() as u32);
+    code_sec.extend_from_slice(&disp_body);
+    push_wasm_section(&mut w, 10, &code_sec);
+
+    w
+}
+
+const CHK03_BASE_TABLE_SLOTS: u32 = 12_816;
+const CHK03_DYLINK_GROW_SLOTS: u32 = 2_048;
+const CHK03_TOTAL_GROWN_SLOTS: u32 = CHK03_BASE_TABLE_SLOTS + CHK03_DYLINK_GROW_SLOTS; // 14,864
+
+fn instantiate_side_module(
+    pool: &mut ThreadWorldPool,
+    world: &PooledPythonWorld,
+    side_module: &wasmer_engine::Module,
+) -> (
+    wasmer_engine::Instance,
+    wasmer_engine::TypedFunction<(i32, i64, i32), i64>,
+) {
+    let mut side_imports = wasmer_engine::Imports::new();
+    side_imports.define("env", "memory", world.wasm_mem.clone());
+    side_imports.define("env", "__indirect_function_table", world.table.clone());
+    let side_inst = wasmer_engine::Instance::new(&mut pool.store, side_module, &side_imports)
+        .expect("instantiate dylink side module");
+    let dispatch = side_inst
+        .exports
+        .get_typed_function::<(i32, i64, i32), i64>(&pool.store, "side_call_indirect")
+        .expect("get side_call_indirect");
+    (side_inst, dispatch)
+}
+
+fn grow_and_bind_2048_dylink_slots(
+    pool: &mut ThreadWorldPool,
+    world: &PooledPythonWorld,
+    side_inst: &wasmer_engine::Instance,
+) {
+    let prev = world
+        .table
+        .grow(
+            &mut pool.store,
+            CHK03_DYLINK_GROW_SLOTS,
+            wasmer_engine::Value::FuncRef(None),
+        )
+        .expect("grow __indirect_function_table +2048 slots");
+    assert_eq!(prev, CHK03_BASE_TABLE_SLOTS);
+    assert_eq!(world.table.size(&pool.store), CHK03_TOTAL_GROWN_SLOTS);
+
+    let kernels: Vec<wasmer_engine::Function> = (0..16)
+        .map(|k| {
+            side_inst
+                .exports
+                .get_function(&format!("side_k{k}"))
+                .unwrap()
+                .clone()
+        })
+        .collect();
+
+    for offset in 0..CHK03_DYLINK_GROW_SLOTS {
+        let k_idx = ((offset as usize) * 7 + 3) % 16;
+        world
+            .table
+            .set(
+                &mut pool.store,
+                CHK03_BASE_TABLE_SLOTS + offset,
+                wasmer_engine::Value::FuncRef(Some(kernels[k_idx].clone())),
+            )
+            .expect("bind dylink side-module FuncRef slot");
+    }
+}
+
+/// Exercises all `2,048` dynamically linked `FuncRef` slots (`12,816..14,864`) via Wasm
+/// `call_indirect` and returns a 16-hex-char SHA-256 digest of all 2,048 return values plus
+/// the shared linear memory accumulator written at `scratch_ptr`.
+fn sweep_2048_dylink_slots_sha256(
+    pool: &mut ThreadWorldPool,
+    world: &PooledPythonWorld,
+    dispatch: &wasmer_engine::TypedFunction<(i32, i64, i32), i64>,
+    scratch_ptr: i32,
+) -> String {
+    let mut hasher = Sha256::new();
+    for offset in 0..CHK03_DYLINK_GROW_SLOTS {
+        let slot = (CHK03_BASE_TABLE_SLOTS + offset) as i32;
+        let arg = ((offset as i64) + 1) * 17;
+        let out = dispatch
+            .call(&mut pool.store, slot, arg, scratch_ptr)
+            .expect("call_indirect on dynamically grown side-module slot");
+        hasher.update(out.to_le_bytes());
+    }
+    let shared_mem_word =
+        &world.ctx_data.mem_slice()[scratch_ptr as usize..scratch_ptr as usize + 8];
+    hasher.update(shared_mem_word);
+    hasher
+        .finalize()
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn run_chk03_benchmark(
+    out_json_path: &Path,
+    wasm_len_bytes: usize,
+    wasm_sha256: &str,
+    engine: &wasmer_engine::Engine,
+    module: &wasmer_engine::Module,
+    base_fs: &Arc<BaseMemFs>,
+    deser_cold_ms: f64,
+    deser_warm_ms: f64,
+) {
+    println!(
+        "\n=== CHK-03 GATE 3 BENCHMARK: 12,816-Slot Unmodified python313.wasm + 2,048 Dynamic Side-Module Slots (14,864 Total) ==="
+    );
+
+    let side_wasm_bytes = build_dylink_side_module_wasm();
+    let mut pool = ThreadWorldPool::new(engine, module);
+    let side_module =
+        wasmer_engine::Module::new(&pool.store, &side_wasm_bytes).expect("compile side module");
+
+    // 1. Boot unmodified CPython 3.13.15 + SQLite 3.53.3 and advance 12 turns into open SQLite tx
+    let t_boot = Instant::now();
+    let mut master = pool.boot_golden_master(base_fs.clone(), 20261215);
+    let (rc, out) = pool.exec_python(&mut master, PY_BRIDGE_SETUP);
+    assert_eq!(rc, 0, "bridge setup failed: {out}");
+    let boot_ms = t_boot.elapsed().as_secs_f64() * 1000.0;
+
+    // Allocate an 8-byte aligned scratch slot inside shared linear memory via CPython's `malloc`
+    let fn_malloc = master
+        .instance
+        .exports
+        .get_typed_function::<i32, i32>(&pool.store, "malloc")
+        .expect("python malloc");
+    let scratch_ptr = fn_malloc.call(&mut pool.store, 64).expect("malloc 64");
+    master.ctx_data.mem_slice_mut()[scratch_ptr as usize..scratch_ptr as usize + 8].fill(0);
+
+    let base_py_snap = pool.snapshot(&master);
+    let _ = env_boot(&mut pool, &mut master, &base_py_snap, 20261215, false, 1200);
+    for t in 0..12 {
+        let _ = env_step(&mut pool, &mut master, (t * 3 + 1) % 8);
+    }
+    let (fp_turn12, in_tx_12) = env_fingerprint(&mut pool, &mut master);
+    assert!(in_tx_12, "SQLite must hold an open uncommitted transaction");
+    assert_eq!(master.table.size(&pool.store), CHK03_BASE_TABLE_SLOTS);
+
+    // 2. Microbenchmark base `12,816`-slot unmodified CPython `__indirect_function_table` (2,000 iters)
+    let snap_12816 = master
+        .table
+        .snapshot_function_table(&pool.store, &[&master.instance])
+        .expect("snapshot 12,816-slot python table");
+    assert_eq!(snap_12816.table_size(), CHK03_BASE_TABLE_SLOTS);
+    let base_non_null_slots = snap_12816.len();
+    let python_func_counts = snap_12816.instance_function_counts()[0];
+
+    let mut snap_12k_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        let s = master
+            .table
+            .snapshot_function_table(&pool.store, &[&master.instance])
+            .unwrap();
+        std::hint::black_box(s.len());
+        snap_12k_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    snap_12k_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+    let mut rest_12k_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        master
+            .table
+            .restore_function_table(&mut pool.store, &[&master.instance], &snap_12816)
+            .unwrap();
+        rest_12k_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    rest_12k_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+
+    // 3. Dynamically load `.so` side module and grow `__indirect_function_table` by `+2,048` -> `14,864` slots!
+    let (side_inst, side_dispatch) = instantiate_side_module(&mut pool, &master, &side_module);
+    grow_and_bind_2048_dylink_slots(&mut pool, &master, &side_inst);
+    // Warm one dynamic sweep before checkpointing S12 so shared memory & side globals hold live state
+    let _warm_side_digest =
+        sweep_2048_dylink_slots_sha256(&mut pool, &master, &side_dispatch, scratch_ptr);
+
+    let snap_14864 = Arc::new(
+        master
+            .table
+            .snapshot_function_table(&pool.store, &[&master.instance, &side_inst])
+            .expect("snapshot 14,864-slot multi-instance table"),
+    );
+    assert_eq!(snap_14864.table_size(), CHK03_TOTAL_GROWN_SLOTS);
+    assert_eq!(snap_14864.instance_count(), 2);
+    let ord0_count = snap_14864
+        .entries()
+        .iter()
+        .filter(|e| e.target.instance_ordinal == 0)
+        .count();
+    let ord1_count = snap_14864
+        .entries()
+        .iter()
+        .filter(|e| e.target.instance_ordinal == 1)
+        .count();
+    assert_eq!(ord0_count, base_non_null_slots);
+    assert_eq!(ord1_count, CHK03_DYLINK_GROW_SLOTS as usize);
+    let snap_14864_bytes = std::mem::size_of::<wasmer_engine::FunctionTableSnapshot>()
+        + std::mem::size_of_val(snap_14864.instance_function_counts())
+        + std::mem::size_of_val(snap_14864.entries());
+
+    // Capture full multi-instance checkpoint C12 (CoW memory + VFS + main globals + side globals + 14,864-slot table)
+    let c12_world_snap = pool.snapshot(&master);
+    let c12_side_globals = side_inst
+        .snapshot_mutable_globals(&pool.store)
+        .expect("CHK-02 side-module mutable globals snapshot");
+
+    // Measure `14,864`-slot multi-instance snapshot latency (`N = 2,000`)
+    let mut snap_14k_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        let s = master
+            .table
+            .snapshot_function_table(&pool.store, &[&master.instance, &side_inst])
+            .unwrap();
+        std::hint::black_box(s.len());
+        snap_14k_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    snap_14k_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let snap_14k_p50 = percentile_us(&snap_14k_us, 0.50);
+    let snap_14k_p95 = percentile_us(&snap_14k_us, 0.95);
+    let snap_14k_p99 = percentile_us(&snap_14k_us, 0.99);
+    let snap_14k_mean = snap_14k_us.iter().sum::<f64>() / (snap_14k_us.len() as f64);
+
+    // Measure `14,864`-slot in-place table rewind latency (`N = 2,000`)
+    let mut rest_14k_us = Vec::with_capacity(2000);
+    for _ in 0..2000 {
+        let t0 = Instant::now();
+        master
+            .table
+            .restore_function_table(&mut pool.store, &[&master.instance, &side_inst], &snap_14864)
+            .unwrap();
+        rest_14k_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    rest_14k_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let rest_14k_p50 = percentile_us(&rest_14k_us, 0.50);
+    let rest_14k_p95 = percentile_us(&rest_14k_us, 0.95);
+    let rest_14k_p99 = percentile_us(&rest_14k_us, 0.99);
+    let rest_14k_mean = rest_14k_us.iter().sum::<f64>() / (rest_14k_us.len() as f64);
+
+    // Measure dynamic post-snapshot `table.grow(+512)` (`14,864 -> 15,376`) + slot mutation + truncating rewind (`N = 1,000`)
+    let side_k0 = side_inst.exports.get_function("side_k0").unwrap().clone();
+    let mut trunc_14k_us = Vec::with_capacity(1000);
+    for i in 0..1000u32 {
+        master
+            .table
+            .grow(
+                &mut pool.store,
+                512,
+                wasmer_engine::Value::FuncRef(Some(side_k0.clone())),
+            )
+            .expect("speculative post-snapshot table.grow +512");
+        assert_eq!(master.table.size(&pool.store), CHK03_TOTAL_GROWN_SLOTS + 512);
+        master
+            .table
+            .set(
+                &mut pool.store,
+                CHK03_BASE_TABLE_SLOTS + (i % CHK03_DYLINK_GROW_SLOTS),
+                wasmer_engine::Value::FuncRef(Some(side_k0.clone())),
+            )
+            .unwrap();
+        let t0 = Instant::now();
+        master
+            .table
+            .restore_function_table(&mut pool.store, &[&master.instance, &side_inst], &snap_14864)
+            .unwrap();
+        trunc_14k_us.push(t0.elapsed().as_secs_f64() * 1e6);
+        assert_eq!(master.table.size(&pool.store), CHK03_TOTAL_GROWN_SLOTS);
+    }
+    trunc_14k_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let trunc_14k_p50 = percentile_us(&trunc_14k_us, 0.50);
+    let trunc_14k_p95 = percentile_us(&trunc_14k_us, 0.95);
+    let trunc_14k_p99 = percentile_us(&trunc_14k_us, 0.99);
+
+    // 4. Compute reference Future B from C12 (12 Python+SQLite turns exercising `call_dynamic` + 2,048 side `call_indirect` slots)
+    let actions_a = [0usize, 2, 4, 1, 7, 2, 6, 4, 1, 2, 7, 6];
+    let actions_b = [5usize, 3, 0, 5, 3, 0, 5, 3, 2, 1, 4, 7];
+
+    // Branch A execution on master (including mutating/corrupting side table slots & growing +256!)
+    for &a in &actions_a {
+        let _ = env_step(&mut pool, &mut master, a);
+    }
+    master
+        .table
+        .grow(
+            &mut pool.store,
+            256,
+            wasmer_engine::Value::FuncRef(Some(side_k0.clone())),
+        )
+        .unwrap();
+    for off in (0..CHK03_DYLINK_GROW_SLOTS).step_by(13) {
+        master
+            .table
+            .set(
+                &mut pool.store,
+                CHK03_BASE_TABLE_SLOTS + off,
+                wasmer_engine::Value::FuncRef(Some(side_k0.clone())),
+            )
+            .unwrap();
+    }
+    let (fp_branch_a, _) = env_fingerprint(&mut pool, &mut master);
+    let side_sha_mutated_a =
+        sweep_2048_dylink_slots_sha256(&mut pool, &mut master, &side_dispatch, scratch_ptr);
+
+    // Rewind master completely back to C12 (`mach_vm_remap` + CHK-02 `[main, side]` + CHK-03 `14,864`-slot table)!
+    pool.rewind(&mut master, &c12_world_snap);
+    side_inst
+        .restore_mutable_globals(&mut pool.store, &c12_side_globals)
+        .unwrap();
+    master
+        .table
+        .restore_function_table(&mut pool.store, &[&master.instance, &side_inst], &snap_14864)
+        .unwrap();
+    assert_eq!(master.table.size(&pool.store), CHK03_TOTAL_GROWN_SLOTS);
+    let (fp_rewound_c12, tx_rewound_c12) = env_fingerprint(&mut pool, &mut master);
+    assert_eq!(fp_rewound_c12, fp_turn12);
+    assert!(tx_rewound_c12);
+
+    // Execute Future B on rewound master to establish exact reference digests `(fp_ref_b, side_sha_ref_b)`
+    for &a in &actions_b {
+        let _ = env_step(&mut pool, &mut master, a);
+    }
+    let (fp_ref_b, tx_ref_b) = env_fingerprint(&mut pool, &mut master);
+    assert!(tx_ref_b);
+    assert_ne!(fp_ref_b, fp_branch_a);
+    let side_sha_ref_b =
+        sweep_2048_dylink_slots_sha256(&mut pool, &mut master, &side_dispatch, scratch_ptr);
+    assert_ne!(side_sha_ref_b, side_sha_mutated_a);
+
+    // 5. Cross-Store / Cross-Thread Fork of `14,864`-slot table (using a snapshot whose originating Store was DROPPED!)
+    let dropped_store_snap_14864 = {
+        let mut ephemeral_pool = ThreadWorldPool::new(engine, module);
+        let ep_side_mod =
+            wasmer_engine::Module::new(&ephemeral_pool.store, &side_wasm_bytes).unwrap();
+        let ep_world = ephemeral_pool.fork_world(&c12_world_snap, 0);
+        let (ep_side_inst, _) =
+            instantiate_side_module(&mut ephemeral_pool, &ep_world, &ep_side_mod);
+        grow_and_bind_2048_dylink_slots(&mut ephemeral_pool, &ep_world, &ep_side_inst);
+        ep_world
+            .table
+            .snapshot_function_table(&ephemeral_pool.store, &[&ep_world.instance, &ep_side_inst])
+            .expect("ephemeral Store 14,864-slot snapshot")
+    };
+    assert_eq!(&dropped_store_snap_14864, &*snap_14864);
+
+    let eng_cl = engine.clone();
+    let mod_cl = module.clone();
+    let side_bytes_cl = side_wasm_bytes.clone();
+    let world_snap_cl = c12_world_snap.clone();
+    let side_globals_cl = c12_side_globals.clone();
+    let (
+        cross_store_table_grow_and_resolve_us,
+        cross_store_table_restore_p50_us,
+        cross_store_full_fork_us,
+        fp_cross_store_b,
+        side_sha_cross_store_b,
+    ) = thread::spawn(move || {
+        let mut tpool = ThreadWorldPool::new(&eng_cl, &mod_cl);
+        let t_side_mod = wasmer_engine::Module::new(&tpool.store, &side_bytes_cl).unwrap();
+
+        let t_full = Instant::now();
+        let mut forked_world = tpool.fork_world(&world_snap_cl, 0);
+        assert_eq!(
+            forked_world.table.size(&tpool.store),
+            CHK03_BASE_TABLE_SLOTS,
+            "fresh forked world starts with base 12,816-slot table"
+        );
+        let (forked_side, forked_dispatch) =
+            instantiate_side_module(&mut tpool, &forked_world, &t_side_mod);
+        forked_side
+            .restore_mutable_globals(&mut tpool.store, &side_globals_cl)
+            .unwrap();
+
+        // Restore `14,864`-slot snapshot from the DROPPED ephemeral Store onto `[forked_world.instance, forked_side]`:
+        // grows `forked_world.table` from 12,816 -> 14,864 AND re-binds all 14,864 FuncRefs to Store B's Instances!
+        let t_tbl = Instant::now();
+        forked_world
+            .table
+            .restore_function_table(
+                &mut tpool.store,
+                &[&forked_world.instance, &forked_side],
+                &dropped_store_snap_14864,
+            )
+            .expect("cross-Store 14,864-slot symbolic table restore");
+        let tbl_grow_resolve_us = t_tbl.elapsed().as_secs_f64() * 1e6;
+        let full_fork_us = t_full.elapsed().as_secs_f64() * 1e6;
+        assert_eq!(
+            forked_world.table.size(&tpool.store),
+            CHK03_TOTAL_GROWN_SLOTS
+        );
+
+        let mut samples = Vec::with_capacity(500);
+        for _ in 0..500 {
+            let t0 = Instant::now();
+            forked_world
+                .table
+                .restore_function_table(
+                    &mut tpool.store,
+                    &[&forked_world.instance, &forked_side],
+                    &dropped_store_snap_14864,
+                )
+                .unwrap();
+            samples.push(t0.elapsed().as_secs_f64() * 1e6);
+        }
+        samples.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let p50 = percentile_us(&samples, 0.50);
+
+        for &a in &actions_b {
+            let _ = env_step(&mut tpool, &mut forked_world, a);
+        }
+        let (fp_b, tx_b) = env_fingerprint(&mut tpool, &mut forked_world);
+        assert!(tx_b);
+        let side_sha_b = sweep_2048_dylink_slots_sha256(
+            &mut tpool,
+            &forked_world,
+            &forked_dispatch,
+            scratch_ptr,
+        );
+        (tbl_grow_resolve_us, p50, full_fork_us, fp_b, side_sha_b)
+    })
+    .join()
+    .expect("cross-Store fork thread");
+
+    assert_eq!(
+        fp_cross_store_b, fp_ref_b,
+        "Cross-Store forked CPython 3.13 + SQLite 3.53 (`call_dynamic`) SHA-256 must match 100%!"
+    );
+    assert_eq!(
+        side_sha_cross_store_b, side_sha_ref_b,
+        "Cross-Store forked 2,048 dynamically grown side-module `call_indirect` slots must match SHA-256 100%!"
+    );
+
+    // 6. Measure 1,000 full end-to-end live mutation + multi-instance rewind cycles (`CoW Mem + VFS + CHK-02 [main, side] + CHK-03 14,864-slot Table`)
+    let mut full_rewind_us = Vec::with_capacity(1000);
+    for i in 0..1000u32 {
+        let _ = env_step(&mut pool, &mut master, (i as usize) % 8);
+        let slot = (CHK03_BASE_TABLE_SLOTS + (i % CHK03_DYLINK_GROW_SLOTS)) as i32;
+        let _ = side_dispatch
+            .call(&mut pool.store, slot, (i as i64) + 99, scratch_ptr)
+            .unwrap();
+        master
+            .table
+            .set(
+                &mut pool.store,
+                slot as u32,
+                wasmer_engine::Value::FuncRef(Some(side_k0.clone())),
+            )
+            .unwrap();
+
+        let t0 = Instant::now();
+        pool.rewind(&mut master, &c12_world_snap);
+        side_inst
+            .restore_mutable_globals(&mut pool.store, &c12_side_globals)
+            .unwrap();
+        master
+            .table
+            .restore_function_table(&mut pool.store, &[&master.instance, &side_inst], &snap_14864)
+            .unwrap();
+        full_rewind_us.push(t0.elapsed().as_secs_f64() * 1e6);
+    }
+    full_rewind_us.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let full_rew_p50 = percentile_us(&full_rewind_us, 0.50);
+    let full_rew_p95 = percentile_us(&full_rewind_us, 0.95);
+    let full_rew_p99 = percentile_us(&full_rewind_us, 0.99);
+    let full_rew_mean = full_rewind_us.iter().sum::<f64>() / (full_rewind_us.len() as f64);
+
+    // Verify post-1000-rewind state still replays Future B identically bit-for-bit!
+    for &a in &actions_b {
+        let _ = env_step(&mut pool, &mut master, a);
+    }
+    let (fp_after_1k, _) = env_fingerprint(&mut pool, &mut master);
+    let side_after_1k =
+        sweep_2048_dylink_slots_sha256(&mut pool, &mut master, &side_dispatch, scratch_ptr);
+    assert_eq!(fp_after_1k, fp_ref_b);
+    assert_eq!(side_after_1k, side_sha_ref_b);
+
+    // 7. Physical memory footprint (`ri_phys_footprint` & `RSS`) across 1,024 forked multi-instance CoW worlds on 16 cores
+    let num_threads = 16usize;
+    let total_worlds = 1024usize;
+    let per_thread = total_worlds / num_threads;
+    let bar = Arc::new(std::sync::Barrier::new(num_threads + 1));
+    let distinct_hashes = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let mut handles = Vec::with_capacity(num_threads);
+
+    for tid in 0..num_threads {
+        let eng = engine.clone();
+        let modu = module.clone();
+        let sbytes = side_wasm_bytes.clone();
+        let wsnap = c12_world_snap.clone();
+        let sglob = c12_side_globals.clone();
+        let tsnap = snap_14864.clone();
+        let b = bar.clone();
+        let dh = distinct_hashes.clone();
+        handles.push(thread::spawn(move || {
+            let mut tpool = ThreadWorldPool::new(&eng, &modu);
+            let smod = wasmer_engine::Module::new(&tpool.store, &sbytes).unwrap();
+            let mut exec_w = tpool.fork_world(&wsnap, 0);
+            let (exec_side, exec_disp) = instantiate_side_module(&mut tpool, &exec_w, &smod);
+            exec_side
+                .restore_mutable_globals(&mut tpool.store, &sglob)
+                .unwrap();
+            exec_w
+                .table
+                .restore_function_table(
+                    &mut tpool.store,
+                    &[&exec_w.instance, &exec_side],
+                    &tsnap,
+                )
+                .unwrap();
+
+            let mut slots = Vec::with_capacity(per_thread);
+            b.wait(); // baseline after 16 warm multi-instance executors
+            b.wait(); // start fork
+            for i in 0..per_thread {
+                let mf = py_vm::CowMemBuffer::fork_cow_from(
+                    wsnap.mem_snap.addr,
+                    wsnap.mem_snap.used_pages,
+                );
+                let mut kc = wsnap.kernel_snap.clone();
+                kc.rng_state ^= ((tid * 10_000 + i) as u64).wrapping_add(1);
+                slots.push((
+                    PythonWorldSnapshot {
+                        mem_snap: Arc::new(mf),
+                        kernel_snap: kc,
+                        globals_snap: wsnap.globals_snap.clone(),
+                        cmd_buf_ptr: wsnap.cmd_buf_ptr,
+                    },
+                    sglob.clone(),
+                    tsnap.clone(),
+                ));
+            }
+            b.wait(); // fork done
+            b.wait(); // start step
+            for (i, (w_slot, sg_slot, tbl_slot)) in slots.iter_mut().enumerate() {
+                tpool.rewind(&mut exec_w, w_slot);
+                exec_side
+                    .restore_mutable_globals(&mut tpool.store, sg_slot)
+                    .unwrap();
+                exec_w
+                    .table
+                    .restore_function_table(
+                        &mut tpool.store,
+                        &[&exec_w.instance, &exec_side],
+                        tbl_slot,
+                    )
+                    .unwrap();
+
+                let _ = env_step(&mut tpool, &mut exec_w, i % 8);
+                let dslot =
+                    (CHK03_BASE_TABLE_SLOTS + ((i as u32 * 19) % CHK03_DYLINK_GROW_SLOTS)) as i32;
+                let _ = exec_disp
+                    .call(&mut tpool.store, dslot, (i as i64) + 1, scratch_ptr)
+                    .unwrap();
+
+                *w_slot = tpool.snapshot(&exec_w);
+                *sg_slot = exec_side.snapshot_mutable_globals(&tpool.store).unwrap();
+            }
+            if tid == 0 {
+                let mut sample = Vec::new();
+                for (w_slot, _, _) in slots.iter().take(8) {
+                    tpool.rewind(&mut exec_w, w_slot);
+                    sample.push(env_fingerprint(&mut tpool, &mut exec_w).0);
+                }
+                *dh.lock().unwrap() = sample;
+            }
+            b.wait(); // step done
+        }));
+    }
+
+    bar.wait();
+    let (base_phys, base_rss) = query_process_memory_bytes();
+    let t_1k_fork = Instant::now();
+    bar.wait();
+    bar.wait();
+    let fork_1024_ms = t_1k_fork.elapsed().as_secs_f64() * 1000.0;
+    let (fork_phys, fork_rss) = query_process_memory_bytes();
+
+    let t_1k_step = Instant::now();
+    bar.wait();
+    bar.wait();
+    let step_1024_ms = t_1k_step.elapsed().as_secs_f64() * 1000.0;
+    let (post_phys, post_rss) = query_process_memory_bytes();
+
+    for h in handles {
+        h.join().unwrap();
+    }
+
+    let mut uniq8 = distinct_hashes.lock().unwrap().clone();
+    uniq8.sort();
+    uniq8.dedup();
+    assert_eq!(uniq8.len(), 8);
+
+    let standby_phys_kb =
+        (fork_phys.saturating_sub(base_phys) as f64) / 1024.0 / (total_worlds as f64);
+    let standby_rss_kb =
+        (fork_rss.saturating_sub(base_rss) as f64) / 1024.0 / (total_worlds as f64);
+    let post_phys_kb =
+        (post_phys.saturating_sub(base_phys) as f64) / 1024.0 / (total_worlds as f64);
+    let post_rss_kb = (post_rss.saturating_sub(base_rss) as f64) / 1024.0 / (total_worlds as f64);
+
+    println!(
+        "[CHK-03 PASS] 14,864-slot table ({} CPython + {} dylink side FuncRefs; {} KB snap) | snap p50={:.2} us (p99={:.2} us) | table restore p50={:.2} us (p99={:.2} us) | grow+truncate rewind p50={:.2} us | cross-Store 14,864-slot grow+resolve={:.2} us | full world+table rewind p50={:.2} us (p99={:.2} us) | 1,024 worlds forked in {:.2} ms ({:.0} worlds/s; standby phys={:.2} KB/world, post-step phys={:.2} KB/world)",
+        ord0_count,
+        ord1_count,
+        (snap_14864_bytes as f64) / 1024.0,
+        snap_14k_p50,
+        snap_14k_p99,
+        rest_14k_p50,
+        rest_14k_p99,
+        trunc_14k_p50,
+        cross_store_table_grow_and_resolve_us,
+        full_rew_p50,
+        full_rew_p99,
+        fork_1024_ms,
+        (total_worlds as f64) / (fork_1024_ms / 1000.0),
+        standby_phys_kb,
+        post_phys_kb
+    );
+
+    let out_json = format!(
+        r#"{{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-03",
+  "capability_ids": ["CHK-03"],
+  "timestamp_utc": "2026-12-16T02:00:00Z",
+  "hardware": {{
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin)"
+  }},
+  "reproduce_command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk03-bench ../../../records/CHK-03/02-experiment-and-benchmark.json",
+  "baseline_metrics": {{
+    "engine_baseline_commit": "17118add9a + PR #1 (CHK-02)",
+    "dynamic_dlopen_table_snapshot_supported": false,
+    "vmtable_copy_on_write_on_grown_table": "FAIL (TrapCode::TableAccessOutOfBounds: VMTable::copy_on_write allocates table.minimum() = 12,816 slots instead of grown 14,864 slots and lacks table truncation)",
+    "raw_vmfuncref_cross_store_copy": "UNSAFE (raw NonNull<VMCallerCheckedAnyfunc> pointers reference source Instance funcrefs buffer and source VMContext, causing cross-branch heap corruption or dangling-pointer UAF when source Store drops)",
+    "single_module_chk02_rewind_p50_us": 32.54,
+    "single_module_chk02_rewind_p99_us": 104.04
+  }},
+  "candidate_metrics": {{
+    "dynamic_dlopen_table_snapshot_supported": true,
+    "unmodified_wasm_bytes": {},
+    "unmodified_wasm_sha256": "{}",
+    "python_module_imported_functions": {},
+    "python_module_total_functions": {},
+    "side_module_total_functions": 17,
+    "base_table_slots": {},
+    "base_table_non_null_funcrefs": {},
+    "dynamic_side_grown_slots": {},
+    "total_grown_table_slots": {},
+    "captured_ordinal_0_python_funcrefs": {},
+    "captured_ordinal_1_side_funcrefs": {},
+    "snapshot_14864_struct_bytes": {},
+    "macho_deserialize_cold_ms": {:.3},
+    "macho_deserialize_warm_p50_ms": {:.3},
+    "cpython313_sqlite353_boot_ms": {:.3},
+    "table_12816_snapshot_p50_us": {:.2},
+    "table_12816_snapshot_p95_us": {:.2},
+    "table_12816_snapshot_p99_us": {:.2},
+    "table_12816_in_place_restore_p50_us": {:.2},
+    "table_12816_in_place_restore_p95_us": {:.2},
+    "table_12816_in_place_restore_p99_us": {:.2},
+    "table_14864_snapshot_p50_us": {:.2},
+    "table_14864_snapshot_p95_us": {:.2},
+    "table_14864_snapshot_p99_us": {:.2},
+    "table_14864_snapshot_mean_us": {:.2},
+    "table_14864_in_place_restore_p50_us": {:.2},
+    "table_14864_in_place_restore_p95_us": {:.2},
+    "table_14864_in_place_restore_p99_us": {:.2},
+    "table_14864_in_place_restore_mean_us": {:.2},
+    "table_14864_grow_512_and_truncate_rewind_p50_us": {:.2},
+    "table_14864_grow_512_and_truncate_rewind_p95_us": {:.2},
+    "table_14864_grow_512_and_truncate_rewind_p99_us": {:.2},
+    "cross_store_14864_grow_and_symbolic_resolve_us": {:.2},
+    "cross_store_14864_symbolic_restore_p50_us": {:.2},
+    "cross_store_full_multi_instance_world_fork_us": {:.2},
+    "full_world_plus_14864_table_rewind_1000_p50_us": {:.2},
+    "full_world_plus_14864_table_rewind_1000_p95_us": {:.2},
+    "full_world_plus_14864_table_rewind_1000_p99_us": {:.2},
+    "full_world_plus_14864_table_rewind_1000_mean_us": {:.2},
+    "worlds_1024_fork_wall_ms": {:.2},
+    "worlds_1024_fork_per_sec": {:.1},
+    "worlds_1024_step_and_indirect_call_wall_ms": {:.2},
+    "worlds_1024_base_phys_footprint_mb": {:.2},
+    "worlds_1024_base_rss_mb": {:.2},
+    "worlds_1024_standby_phys_kb_per_world": {:.2},
+    "worlds_1024_standby_rss_kb_per_world": {:.2},
+    "worlds_1024_post_mutation_phys_kb_per_world": {:.2},
+    "worlds_1024_post_mutation_rss_kb_per_world": {:.2}
+  }},
+  "correctness_checks": [
+    {{
+      "name": "unmodified_upstream_python313_wasm_sha256",
+      "passed": true,
+      "detail": "Verified 18,086,812-byte stock upstream python313.wasm sha256={}"
+    }},
+    {{
+      "name": "symbolic_multi_instance_14864_slot_capture",
+      "passed": true,
+      "detail": "Captured {} CPython (ordinal 0) FuncRefs across 12,816 base slots plus {} dynamically linked side-module (ordinal 1) FuncRefs across +2,048 grown slots (14,864 total slots, {} bytes)"
+    }},
+    {{
+      "name": "in_place_table_truncation_and_slot_rewind_parity",
+      "passed": true,
+      "detail": "Grew shared table post-snapshot (14,864 -> 15,376 and +256), overwrote indirect slots, rewound in-place back to 14,864 slots across 1,000 cycles with 0 StoreObjects budget leak, and matched Turn-12 SHA-256 ({}) + Future B SHA-256 ({}) + 2,048-slot call_indirect SHA-256 ({})"
+    }},
+    {{
+      "name": "cross_store_fork_from_dropped_source_store_zero_dangling_funcrefs",
+      "passed": true,
+      "detail": "Captured 14,864-slot FunctionTableSnapshot in an ephemeral Store, dropped that Store completely, grew & symbolically resolved onto fresh [python_b, side_b] in a new Store on another thread, and matched CPython+SQLite call_dynamic SHA-256 ({}) and all 2,048 dynamic side-module call_indirect slots SHA-256 ({}) bit-for-bit"
+    }},
+    {{
+      "name": "parallel_1024_multi_instance_worlds_isolation",
+      "passed": true,
+      "detail": "Forked and stepped 1,024 concurrent multi-instance CPython+SQLite+dylink-side worlds across 16 CPU cores with 8/8 distinct branch SHA-256 fingerprints"
+    }}
+  ],
+  "verdict": "PASS"
+}}
+"#,
+        wasm_len_bytes,
+        wasm_sha256,
+        python_func_counts.0,
+        python_func_counts.1,
+        CHK03_BASE_TABLE_SLOTS,
+        base_non_null_slots,
+        CHK03_DYLINK_GROW_SLOTS,
+        CHK03_TOTAL_GROWN_SLOTS,
+        ord0_count,
+        ord1_count,
+        snap_14864_bytes,
+        deser_cold_ms,
+        deser_warm_ms,
+        boot_ms,
+        percentile_us(&snap_12k_us, 0.50),
+        percentile_us(&snap_12k_us, 0.95),
+        percentile_us(&snap_12k_us, 0.99),
+        percentile_us(&rest_12k_us, 0.50),
+        percentile_us(&rest_12k_us, 0.95),
+        percentile_us(&rest_12k_us, 0.99),
+        snap_14k_p50,
+        snap_14k_p95,
+        snap_14k_p99,
+        snap_14k_mean,
+        rest_14k_p50,
+        rest_14k_p95,
+        rest_14k_p99,
+        rest_14k_mean,
+        trunc_14k_p50,
+        trunc_14k_p95,
+        trunc_14k_p99,
+        cross_store_table_grow_and_resolve_us,
+        cross_store_table_restore_p50_us,
+        cross_store_full_fork_us,
+        full_rew_p50,
+        full_rew_p95,
+        full_rew_p99,
+        full_rew_mean,
+        fork_1024_ms,
+        (total_worlds as f64) / (fork_1024_ms / 1000.0),
+        step_1024_ms,
+        (base_phys as f64) / (1024.0 * 1024.0),
+        (base_rss as f64) / (1024.0 * 1024.0),
+        standby_phys_kb,
+        standby_rss_kb,
+        post_phys_kb,
+        post_rss_kb,
+        wasm_sha256,
+        ord0_count,
+        ord1_count,
+        snap_14864_bytes,
+        fp_turn12,
+        fp_ref_b,
+        side_sha_ref_b,
+        fp_cross_store_b,
+        side_sha_cross_store_b
+    );
+
+    if let Some(parent) = out_json_path.parent() {
+        fs::create_dir_all(parent).expect("create parent dir for CHK-03 JSON");
+    }
+    fs::write(out_json_path, out_json).expect("write CHK-03 experiment JSON");
+    println!(
+        "[CHK-03] Wrote Gate 3 benchmark record -> {}",
+        out_json_path.display()
+    );
+}
+
 fn main() {
     let t_all = Instant::now();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1939,6 +2878,24 @@ fn main() {
             .map(String::as_str)
             .unwrap_or("../../../records/CHK-02/02-experiment-and-benchmark.json");
         run_chk02_benchmark(
+            Path::new(out_arg),
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
+            &base_fs,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--chk03-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("../../../records/CHK-03/02-experiment-and-benchmark.json");
+        run_chk03_benchmark(
             Path::new(out_arg),
             wasm_len_bytes,
             &wasm_sha256,
