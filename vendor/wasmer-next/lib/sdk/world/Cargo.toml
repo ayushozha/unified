@@ -10,7 +10,6 @@ description = "Branchable, metered WebAssembly environments for native applicati
 [dependencies]
 rayon = "1.12"
 wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
-wasmer-middlewares.workspace = true
 thiserror.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }

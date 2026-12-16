@@ -10,16 +10,15 @@ use sha2::{Digest, Sha256};
 use std::{
     cell::RefCell,
     sync::{Arc, Weak},
+    time::{Duration, Instant},
 };
 use wasmer::{
-    Engine, Instance, MemoryStyle, Module, Pages, Store, WorldExecutor, WorldSlot, imports,
+    Engine, Instance, MemoryStyle, Module, Pages, Store, TrapCode, WorldExecutor, WorldSlot,
+    imports,
     sys::{BaseTunables, CompilerConfig, Cranelift, EngineBuilder, NativeEngineExt},
 };
-use wasmer_middlewares::{
-    Metering,
-    metering::{MeteringPoints, get_remaining_points, set_remaining_points},
-};
-
+mod deadline;
+use deadline::Watchdog;
 mod batch;
 mod budget;
 pub use budget::AgentBudget;
@@ -44,6 +43,8 @@ pub enum Error {
     Signature,
     #[error("guest exhausted its per-call instruction budget")]
     Exhausted,
+    #[error("guest exceeded its wall-clock deadline")]
+    Timeout,
     #[error("agent budget: {0}")]
     Budget(&'static str),
     #[error("episode finished, reset or rewind before stepping")]
@@ -82,15 +83,24 @@ impl Default for Limits {
     }
 }
 
+/// Per-invocation numeric limits. The optional deadline applies to guest execution.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WorldConfig {
+    pub limits: Limits,
+    pub timeout: Option<Duration>,
+}
+
 struct Runtime {
     identity: [u8; 32],
     engine: Engine,
     module: Module,
     start: Arc<WorldSlot>,
     limits: Limits,
+    timeout: Option<Duration>,
 }
 
 struct Worker {
+    watchdog: Option<Watchdog>,
     owner: Weak<Runtime>,
     exec: WorldExecutor,
 }
@@ -127,13 +137,37 @@ pub struct Program(Arc<Runtime>);
 impl Program {
     /// Compile WebAssembly binary or text. No host imports are provided.
     pub fn compile(source: impl AsRef<[u8]>, limits: Limits) -> Result<Self, Error> {
+        Self::with_config(
+            source,
+            WorldConfig {
+                limits,
+                timeout: None,
+            },
+        )
+    }
+
+    /// Compile with native deterministic fuel and an optional wall-clock deadline.
+    pub fn with_config(source: impl AsRef<[u8]>, config: WorldConfig) -> Result<Self, Error> {
+        let WorldConfig { limits, timeout } = config;
+        if timeout.is_some_and(|d| d.is_zero() || Instant::now().checked_add(d).is_none()) {
+            return Err(Error::Config("deadline must be positive and representable"));
+        }
+        if timeout.is_some() && !cfg!(unix) {
+            return Err(Error::Config(
+                "wall deadlines require native Unix interruption",
+            ));
+        }
+        if limits.fuel > i64::MAX as u64 {
+            return Err(Error::Config("fuel exceeds the native counter"));
+        }
         let pages = Pages::try_from_pages(limits.pages)
             .map_err(|_| Error::Config("page count exceeds wasm32"))?;
         if limits.fuel == 0 || pages == Pages::ZERO {
             return Err(Error::Config("fuel and pages must be positive"));
         }
         let mut compiler = Cranelift::default();
-        compiler.push_middleware(Arc::new(Metering::new(limits.fuel, |_| 1)));
+        compiler.enable_fuel_metering(true);
+        compiler.enable_host_interrupts(timeout.is_some());
         let mut engine: Engine = EngineBuilder::new(compiler).into();
         engine.set_tunables(
             BaseTunables::new()
@@ -166,7 +200,8 @@ impl Program {
         let exec = instantiate(&engine, &module)?;
         let start = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
         let identity = Sha256::new()
-            .chain_update(b"wasmer-world-v1")
+            .chain_update(b"wasmer-world-v2")
+            .chain_update(timeout.unwrap_or_default().as_nanos().to_le_bytes())
             .chain_update(limits.pages.to_le_bytes())
             .chain_update(limits.fuel.to_le_bytes())
             .chain_update(source)
@@ -178,9 +213,11 @@ impl Program {
             module,
             start,
             limits,
+            timeout,
         }));
         WORKER.with(|cache| {
             cache.replace(Some(Worker {
+                watchdog: None,
                 owner: Arc::downgrade(&program.0),
                 exec,
             }))
@@ -250,25 +287,31 @@ impl Snapshot {
 #[must_use]
 pub struct WorldBuilder<S> {
     source: S,
-    limits: Limits,
+    config: WorldConfig,
 }
 
 impl<S: AsRef<[u8]>> WorldBuilder<S> {
     /// Cap linear memory growth in 64 KiB pages.
     pub fn pages(mut self, pages: u32) -> Self {
-        self.limits.pages = pages;
+        self.config.limits.pages = pages;
         self
     }
 
     /// Set the number of metering points available to each guest call.
     pub fn fuel(mut self, fuel: u64) -> Self {
-        self.limits.fuel = fuel;
+        self.config.limits.fuel = fuel;
+        self
+    }
+
+    /// Add a wall-clock backstop for each guest call on native Unix.
+    pub fn timeout(mut self, timeout: Duration) -> Self {
+        self.config.timeout = Some(timeout);
         self
     }
 
     /// Validate and compile once. Use the resulting program to create many worlds.
     pub fn compile(&self) -> Result<Program, Error> {
-        Program::compile(&self.source, self.limits)
+        Program::with_config(&self.source, self.config)
     }
 
     /// Compile and create one world.
@@ -290,7 +333,7 @@ impl World {
     pub fn builder<S: AsRef<[u8]>>(source: S) -> WorldBuilder<S> {
         WorldBuilder {
             source,
-            limits: Limits::default(),
+            config: WorldConfig::default(),
         }
     }
 
@@ -327,20 +370,22 @@ impl World {
             let active = match worker.as_mut() {
                 Some(w) if std::ptr::eq(w.owner.as_ptr(), Arc::as_ptr(runtime)) => w,
                 _ => worker.insert(Worker {
+                    watchdog: None,
                     owner: Arc::downgrade(runtime),
                     exec: instantiate(&runtime.engine, &runtime.module)?,
                 }),
             };
-            self.invoke(&mut active.exec, name, args)
+            self.invoke(active, name, args)
         })
     }
 
     fn invoke(
         &mut self,
-        exec: &mut WorldExecutor,
+        worker: &mut Worker,
         name: &str,
         args: &[Value],
     ) -> Result<Box<[Value]>, Error> {
+        let exec = &mut worker.exec;
         exec.mount_slot(&self.image).map_err(Error::State)?;
         let (store, instance, _, _, _) = exec.parts_mut();
         let function = instance
@@ -352,6 +397,10 @@ impl World {
             || !args.iter().map(Value::ty).eq(ty.params().iter().copied())
         {
             return Err(Error::Signature);
+        }
+        let limit = self.program.0.timeout;
+        if limit.is_some() && worker.watchdog.is_none() {
+            worker.watchdog = Some(Watchdog::new(store)?);
         }
         // Reserve work before entering the guest. Never refund a trap: its
         // final basic block may fail before reaching a metering point.
@@ -368,17 +417,28 @@ impl World {
             account.fuel -= granted;
             account.calls -= 1;
         }
-        set_remaining_points(store, instance, granted);
-        let result = function.call(store, args).map_err(|trap| {
-            match get_remaining_points(store, instance) {
-                MeteringPoints::Exhausted => Error::Exhausted,
-                _ => Error::Trap(trap.to_string()),
+        store.set_fuel(granted);
+        let guard = worker
+            .watchdog
+            .as_ref()
+            .zip(limit)
+            .map(|(timer, duration)| timer.arm(duration))
+            .transpose()?;
+        let result = function.call(store, args);
+        // A fast return may beat a delayed watchdog. Discard late writes either way.
+        if guard.is_some_and(|guard| guard.expired()) {
+            return Err(Error::Timeout);
+        }
+        let result = result.map_err(|trap| {
+            let message = trap.to_string();
+            match trap.to_trap() {
+                Some(TrapCode::OutOfFuel) => Error::Exhausted,
+                Some(TrapCode::HostInterrupt) => Error::Timeout,
+                _ => Error::Trap(message),
             }
         })?;
-        if let Some(mut account) = balance
-            && let MeteringPoints::Remaining(left) = get_remaining_points(store, instance)
-        {
-            account.fuel += left.min(granted);
+        if let Some(mut account) = balance {
+            account.fuel += store.remaining_fuel().min(granted);
         }
         self.image = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
         Ok(result)
