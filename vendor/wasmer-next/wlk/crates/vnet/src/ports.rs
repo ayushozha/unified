@@ -28,7 +28,7 @@ pub enum Proto {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BindSpec {
     pub family: Domain,
-    /// Canonical local address (see [`crate::addr`]).
+    /// Canonical local address. An IPv4-mapped IPv6 address is stored as IPv4.
     pub addr: IpAddr,
     pub v6only: bool,
     /// `SO_REUSEADDR` (`sk_reuse`).

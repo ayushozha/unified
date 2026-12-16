@@ -911,8 +911,8 @@ struct Inner {
     echo_id: u16,
 }
 
-/// A ping socket (`SOCK_DGRAM`) or a raw socket (`SOCK_RAW`, of ICMP or any other protocol,
-/// see [`crate::raw`]) of a [`Net`].
+/// A ping socket (`SOCK_DGRAM`) or a raw socket (`SOCK_RAW`) of a [`Net`].
+/// Raw sockets can select ICMP or another protocol.
 pub struct IcmpSocket {
     net: Arc<Net>,
     id: SockId,
