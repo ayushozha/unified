@@ -62,3 +62,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-056-guarded-linear-memory.md](mem-056-guarded-linear-memory.md) | **CI-04** · CI-04 cleared the shared-to-mutable borrow error without suppressions. Nine engine tests and one fleet test passed. |
 | [mem-057-fusion-python-runner.md](mem-057-fusion-python-runner.md) | **INT-01a** · INT-01a ran Python requests in fresh offline workspaces. All 28 tests passed. |
 | [mem-058-fusion-local-http.md](mem-058-fusion-local-http.md) | **INT-01** · INT-01 verified the official SandboxFusion client against fresh WASIX Python jobs and 15 HTTP checks. |
+| [mem-059-tool-exchange.md](mem-059-tool-exchange.md) | **RL-23** · RL-23 exercised 320 live host calls, then replayed the same results with zero calls to the provider. |

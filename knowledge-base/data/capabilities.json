@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:21:12Z",
+  "updated_at_utc": "2026-12-16T21:26:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2064,10 +2064,19 @@
       "description": "Yield from Wasm to call host tools/LLMs with replay logging.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Implement Monty-compatible external_lookup host callback protocol."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/guest_rpc.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_rpc.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+        "benchmarks/wlk/python_rpc.py"
+      ],
+      "evidence": [
+        "records/RL-23/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Named byte callbacks and replay are verified on WASIX Python. The provider must supply its own deadline and protect its results. The Monty API is tracked under INT-02."
     },
     {
       "id": "RL-24",

@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:21:12Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:26:48Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -155,7 +155,7 @@
 | `RL-20` | **Environment registry** | Distribute reusable RL environments and verifiers. | `P1` | `P1` | **Not Implemented** |
 | `RL-21` | **Dead-group hindsight rewind rescue** | Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients. | `P1` | `P1` | **Not Implemented** |
 | `RL-22` | **Step-level counterfactual credit (Vine-GRPO)** | Turn-local group advantages via live branching without separate PRM. | `P1` | `P1` | **Partially Implemented** |
-| `RL-23` | **Sandboxed host tool & sub-LLM RPC** | Yield from Wasm to call host tools/LLMs with replay logging. | `P0` | `P0-Launch` | **Not Implemented** |
+| `RL-23` | **Sandboxed host tool & sub-LLM RPC** | Yield from Wasm to call host tools/LLMs with replay logging. | `P0` | `P0-Launch` | **Validated** |
 | `RL-24` | **Async off-policy rollout buffer** | Decouple CPU environment stepping from GPU token generation waves. | `P0` | `P0-Scale` | **Not Implemented** |
 | `RL-25` | **Anti-reward-hacking canary & monkey-patch traps** | Detect sys._getframe, builtins tampering, and test snooping. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `RL-26` | **Hard-state snapshot mining (Failure Bank)** | Archive high-uncertainty mid-episode snapshots as future start states. | `P1` | `P1` | **Not Implemented** |
