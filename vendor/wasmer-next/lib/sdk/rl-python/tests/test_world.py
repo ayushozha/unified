@@ -351,3 +351,54 @@ def test_lazy_trace_reports_failures_and_never_advances_live_world(stop):
         assert last["diff"]["episode_after"] == (2, True)
     assert list(trace) == []
     assert live.diff(before)["identical"]
+
+
+def test_agent_budget_is_shared_and_survives_checkpoint_restore(tmp_path):
+    budget = rl.AgentBudget(fuel=10000, calls=4)
+    w = rl.World.create(EPISODE)
+    saved = tmp_path / "before.wchk"
+    w.save(saved)
+    w.attach_budget(budget)
+    with pytest.raises(ValueError):
+        w.attach_budget(rl.AgentBudget(fuel=100, calls=5))
+    w.reset(seed=5)
+    fork = w.fork()
+    before = w.snapshot()
+    fork.step(1)
+    w.step(2)
+    w.restore(saved)
+    w.rewind(before)
+    fuel, calls = budget.remaining
+    assert 0 < fuel < 10000 and calls == 1
+    assert w.step(1)[0] == 6
+    with pytest.raises(RuntimeError, match="call limit"):
+        fork.reset(seed=4)
+    assert budget.remaining[1] == 0
+
+
+def test_shared_batch_uses_deterministic_budget_order():
+    budget = rl.AgentBudget(fuel=10000, calls=2)
+    w = rl.World.create(EPISODE)
+    w.attach_budget(budget)
+    assert rl.Pool(w, 3).workers == 1
+    with pytest.raises(ValueError):
+        rl.Pool(w, 3, workers=2)
+    pool = rl.Pool(w, 3)
+    with pytest.raises(RuntimeError, match="environment 2: agent budget"):
+        pool.step_batch([1] * 3)
+    assert budget.remaining[1] == 0
+    with pytest.raises(RuntimeError, match="environment 0: agent budget"):
+        pool.step_batch([1] * 3)
+
+
+def test_trace_and_failed_resets_do_not_refund_spent_fuel():
+    budget = rl.AgentBudget(fuel=5000, calls=5)
+    w = rl.World.create(EPISODE, fuel=1000)
+    w.attach_budget(budget)
+    frame = next(rl.trace(w, [-1]))
+    assert frame["diff"]["identical"] and budget.remaining == (4000, 4)
+    with pytest.raises(RuntimeError):
+        w.reset(seed=99)
+    assert budget.remaining == (3000, 3)
+    w.step(1)
+    assert 2000 < budget.remaining[0] < 3000

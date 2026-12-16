@@ -439,3 +439,65 @@ fn episode_position_is_part_of_a_diff_even_when_guest_state_repeats() {
     assert!(w.step(-1).is_err());
     assert!(w.diff(&saved).unwrap().is_identical());
 }
+
+#[test]
+fn agent_limits_are_shared_across_branches_and_cannot_be_rewound() {
+    use wasmer_world::AgentBudget;
+    let mut w = World::create(ENV).unwrap();
+    let budget = AgentBudget::new(10_000, 3);
+    w.attach_budget(budget.clone()).unwrap();
+    assert!(w.attach_budget(AgentBudget::new(100, 7)).is_err());
+    let base = w.snapshot();
+    w.reset_episode(21).unwrap();
+    let mut child = w.fork();
+    child.step(1).unwrap();
+    w.rewind(&base).unwrap();
+    w.reset();
+    let (left, calls) = budget.remaining().unwrap();
+    assert!(left < 10_000 && left > 0);
+    assert_eq!(calls, 1);
+    w.step(1).unwrap();
+    assert!(matches!(child.step(1), Err(Error::Budget(_))));
+    assert_eq!(child.episode(), (1, false));
+    assert_eq!(budget.remaining().unwrap().1, 0);
+}
+
+#[test]
+fn charge_fuel_on_guest_failure_and_skip_rejected_arguments() {
+    use wasmer_world::AgentBudget;
+    let mut w = program().create();
+    let budget = AgentBudget::new(1010, 3);
+    w.attach_budget(budget.clone()).unwrap();
+    assert!(matches!(w.call("step", &[]), Err(Error::Signature)));
+    assert_eq!(budget.remaining().unwrap(), (1010, 3));
+    let before = w.snapshot();
+    assert!(matches!(w.call("trap", &[]), Err(Error::Trap(_))));
+    assert_eq!(budget.remaining().unwrap(), (10, 2));
+    assert!(matches!(w.call("spin", &[]), Err(Error::Exhausted)));
+    assert_eq!(budget.remaining().unwrap(), (0, 1));
+    assert!(matches!(w.call("spin", &[]), Err(Error::Budget(_))));
+    assert!(w.diff(&before).unwrap().is_identical());
+}
+
+#[test]
+fn concurrent_agent_branches_cannot_spend_the_same_call() {
+    use wasmer_world::AgentBudget;
+    let mut w = World::create(ENV).unwrap();
+    let budget = AgentBudget::new(10_000, 1);
+    w.attach_budget(budget.clone()).unwrap();
+    let barrier = std::sync::Barrier::new(8);
+    let succeeded: usize = std::thread::scope(|scope| {
+        let handles = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut child = w.fork();
+                    barrier.wait();
+                    usize::from(child.step(1).is_ok())
+                })
+            })
+            .collect::<Vec<_>>();
+        handles.into_iter().map(|h| h.join().unwrap()).sum()
+    });
+    assert_eq!(succeeded, 1);
+    assert_eq!(budget.remaining().unwrap().1, 0);
+}

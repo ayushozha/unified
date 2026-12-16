@@ -58,21 +58,31 @@ impl Pool {
             return Err(Error::Config("expected one input per environment"));
         }
         // Indexed collection preserves ordering even when multiple lanes fail.
-        let staged: Vec<_> = self.workers.install(|| {
-            self.worlds
-                .par_iter()
-                .zip(inputs)
-                .enumerate()
-                .map(|(lane, (world, input))| {
-                    let mut next = world.fork();
-                    operation(&mut next, input)
-                        .map(|output| (next, output))
-                        .map_err(|cause| Error::Batch {
-                            lane,
-                            source: Box::new(cause),
-                        })
+        let stage = |(lane, (world, input)): (usize, (&World, &I))| {
+            let mut next = world.fork();
+            operation(&mut next, input)
+                .map(|output| (next, output))
+                .map_err(|cause| Error::Batch {
+                    lane,
+                    source: Box::new(cause),
                 })
-                .collect()
+        };
+        let staged: Vec<_> = self.workers.install(|| {
+            if self.workers() == 1 {
+                self.worlds
+                    .iter()
+                    .zip(inputs)
+                    .enumerate()
+                    .map(stage)
+                    .collect()
+            } else {
+                self.worlds
+                    .par_iter()
+                    .zip(inputs)
+                    .enumerate()
+                    .map(stage)
+                    .collect()
+            }
         });
         let (worlds, outputs) = staged
             .into_iter()
