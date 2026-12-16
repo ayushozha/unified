@@ -4,8 +4,8 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from urllib.request import urlopen
 
 
@@ -25,9 +25,12 @@ def prepare(bundle, cache):
     cache.mkdir(exist_ok=True, parents=True)
     for name, record in assets(bundle).items():
         url = record["url"]
-        if (Path(name).name != name or not name.endswith("-none-any.whl")
-                or not url.startswith("https://files.pythonhosted.org/packages/")
-                or not url.endswith("/" + name)):
+        if (
+            Path(name).name != name
+            or not name.endswith("-none-any.whl")
+            or not url.startswith("https://files.pythonhosted.org/packages/")
+            or not url.endswith("/" + name)
+        ):
             raise ValueError(f"unexpected wheel source for {name}")
         dest = cache / name
         if dest.exists():

@@ -6,9 +6,9 @@ import sys
 
 import sympy as sp
 
-
 MAX_TEXT = 256
 MAX_BATCH = 128
+MAX_INPUT_BYTES = 128 * 1024
 MAX_NODES = 64
 MAX_DEGREE = 32
 MAX_BITS = 1024
@@ -16,8 +16,12 @@ X = sp.Symbol("x")
 
 
 def polynomial(text):
-    if (not isinstance(text, str) or not text or len(text) > MAX_TEXT
-            or not set(text) <= set("0123456789x+-*/() ")):
+    if (
+        not isinstance(text, str)
+        or not text
+        or len(text) > MAX_TEXT
+        or not set(text) <= set("0123456789x+-*/() ")
+    ):
         raise ValueError("expected a bounded polynomial in x")
     tree = ast.parse(text.strip(), mode="eval")
     if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
@@ -42,9 +46,14 @@ def polynomial(text):
                 result = a * b
             elif isinstance(node.op, ast.Div) and b.degree() == 0:
                 result = a.exquo_ground(b.LC())
-            elif (isinstance(node.op, ast.Pow) and b.degree() <= 0 and b.LC().is_Integer
-                  and 0 <= b.LC() <= MAX_DEGREE and not (a.is_zero and b.is_zero)
-                  and a.degree() <= MAX_DEGREE // max(int(b.LC()), 1)):
+            elif (
+                isinstance(node.op, ast.Pow)
+                and b.degree() <= 0
+                and b.LC().is_Integer
+                and 0 <= b.LC() <= MAX_DEGREE
+                and not (a.is_zero and b.is_zero)
+                and a.degree() <= MAX_DEGREE // max(int(b.LC()), 1)
+            ):
                 result = a ** int(b.LC())
             else:
                 raise ValueError("unsupported operation or degree")
@@ -54,6 +63,7 @@ def polynomial(text):
             if any(int(v).bit_length() > MAX_BITS for v in coefficient.as_numer_denom()):
                 raise ValueError("coefficient too large")
         return result
+
     return visit(tree.body)
 
 
@@ -78,4 +88,7 @@ def grade_batch(rows):
 
 
 if __name__ == "__main__":
-    print(json.dumps(grade_batch(json.load(sys.stdin)), allow_nan=False))
+    payload = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
+    if len(payload) > MAX_INPUT_BYTES:
+        raise ValueError("batch too large")
+    print(json.dumps(grade_batch(json.loads(payload)), allow_nan=False))

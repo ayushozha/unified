@@ -6,7 +6,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from wasmer_rl import WorldConfig
-
 from wheels import assets, verify
 
 PYTHON_SHA256 = "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab"
@@ -15,8 +14,12 @@ PYTHON_FILE = "examples/python--python@3.13.5.webc"
 
 def run(guest, source, stdin=b""):
     result = guest.exec("python", "-I", "-B", "-c", source, stdin=stdin)
-    if (result["code"] or result["reason"] != "exited" or result["stdout_truncated"]
-            or result["stderr_truncated"]):
+    if (
+        result["code"]
+        or result["reason"] != "exited"
+        or result["stdout_truncated"]
+        or result["stderr_truncated"]
+    ):
         detail = result["stderr"][-1024:].decode(errors="replace")
         raise RuntimeError(f"guest {result['reason']} ({result['code']}) {detail}")
     return result["stdout"]
@@ -34,8 +37,9 @@ def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
         if Path(name).name != name:
             raise ValueError("invalid wheel name")
         payload.extend(verify(name, record, (Path(cache) / name).read_bytes()))
-    manifest = json.dumps({"package_sha256": [PYTHON_SHA256], "commands": ["python"],
-                           "stdin": True, "workspace": True})
+    manifest = json.dumps(
+        {"package_sha256": [PYTHON_SHA256], "commands": ["python"], "stdin": True, "workspace": True}
+    )
     config = WorldConfig(timeout_ms=timeout_ms, manifest=manifest)
     with config.sandbox([package]) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
