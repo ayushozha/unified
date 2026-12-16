@@ -558,7 +558,7 @@ fn readdir_resumes_across_batches() {
 }
 
 /// Files kept in host shared memory objects, as the memfd and `/dev/shm` filesystems keep them.
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 mod shared {
     use std::io;
 
@@ -650,6 +650,8 @@ mod shared {
         assert_eq!(&buf[..2], b"ab");
     }
 
+    // Requires the host's sparse memfd SEEK_DATA and SEEK_HOLE.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn holes_and_data_come_from_the_object() {
         let fs = shared_fs();
@@ -1116,7 +1118,7 @@ fn memory_budget_initial_refusal_and_local_limit_rollback() {
     assert_eq!(budget.used(), 0);
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 #[test]
 fn memory_budget_shared_mapping_is_eager_and_not_double_charged() {
     struct Pages;

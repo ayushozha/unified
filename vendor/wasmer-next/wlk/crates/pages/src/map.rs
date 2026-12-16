@@ -196,6 +196,26 @@ mod tests {
     }
 
     #[test]
+    fn a_live_mapping_keeps_its_identity_during_growth() -> io::Result<()> {
+        let pages = Memfd::new(0)?;
+        let (first, second) = (Region::new(1), Region::new(2));
+        let id = pages.id();
+        pages.resize(PAGE as u64)?;
+        // SAFETY: each mapping fits its private region and stays within the object.
+        unsafe { map_at(first.page(0), PAGE, &pages, 0, true)? };
+        first.set(0, 6, 42);
+        pages.resize(2 * PAGE as u64)?;
+        // SAFETY: the second region spans both pages of the grown object.
+        unsafe { map_at(second.page(0), 2 * PAGE, &pages, 0, true)? };
+        assert_eq!(id, pages.id());
+        assert_eq!(second.get(0, 6), 42);
+        assert_eq!(second.get(1, 6), 0);
+        second.set(0, 7, 43);
+        assert_eq!(first.get(0, 7), 43);
+        Ok(())
+    }
+
+    #[test]
     fn mapping_private_pages_again_detaches_and_zeroes_the_range() {
         let pages = Memfd::new(PAGE as u64).unwrap();
         let region = Region::new(2);

@@ -392,7 +392,52 @@ mod tests {
         assert_eq!(pages.seek(4 * PAGE, Seek::Hole).unwrap(), None);
     }
 
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn logical_bounds_survive_failed_growth_and_overflow() -> io::Result<()> {
+        let p = Memfd::new(0)?;
+        p.resize(3)?;
+        p.write_at(b"abc", 0)?;
+        assert!(p.write_at(b"xy", 2).is_err());
+        assert!(p.write_at(b"x", u64::MAX).is_err());
+        assert_eq!(
+            p.resize(WASM32_BYTES + 1)
+                .err()
+                .and_then(|e| e.raw_os_error()),
+            Some(libc::EFBIG)
+        );
+        p.punch_hole(u64::MAX, u64::MAX)?;
+        assert_eq!(p.size(), 3);
+        let mut read = [1; 4];
+        p.read_at(&mut read, 0)?;
+        assert_eq!(&read, b"abc\0");
+        p.read_at(&mut read, u64::MAX)?;
+        assert_eq!(read, [0; 4]);
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn clearing_sparse_ranges_leaves_holes_unallocated() -> io::Result<()> {
+        let p = Memfd::new(0)?;
+        let far = 1025 * crate::map::host_page_size() as u64;
+        p.resize(far + 9)?;
+        p.write_at(b"012345", 0)?;
+        p.write_at(b"abcdef", far)?;
+        p.punch_hole(2, far + 2)?;
+        let mut buf = [1; 6];
+        p.read_at(&mut buf, 0)?;
+        assert_eq!(&buf, b"01\0\0\0\0");
+        p.read_at(&mut buf, far)?;
+        assert_eq!(&buf, b"\0\0\0\0ef");
+        assert!(p.allocated() <= 2 * crate::map::host_page_size() as u64);
+        p.resize(3)?;
+        p.resize(far + 9)?;
+        p.read_at(&mut buf, far)?;
+        assert_eq!(buf, [0; 6]);
+        Ok(())
+    }
+
     #[test]
     fn resize_frees_the_tail_and_grows_with_zeros() {
         let pages = Memfd::new(2 * PAGE).unwrap();
