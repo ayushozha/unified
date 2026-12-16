@@ -59,3 +59,25 @@ Run a compiled WebAssembly file (fastest):
 ```bash
 wasmer run myfile.wasmu
 ```
+
+## Local environments
+
+The Cranelift build includes `wasmer world` for trusted, import-free local
+modules with the scalar reset and step exports. Try these commands from
+the Wasmer workspace after building this checkout's CLI.
+
+```sh
+guest=lib/sdk/world/tests/fixtures/episode.wat
+wasmer world snapshot "$guest" turn.wchk --seed 42 --action 1
+wasmer world inspect "$guest" turn.wchk
+wasmer world exec "$guest" --restore turn.wchk --action 2
+wasmer world bench "$guest" --seed 42 --action 1 --iterations 1000
+wasmer world verify-parity "$guest" episodes.jsonl --expect-runs 1000
+```
+
+`snapshot` (also called `create`) fails if the destination exists. Only
+open trusted files with the original source and the same `--pages` and
+`--fuel` limits. A benchmark checks one warm transition repeatedly from
+the same start, timing rewind and guest execution. Output is JSON. The
+[episode recording format](../sdk/rl-python/README.md#compare-recorded-runs-offline)
+is shared with the Python command.
