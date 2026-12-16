@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:02:09Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:05:29Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `129` | `46.7%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `130` | `47.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `102` | `37.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -28,7 +28,7 @@
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
-| 12. Ecosystem Integrations | **18** | 6 | 0 | 0 | 1 | 11 |
+| 12. Ecosystem Integrations | **18** | 7 | 0 | 0 | 0 | 11 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
@@ -324,7 +324,7 @@
 | `INT-03` | veRL | `P0-Launch` | **Not Implemented** | — | Build veRL reward manager & branchable tool-env backend. |
 | `INT-04` | Hugging Face TRL | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/trl.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_trl.py`, `vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py` | GRPOTrainer was exercised with constrained two-turn Qwen sampling on CPU. General tool-call parsing and PPO were not measured. ChronoLab remains a separate training goal. |
 | `INT-05` | OpenEnv | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/openenv.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_openenv.py`, `vendor/wasmer-next/lib/sdk/rl-python/openenv.md` | The non-container OpenEnv provider accepts a preselected discrete Wasmer world over a private loopback connection. Only WebSockets and health are exposed. No hosted images or arbitrary project downloads. |
-| `INT-06` | Prime Verifiers | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verifiers.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_verifiers.py`, `vendor/wasmer-next/lib/sdk/rl-python/verifiers.md` | The stateful tool interface is verified. Add the separate persistent Python environment with host-side cancellation and cleanup. |
+| `INT-06` | Prime Verifiers | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verifiers.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_verifiers.py`, `vendor/wasmer-next/lib/sdk/rl-python/verifiers.md` | Both requested classic interfaces are verified with Verifiers 0.3.1, WASIX Python and local scripted model replies. The Python guest is bounded to 63 completed cells per session. No hosted trainer was used. |
 | `INT-07` | Gymnasium | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/gymnasium.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_gymnasium.py` | Gymnasium scalar and vector interfaces verified for discrete integer guests with explicit reset and no renderer. |
 | `INT-08` | SkyRL | `P1` | **Not Implemented** | — | Test SkyRL trajectory runner against SandboxFusion/OpenEnv shim. |
 | `INT-09` | OpenRLHF | `P1` | **Not Implemented** | — | Add remote reward server adapter for OpenRLHF. |

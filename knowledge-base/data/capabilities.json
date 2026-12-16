@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:02:09Z",
+  "updated_at_utc": "2026-12-16T22:05:29Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3702,18 +3702,22 @@
       "description": "Reward verification and RL environments.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verifiers.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_verifiers.py",
         "vendor/wasmer-next/lib/sdk/rl-python/verifiers.md",
         "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
-        "benchmarks/wlk/verifiers_tools.py"
+        "benchmarks/wlk/verifiers_tools.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
+        "benchmarks/wlk/verifiers_python.py"
       ],
       "evidence": [
-        "records/INT-06a/02-experiment-and-benchmark.json"
+        "records/INT-06a/02-experiment-and-benchmark.json",
+        "records/INT-06/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The stateful tool interface is verified. Add the separate persistent Python environment with host-side cancellation and cleanup."
+      "gaps": "Both requested classic interfaces are verified with Verifiers 0.3.1, WASIX Python and local scripted model replies. The Python guest is bounded to 63 completed cells per session. No hosted trainer was used."
     },
     {
       "id": "INT-07",

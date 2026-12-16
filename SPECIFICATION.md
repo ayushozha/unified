@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:02:09Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:05:29Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -292,7 +292,7 @@
 | `INT-03` | **veRL** | Large-scale RL post-training. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INT-04` | **Hugging Face TRL** | PPO and GRPO training. | `P0` | `P0-Launch` | **Validated** |
 | `INT-05` | **OpenEnv** | Stateful RL environments. | `P0` | `P0-Launch` | **Validated** |
-| `INT-06` | **Prime Verifiers** | Reward verification and RL environments. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `INT-06` | **Prime Verifiers** | Reward verification and RL environments. | `P0` | `P0-Launch` | **Validated** |
 | `INT-07` | **Gymnasium** | Standard RL environment interfaces. | `P0` | `P0-Launch` | **Validated** |
 | `INT-08` | **SkyRL** | Distributed RL training. | `P1` | `P1` | **Not Implemented** |
 | `INT-09` | **OpenRLHF** | RLHF infrastructure. | `P1` | `P1` | **Not Implemented** |

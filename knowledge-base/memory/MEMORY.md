@@ -71,3 +71,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-065-trl-training.md](mem-065-trl-training.md) | **INT-04** · The GRPOTrainer factory creates isolated branches and scores each complete or early-stopped episode. |
 | [mem-066-openenv-runtime.md](mem-066-openenv-runtime.md) | **INT-05** · OpenEnv clients now run against separate Wasmer branches using a local RuntimeProvider. |
 | [mem-067-verifiers-tools.md](mem-067-verifiers-tools.md) | **INT-06a** · Prime's classic StatefulToolEnv can now inject a private Wasmer world for every rollout. |
+| [mem-068-verifiers-python.md](mem-068-verifiers-python.md) | **INT-06** · Prime Verifiers now supports isolated tools and a persistent WASIX Python notebook per rollout. |
