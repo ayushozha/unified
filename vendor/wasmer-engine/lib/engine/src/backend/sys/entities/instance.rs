@@ -110,6 +110,134 @@ impl Instance {
             .get_mut(store_mut.objects_mut().as_sys_mut())
             .restore_mutable_globals(expected_total_globals, entries)
     }
+
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn snapshot_instance_group(
+        store: &impl AsStoreRef,
+        instances: &[&crate::Instance],
+        tables: &[&crate::Table],
+    ) -> Result<
+        (
+            Box<[(u32, u32)]>,
+            Box<[(u32, Box<[(u32, wasmer_types::Type, u128)]>)]>,
+            Box<
+                [(
+                    u32,
+                    Box<[(u32, u32)]>,
+                    Box<[(u32, u32, wasmer_types::FunctionIndex)]>,
+                )],
+            >,
+        ),
+        String,
+    > {
+        let store_ref = store.as_store_ref();
+        let store_id = store_ref.objects().id();
+
+        let mut inst_handles = Vec::with_capacity(instances.len());
+        for (ord, inst) in instances.iter().enumerate() {
+            let sys_inst = match &inst._inner {
+                crate::BackendInstance::Sys(sys_inst) => sys_inst,
+                _ => {
+                    return Err(format!(
+                        "Instance at ordinal {ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_inst.handle().store_id() != store_id {
+                return Err(format!(
+                    "Instance at ordinal {ord} does not belong to the provided Store"
+                ));
+            }
+            inst_handles.push(sys_inst.handle().internal_handle());
+        }
+
+        let mut tbl_handles = Vec::with_capacity(tables.len());
+        for (t_ord, tbl) in tables.iter().enumerate() {
+            let sys_tbl = match &tbl.0 {
+                crate::BackendTable::Sys(sys_tbl) => sys_tbl,
+                _ => {
+                    return Err(format!(
+                        "Table at ordinal {t_ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_tbl.handle().store_id() != store_id {
+                return Err(format!(
+                    "Table at ordinal {t_ord} does not belong to the provided Store"
+                ));
+            }
+            tbl_handles.push(sys_tbl.handle().internal_handle());
+        }
+
+        store_ref
+            .objects()
+            .as_sys()
+            .snapshot_instance_group(&inst_handles, &tbl_handles)
+    }
+
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    pub(crate) fn restore_instance_group<'a, TblIter, EntryIter>(
+        store: &mut impl AsStoreMut,
+        instances: &[&crate::Instance],
+        tables: &[&crate::Table],
+        expected_instance_counts: &[(u32, u32)],
+        instance_globals: &[(u32, &'a [(u32, wasmer_types::Type, u128)])],
+        table_snapshots: TblIter,
+    ) -> Result<(), String>
+    where
+        TblIter: IntoIterator<Item = (u32, &'a [(u32, u32)], EntryIter)> + Clone,
+        EntryIter: IntoIterator<Item = (u32, u32, wasmer_types::FunctionIndex)> + Clone,
+    {
+        let mut store_mut = store.as_store_mut();
+        let store_id = store_mut.objects_mut().id();
+
+        let mut inst_handles = Vec::with_capacity(instances.len());
+        for (ord, inst) in instances.iter().enumerate() {
+            let sys_inst = match &inst._inner {
+                crate::BackendInstance::Sys(sys_inst) => sys_inst,
+                _ => {
+                    return Err(format!(
+                        "Instance at ordinal {ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_inst.handle().store_id() != store_id {
+                return Err(format!(
+                    "Instance at ordinal {ord} does not belong to the provided Store"
+                ));
+            }
+            inst_handles.push(sys_inst.handle().internal_handle());
+        }
+
+        let mut tbl_handles = Vec::with_capacity(tables.len());
+        for (t_ord, tbl) in tables.iter().enumerate() {
+            let sys_tbl = match &tbl.0 {
+                crate::BackendTable::Sys(sys_tbl) => sys_tbl,
+                _ => {
+                    return Err(format!(
+                        "Table at ordinal {t_ord} does not belong to the native sys backend"
+                    ));
+                }
+            };
+            if sys_tbl.handle().store_id() != store_id {
+                return Err(format!(
+                    "Table at ordinal {t_ord} does not belong to the provided Store"
+                ));
+            }
+            tbl_handles.push(sys_tbl.handle().internal_handle());
+        }
+
+        store_mut
+            .objects_mut()
+            .as_sys_mut()
+            .restore_instance_group(
+                &inst_handles,
+                &tbl_handles,
+                expected_instance_counts,
+                instance_globals,
+                table_snapshots,
+            )
+    }
 }
 
 

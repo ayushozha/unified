@@ -1572,11 +1572,10 @@ impl VMInstance {
         Ok((total, entries.into_boxed_slice()))
     }
 
-    /// Atomically validates and restores a mutable-globals snapshot captured by
-    /// [`Self::snapshot_mutable_globals`] onto this instance (supporting both in-place
-    /// rewind and cross-instance CoW forking of unmodified WASIX modules).
-    pub fn restore_mutable_globals(
-        &mut self,
+    /// Validates in Pass 1 (without mutating any state) that a mutable-globals snapshot is
+    /// compatible with this instance's module schema.
+    pub(crate) fn validate_mutable_globals_restore(
+        &self,
         expected_total_globals: u32,
         entries: &[(u32, wasmer_types::Type, u128)],
     ) -> Result<(), String> {
@@ -1588,7 +1587,6 @@ impl VMInstance {
                 "module global count mismatch: instance has {actual_total}, snapshot expected {expected_total_globals}"
             ));
         }
-        // Pass 1: validate every entry before mutating any global (all-or-nothing atomicity).
         for &(idx_u32, snap_ty, _) in entries {
             let g_idx = GlobalIndex::from_u32(idx_u32);
             let Some(g_ty) = instance.module.globals.get(g_idx) else {
@@ -1617,7 +1615,15 @@ impl VMInstance {
                 ));
             }
         }
-        // Pass 2: write all validated scalar values.
+        Ok(())
+    }
+
+    /// Commits a Pass-1-validated mutable-globals snapshot onto this instance.
+    pub(crate) fn apply_mutable_globals_restore_unchecked(
+        &mut self,
+        entries: &[(u32, wasmer_types::Type, u128)],
+    ) {
+        let instance = self.instance();
         for &(idx_u32, _, raw_val) in entries {
             let g_idx = GlobalIndex::from_u32(idx_u32);
             if let Some(local_idx) = instance.module.local_global_index(g_idx) {
@@ -1634,6 +1640,18 @@ impl VMInstance {
                 }
             }
         }
+    }
+
+    /// Atomically validates and restores a mutable-globals snapshot captured by
+    /// [`Self::snapshot_mutable_globals`] onto this instance (supporting both in-place
+    /// rewind and cross-instance CoW forking of unmodified WASIX modules).
+    pub fn restore_mutable_globals(
+        &mut self,
+        expected_total_globals: u32,
+        entries: &[(u32, wasmer_types::Type, u128)],
+    ) -> Result<(), String> {
+        self.validate_mutable_globals_restore(expected_total_globals, entries)?;
+        self.apply_mutable_globals_restore_unchecked(entries);
         Ok(())
     }
 }

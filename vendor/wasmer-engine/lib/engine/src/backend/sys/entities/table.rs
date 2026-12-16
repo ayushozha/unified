@@ -254,6 +254,10 @@ impl Table {
         self.handle.store_id() == store.as_store_ref().objects().id()
     }
 
+    pub(crate) fn handle(&self) -> &StoreHandle<VMTable> {
+        &self.handle
+    }
+
     pub(crate) fn to_vm_extern(&self) -> VMExtern {
         VMExtern::Sys(wasmer_vm::VMExtern::Table(self.handle.internal_handle()))
     }
