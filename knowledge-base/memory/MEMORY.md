@@ -50,3 +50,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-044-offline-git.md](mem-044-offline-git.md) | **LNG-23** · Read Git stdin to EOF. Use the packaged /bin/git for subcommands and keep maintenance in the foreground. |
 | [mem-045-pydantic-core.md](mem-045-pydantic-core.md) | **LNG-06** · Extract verified WASIX wheels inside the guest for compiled extensions. Reuse immutable schema adapters within a process. |
 | [mem-046-indexed-function-imports.md](mem-046-indexed-function-imports.md) | **LNG-03a** · Each library records the import position of every imported function once. Library copies share those positions. |
+| [mem-047-guest-analytics.md](mem-047-guest-analytics.md) | **LNG-03** · Use nullable integers before grouping data. A temporary view lets DuckDB query the same frame without a second copy of the input file. |

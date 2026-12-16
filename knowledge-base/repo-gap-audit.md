@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:26:11Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:32:31Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `115` | `41.7%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `116` | `42.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `42` | `15.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `41` | `14.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `113` | `40.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -19,7 +19,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
-| 3. Language & Library Compatibility | **25** | 10 | 0 | 0 | 8 | 7 |
+| 3. Language & Library Compatibility | **25** | 11 | 0 | 0 | 7 | 7 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -100,7 +100,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `LNG-01` | Python | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/rl-bench/`, `CPython 3.13.15 (1,818 stdlib files) validated` | Keep updated with CPython 3.13/3.14 point releases. |
 | `LNG-02` | Numerical computing | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `numpy 2.5.1 & scipy 1.18.0 validated on 51 MiB CSV (631 ms)` | Validate unmodified live CoW branching with NumPy/SciPy loaded. |
-| `LNG-03` | Data processing | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs`, `benchmarks/wlk/wasix_imports.py`, `records/LNG-03a/02-experiment-and-benchmark.json` | Indexed function imports and replayed pandas and DuckDB in the Python guest. Full analytics tests and benchmark are pending. |
+| `LNG-03` | Data processing | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs`, `benchmarks/wlk/wasix_imports.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/analytics.json` | Verified pandas 3.0.4 and DuckDB 1.5.5+wasix.2 offline in the same guest. Tested numeric precision, copy-on-write, query recovery and empty input. Cold loading remains expensive. |
 | `LNG-04` | Machine learning | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `scikit-learn 1.8.0 LogisticRegression validated (3,198 ms Cranelift)` | Validate partial_fit Cython model branching & rewind in ChronoLab. |
 | `LNG-05` | Databases | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_database.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/database.json` | Verified SQLAlchemy 2.1.10 with CPython 3.13.15 and SQLite 3.53.3 on macOS arm64. Covered file durability across guest processes within one sandbox, rollback and nested transactions. |
 | `LNG-06` | Data validation | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/validation.json` | Verified Pydantic 2.13.4 and its compiled WASIX pydantic-core 2.46.4, strict validation, JSON errors and TypeAdapter reuse. |

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:26:11Z",
+  "updated_at_utc": "2026-12-16T20:32:31Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -884,15 +884,21 @@
       "description": "pandas, DuckDB.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
-        "benchmarks/wlk/wasix_imports.py"
+        "benchmarks/wlk/wasix_imports.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/analytics.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_analytics.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_analytics_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/analytics.md",
+        "benchmarks/wlk/wasix_analytics.py"
       ],
       "evidence": [
-        "records/LNG-03a/02-experiment-and-benchmark.json"
+        "records/LNG-03a/02-experiment-and-benchmark.json",
+        "records/LNG-03/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Indexed function imports and replayed pandas and DuckDB in the Python guest. Full analytics tests and benchmark are pending."
+      "gaps": "Verified pandas 3.0.4 and DuckDB 1.5.5+wasix.2 offline in the same guest. Tested numeric precision, copy-on-write, query recovery and empty input. Cold loading remains expensive."
     },
     {
       "id": "LNG-04",
