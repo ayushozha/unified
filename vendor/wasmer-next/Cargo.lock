@@ -7549,6 +7549,7 @@ dependencies = [
  "wasmer-config",
  "wasmer-engine",
  "wasmer-gui",
+ "wasmer-latency",
  "wasmer-media",
  "wasmer-napi",
  "wasmer-package",
@@ -7825,6 +7826,14 @@ dependencies = [
 [[package]]
 name = "wasmer-integration-tests-ios"
 version = "8.0.0-alpha.1"
+
+[[package]]
+name = "wasmer-latency"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "hdrhistogram",
+ "serde_json",
+]
 
 [[package]]
 name = "wasmer-media"

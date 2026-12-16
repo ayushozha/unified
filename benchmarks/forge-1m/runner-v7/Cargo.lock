@@ -88,8 +88,8 @@ dependencies = [
 name = "benchmark-latency"
 version = "0.1.0"
 dependencies = [
- "hdrhistogram",
  "serde_json",
+ "wasmer-latency",
 ]
 
 [[package]]
@@ -2438,6 +2438,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "wasmer-latency"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "hdrhistogram",
+ "serde_json",
 ]
 
 [[package]]

@@ -95,14 +95,16 @@ fn bench(mut world: World, action: i32, iterations: u32) -> Result<Value> {
         let start = Instant::now();
         world.rewind(&base)?;
         let next = world.step(action)?;
-        times.push(start.elapsed().as_nanos());
+        times.push(u64::try_from(start.elapsed().as_nanos()).context("step duration overflow")?);
         ensure!(next == expected, "repeated step changed its output");
     }
     let elapsed = begin.elapsed().as_nanos().max(1);
+    let hdr = wasmer_latency::nanoseconds(&times).map_err(anyhow::Error::msg)?;
     times.sort_unstable();
     let percentile = |p: u64| times[(p * u64::from(iterations)).div_ceil(10_000) as usize - 1];
     Ok(json!({
         "verified": iterations, "result": transition(expected),
+        "latency_hdr": hdr,
         "rewind_step_ns": {
             "p50": percentile(5000), "p95": percentile(9500), "p99": percentile(9900),
             "p99_9": percentile(9990), "p99_99": percentile(9999)

@@ -12,8 +12,8 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 name = "benchmark-latency"
 version = "0.1.0"
 dependencies = [
- "hdrhistogram",
  "serde_json",
+ "wasmer-latency",
 ]
 
 [[package]]
@@ -129,6 +129,14 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "wasmer-latency"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "hdrhistogram",
+ "serde_json",
+]
 
 [[package]]
 name = "zmij"

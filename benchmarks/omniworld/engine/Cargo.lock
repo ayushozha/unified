@@ -88,8 +88,8 @@ dependencies = [
 name = "benchmark-latency"
 version = "0.1.0"
 dependencies = [
- "hdrhistogram",
  "serde_json",
+ "wasmer-latency",
 ]
 
 [[package]]
@@ -2411,6 +2411,14 @@ dependencies = [
  "wasmparser 0.264.0",
  "wat",
  "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "wasmer-latency"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "hdrhistogram",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+[package]
+name = "wasmer-latency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Nanosecond HDR summaries for verified benchmark samples"
+
+[dependencies]
+hdrhistogram = { version = "7.6", default-features = false }
+serde_json.workspace = true
