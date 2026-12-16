@@ -29,3 +29,12 @@ growth, shrink, offset overflow, sparse holes, aliases and quota errors.
 Measure the old fixed-size path against repeated growth with identical bytes,
 including Darwin footprint and RSS. This repairs a host implementation and
 does not claim a separate launch feature.
+
+Follow-up from the first green 29-case kernel run. The host page count in
+Data::blocks must remain separate from guest allocation accounting. Apple
+Silicon uses 16 KiB pages here, so a one-block write could otherwise appear
+to consume four guest blocks. Run the existing shared-file quota and mapping
+tests on Darwin and keep guest block reporting tied to Data::alloc on that
+platform. The Linux-specific seek test needs native SEEK_DATA/SEEK_HOLE and
+an 8 GiB offset. Keep its original Linux and Android coverage. Check failures
+that can occur after a write reserves quota separately.
