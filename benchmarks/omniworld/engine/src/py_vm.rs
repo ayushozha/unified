@@ -469,6 +469,7 @@ pub struct DylinkWorldHandles {
     pub stack_pointer: Global,
     pub main_instance: Instance,
     pub side_instances: Vec<Instance>,
+    pub side_weak_cells: Vec<Vec<Arc<Mutex<Option<Function>>>>>,
 }
 
 pub struct GuestCtx {
@@ -1845,10 +1846,12 @@ impl ThreadWorldPool {
                             ));
                         }
                     };
+                    let mut side_cells = Vec::with_capacity(late_self_exports.len());
                     for (fname, cell) in late_self_exports {
                         if let Ok(self_f) = side_inst.exports.get_function(&fname) {
                             *cell.lock().unwrap() = Some(self_f.clone());
                         }
+                        side_cells.push(cell);
                     }
 
                     if let Ok(reloc) = side_inst
@@ -1895,13 +1898,12 @@ impl ThreadWorldPool {
 
                     // Handle 1 is main (`graph[0]`); side modules start at handle 2 (`graph[1..]`).
                     let handle_id = (prev_recs.len() as u32) + 2;
-                    c.dylink_handles
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .unwrap()
-                        .side_instances
-                        .push(side_inst);
+                    {
+                        let mut dh_guard = c.dylink_handles.lock().unwrap();
+                        let dh = dh_guard.as_mut().unwrap();
+                        dh.side_instances.push(side_inst);
+                        dh.side_weak_cells.push(side_cells);
+                    }
                     c.kernel.lock().unwrap().dl_handles.push(DylinkModRecord {
                         handle_id,
                         vfs_path,
@@ -2105,6 +2107,7 @@ impl ThreadWorldPool {
             stack_pointer: stack_pointer.clone(),
             main_instance: instance.clone(),
             side_instances: Vec::new(),
+            side_weak_cells: Vec::new(),
         });
 
         if let Ok(reloc) = instance
@@ -2282,6 +2285,7 @@ impl ThreadWorldPool {
             stack_pointer: stack_pointer.clone(),
             main_instance: instance.clone(),
             side_instances: Vec::new(),
+            side_weak_cells: Vec::new(),
         });
 
         let fn_py_run = instance
@@ -2341,6 +2345,7 @@ impl ThreadWorldPool {
             stack_pointer: stack_pointer.clone(),
             main_instance: instance.clone(),
             side_instances: Vec::new(),
+            side_weak_cells: Vec::new(),
         });
 
         let fn_py_run = instance
@@ -2407,6 +2412,8 @@ impl ThreadWorldPool {
             .expect("instantiate forked python");
 
         let mut side_instances: Vec<Instance> =
+            Vec::with_capacity(snap.kernel_snap.dl_handles.len());
+        let mut side_weak_cells: Vec<Vec<Arc<Mutex<Option<Function>>>>> =
             Vec::with_capacity(snap.kernel_snap.dl_handles.len());
         for rec in &snap.kernel_snap.dl_handles {
             let wasm_bytes = snap
@@ -2508,12 +2515,15 @@ impl ThreadWorldPool {
 
             let side_inst = Instance::new(&mut self.store, &side_mod, &side_imports)
                 .expect("instantiate forked side module");
+            let mut cells = Vec::with_capacity(late_self_exports.len());
             for (fname, cell) in late_self_exports {
                 if let Ok(self_f) = side_inst.exports.get_function(&fname) {
                     *cell.lock().unwrap() = Some(self_f.clone());
                 }
+                cells.push(cell);
             }
             side_instances.push(side_inst);
+            side_weak_cells.push(cells);
         }
 
         // 1. Overwrite linear memory with zero-copy Mach CoW snapshot (`0` bytes copied!)
@@ -2536,6 +2546,7 @@ impl ThreadWorldPool {
             stack_pointer: stack_pointer.clone(),
             main_instance: main_instance.clone(),
             side_instances: side_instances.clone(),
+            side_weak_cells,
         });
 
         let fn_py_run = main_instance
@@ -2593,7 +2604,18 @@ impl ThreadWorldPool {
         world.instance = iter.next().expect("main python instance");
         world.side_instances = iter.collect();
         if let Some(dh) = world.ctx_data.dylink_handles.lock().unwrap().as_mut() {
+            let keep = world.side_instances.len();
+            if dh.side_weak_cells.len() > keep {
+                for group in dh.side_weak_cells.drain(keep..) {
+                    for cell in group {
+                        *cell.lock().unwrap() = None;
+                    }
+                }
+            }
             dh.side_instances = world.side_instances.clone();
+        }
+        if unwound > 0 {
+            let _ = self.store.reclaim();
         }
         unwound
     }
@@ -2707,6 +2729,27 @@ impl PyWorldExecutor {
         let tag_cpp = &self.tag_cpp;
         let env_host_fns = &self.env_host_fns;
         let _guard = ActiveCtxGuard::set(self.ctx_data.clone());
+
+        // Drop external `dylink_handles` clones & weak-symbol self-reference cells for any trailing
+        // side modules about to be unwound so `Store::reclaim()` frees their `VMInstance`s cleanly.
+        let target_sides = slot.instance_count().saturating_sub(1);
+        {
+            let mut dh_guard = self.ctx_data.dylink_handles.lock().unwrap();
+            if let Some(dh) = dh_guard.as_mut() {
+                if dh.side_instances.len() > target_sides {
+                    dh.side_instances.truncate(target_sides);
+                }
+                if dh.side_weak_cells.len() > target_sides {
+                    for group in dh.side_weak_cells.drain(target_sides..) {
+                        for cell in group {
+                            *cell.lock().unwrap() = None;
+                        }
+                    }
+                }
+            }
+        }
+        let mut newly_created_weak_cells: Vec<(usize, Vec<Arc<Mutex<Option<Function>>>>)> =
+            Vec::new();
 
         let (unwound, loaded) = self
             .executor
@@ -2833,11 +2876,14 @@ impl PyWorldExecutor {
 
                     let side_inst = Instance::new(store, &side_mod, &side_imports)
                         .map_err(|e| format!("instantiate side module `{}`: {e}", rec.vfs_path))?;
+                    let mut cells = Vec::with_capacity(late_self_exports.len());
                     for (fname, cell) in late_self_exports {
                         if let Ok(self_f) = side_inst.exports.get_function(&fname) {
                             *cell.lock().unwrap() = Some(self_f.clone());
                         }
+                        cells.push(cell);
                     }
+                    newly_created_weak_cells.push((side_idx, cells));
                     Ok(side_inst)
                 },
             )
@@ -2847,6 +2893,19 @@ impl PyWorldExecutor {
         self.cmd_buf_ptr = slot.context().cmd_buf_ptr;
         if let Some(dh) = self.ctx_data.dylink_handles.lock().unwrap().as_mut() {
             dh.side_instances = self.executor.side_instances().to_vec();
+            for (side_idx, cells) in newly_created_weak_cells {
+                if dh.side_weak_cells.len() > side_idx {
+                    for old in dh.side_weak_cells.drain(side_idx..) {
+                        for c in old {
+                            *c.lock().unwrap() = None;
+                        }
+                    }
+                }
+                dh.side_weak_cells.push(cells);
+            }
+        }
+        if unwound > 0 {
+            let _ = self.executor.store_mut().reclaim();
         }
         (unwound, loaded)
     }

@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-15",
+  "capability_ids": ["ENG-15", "ENG-02", "ENG-09"],
+  "timestamp_utc": "2026-12-16T05:55:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS Darwin 25.3.0 arm64 (16 KiB VM pages)"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && cargo +nightly build --release --manifest-path benchmarks/omniworld/engine/Cargo.toml && ./benchmarks/omniworld/engine/target/release/wasmer8-omniworld --eng15-bench records/ENG-15/02-experiment-and-benchmark.json",
+  "guest_workload": {
+    "python_wasm_bytes": 18086812,
+    "python_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "python_total_functions": 31593,
+    "python_total_exports": 19551,
+    "macho_cold_deserialize_ms": 10.786,
+    "macho_warm_deserialize_ms": 8.636,
+    "dynamic_wheels_loaded": [
+      "NumPy 2.5.1 (_multiarray_umath.so, _umath_linalg.so)",
+      "scikit-learn 1.8.0 (_typedefs.so, murmurhash.so, _fast_dict.so)",
+      "MarkupSafe 3.0.3 (_speedups.so)",
+      "SciPy 1.18.0 (scipy/special/_comb.so)"
+    ],
+    "multi_instance_active_instances": 8,
+    "multi_instance_table_slots": 18905,
+    "multi_instance_chk_c_sha256": "fdadd7e41f132647e5cd46b1215890bb8af8c12ef11f7409870e2ae9901c1cfd"
+  },
+  "baseline_metrics": {
+    "eager_single_module_1024_instances": {
+      "worlds": 1024,
+      "fork_wall_ms": 556.40,
+      "per_world_instantiate_ms": 0.543,
+      "fork_throughput_worlds_per_sec": 1840.4,
+      "base_phys_footprint_mb": 1267.47,
+      "peak_phys_footprint_mb": 6581.87,
+      "delta_phys_footprint_mb": 5314.39,
+      "phys_footprint_kb_per_world": 5314.39,
+      "delta_rss_mb": 5322.94,
+      "rss_kb_per_world": 5322.94
+    },
+    "eager_8_instance_128_worlds_1024_wasm_instances": {
+      "worlds": 128,
+      "total_wasm_instances": 1024,
+      "fork_wall_ms": 87.74,
+      "per_world_instantiate_ms": 0.685,
+      "fork_throughput_worlds_per_sec": 1458.9,
+      "delta_phys_footprint_mb": 121.53,
+      "phys_footprint_kb_per_world": 972.25,
+      "delta_rss_mb": 121.14,
+      "rss_kb_per_world": 969.12
+    }
+  },
+  "candidate_metrics": {
+    "micro_latency_us": {
+      "single_module_mount_slot_p50_us": 44.12,
+      "single_module_mount_slot_p95_us": 53.08,
+      "single_module_mount_slot_p99_us": 71.71,
+      "single_module_checkpoint_slot_p50_us": 42.08,
+      "single_module_fork_cow_p50_us": 5.04,
+      "multi_8_instance_mount_slot_p50_us": 76.08,
+      "multi_8_instance_mount_slot_p95_us": 98.38,
+      "multi_8_instance_mount_slot_p99_us": 139.46,
+      "multi_8_instance_checkpoint_slot_p50_us": 117.08,
+      "multi_8_instance_fork_cow_p50_us": 15.38
+    },
+    "multiplexed_16384_single_module_world_slots_on_16_executors": {
+      "concurrent_world_slots": 16384,
+      "warm_executors": 16,
+      "fork_wall_ms": 206.82,
+      "fork_throughput_worlds_per_sec": 79218.7,
+      "base_16_executors_phys_footprint_mb": 274.22,
+      "standby_total_phys_footprint_mb": 302.28,
+      "standby_phys_kb_per_world": 1.75,
+      "standby_total_rss_mb": 328.06,
+      "standby_rss_kb_per_world": 1.75,
+      "step_and_persist_all_16384_ms": 4548.16,
+      "step_and_persist_worlds_per_sec": 3602.3,
+      "post_mutation_total_phys_footprint_mb": 2922.60,
+      "post_mutation_phys_kb_per_world": 165.52,
+      "post_mutation_total_rss_mb": 773.34,
+      "post_mutation_rss_kb_per_world": 29.58,
+      "after_drop_phys_footprint_mb": 553.75,
+      "standby_memory_density_gain_vs_eager_x": 3030.0,
+      "fork_throughput_speedup_vs_eager_x": 43.0
+    },
+    "multiplexed_4096_8_instance_numpy_sklearn_world_slots_on_16_executors": {
+      "concurrent_world_slots": 4096,
+      "instances_per_slot": 8,
+      "equivalent_virtual_wasm_instances": 32768,
+      "warm_executors": 16,
+      "fork_wall_ms": 167.16,
+      "fork_throughput_worlds_per_sec": 24503.9,
+      "base_16_executors_phys_footprint_mb": 560.49,
+      "standby_total_phys_footprint_mb": 571.57,
+      "standby_phys_kb_per_world": 2.77,
+      "standby_total_rss_mb": 839.67,
+      "standby_rss_kb_per_world": 2.77,
+      "step_and_persist_all_4096_ms": 1733.35,
+      "step_and_persist_worlds_per_sec": 2363.1,
+      "post_mutation_total_phys_footprint_mb": 1335.94,
+      "post_mutation_phys_kb_per_world": 193.86,
+      "post_mutation_total_rss_mb": 1678.14,
+      "post_mutation_rss_kb_per_world": 212.39,
+      "after_drop_phys_footprint_mb": 1335.94,
+      "standby_memory_density_gain_vs_eager_x": 351.1,
+      "fork_throughput_speedup_vs_eager_x": 16.8
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "unmodified_python313_and_10_wasix_wheels_sha256_integrity",
+      "passed": true,
+      "detail": "Verified unmodified python313_unmodified.wasm (18086812 B, sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4) and all 10 prebuilt WASIX .cpython-313-wasm32-wasi.so wheels (NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, MarkupSafe 3.0.3) by SHA-256."
+    },
+    {
+      "name": "bidirectional_dlopen_scipy_unwind_and_relink_on_single_warm_world_executor",
+      "passed": true,
+      "detail": "On a single warm wasmer_engine::WorldExecutor, dynamically loaded SciPy 1.18.0 _comb.so post-snapshot, switched directly to a 1-instance CPython+SQLite WorldSlot (unwound 9 .so instances, truncated table to 12,816, reclaimed StoreObjects to live_instances=1), then switched back to the 8-instance NumPy+scikit-learn WorldSlot (reloaded 7 .so instances on demand) with 100% SHA-256 match (fdadd7e41f132647e5cd46b1215890bb8af8c12ef11f7409870e2ae9901c1cfd)."
+    },
+    {
+      "name": "16384_single_module_cpython_sqlite_world_slots_multiplexed_parity_and_deallocation",
+      "passed": true,
+      "detail": "Forked, stepped (uncommitted SQLite transaction mutation), and persisted all 16,384 CPython 3.13 + SQLite 3.53 WorldSlots across 16 warm WorldExecutors (1.75 KB/world standby ri_phys_footprint = 3030.0x denser than eager Instance::new), verifying 512/512 sampled persisted slots at 100% SHA-256 parity and clean deallocation on Drop."
+    },
+    {
+      "name": "4096_8_instance_numpy_sklearn_sqlite_world_slots_multiplexed_parity_and_deallocation",
+      "passed": true,
+      "detail": "Forked, stepped (SQLite + NumPy 2.5.1 SVD + scikit-learn 1.8.0 C++ IntFloatDict + MurmurHash3 + MarkupSafe _speedups), and persisted all 4,096 8-instance WorldSlots (= 32768 virtual Wasm instances) across 16 warm WorldExecutors (2.77 KB/world standby ri_phys_footprint = 351.1x denser than eager multi-instance instantiation), verifying 256/256 sampled persisted slots at 100% SHA-256 parity."
+    }
+  ],
+  "verdict": "PASS"
+}
