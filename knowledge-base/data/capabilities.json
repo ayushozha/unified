@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:51:25Z",
+  "updated_at_utc": "2026-12-16T21:55:01Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3682,10 +3682,18 @@
       "description": "Stateful RL environments.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build WasmerOpenEnvProvider replacing Docker/UVProvider."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/openenv.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_openenv.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/openenv.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+        "benchmarks/wlk/openenv_steps.py"
+      ],
+      "evidence": [
+        "records/INT-05/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The non-container OpenEnv provider accepts a preselected discrete Wasmer world over a private loopback connection. Only WebSockets and health are exposed. No hosted images or arbitrary project downloads."
     },
     {
       "id": "INT-06",
