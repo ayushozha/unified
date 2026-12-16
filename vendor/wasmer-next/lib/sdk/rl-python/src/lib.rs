@@ -9,6 +9,7 @@ use pyo3::{
     prelude::*,
     types::{PyBytes, PyString, PyTuple},
 };
+use std::sync::Arc;
 use wasmer_world::{Error, Limits, Type, Value};
 
 fn exception(err: Error) -> PyErr {
@@ -24,6 +25,44 @@ fn exception(err: Error) -> PyErr {
     }
 }
 
+fn source_bytes<'a>(source: &'a Bound<'_, PyAny>) -> PyResult<&'a [u8]> {
+    if let Ok(text) = source.cast::<PyString>() {
+        Ok(text.to_str()?.as_bytes())
+    } else {
+        Ok(source.cast::<PyBytes>()?.as_bytes())
+    }
+}
+
+/// Immutable builder. Derived configurations share only the source bytes.
+#[pyclass(frozen, module = "wasmer_rl")]
+struct WorldBuilder(wasmer_world::WorldBuilder<Arc<[u8]>>);
+
+#[pymethods]
+impl WorldBuilder {
+    #[new]
+    fn new(source: &Bound<'_, PyAny>) -> PyResult<Self> {
+        let data: Arc<[u8]> = Arc::from(source_bytes(source)?);
+        Ok(Self(wasmer_world::World::builder(data)))
+    }
+
+    fn pages(&self, count: u32) -> Self {
+        Self(self.0.clone().pages(count))
+    }
+    fn fuel(&self, points: u64) -> Self {
+        Self(self.0.clone().fuel(points))
+    }
+
+    fn compile(&self, py: Python<'_>) -> PyResult<Program> {
+        py.detach(|| self.0.compile())
+            .map(Program)
+            .map_err(exception)
+    }
+
+    fn create(&self, py: Python<'_>) -> PyResult<World> {
+        py.detach(|| self.0.create()).map(World).map_err(exception)
+    }
+}
+
 /// An import-free Wasm program compiled once for many independent worlds.
 #[pyclass(frozen, module = "wasmer_rl")]
 struct Program(wasmer_world::Program);
@@ -33,11 +72,7 @@ impl Program {
     #[new]
     #[pyo3(signature = (source, *, pages=None, fuel=None))]
     fn new(source: &Bound<'_, PyAny>, pages: Option<u32>, fuel: Option<u64>) -> PyResult<Self> {
-        let data = if let Ok(text) = source.cast::<PyString>() {
-            text.to_str()?.as_bytes()
-        } else {
-            source.cast::<PyBytes>()?.as_bytes()
-        };
+        let data = source_bytes(source)?;
         let defaults = Limits::default();
         let limits = Limits {
             pages: pages.unwrap_or(defaults.pages),
@@ -121,6 +156,17 @@ struct World(wasmer_world::World);
 
 #[pymethods]
 impl World {
+    #[staticmethod]
+    fn builder(source: &Bound<'_, PyAny>) -> PyResult<WorldBuilder> {
+        WorldBuilder::new(source)
+    }
+
+    #[staticmethod]
+    #[pyo3(signature = (source, *, pages=None, fuel=None))]
+    fn create(source: &Bound<'_, PyAny>, pages: Option<u32>, fuel: Option<u64>) -> PyResult<Self> {
+        Ok(Program::new(source, pages, fuel)?.create())
+    }
+
     #[pyo3(signature = (name, *args))]
     fn call(&mut self, name: &str, args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>> {
         let py = args.py();
@@ -170,6 +216,7 @@ impl World {
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;
     module.add_class::<World>()?;
     module.add_class::<Snapshot>()

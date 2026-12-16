@@ -180,6 +180,39 @@ impl Snapshot {
     }
 }
 
+/// A reusable source and its per-world limits. Build related configurations
+/// by cloning the builder before changing individual limits.
+#[derive(Clone)]
+#[must_use]
+pub struct WorldBuilder<S> {
+    source: S,
+    limits: Limits,
+}
+
+impl<S: AsRef<[u8]>> WorldBuilder<S> {
+    /// Cap linear memory growth in 64 KiB pages.
+    pub fn pages(mut self, pages: u32) -> Self {
+        self.limits.pages = pages;
+        self
+    }
+
+    /// Set the number of metering points available to each guest call.
+    pub fn fuel(mut self, fuel: u64) -> Self {
+        self.limits.fuel = fuel;
+        self
+    }
+
+    /// Validate and compile once. Use the resulting program to create many worlds.
+    pub fn compile(&self) -> Result<Program, Error> {
+        Program::compile(&self.source, self.limits)
+    }
+
+    /// Compile and create one world.
+    pub fn create(&self) -> Result<World, Error> {
+        Ok(self.compile()?.create())
+    }
+}
+
 /// A branch with its own committed memory and mutable globals.
 pub struct World {
     program: Program,
@@ -187,6 +220,19 @@ pub struct World {
 }
 
 impl World {
+    /// Prepare a world from Wasm bytes or WAT source with default limits.
+    pub fn builder<S: AsRef<[u8]>>(source: S) -> WorldBuilder<S> {
+        WorldBuilder {
+            source,
+            limits: Limits::default(),
+        }
+    }
+
+    /// Create one world with default limits.
+    pub fn create(source: impl AsRef<[u8]>) -> Result<Self, Error> {
+        Self::builder(source).create()
+    }
+
     /// Parameter types used by foreign-language bindings to validate values.
     pub fn parameters(&self, name: &str) -> Result<Vec<Type>, Error> {
         self.program
