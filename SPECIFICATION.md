@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T01:36:00Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T10:30:00Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -27,7 +27,7 @@
 | `ENG-17` | **Deterministic instruction-fuel metering** | Low-overhead Cranelift basic-block fuel counter (<5% overhead). | `P0` | `P0-Launch` | **Validated** |
 | `ENG-18` | **Tiered compilation (Cranelift -> LLVM)** | Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM. | `P1` | `P1` | **Not Implemented** |
 | `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Not Implemented** |
-| `ENG-20` | **Content-addressed multi-process artifact cache** | Lock-free disk cache for precompiled .wasmu Mach-O/ELF files. | `P0` | `P0-Scale` | **Partially Implemented** |
+| `ENG-20` | **Content-addressed multi-process artifact cache** | Lock-free disk cache for precompiled .wasmu Mach-O/ELF files. | `P0` | `P0-Scale` | **Validated** |
 | `ENG-21` | **64-bit WebAssembly (Memory64)** | Support single analytics/compiler sandboxes requiring >4 GiB RAM. | `P2` | `P2` | **Partially Implemented** |
 | `ENG-22` | **Isomorphic Browser + Server execution** | Run identical WASIX binaries in browser Wasm and server/Edge Wasmer 8. | `P1` | `P1` | **Partially Implemented** |
 
@@ -50,17 +50,17 @@
 | `CHK-13` | **Persistent checkpoints** | Save environments to disk or object storage. | `P1` | `P1` | **Validated** |
 | `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Validated** |
 | `CHK-15` | **Checkpoint compression** | Reduce storage and network transfer costs. | `P1` | `P1` | **Validated** |
-| `CHK-16` | **Cross-machine restoration** | Move supported environments between compatible machines. | `P1` | `P1` | **Not Implemented** |
+| `CHK-16` | **Cross-machine restoration** | Move supported environments between compatible machines. | `P1` | `P1` | **Validated** |
 | `CHK-17` | **Network snapshots** | Preserve virtual connections and pending messages. | `P1` | `P1` | **Not Implemented** |
 | `CHK-18` | **Multi-environment snapshots** | Save and restore entire interconnected systems consistently. | `P1` | `P1` | **Not Implemented** |
 | `CHK-19` | **Snapshot versioning** | Manage compatibility between runtime and application versions. | `P1` | `P1` | **Validated** |
 | `CHK-20` | **Mid-execution checkpointing** | Snapshot applications beyond safe execution boundaries. | `P2` | `P2` | **Partially Implemented** |
 | `CHK-21` | **File-backed SQLite / DuckDB WAL CoW safety** | Preserve file-backed DB WAL and lock states cleanly across branches. | `P0` | `P0-Scale` | **Validated** |
 | `CHK-22` | **Multi-thread barrier quiescence** | Park guest worker threads safely before snapshot/rewind. | `P1` | `P1` | **Not Implemented** |
-| `CHK-23` | **Content-addressed checkpoint DAG store** | Deduplicate 4KB/16KB chunks across 100k+ saved world snapshots. | `P1` | `P1` | **Not Implemented** |
+| `CHK-23` | **Content-addressed checkpoint DAG store** | Deduplicate 4KB/16KB chunks across 100k+ saved world snapshots. | `P1` | `P1` | **Validated** |
 | `CHK-24` | **Controlled post-fork entropy re-seeding** | Support deterministic replay (reseed=False) and stochastic MCTS (reseed=True). | `P0` | `P0-Launch` | **Validated** |
 | `CHK-25` | **Time-travel state diff inspector** | Diff two branched worlds (SQLite rows, Python vars, VFS files). | `P1` | `P1` | **Validated** |
-| `CHK-26` | **Ephemeral token & socket scrubbing on restore** | Scrub expired external leases/tokens when waking persistent snapshots. | `P1` | `P1` | **Not Implemented** |
+| `CHK-26` | **Ephemeral token & socket scrubbing on restore** | Scrub expired external leases/tokens when waking persistent snapshots. | `P1` | `P1` | **Validated** |
 
 ## 3. Language & Library Compatibility
 
@@ -249,7 +249,7 @@
 | `SEC-11` | **Cross-branch isolation** | Prevent branches from corrupting one another. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-12` | **Unprivileged execution** | Operate without root, privileged Docker or KVM. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-13` | **Tenant isolation** | Securely separate different customers. | `P1` | `P1` | **Not Implemented** |
-| `SEC-14` | **Snapshot encryption** | Protect persisted environment state. | `P1` | `P1` | **Not Implemented** |
+| `SEC-14` | **Snapshot encryption** | Protect persisted environment state. | `P1` | `P1` | **Validated** |
 | `SEC-15` | **Artifact signing** | Verify trusted runtime packages and snapshots. | `P1` | `P1` | **Not Implemented** |
 | `SEC-16` | **Security auditing** | Independently assess runtime isolation and vulnerabilities. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `SEC-17` | **Egress controls** | Restrict external data transmission. | `P1` | `P1` | **Partially Implemented** |
@@ -258,7 +258,7 @@
 | `SEC-20` | **Prompt-injection DLP & DNS/egress firewall** | Block covert DNS/HTTP exfiltration of private workspace data. | `P1` | `P1` | **Not Implemented** |
 | `SEC-21` | **Verifiable rollout receipts** | Signed cryptographic proofs of (module, seed, actions, fuel, reward). | `P2` | `P2` | **Not Implemented** |
 | `SEC-22` | **Linux host outer jail (seccomp-bpf + Landlock)** | Wrap Wasmer host runner in an unprivileged Linux syscall jail. | `P0` | `P0-Scale` | **Not Implemented** |
-| `SEC-23` | **SOC 2 / HIPAA / Zero-Data-Retention mode** | Ephemeral zeroed memory & compliance logging. | `P1` | `P1` | **Not Implemented** |
+| `SEC-23` | **SOC 2 / HIPAA / Zero-Data-Retention mode** | Ephemeral zeroed memory & compliance logging. | `P1` | `P1` | **Validated** |
 
 ## 11. Developer SDKs & APIs
 

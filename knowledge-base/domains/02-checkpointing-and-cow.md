@@ -6,6 +6,7 @@
 - `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` (`CowMemoryBuffer`, `CowLinearMemory`, zero-fault sparse hydration & `fork_cow_resized`)
 - `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs` & `world_checkpoint.rs` (`WorldSlot<C>`, `WorldExecutor`, `WorldCheckpointArchive` `.wchk`, `IncrementalWorldDelta` `.wdlt`)
 - `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs` (`CowOverlayVfs`, `VfsBaseLayer`, `VfsResourceQuota`, two-level POSIX FD/OFD restoration, `WorldStateDiff` / `WorldSlot::diff_inspect`)
+- `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs` (`CheckpointDagStore` 2-level Merkle `4 KiB` `BLAKE3` `.wpak`/`.wnod` store, `PortableWorkerBundle` `.wbnd`, `RestoreSanitizePolicy`, `TenantEncryptionKey`)
 - `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `memory_image.rs`, `pagemap.rs`, `fork.rs`, `asyncify.rs`, `dynamic.rs`
 - `benchmarks/omniworld/engine/src/py_vm.rs` (`PySlotContext` binary kernel state codec + `PyWorldExecutor`)
 

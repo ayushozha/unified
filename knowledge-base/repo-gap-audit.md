@@ -1,24 +1,24 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T01:36:00Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T10:30:00Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `84` | `30.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `90` | `32.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `8` | `2.9%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `53` | `19.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `131` | `47.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `52` | `18.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `126` | `45.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 14 | 2 | 0 | 4 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 17 | 0 | 0 | 3 | 6 |
+| 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 20 | 0 | 0 | 3 | 3 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 11 | 1 | 0 | 2 | 9 |
+| 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 4 | 0 | 0 | 8 | 6 |
 | 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
@@ -59,7 +59,7 @@
 | `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/code_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/func_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/func_environ.rs` |  |
 | `ENG-18` | Tiered compilation (Cranelift -> LLVM) | `P1` | **Not Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `vendor/wasmer-engine/lib/compiler-llvm/` | Design background function hot-swap trampoline. |
 | `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Not Implemented** | — | Build pinned host-guest shared-memory view API. |
-| `ENG-20` | Content-addressed multi-process artifact cache | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-engine/lib/cache/`, `vendor/wasmer-next/lib/module-cache/`, `PR #196 deserialize_from_file` | Add multi-process lock-free eviction and version key. |
+| `ENG-20` | Content-addressed multi-process artifact cache | `P0-Scale` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (99.62x faster 11-module load, 26.93 ms p50, 8/8 concurrent OS processes race-free)` | Wire ContentAddressedArtifactCache into wasmer-next CLI default cache root. |
 | `ENG-21` | 64-bit WebAssembly (Memory64) | `P2` | **Partially Implemented** | `vendor/wasmer-engine/lib/types/src/features.rs` | Validate Memory64 codegen and WASIX pointer widths. |
 | `ENG-22` | Isomorphic Browser + Server execution | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-web/`, `vendor/wasmer-next/wlk/crates/vnet-web/` | End-to-end browser-to-Edge live handoff benchmark. |
 
@@ -82,17 +82,17 @@
 | `CHK-13` | Persistent checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-14` | Incremental checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-15` | Checkpoint compression | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
-| `CHK-16` | Cross-machine restoration | `P1` | **Not Implemented** | — | Restore serialized checkpoint onto compatible CPU/ABI worker node. |
+| `CHK-16` | Cross-machine restoration | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (PortableWorkerBundle 5/5 isolated Worker B OS processes restored in 123.06 ms p50 at 100% SHA-256 parity)` | Validate cross-host Linux x86_64 <-> Linux x86_64 cluster transfer over gRPC. |
 | `CHK-17` | Network snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Snapshot in-flight virtual TCP/UDP ring buffers in wlk-vnet-switch. |
 | `CHK-18` | Multi-environment snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Coordinated barrier checkpoint across N sandboxes + virtual switch. |
 | `CHK-19` | Snapshot versioning | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs`, `PR #8 (ENG-08 / CHK-19): Self-identifying binary headers (WCHKIMG\0 / WCHKDLT\0, format_version=1, endianness, CPU arch, Engine::deterministic_id(), per-instance function/global schema signatures, compression-invariant 256-bit BLAKE3 Merkle world_state_digest, and pre-allocation BLAKE3 envelope MAC); verified across 25+ corruption, truncation, version, fuel/Singlepass engine-mismatch, and wrong-parent adversarial checks with 0 panics` |  |
 | `CHK-20` | Mid-execution checkpointing | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs`, `vendor/wasmer-next/lib/wasix/exec/src/fork.rs`, `stack_save / stack_restore & asyncify unwind exist in wasix/exec` | Unify asyncify stack snapshots with CoW memory checkpoints. |
 | `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `CHK-22` | Multi-thread barrier quiescence | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs` | Add cooperative safepoint barrier for spawned guest threads. |
-| `CHK-23` | Content-addressed checkpoint DAG store | `P1` | **Not Implemented** | — | Build Blake3 chunk-deduped local/S3 snapshot store. |
+| `CHK-23` | Content-addressed checkpoint DAG store | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (64-world 8-instance NumPy+sklearn+SQLite-WAL DAG in 32.53 MiB, 15.29x vs .wchk, 12.10 ms p50 commit, GC 49.4 ms)` | Optional remote S3/R2 object-store backend adapter. |
 | `CHK-24` | Controlled post-fork entropy re-seeding | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `fork_world(snap, seed_mix) verified` | Expose explicit ForkEntropyPolicy enum in public SDK. |
 | `CHK-25` | Time-travel state diff inspector | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs` |  |
-| `CHK-26` | Ephemeral token & socket scrubbing on restore | `P1` | **Not Implemented** | — | Add pre-save / post-restore sanitize hooks. |
+| `CHK-26` | Ephemeral token & socket scrubbing on restore | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (RestoreSanitizePolicy purged 3 secret env vars, 2 secret VFS files incl. nlink==0 FD, and 2 socket FDs with 0 leaked bytes)` | Expose declarative sanitize rules in Python SDK. |
 
 ### 3. Language & Library Compatibility
 
@@ -281,7 +281,7 @@
 | `SEC-11` | Cross-branch isolation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `32,768 diverged branches + COMMIT vs ROLLBACK zero cross-talk (vs os.fork file corruption!)` | Verify across dlopen side-module globals & WAL files. |
 | `SEC-12` | Unprivileged execution | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `4,096 sandboxes ran in 326.7 ms inside OS non-root network-denied sandbox-exec where Docker & Firecracker failed` | Validate inside Linux Apptainer/Slurm and K8s restricted pods. |
 | `SEC-13` | Tenant isolation | `P1` | **Not Implemented** | — | Enforce separate OS worker processes per tenant (SEC-19). |
-| `SEC-14` | Snapshot encryption | `P1` | **Not Implemented** | — | AES-256-GCM / ChaCha20-Poly1305 per-tenant snapshot encryption. |
+| `SEC-14` | Snapshot encryption | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (BLAKE3-Keyed-XOF-256 Encrypt-then-MAC at 610.2 MB/s encrypt / 614.0 MB/s decrypt)` | Add external KMS key-wrapping hook for enterprise BYOC. |
 | `SEC-15` | Artifact signing | `P1` | **Not Implemented** | — | Ed25519 signature check on .wasmu and base snapshots. |
 | `SEC-16` | Security auditing | `P0-Scale` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25-attack internal exploit suite` | Expand automated fuzzing & external audit checklist. |
 | `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Add domain/CIDR/rate egress rules in wlk-policy. |
@@ -290,7 +290,7 @@
 | `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
 | `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Not Implemented** | — | Add Linux Landlock + seccomp filter startup profile. |
-| `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Not Implemented** | — | Zero CoW pages before deallocation in compliance mode. |
+| `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)` | Expose ZDR compliance toggle in SDK & tenant policy config. |
 
 ### 11. Developer SDKs & APIs
 

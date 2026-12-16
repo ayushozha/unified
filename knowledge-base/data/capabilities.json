@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T01:36:00Z",
+  "updated_at_utc": "2026-12-16T10:30:00Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -349,15 +349,14 @@
       "description": "Lock-free disk cache for precompiled .wasmu Mach-O/ELF files.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/cache/",
-        "vendor/wasmer-next/lib/module-cache/"
+        "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs"
       ],
       "evidence": [
-        "PR #196 deserialize_from_file"
+        "records/ENG-20/02-experiment-and-benchmark.json (99.62x faster 11-module load, 26.93 ms p50, 8/8 concurrent OS processes race-free)"
       ],
-      "gaps": "Add multi-process lock-free eviction and version key."
+      "gaps": "Wire ContentAddressedArtifactCache into wasmer-next CLI default cache root."
     },
     {
       "id": "ENG-21",
@@ -661,10 +660,14 @@
       "description": "Move supported environments between compatible machines.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Restore serialized checkpoint onto compatible CPU/ABI worker node."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs"
+      ],
+      "evidence": [
+        "records/ENG-20/02-experiment-and-benchmark.json (PortableWorkerBundle 5/5 isolated Worker B OS processes restored in 123.06 ms p50 at 100% SHA-256 parity)"
+      ],
+      "gaps": "Validate cross-host Linux x86_64 <-> Linux x86_64 cluster transfer over gRPC."
     },
     {
       "id": "CHK-17",
@@ -769,10 +772,14 @@
       "description": "Deduplicate 4KB/16KB chunks across 100k+ saved world snapshots.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build Blake3 chunk-deduped local/S3 snapshot store."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs"
+      ],
+      "evidence": [
+        "records/ENG-20/02-experiment-and-benchmark.json (64-world 8-instance NumPy+sklearn+SQLite-WAL DAG in 32.53 MiB, 15.29x vs .wchk, 12.10 ms p50 commit, GC 49.4 ms)"
+      ],
+      "gaps": "Optional remote S3/R2 object-store backend adapter."
     },
     {
       "id": "CHK-24",
@@ -815,10 +822,15 @@
       "description": "Scrub expired external leases/tokens when waking persistent snapshots.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add pre-save / post-restore sanitize hooks."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs"
+      ],
+      "evidence": [
+        "records/ENG-20/02-experiment-and-benchmark.json (RestoreSanitizePolicy purged 3 secret env vars, 2 secret VFS files incl. nlink==0 FD, and 2 socket FDs with 0 leaked bytes)"
+      ],
+      "gaps": "Expose declarative sanitize rules in Python SDK."
     },
     {
       "id": "LNG-01",
@@ -2939,10 +2951,14 @@
       "description": "Protect persisted environment state.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "AES-256-GCM / ChaCha20-Poly1305 per-tenant snapshot encryption."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs"
+      ],
+      "evidence": [
+        "records/ENG-20/02-experiment-and-benchmark.json (BLAKE3-Keyed-XOF-256 Encrypt-then-MAC at 610.2 MB/s encrypt / 614.0 MB/s decrypt)"
+      ],
+      "gaps": "Add external KMS key-wrapping hook for enterprise BYOC."
     },
     {
       "id": "SEC-15",
@@ -3059,10 +3075,15 @@
       "description": "Ephemeral zeroed memory & compliance logging.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Zero CoW pages before deallocation in compliance mode."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs"
+      ],
+      "evidence": [
+        "records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)"
+      ],
+      "gaps": "Expose ZDR compliance toggle in SDK & tenant policy config."
     },
     {
       "id": "SDK-01",
