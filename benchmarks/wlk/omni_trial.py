@@ -10,6 +10,11 @@ ENGINE = ROOT / "benchmarks/omniworld/engine"
 
 
 def measure(test, mode, count, expected=None):
+    row, digest = trial(test, mode, count, expected)
+    return dict(step_summary([row]), sha256=digest)
+
+
+def trial(test, mode, count, expected=None):
     result = subprocess.run(
         [
             "cargo",
@@ -52,4 +57,4 @@ def measure(test, mode, count, expected=None):
         "warm": samples[1:],
         "elapsed_ns": sum(samples[1:]),
     }
-    return dict(step_summary([row]), sha256=digest)
+    return row, digest

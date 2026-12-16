@@ -1,0 +1,469 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12c",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-16T23:42:48Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_actions.py",
+  "method": "Four pairs of sequential optimized guest processes in alternating order run all twelve actions in order twice on the same seeded stream. Compare Python text commands and JSON output to a one-byte call with a checked 146-byte reply. Both include the model, ledger, observation and guest work. Hash each transition after conversion to cents for rewards and float32 for observations. Verify the complete final frame, model and accounting state outside the timed loop. Memory is sampled at process entry and after verification. Excludes model inference by an external policy. The 92 warm transitions per mode describe this workload only. System page events include other processes.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 9716563520.75,
+      "p50": 9361054334,
+      "p95": 12828968458,
+      "p99": 12828968458,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 43025270.75,
+      "p50": 21519875,
+      "p95": 108392750,
+      "p99": 108392750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 92,
+      "mean": 33235560.22,
+      "p50": 21732833,
+      "p95": 96807541,
+      "p99": 187997959,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 30.09,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472.0,
+        "rss": 3112960.0
+      },
+      "live": {
+        "ri_phys_footprint": 484508728.0,
+        "rss": 330514432.0
+      }
+    },
+    "sha256": "1383217381bfcac9b288055c94d0e8ecccbde6837e772418c47cfffd87827a99",
+    "runs": [
+      {
+        "start": [
+          1753472,
+          3112960
+        ],
+        "live": [
+          484721720,
+          314441728
+        ],
+        "setup_ns": 12828968458,
+        "cold": 108392750,
+        "warm": [
+          74835667,
+          84668875,
+          127877416,
+          187997959,
+          96807541,
+          105401250,
+          69714750,
+          92070833,
+          61706417,
+          67269375,
+          53480500,
+          43253333,
+          36995417,
+          152094541,
+          38766250,
+          32013916,
+          34705917,
+          34820125,
+          33216208,
+          33837958,
+          37986625,
+          37563625,
+          51389084
+        ],
+        "elapsed_ns": 1588473582,
+        "system_page_events": {
+          "Decompressions": 762825,
+          "Compressions": 775840,
+          "Swapins": 48,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1753472,
+          3112960
+        ],
+        "live": [
+          484295736,
+          346587136
+        ],
+        "setup_ns": 9826005291,
+        "cold": 22401750,
+        "warm": [
+          21137875,
+          22207625,
+          22261083,
+          21339375,
+          23580125,
+          20782041,
+          20906042,
+          20570333,
+          21543375,
+          21590666,
+          20868125,
+          24890625,
+          22618625,
+          22640875,
+          21732833,
+          22820333,
+          24574709,
+          22434209,
+          23311292,
+          22580167,
+          24560042,
+          24256416,
+          24082542
+        ],
+        "elapsed_ns": 517289333,
+        "system_page_events": {
+          "Decompressions": 428695,
+          "Compressions": 382144,
+          "Swapins": 10719,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1769856,
+          3129344
+        ],
+        "live": [
+          485377056,
+          561217536
+        ],
+        "setup_ns": 9361054334,
+        "cold": 19786708,
+        "warm": [
+          19379708,
+          19068000,
+          19603333,
+          19483125,
+          20996625,
+          19406708,
+          19875250,
+          20946500,
+          20300750,
+          19375167,
+          20617625,
+          19391000,
+          21631667,
+          19516833,
+          19765667,
+          20770833,
+          21996583,
+          20156875,
+          21907500,
+          20279792,
+          21211333,
+          22002417,
+          22134750
+        ],
+        "elapsed_ns": 469818041,
+        "system_page_events": {
+          "Decompressions": 169661,
+          "Compressions": 214243,
+          "Swapins": 958,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1753472,
+          3112960
+        ],
+        "live": [
+          484131896,
+          288063488
+        ],
+        "setup_ns": 6850226000,
+        "cold": 21519875,
+        "warm": [
+          20869750,
+          20267250,
+          20608292,
+          19627125,
+          23919375,
+          20724166,
+          22187958,
+          20563042,
+          20406792,
+          20369417,
+          20521250,
+          19767625,
+          21715208,
+          19822833,
+          20417834,
+          21558750,
+          23563625,
+          19842084,
+          20695416,
+          20270917,
+          19868042,
+          22140458,
+          22363375
+        ],
+        "elapsed_ns": 482090584,
+        "system_page_events": {
+          "Decompressions": 124408,
+          "Compressions": 512128,
+          "Swapins": 863,
+          "Swapouts": 0
+        }
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 8627461656,
+      "p50": 8912004208,
+      "p95": 9778630000,
+      "p99": 9778630000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 38206614.25,
+      "p50": 34936583,
+      "p95": 41925083,
+      "p99": 41925083,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 92,
+      "mean": 38681325.17,
+      "p50": 34813167,
+      "p95": 57934459,
+      "p99": 86922959,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 25.85,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856.0,
+        "rss": 3129344.0
+      },
+      "live": {
+        "ri_phys_footprint": 484901932.0,
+        "rss": 531251200.0
+      }
+    },
+    "sha256": "1383217381bfcac9b288055c94d0e8ecccbde6837e772418c47cfffd87827a99",
+    "runs": [
+      {
+        "start": [
+          1769856,
+          3129344
+        ],
+        "live": [
+          468223032,
+          502251520
+        ],
+        "setup_ns": 9778630000,
+        "cold": 41925083,
+        "warm": [
+          49490041,
+          49058042,
+          41395292,
+          33763792,
+          35795667,
+          28609333,
+          29343125,
+          38462916,
+          42266625,
+          41601334,
+          46659500,
+          44993000,
+          40968042,
+          42364417,
+          54379375,
+          57934459,
+          62070667,
+          54999250,
+          53953291,
+          54079708,
+          43077417,
+          37597791,
+          67770083
+        ],
+        "elapsed_ns": 1050633167,
+        "system_page_events": {
+          "Decompressions": 328668,
+          "Compressions": 467535,
+          "Swapins": 60,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1769856,
+          3129344
+        ],
+        "live": [
+          485360672,
+          345194496
+        ],
+        "setup_ns": 8912004208,
+        "cold": 41461833,
+        "warm": [
+          50354125,
+          50150083,
+          43637458,
+          44225083,
+          39072291,
+          38137583,
+          34989583,
+          36227083,
+          51737333,
+          86922959,
+          41560958,
+          40987792,
+          38417125,
+          34209375,
+          35592167,
+          33733125,
+          34104625,
+          32142750,
+          32158916,
+          32554625,
+          29042625,
+          33479750,
+          31934083
+        ],
+        "elapsed_ns": 925371497,
+        "system_page_events": {
+          "Decompressions": 180072,
+          "Compressions": 322244,
+          "Swapins": 24,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1769856,
+          3129344
+        ],
+        "live": [
+          484443192,
+          560250880
+        ],
+        "setup_ns": 6496083666,
+        "cold": 34502958,
+        "warm": [
+          32295916,
+          29817042,
+          29088875,
+          31713584,
+          34813167,
+          30076833,
+          31584125,
+          30318084,
+          30882166,
+          29481208,
+          30117583,
+          30703417,
+          30401042,
+          30298833,
+          31424916,
+          31807166,
+          34499959,
+          28906500,
+          31261292,
+          28960250,
+          29846750,
+          30206583,
+          29276500
+        ],
+        "elapsed_ns": 707781791,
+        "system_page_events": {
+          "Decompressions": 48372,
+          "Compressions": 0,
+          "Swapins": 1909,
+          "Swapouts": 0
+        }
+      },
+      {
+        "start": [
+          1769856,
+          3129344
+        ],
+        "live": [
+          486229048,
+          562036736
+        ],
+        "setup_ns": 9323128750,
+        "cold": 34936583,
+        "warm": [
+          33108500,
+          34145792,
+          34212833,
+          32472042,
+          36696750,
+          32205333,
+          32872125,
+          33837333,
+          34897458,
+          32880375,
+          33359292,
+          33408459,
+          34805084,
+          39076125,
+          39334958,
+          38680042,
+          43955917,
+          43853209,
+          64264916,
+          46018667,
+          41432542,
+          39606834,
+          39770875
+        ],
+        "elapsed_ns": 874895461,
+        "system_page_events": {
+          "Decompressions": 74805,
+          "Compressions": 43125,
+          "Swapins": 947,
+          "Swapouts": 0
+        }
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Every action result and final model and book agree",
+      "passed": true,
+      "detail": "Four processes per mode with 24 transitions each. The final turn in each truncates the episode. All 32 inputs, flags, rewards, turn counters and equity values match in the transport format."
+    }
+  ],
+  "verdict": "PASS"
+}
