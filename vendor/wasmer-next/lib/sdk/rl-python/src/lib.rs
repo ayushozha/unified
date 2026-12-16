@@ -22,7 +22,8 @@ fn exception(err: Error) -> PyErr {
         cause = source;
     }
     match cause {
-        Error::Checkpoint(_)
+        Error::Record { .. }
+        | Error::Checkpoint(_)
         | Error::Config(_)
         | Error::Module(_)
         | Error::Unsupported(_)
@@ -92,6 +93,21 @@ impl Program {
             .detach(|| wasmer_world::Program::compile(data, limits))
             .map(Self)
             .map_err(exception)
+    }
+
+    /// Return a JSON comparison summary for the episodes in a local JSONL file.
+    #[pyo3(signature = (path, *, expected_runs=None))]
+    fn verify_parity(
+        &self,
+        py: Python<'_>,
+        path: std::path::PathBuf,
+        expected_runs: Option<usize>,
+    ) -> PyResult<String> {
+        py.detach(|| {
+            let input = std::io::BufReader::new(std::fs::File::open(path)?);
+            self.0.verify_parity(input, expected_runs)?.json()
+        })
+        .map_err(exception)
     }
 
     fn create(&self) -> World {

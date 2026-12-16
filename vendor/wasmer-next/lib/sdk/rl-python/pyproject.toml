@@ -15,3 +15,6 @@ module-name = "wasmer_rl._native"
 
 [project.optional-dependencies]
 gym = ["gymnasium>=1.1,<2"]
+
+[project.scripts]
+wasmer-rl = "wasmer_rl.cli:main"

@@ -21,8 +21,10 @@ use wasmer_middlewares::{
 };
 
 mod batch;
+mod parity;
 mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool};
+pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
 pub use wasmer::{Type, Value};
 
 /// A failed call leaves the last committed snapshot intact.
@@ -54,6 +56,8 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("invalid checkpoint: {0}")]
     Checkpoint(String),
+    #[error("invalid episode on line {run}: {reason}")]
+    Record { run: usize, reason: &'static str },
     #[error("world state: {0}")]
     State(String),
 }
