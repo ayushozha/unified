@@ -1,0 +1,53 @@
+# Wasmer RL for Python
+
+Create independent branches of a WebAssembly program from Python 3.11 or
+later. The package embeds the local Wasmer World runtime. It needs no
+network service or registry account.
+
+From this directory, build a wheel using the repository Rust nightly
+toolchain and install that wheel into your current virtual environment.
+
+```sh
+RUSTUP_TOOLCHAIN=nightly maturin build --release --locked --out dist
+python -m pip install dist/wasmer_rl-*.whl
+```
+
+```python
+from wasmer_rl import Program
+
+program = Program("""
+(module
+  (memory (export "memory") 1 2)
+  (func (export "add") (param i32) (result i32)
+    (i32.store (i32.const 0)
+      (i32.add (i32.load (i32.const 0)) (local.get 0)))
+    (i32.load (i32.const 0))))
+""", pages=2, fuel=1000)
+world = program.create()
+assert world.call("add", 5) == 5
+saved = world.snapshot()
+view = memoryview(saved)
+child = world.fork()
+assert child.call("add", 7) == 12
+child.rewind(saved)
+assert child.call("add", 1) == 6
+assert view.readonly and view[0] == 5
+view.release()
+```
+
+Pass WAT text or Wasm bytes to `Program`. A guest needs one exported
+private memory. Imports, tables, start functions and passive segments
+are unsupported. Use trusted compilation inputs. Each call has a separate
+instruction budget, which does not limit time spent compiling. A trap or
+budget failure leaves the last successful snapshot intact.
+
+Numeric arguments must match the named export. Results are `None` for
+no return values, a number for a single return value or a tuple for
+several. Missing functions raise `KeyError`. Invalid argument counts raise
+`TypeError`. An exhausted instruction budget raises `TimeoutError`.
+
+The interpreter lock is released during compilation and execution. Run
+different branches on different workers. Concurrent access to a single
+busy branch can raise `RuntimeError`. A memory view borrows an immutable
+checkpoint directly and keeps it alive until released. It never tracks
+later changes to a live world.

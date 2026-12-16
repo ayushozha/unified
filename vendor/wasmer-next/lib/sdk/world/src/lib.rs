@@ -19,7 +19,7 @@ use wasmer_middlewares::{
     metering::{MeteringPoints, get_remaining_points, set_remaining_points},
 };
 
-pub use wasmer::Value;
+pub use wasmer::{Type, Value};
 
 /// A failed call leaves the last committed snapshot intact.
 #[derive(Debug, thiserror::Error)]
@@ -187,6 +187,24 @@ pub struct World {
 }
 
 impl World {
+    /// Parameter types used by foreign-language bindings to validate values.
+    pub fn parameters(&self, name: &str) -> Result<Vec<Type>, Error> {
+        self.program
+            .0
+            .module
+            .exports()
+            .find_map(|export| {
+                if export.name() == name
+                    && let wasmer::ExternType::Function(ty) = export.ty()
+                {
+                    Some(ty.params().to_vec())
+                } else {
+                    None
+                }
+            })
+            .ok_or_else(|| Error::Missing(name.into()))
+    }
+
     /// Run a numeric export. A trap or fuel failure discards all guest changes.
     pub fn call(&mut self, name: &str, args: &[Value]) -> Result<Box<[Value]>, Error> {
         WORKER.with(|cache| {

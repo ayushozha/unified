@@ -1,0 +1,16 @@
+[package]
+name = "wasmer-rl-python"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Python bindings to branchable Wasmer worlds"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
+wasmer-world = { path = "../world" }
