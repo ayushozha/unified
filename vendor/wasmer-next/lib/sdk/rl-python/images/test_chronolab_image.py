@@ -66,3 +66,36 @@ def test_seed_and_window_rollover(result):
     different, wrapped, unchanged = result[8:]
     assert result[2]["frame"] != different["frame"]
     assert wrapped and unchanged
+
+
+def test_orders_and_model_share_one_transaction(fixtures, cache):
+    root = Path(__file__).resolve().parents[6] / "benchmarks/omniworld"
+    source = "\n".join((root / name).read_text() for name in ("chronolab.py", "chronolab_ledger.py"))
+    checks = """
+result=[]
+for layout in ORDER_LAYOUTS:
+    book=SettlementBook(31, layout)
+    s=open_stream(31, book.db)
+    before=book.snapshot()
+    try:
+        book.settle(s.turn)
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("invalid invoice was accepted")
+    assert book.snapshot()==before
+    assert book.reconcile()==1
+    s.advance(True)
+    assert book.settle(s.turn)==4
+    balance=book.balances()
+    count=len(book.snapshot()["ledger"])
+    s.db.execute("ROLLBACK TO crisis")
+    result.append([layout,count,sum(balance.values()),s.db.in_transaction,book.snapshot()==before,
+        s.db.execute("SELECT MAX(turn) FROM model_registry").fetchone()[0],
+        s.db.execute("PRAGMA integrity_check").fetchone()[0]])
+    s.db.close()
+print(json.dumps(result))
+"""
+    with python_image("chronolab", fixtures, cache, timeout_ms=240_000) as run:
+        actual = json.loads(run(source + checks))
+    assert actual == [[name, 12, 0, True, True, 1, "ok"] for name in ("store", "depot", "wholesale")]
