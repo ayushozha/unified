@@ -285,14 +285,20 @@
       "description": "Low-overhead Cranelift basic-block fuel counter (<5% overhead).",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/middlewares/src/metering.rs"
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/translator/code_translator.rs",
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/translator/func_translator.rs",
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/func_environ.rs",
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
+        "vendor/wasmer-engine/lib/engine/tests/deterministic_fuel_and_interrupter.rs"
       ],
       "evidence": [
-        "bench3 deterministic step-budget grading (0.0% score flips)"
+        "PR #6 (ENG-17): records/ENG-17/02-experiment-and-benchmark.json (+1.58% ML LogReg+SVD overhead vs +197.45% legacy AST middleware; +2.33% Forge-1M SIMD128 physics overhead, 192,585.9 eps/s on 16 cores; 0/80 = 0.00% flaky RL grading flips under 16-core saturation vs 27/80 = 33.75% wall-clock flips; exact 27,049,419-op CHK-02 replay on unmodified python313.wasm)",
+        "7/7 deterministic_fuel_and_interrupter integration tests passed with Cranelift::enable_verifier()"
       ],
-      "gaps": "Optimize block-level Cranelift fuel emission without atomic contention."
+      "gaps": ""
     },
     {
       "id": "ENG-18",
@@ -2754,14 +2760,17 @@
       "description": "Terminate infinite loops and stalled workloads.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs"
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs",
+        "vendor/wasmer-engine/lib/vm/src/interrupt_registry/unix.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
+        "vendor/wasmer-engine/lib/engine/tests/deterministic_fuel_and_interrupter.rs"
       ],
       "evidence": [
-        "Store::interrupter() + poll page in wasmer-engine"
+        "PR #6 (ENG-17 / SEC-06): records/ENG-17/02-experiment-and-benchmark.json (25/25 hostile loop, recursion, tail-call, try_table throw-refund, memory fault, and blocking memory.atomic.wait32 attacks trapped & contained with 100% immediate Store+Instance recovery; unmodified python313.wasm guest while-True interrupted via Store::interrupter() in 21.45 ms and OutOfFuel in 13.29 ms with bit-exact SQLite replay)"
       ],
-      "gaps": "Enable CompilerConfig::enable_host_interrupts in ChronoLab fault storm."
+      "gaps": ""
     },
     {
       "id": "SEC-07",

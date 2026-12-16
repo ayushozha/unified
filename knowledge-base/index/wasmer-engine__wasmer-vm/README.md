@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `16850` · **Functions:** `755` (`345` public)
+- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `16931` · **Functions:** `761` (`349` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -11,7 +11,7 @@
 | `src/global.rs` | 65 | 5 (5) | `unsafe`, `globals` | A Global instance |
 | `src/imports.rs` | 50 | 2 (2) | — | Resolved import pointers. |
 | `src/instance/allocator.rs` | 381 | 12 (4) | `unsafe`, `panics` | This is an intermediate type that manages the raw allocation and |
-| `src/instance/mod.rs` | 2109 | 127 (81) | `unsafe`, `globals`, `tables`, `panics` | An `Instance` contains all the runtime state used by execution of |
+| `src/instance/mod.rs` | 2114 | 127 (81) | `unsafe`, `globals`, `tables`, `panics` | An `Instance` contains all the runtime state used by execution of |
 | `src/instance/ref.rs` | 135 | 8 (5) | `unsafe` | Dynamic instance allocation. |
 | `src/interrupt_registry/mod.rs` | 35 | 0 (0) | — | Tracks cooperative host interrupts for running and suspended Wasm calls. |
 | `src/interrupt_registry/unix.rs` | 380 | 26 (11) | `unsafe`, `locks`, `panics` | A stable poll address shared by all the instances in one store. |
@@ -27,7 +27,7 @@
 | `src/probestack/compiler_builtins.rs` | 359 | 1 (1) | `unsafe` | This module defines the `__rust_probestack` intrinsic which is used in the |
 | `src/probestack/mod.rs` | 70 | 3 (3) | `unsafe` | This section defines the `PROBESTACK` intrinsic which is used in the |
 | `src/sig_registry.rs` | 92 | 4 (4) | `locks`, `panics` | Implement a registry of function signatures, for fast indirect call |
-| `src/store.rs` | 3121 | 122 (58) | `unsafe`, `globals`, `tables`, `locks`, `panics` | Discriminator identifying each arena managed inside [`StoreObjects`]. |
+| `src/store.rs` | 3197 | 128 (62) | `unsafe`, `globals`, `tables`, `locks`, `panics` | Discriminator identifying each arena managed inside [`StoreObjects`]. |
 | `src/table.rs` | 500 | 26 (18) | `unsafe`, `tables`, `panics` | Memory management for tables. |
 | `src/threadconditions.rs` | 481 | 21 (9) | `unsafe`, `locks`, `panics` | Error that can occur during wait/notify calls. |
 | `src/trap/mod.rs` | 64 | 1 (1) | `unsafe` | This is the module that facilitates the usage of Traps |
