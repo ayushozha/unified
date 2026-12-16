@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-23",
+  "timestamp_utc": "2026-12-16T21:26:48Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/python_rpc.py",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/sdk/rl-python/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands/guest_rpc.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_rpc.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.CommandWorld.exec_rpc",
+    "external_lookup(name, data) inside the guest"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Read each length before allocating. Cap messages at 64 KiB and each command at 64 calls.",
+      "verification": "Checked the 64 KiB boundary, smaller command limits, a short invalid header and oversized host replies. The measurements cover the host process after each command. Final physical footprint and RSS were 472,319,152 and 681,754,624 bytes, then 473,367,728 and 682,803,200 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Each command owns a recorder or an independent replay cursor.",
+      "verification": "Checked duplicate replay, altered names or bytes, an unused tail and recovery after a failed guest. No guest clock or filesystem replay is implied."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Each supplied host function is accessible to the entire guest. The application must validate arguments and bound its work.",
+      "verification": "Verified Python and input grants, missing names, redacted host failures, invalid handlers and forbidden live providers on replay. The tape is private and unauthenticated."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The new layer uses PyO3 and existing Tokio process pipes.",
+      "verification": "Exercised on macOS arm64 with the pinned Python 3.13.5 WebC. Linux remains unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No compiler or lowering changes.",
+      "verification": "Built with nightly Rust and used the optimized SDK. Other compiler tiers remain unmeasured."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Add a method to the Python command object. Keep existing command and recorder interfaces.",
+      "verification": "All 91 previous SDK tests passed. A tool was also able to call a different sandbox."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Time request to reply inside the guest. Exclude the interpreter startup from warm call timing.",
+      "verification": "The live path included a real Python callback. Replay supplied its stored bytes. Live latency had a long tail and should be remeasured on the deployment host. Warm p50 / p95 / p99 were 29,416 / 927,542 / 3,157,500 ns, then 24,625 / 100,708 / 157,000 ns. Throughput was 4814.02 and 23442.57 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_rpc.py",
+      "passed": true,
+      "summary": "16 live guest tests passed, including deadline recovery and a smaller replay budget."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests --ignore=tests/test_rpc.py",
+      "passed": true,
+      "summary": "91 existing SDK tests passed with the new optimized wheel."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --offline --no-deps -p wasmer-rl-python --lib -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed with warnings denied on the Python binding."
+    },
+    {
+      "command": "maturin build --release --locked --offline",
+      "passed": true,
+      "summary": "The optimized Python wheel built successfully."
+    },
+    {
+      "command": "Run the example in rpc.md",
+      "passed": true,
+      "summary": "The example returned the same result twice with a single invocation."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/python_rpc.py",
+      "passed": true,
+      "summary": "Across five guest commands, 320 live SHA-256 calls and 320 replayed results matched the independent digest. All recordings were byte-identical and replay made zero provider calls."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

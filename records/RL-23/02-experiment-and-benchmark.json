@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-23",
+  "capability_ids": [
+    "RL-23"
+  ],
+  "timestamp_utc": "2026-12-16T21:26:29Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/python_rpc.py",
+  "method": "Install the release Python SDK, set WASMER_TEST_FILES to the pinned fixtures, and run on macOS. Alternate live capture and replay in fresh WASIX Python commands in one offline sandbox. Time a four-byte request through the 32-byte reply on the guest monotonic clock. The live callback computes SHA-256. The first request in each command is cold. The setup field includes all other command time. Throughput uses summed warm call time. Sample host memory around each command. Compression and peak memory were unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 832072406.8,
+      "p50": 277267916,
+      "p95": 3066761626,
+      "p99": 3066761626
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 474433.4,
+      "p50": 138958,
+      "p95": 1721084,
+      "p99": 1721084
+    },
+    "warm_step_ns": {
+      "n": 315,
+      "mean": 207726.48,
+      "p50": 29416,
+      "p95": 927542,
+      "p99": 3157500
+    },
+    "verified_steps_per_second": 4814.02,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 471598232,
+        "rss": 681050112
+      },
+      "live": {
+        "ri_phys_footprint": 472319152,
+        "rss": 681754624
+      }
+    },
+    "invocations": 320,
+    "sha256": "26d4652ae94904b7046b1c4e748cd34158192e60bdd89f2d2ea610ca421b479e"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 281404140.2,
+      "p50": 252027333,
+      "p95": 429646332,
+      "p99": 429646332
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 95199.8,
+      "p50": 85916,
+      "p95": 135958,
+      "p99": 135958
+    },
+    "warm_step_ns": {
+      "n": 315,
+      "mean": 42657.43,
+      "p50": 24625,
+      "p95": 100708,
+      "p99": 157000
+    },
+    "verified_steps_per_second": 23442.57,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 472319152,
+        "rss": 681754624
+      },
+      "live": {
+        "ri_phys_footprint": 473367728,
+        "rss": 682803200
+      }
+    },
+    "invocations": 0,
+    "sha256": "26d4652ae94904b7046b1c4e748cd34158192e60bdd89f2d2ea610ca421b479e"
+  },
+  "correctness_checks": [
+    {
+      "name": "Guest reply digest and serialized bytes",
+      "passed": true,
+      "detail": "All 10 commands matched 26d4652ae94904b7046b1c4e748cd34158192e60bdd89f2d2ea610ca421b479e. Compared exact tape bytes across runs."
+    },
+    {
+      "name": "Recorded calls are never reissued",
+      "passed": true,
+      "detail": "5 series of 64 live calls. Every replay ran without a registered handler."
+    }
+  ],
+  "verdict": "PASS"
+}
