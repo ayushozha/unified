@@ -65,3 +65,35 @@ limits, architecture and compatible engine. A file contains the state of
 the guest in compressed form, without encryption or a producer signature.
 Saving atomically replaces the destination after syncing the new file.
 A failed restore preserves all state of the running world.
+
+## Limit concurrent batches
+
+Use one `PoolAdmission` value across all cooperating pools. Each construction,
+step or reset reserves the whole batch before creating any branches. The
+limit counts queued and running lanes, including lanes that are skipped by
+a partial reset. Idle pools keep their snapshots and release their slots.
+`Pool::new` remains available without an admission policy.
+
+```rust
+use wasmer_world::{Error, Pool, PoolAdmission, World};
+
+fn start(world: &World, lane_limit: usize, memory_limit: u64) -> Result<Pool, Error> {
+    let shared = PoolAdmission::new(lane_limit, Some(memory_limit))?;
+    Pool::with_admission(world, lane_limit, None, shared)
+}
+```
+
+Pass `shared.clone()` to share the limit with another pool. An overloaded
+pool returns `Error::Io` with `std::io::ErrorKind::WouldBlock`. Defer the
+whole batch or reduce new demand. A rejection leaves the world state,
+call count and instruction allowance unchanged. An admitted guest that
+traps still spends its execution budget.
+
+The optional byte threshold checks current process memory before staging.
+On macOS the larger of RSS and physical footprint must be below the
+limit. Linux uses the approximate `VmRSS` reading from
+[`/proc/self/status`](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html).
+A missing or invalid sample returns an error. Other platforms support
+the lane limit alone. Leave enough room for the new batch and other
+processes. The limit cannot prevent allocations after the sample or
+guarantee host memory availability.
