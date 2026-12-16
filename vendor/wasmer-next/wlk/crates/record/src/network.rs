@@ -320,3 +320,6 @@ impl<'a> SocketReplay<'a> {
         self.cursor == self.frames.len()
     }
 }
+
+#[cfg(test)]
+mod tests;
