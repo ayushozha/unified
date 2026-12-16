@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:22:14Z",
+  "updated_at_utc": "2026-12-16T22:28:22Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2723,15 +2723,28 @@
         "benchmarks/omniworld/engine/src/eng17_bench.rs",
         "benchmarks/omniworld/engine/src/eng20_bench.rs",
         "benchmarks/omniworld/engine/src/latency_test.rs",
-        "benchmarks/wlk/omni_latency.py"
+        "benchmarks/wlk/omni_latency.py",
+        "benchmarks/latency/src/c_api.rs",
+        "benchmarks/latency/benchmark_latency.h",
+        "benchmarks/forge-1m/runner-v7/Cargo.toml",
+        "benchmarks/forge-1m/runner-v8/Cargo.toml",
+        "benchmarks/forge-1m/runner-v7/Cargo.lock",
+        "benchmarks/forge-1m/runner-v8/Cargo.lock",
+        "benchmarks/forge-1m/runner-v7/src/main.rs",
+        "benchmarks/forge-1m/runner-v8/src/main.rs",
+        "benchmarks/forge-1m/src_shared/forge_runner.rs",
+        "benchmarks/forge-1m/capi_bench.c",
+        "benchmarks/forge-1m/test_latency.c",
+        "benchmarks/wlk/forge_latency.py"
       ],
       "evidence": [
         "p50/p95/p99 recorded today",
         "records/RT-15a/02-experiment-and-benchmark.json",
         "records/RT-15b/02-experiment-and-benchmark.json",
-        "records/RT-15c/02-experiment-and-benchmark.json"
+        "records/RT-15c/02-experiment-and-benchmark.json",
+        "records/RT-15d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "WLK, RL and native OmniWorld runners report the requested tails. The Forge Rust and C runners remain."
+      "gaps": "The standalone Forge C and Rust, RL, OmniWorld and WLK suites use HDR. The native SDK world command still produces only exact order statistics."
     },
     {
       "id": "FIN-01",
