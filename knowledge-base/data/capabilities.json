@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:33:31Z",
+  "updated_at_utc": "2026-12-16T19:40:46Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3376,14 +3376,21 @@
       "description": "CPU, RAM, permissions and execution limits.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/deadline.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/config.py",
+        "vendor/wasmer-next/lib/sdk/world/tests/world.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_world.py",
+        "benchmarks/wlk/world_resources.py"
       ],
       "evidence": [
-        "DynamicCowTunables 64 MiB + stack limits"
+        "DynamicCowTunables 64 MiB + stack limits",
+        "records/SDK-15/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig."
+      "gaps": "WorldConfig combines native fuel, page caps and wall limits for numeric guests, and wall time, output, VFS and network grants for WASIX. Attempts to specify numeric caps on process trees are rejected. macOS arm64 verified."
     },
     {
       "id": "SDK-16",

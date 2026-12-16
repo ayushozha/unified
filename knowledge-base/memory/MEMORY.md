@@ -41,3 +41,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-035-agent-budget.md](mem-035-agent-budget.md) | **AGT-19** · Keep cumulative usage outside every rewindable image. |
 | [mem-036-offline-exec.md](mem-036-offline-exec.md) | **SDK-05** · Use World.sandbox for local WebC processes. Use World.exec for a typed module export. |
 | [mem-037-sandbox-permissions.md](mem-037-sandbox-permissions.md) | **SEC-08** · Validate every package and named dependency before ingestion. A supplied empty manifest grants nothing. |
+| [mem-038-resource-configuration.md](mem-038-resource-configuration.md) | **SDK-15** · Use native Cranelift fuel for repeatable instruction charges. Use a wall deadline only as a safety backstop. Reject unsupported resource settings. |

@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:33:31Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:40:46Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `109` | `39.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `110` | `39.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `43` | `15.6%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `42` | `15.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 13 | 0 | 0 | 2 | 3 |
+| 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -310,7 +310,7 @@
 | `SDK-12` | Persistence | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/persistence.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs` | Local WCHK recovery verified for identical source and limits. Use trusted local archives only. |
 | `SDK-13` | Suspend and resume | `P1` | **Not Implemented** | — | Build on AGT-21 demand-paged hibernation. |
 | `SDK-14` | Event subscription | `P1` | **Not Implemented** | — | Stream stdout, metrics, and trace events asynchronously. |
-| `SDK-15` | Resource configuration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `DynamicCowTunables 64 MiB + stack limits` | Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig. |
+| `SDK-15` | Resource configuration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/deadline.rs` | WorldConfig combines native fuel, page caps and wall limits for numeric guests, and wall time, output, VFS and network grants for WASIX. Attempts to specify numeric caps on process trees are rejected. macOS arm64 verified. |
 | `SDK-16` | REST/gRPC APIs | `P1` | **Not Implemented** | — | Ship wasmer-rl-server with gRPC + REST endpoints. |
 | `SDK-17` | CLI | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/cli/`, `vendor/wasmer-next/lib/cli/src/commands/world.rs`, `vendor/wasmer-next/lib/cli/tests/world.rs` | All five subcommands verified using a local macOS arm64 debug build. No installed release was changed. |
 | `SDK-18` | Debugging tools | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py` | Private trajectory diagnostics verified on scalar episodes. Reports include raw global values. |
