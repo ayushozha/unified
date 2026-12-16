@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:04:48Z",
+  "updated_at_utc": "2026-12-16T21:19:02Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3564,10 +3564,18 @@
       "description": "RLVR and code verification.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build drop-in POST /run_code SandboxFusion-compatible server."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+        "benchmarks/wlk/fusion_trials.py",
+        "benchmarks/wlk/fusion_runner.py"
+      ],
+      "evidence": [
+        "records/INT-01a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Typed SandboxFusion requests run in the private Python command sandbox. The HTTP server and real client calls remain to verify."
     },
     {
       "id": "INT-02",
