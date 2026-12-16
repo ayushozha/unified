@@ -223,6 +223,12 @@ fn refuses_inconsistent_lengths_and_malformed_control_before_playback() {
     for received in [
         r,
         Received { full_len: 2, ..r },
+        Received { full_len: 8, ..r },
+        Received {
+            data: b"ab",
+            flags: MsgFlags::MSG_TRUNC.0,
+            ..r
+        },
         Received {
             control: &[255],
             ..r
@@ -280,4 +286,21 @@ fn ipv6_receive_replays_real_control_bytes_in_order() {
     );
     assert_eq!(out, buf);
     assert!(cursor.is_finished());
+}
+
+#[test]
+fn rejects_out_of_range_socket_errors_even_on_a_rehashed_tape() {
+    for code in [i32::MIN, -1, 0, 4096, i32::MAX] {
+        let event = Event::Socket(Frame {
+            channel: Channel::Tcp(2),
+            action: Action::Shutdown {
+                mode: 1,
+                result: Err(code),
+            },
+        });
+        let mut bytes = crate::MAGIC.to_vec();
+        bytes.extend(bincode::encode_to_vec(event, bincode::config::standard()).unwrap());
+        bytes.extend_from_slice(&sha2::Sha256::digest(&bytes));
+        assert_eq!(decode(&bytes, LIMITS), Err(Error::Corrupt));
+    }
 }

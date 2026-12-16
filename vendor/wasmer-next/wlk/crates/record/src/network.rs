@@ -75,6 +75,17 @@ impl Frame<'_> {
     pub(super) fn validate(&self) -> Result<(), Error> {
         match self.action {
             Action::Send {
+                result: Err(code), ..
+            }
+            | Action::Recv {
+                result: Err(code), ..
+            }
+            | Action::Shutdown {
+                result: Err(code), ..
+            } if Errno::from_ret(Errno(code).to_ret()).is_none() => {
+                return Err(Error::Corrupt);
+            }
+            Action::Send {
                 data,
                 control,
                 result,
@@ -104,6 +115,13 @@ impl Frame<'_> {
                     if r.full_len > capacity || copied != r.data.len() {
                         return Err(Error::Corrupt);
                     }
+                }
+                if matches!(self.channel, Channel::Udp(_))
+                    && (r.data.len() != capacity.min(r.full_len)
+                        || (r.full_len > r.data.len()
+                            && !MsgFlags(r.flags).contains(MsgFlags::MSG_TRUNC)))
+                {
+                    return Err(Error::Corrupt);
                 }
                 decode_control(r.control)?;
             }
