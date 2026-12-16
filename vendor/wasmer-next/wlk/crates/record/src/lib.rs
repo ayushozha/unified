@@ -114,6 +114,23 @@ impl Recorder {
             state.failure = Some(Error::Limit);
             return Err(Error::Limit);
         }
+        // Reject a host operation before it can have a side effect when
+        // even its shortest possible completion cannot fit. Larger replies
+        // and concurrent fills still surface as an explicit AfterCall error.
+        if matches!(event, Event::HostCall { .. }) {
+            let end = Event::HostReply {
+                entry: index,
+                reply: Reply::Cancelled,
+            };
+            let mut size = bincode::enc::write::SizeWriter::default();
+            if state.limits.events - index < 2
+                || bincode::encode_into_writer(end, &mut size, standard()).is_err()
+                || size.bytes_written > state.limits.bytes - DIGEST - state.bytes.len()
+            {
+                state.failure = Some(Error::Limit);
+                return Err(Error::Limit);
+            }
+        }
         state.count += 1;
         match event {
             Event::Enter { .. } | Event::HostCall { .. } => state.pending += 1,

@@ -90,7 +90,7 @@ fn interleaved_callbacks_keep_their_own_reply_and_cancellation() {
 
 #[test]
 fn overflow_distinguishes_whether_a_side_effect_already_ran() {
-    let log = Recorder::new(Limits {
+    let too_short = Recorder::new(Limits {
         events: 1,
         ..LIMITS
     })
@@ -98,13 +98,19 @@ fn overflow_distinguishes_whether_a_side_effect_already_ran() {
     let calls = Cell::new(0);
     let invoke = || async {
         calls.set(calls.get() + 1);
-        Reply::Value(vec![7])
+        Reply::Value(vec![7; LIMITS.bytes])
     };
+    assert_eq!(
+        block_on(too_short.external_lookup(TASK, "write", b"", invoke)),
+        Err(CallbackError::BeforeCall(Error::Limit))
+    );
+    assert_eq!(calls.get(), 0);
+    let log = Recorder::new(LIMITS).unwrap();
     assert_eq!(
         block_on(log.external_lookup(TASK, "write", b"", invoke)),
         Err(CallbackError::AfterCall {
             error: Error::Limit,
-            reply: Reply::Value(vec![7])
+            reply: Reply::Value(vec![7; LIMITS.bytes])
         })
     );
     assert_eq!(
