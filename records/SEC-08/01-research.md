@@ -1,0 +1,7 @@
+# Explicit capabilities for local WASIX packages
+
+On main, vendor/wasmer-next/wlk/crates/policy/src/lib.rs is an empty placeholder despite the capability table. The actual sandbox switches are in lib/sdk/native/src/sandbox.rs::SandboxBuilder::{workspace,network}, with Network::offline in net.rs. The Python Runner in lib/sdk/rl-python/src/commands.rs currently installs the caller's WebCs with an isolated workspace and no network. Add an optional declarative boundary there, preserving existing defaults for callers without a manifest.
+
+Use strict [Serde container parsing](https://serde.rs/container-attrs.html#deny_unknown_fields) and [RustCrypto SHA-256](https://docs.rs/sha2/latest/sha2/) to require explicit package identities before loading any package or dependency. Allow a set of top-level command names and opt-in stdin, private workspace and sandbox-only loopback. Deny absent permissions. Never grant host networking, mounts or host environment access. Command selection is a host entrypoint rule, not a syscall filter for descendants. Only authorize packages trusted to run all their bundled code.
+
+Test malformed or unknown permissions, a wrong archive, denied top-level execution, rejected input, denied workspace and a loopback distinction using real guests. Compare matching guest outputs with and without the manifest. Isolate policy tests in wlk-policy and exercise the installed Python class separately.
