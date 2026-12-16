@@ -286,6 +286,35 @@ impl SharedDylinkCache {
         }
     }
 
+    pub fn try_load_cached_module(&self, vfs_path: &str) -> Option<Module> {
+        if let Some(hit) = self.modules.lock().unwrap().get(vfs_path).cloned() {
+            return Some(hit.1);
+        }
+        let cdir = self.cache_dir.as_ref()?;
+        let safe_name = vfs_path
+            .trim_start_matches('/')
+            .replace(['/', '\\', ':'], "__")
+            + ".wasmu";
+        let art_path = cdir.join(safe_name);
+        if !art_path.is_file() {
+            return None;
+        }
+        let tmp_store = Store::new(self.engine.clone());
+        let compiled = unsafe { Module::deserialize_from_file(&tmp_store, &art_path).ok()? };
+        let dummy_meta = DylinkMeta {
+            mem_size: 0,
+            mem_align_p2: 4,
+            table_size: 0,
+            table_align_p2: 0,
+            tls_exports: BTreeSet::new(),
+        };
+        let mut guard = self.modules.lock().unwrap();
+        let entry = guard
+            .entry(vfs_path.to_string())
+            .or_insert_with(|| (dummy_meta, compiled));
+        Some(entry.1.clone())
+    }
+
     pub fn get_or_compile(
         &self,
         vfs_path: &str,
@@ -3046,6 +3075,10 @@ impl PyWorldExecutor {
                     let rec = &py_ctx.kernel.dl_handles[side_idx];
                     let side_mod = if let Some(m) = expected_mod {
                         m.clone()
+                    } else if let Some(cached_m) =
+                        dylink_cache.try_load_cached_module(&rec.vfs_path)
+                    {
+                        cached_m
                     } else {
                         let wasm_bytes = py_ctx
                             .kernel
