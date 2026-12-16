@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T17:57:39Z",
+  "updated_at_utc": "2026-12-16T18:02:15Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1356,10 +1356,15 @@
       "description": "Record external host interactions for supported replay.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Record external_lookup / host tool return payloads into replay tape."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/record/src/callback.rs",
+        "benchmarks/wlk/callback.py"
+      ],
+      "evidence": [
+        "records/DET-11/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Byte-level host callback recording and replay verified. Language adapters remain tracked separately."
     },
     {
       "id": "DET-12",

@@ -1,6 +1,6 @@
 # Crate Index: `wlk-kernel` (`vendor/wasmer-next/wlk/crates/kernel`)
 
-- **Source tree:** `wasmer-next` · **Files:** `191` · **Lines:** `162324` · **Functions:** `7107` (`1929` public)
+- **Source tree:** `wasmer-next` · **Files:** `191` · **Lines:** `162388` · **Functions:** `7108` (`1929` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -160,7 +160,7 @@
 | `src/tests/ptimer.rs` | 1245 | 75 (0) | `locks`, `panics` | POSIX timers, CPU clocks and process accounting, on a host with real clocks and threads so |
 | `src/tests/ptrace.rs` | 2144 | 44 (0) | `mmap-cow`, `panics` | ptrace at the level of syscalls and signals: attaching, ptrace stops and what wait reports of |
 | `src/tests/pty.rs` | 528 | 27 (0) | `locks`, `panics` | Pseudo-terminals: a pair from `/dev/ptmx` with its slave's node in `/dev/pts`, the bytes |
-| `src/tests/record.rs` | 178 | 3 (0) | `panics` | End-to-end recording through kernel dispatch and actual pipe copies. |
+| `src/tests/record.rs` | 242 | 4 (0) | `panics` | End-to-end recording through kernel dispatch and actual pipe copies. |
 | `src/tests/sched.rs` | 547 | 15 (0) | `panics` | The scheduler interface: per-thread attributes, thread ids as targets, inheritance, and the |
 | `src/tests/sctp.rs` | 574 | 19 (0) | `panics` | SCTP through the socket syscalls: records, `SOL_SCTP` options read in and out, control |
 | `src/tests/seccomp.rs` | 970 | 34 (0) | `panics` | seccomp: strict mode, filters and their actions at syscall entry, inheritance and TSYNC. |

@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T17:57:39Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:02:15Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -106,7 +106,7 @@
 | `DET-08` | **Network event replay** | Reproduce recorded network interactions. | `P1` | `P1` | **Not Implemented** |
 | `DET-09` | **State fingerprinting** | Verify that restored environments match their original state. | `P0` | `P0-Launch` | **Validated** |
 | `DET-10` | **Deterministic scheduling** | Control supported concurrency behavior for reproducibility. | `P1` | `P1` | **Partially Implemented** |
-| `DET-11` | **Host callback recording** | Record external host interactions for supported replay. | `P1` | `P1` | **Not Implemented** |
+| `DET-11` | **Host callback recording** | Record external host interactions for supported replay. | `P1` | `P1` | **Validated** |
 | `DET-12` | **Controlled numerical determinism** | Define reproducibility guarantees across architectures and libraries. | `P1` | `P1` | **Partially Implemented** |
 
 ## 5. Parallel & Distributed Execution

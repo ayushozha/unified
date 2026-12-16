@@ -1146,8 +1146,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/kernel",
       "files": 191,
-      "lines": 162324,
-      "fns": 7107,
+      "lines": 162388,
+      "fns": 7108,
       "pub_fns": 1929,
       "flag_file_counts": {
         "unsafe": 8,
@@ -1225,10 +1225,10 @@
       "crate": "wlk-record",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/record",
-      "files": 3,
-      "lines": 574,
-      "fns": 24,
-      "pub_fns": 5,
+      "files": 5,
+      "lines": 928,
+      "fns": 36,
+      "pub_fns": 11,
       "flag_file_counts": {
         "unsafe": 0,
         "mmap-cow": 0,
@@ -1237,7 +1237,7 @@
         "dlopen": 0,
         "asyncify": 0,
         "locks": 1,
-        "panics": 1
+        "panics": 2
       }
     },
     {
