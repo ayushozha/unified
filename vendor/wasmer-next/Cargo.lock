@@ -8186,6 +8186,7 @@ dependencies = [
  "libc",
  "rayon",
  "sha2",
+ "tempfile",
  "thiserror 2.0.21",
  "wasmer-engine",
  "wasmer-middlewares",

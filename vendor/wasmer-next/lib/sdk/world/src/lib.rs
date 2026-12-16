@@ -6,6 +6,7 @@
 //! holds at most one warm executor and never transfers its Store to a peer.
 //! Only numeric calls on import-free modules are supported.
 
+use sha2::{Digest, Sha256};
 use std::{
     cell::RefCell,
     sync::{Arc, Weak},
@@ -20,6 +21,7 @@ use wasmer_middlewares::{
 };
 
 mod batch;
+mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool};
 pub use wasmer::{Type, Value};
 
@@ -48,6 +50,10 @@ pub enum Error {
     ForeignSnapshot,
     #[error("environment {lane}: {source}")]
     Batch { lane: usize, source: Box<Error> },
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error("invalid checkpoint: {0}")]
+    Checkpoint(String),
     #[error("world state: {0}")]
     State(String),
 }
@@ -69,6 +75,7 @@ impl Default for Limits {
 }
 
 struct Runtime {
+    identity: [u8; 32],
     engine: Engine,
     module: Module,
     start: Arc<WorldSlot>,
@@ -127,8 +134,8 @@ impl Program {
                 })
                 .with_cow_memory(pages),
         );
-        let module =
-            Module::new(&engine, source.as_ref()).map_err(|e| Error::Module(e.to_string()))?;
+        let source = source.as_ref();
+        let module = Module::new(&engine, source).map_err(|e| Error::Module(e.to_string()))?;
         let info = module.info();
         if !info.imports.is_empty() || info.start_function.is_some() {
             return Err(Error::Unsupported("host imports and start functions"));
@@ -150,7 +157,15 @@ impl Program {
         }
         let exec = instantiate(&engine, &module)?;
         let start = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
+        let identity = Sha256::new()
+            .chain_update(b"wasmer-world-v1")
+            .chain_update(limits.pages.to_le_bytes())
+            .chain_update(limits.fuel.to_le_bytes())
+            .chain_update(source)
+            .finalize()
+            .into();
         let program = Self(Arc::new(Runtime {
+            identity,
             engine,
             module,
             start,

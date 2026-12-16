@@ -12,7 +12,8 @@ rayon = "1.12"
 wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
 wasmer-middlewares.workspace = true
 thiserror.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
 
 [dev-dependencies]
-sha2.workspace = true
 libc.workspace = true

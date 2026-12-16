@@ -1,0 +1,126 @@
+use super::{Episode, Error, World};
+use std::{
+    fs::File,
+    io::{Read, Write},
+    path::Path,
+    sync::Arc,
+};
+use tempfile::NamedTempFile;
+use wasmer::{CheckpointCompression, WorldCheckpointArchive, WorldSlot};
+
+fn invalid(reason: &str) -> Error {
+    Error::Checkpoint(reason.to_owned())
+}
+
+impl World {
+    /// Save a compressed WCHK archive to a trusted local directory.
+    /// Publish by atomic replacement after syncing the temporary file.
+    pub fn save(&self, path: impl AsRef<Path>) -> Result<(), Error> {
+        let runtime = &self.program.0;
+        let archive = self
+            .image
+            .save_checkpoint(&runtime.engine, CheckpointCompression::Lz4Fast, |_| {
+                let mut ctx = runtime.identity.to_vec();
+                ctx.extend(self.episode.number.to_le_bytes());
+                ctx.push(u8::from(self.episode.done));
+                Ok(ctx)
+            })
+            .map_err(Error::Checkpoint)?;
+        let path = path.as_ref();
+        let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
+        file.write_all(archive.as_bytes())?;
+        file.as_file().sync_all()?;
+        file.persist(path).map_err(|e| e.error)?;
+        Ok(())
+    }
+
+    /// Restore trusted local data from the same program and configuration.
+    /// Checksums detect corruption. They do not authenticate the file producer.
+    pub fn restore(&mut self, path: impl AsRef<Path>) -> Result<(), Error> {
+        let runtime = &self.program.0;
+        let template = &runtime.start;
+        let group = template.group();
+        // Each serialized global needs 21 bytes. Allow room for the fixed header,
+        // LZ4 framing, sparse indices and the versioned SDK context.
+        let globals = group
+            .instance_globals()
+            .iter()
+            .map(|g| g.entries().len())
+            .sum::<usize>();
+        let metadata_limit = 65_536usize.saturating_add(globals.saturating_mul(32));
+        let limit = template
+            .reservation_pages()
+            .bytes()
+            .0
+            .saturating_add(metadata_limit)
+            .saturating_mul(2);
+        let file = File::open(path)?;
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.len() > limit as u64 {
+            return Err(invalid(
+                "expected a regular file within the configured limit",
+            ));
+        }
+        let mut bytes = Vec::new();
+        file.take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes)?;
+        if bytes.len() > limit {
+            return Err(invalid("file grew beyond the configured limit"));
+        }
+        let archive = WorldCheckpointArchive::from_bytes_with_metadata_limit(bytes, metadata_limit)
+            .map_err(Error::Checkpoint)?;
+        let header = archive.header();
+        let max_pages = runtime
+            .module
+            .info()
+            .memories
+            .values()
+            .next()
+            .and_then(|m| m.maximum())
+            .unwrap_or(template.reservation_pages());
+        if header.used_pages < template.used_pages()
+            || header.used_pages > max_pages
+            || header.reservation_pages != template.reservation_pages()
+            || header.instance_signatures.len() != group.instance_count()
+            || !header.table_sizes.is_empty()
+        {
+            return Err(invalid("checkpoint layout differs from the active program"));
+        }
+        let mut episode = Episode::default();
+        let image = WorldSlot::restore_checkpoint(&archive, &runtime.engine, None, |ctx| {
+            let context = ctx
+                .strip_prefix(&runtime.identity)
+                .ok_or_else(|| "program or limits differ".to_string())?;
+            let (done, position) = context.split_last().ok_or("missing episode state")?;
+            episode.done = match done {
+                0 => false,
+                1 => true,
+                _ => return Err("invalid stop flag".into()),
+            };
+            episode.number =
+                u64::from_le_bytes(position.try_into().map_err(|_| "invalid position")?);
+            Ok(())
+        })
+        .map_err(Error::Checkpoint)?;
+        let saved = image.group();
+        if saved.instance_function_counts() != group.instance_function_counts()
+            || saved
+                .instance_globals()
+                .iter()
+                .zip(group.instance_globals())
+                .any(|(a, b)| {
+                    a.module_global_count() != b.module_global_count()
+                        || !a
+                            .entries()
+                            .iter()
+                            .map(|e| (e.0, e.1))
+                            .eq(b.entries().iter().map(|e| (e.0, e.1)))
+                })
+        {
+            return Err(invalid("function or global layout mismatch"));
+        }
+        self.image = Arc::new(image);
+        self.episode = episode;
+        Ok(())
+    }
+}

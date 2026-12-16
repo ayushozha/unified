@@ -385,6 +385,12 @@ impl WorldCheckpointArchive {
     /// Verifies the file magic, endianness, format version, and full-envelope 256-bit `BLAKE3`
     /// digest **before** trusting or allocating variable-length header or payload vectors.
     pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, String> {
+        Self::from_bytes_with_metadata_limit(bytes, usize::MAX)
+    }
+
+    /// Parse an archive and reject excessive decoded metadata before decompression.
+    /// Callers should also check the memory page count in the header before restoring.
+    pub fn from_bytes_with_metadata_limit(bytes: Vec<u8>, limit: usize) -> Result<Self, String> {
         const MIN_LEN: usize = 8 + 2 + 1 + 1 + 4 + 4 + 4 + BLAKE3_DIGEST_LEN;
         if bytes.len() < MIN_LEN {
             return Err(format!(
@@ -512,6 +518,9 @@ impl WorldCheckpointArchive {
         r.skip(idx_bytes)?;
         r.skip(compressed_memory_bytes)?;
         let uncompressed_meta_bytes = r.read_u64_usize()?;
+        if uncompressed_meta_bytes > limit {
+            return Err("checkpoint metadata exceeds configured limit".to_string());
+        }
         if uncompressed_meta_bytes < context_bytes_len.saturating_add(8) {
             return Err("checkpoint uncompressed metadata length smaller than context length".to_string());
         }

@@ -13,15 +13,20 @@ use std::sync::Arc;
 use wasmer_world::{Error, Limits, Type, Value};
 
 fn exception(err: Error) -> PyErr {
+    if let Error::Io(e) = err {
+        return e.into();
+    }
     let message = err.to_string();
     let mut cause = &err;
     while let Error::Batch { source, .. } = cause {
         cause = source;
     }
     match cause {
-        Error::Config(_) | Error::Module(_) | Error::Unsupported(_) | Error::ForeignSnapshot => {
-            PyValueError::new_err(message)
-        }
+        Error::Checkpoint(_)
+        | Error::Config(_)
+        | Error::Module(_)
+        | Error::Unsupported(_)
+        | Error::ForeignSnapshot => PyValueError::new_err(message),
         Error::Missing(_) => PyKeyError::new_err(message),
         Error::Signature => PyTypeError::new_err(message),
         Error::Exhausted => PyTimeoutError::new_err(message),
@@ -198,6 +203,16 @@ impl World {
                 Ok(PyTuple::new(py, items)?.into_any().unbind())
             }
         }
+    }
+
+    /// Atomically publish a local checkpoint, replacing any existing file.
+    fn save(&self, py: Python<'_>, path: std::path::PathBuf) -> PyResult<()> {
+        py.detach(|| self.0.save(path)).map_err(exception)
+    }
+
+    /// Restore a trusted local checkpoint for this exact source and configuration.
+    fn restore(&mut self, py: Python<'_>, path: std::path::PathBuf) -> PyResult<()> {
+        py.detach(|| self.0.restore(path)).map_err(exception)
     }
 
     fn snapshot(&self) -> Snapshot {
