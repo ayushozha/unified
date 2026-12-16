@@ -1,0 +1,5 @@
+# Native Wasmer world commands
+
+The main CLI in vendor/wasmer-next/lib/cli/src/commands/mod.rs dispatches Inspect and Validate, with fallback to run for non-command input. There is no world command. The local wasmer-world SDK has Program::compile, World::step, restore and save plus Program::verify_parity. Extend the actual CLI so all three paths share the SDK. Keep the dependency and commands gated by the Cranelift feature, leaving alternate and headless builds alone.
+
+Use the existing Inspect pattern and [clap's derived subcommands](https://docs.rs/clap/latest/clap/_derive/_tutorial/index.html). Support creating a checkpoint, resuming or inspecting one, stepping a local environment and comparing an offline corpus. Avoid replacing a user's existing module or output file. Use the same-directory no-clobber operation on the already synced temporary file. Measure [monotonic elapsed time](https://doc.rust-lang.org/std/time/struct.Instant.html) for each warm rewind and step, check outputs and report sample count and percentiles. Validate traps, a terminal step, wrong inputs and nonzero status on parity divergence through the actual binary.
