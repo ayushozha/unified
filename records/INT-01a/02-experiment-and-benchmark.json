@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-01a",
+  "capability_ids": [
+    "INT-01"
+  ],
+  "timestamp_utc": "2026-12-16T21:18:37Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/fusion_runner.py",
+  "method": "Install the release Python SDK with the fusion extra and set WASMER_TEST_FILES. Run identical Python source and distinct stdin on both paths. Each job creates its own WASIX sandbox and closes it before the timer stops. Warm denotes later jobs in the same host process. P95 and P99 are the maximum of four warm requests. This smoke test is not a tail estimate. The process memory samples include caches. Peak and compression data are unmeasured. This first comparison excludes HTTP transport.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 408248,
+      "p50": 408248,
+      "p95": 408248,
+      "p99": 408248
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1658269333,
+      "p50": 1658269333,
+      "p95": 1658269333,
+      "p99": 1658269333
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 1720478479.75,
+      "p50": 1718923292,
+      "p95": 1752766334,
+      "p99": 1752766334
+    },
+    "verified_steps_per_second": 0.58,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 91259480,
+        "rss": 106250240
+      },
+      "live": {
+        "ri_phys_footprint": 663520720,
+        "rss": 945356800
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 259793,
+      "p50": 259793,
+      "p95": 259793,
+      "p99": 259793
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1921519791,
+      "p50": 1921519791,
+      "p95": 1921519791,
+      "p99": 1921519791
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 2682567260.25,
+      "p50": 2613097250,
+      "p95": 3101286500,
+      "p99": 3101286500
+    },
+    "verified_steps_per_second": 0.37,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 663520720,
+        "rss": 945356800
+      },
+      "live": {
+        "ri_phys_footprint": 794510992,
+        "rss": 1076543488
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Official response and arithmetic parity",
+      "passed": true,
+      "detail": "Verified every status, return code, stdout and stderr for 5 jobs per path."
+    }
+  ],
+  "verdict": "PASS"
+}

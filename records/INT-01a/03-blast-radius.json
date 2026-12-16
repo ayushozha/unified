@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-01a",
+  "timestamp_utc": "2026-12-16T21:19:01Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/fusion_runner.py",
+    "benchmarks/wlk/fusion_trials.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.sandbox_fusion.PythonRunner",
+    "PythonRunner.run"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Lifetime",
+      "verification": "Context management closes each command world. The SDK creates a private package cache. The host retains memory after jobs. These figures do not establish a leak bound. Compression and peak usage are unmeasured. Final physical footprint and RSS were 663,520,720 and 945,356,800 bytes, then 794,510,992 and 1,076,543,488 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "The file round trip returned all byte values, and the next request did not see its predecessor's file. The timeout test also verified a fresh next workspace."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Permissions",
+      "verification": "An operator digest pins the Python package. No network or host mounts. Transfer scripts run in the guest and validate paths and byte limits. This does not limit total memory across a process tree."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "Release wheel on macOS arm64 and CPython 3.12, with the WASIX 3.13.5 fixture. No other platform check."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Used the existing WASIX command SDK and its release compiler settings. No compiler changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Contract",
+      "verification": "The fusion extra uses sandbox-fusion 0.3.7. Python, canonical relative file names and the documented limits are supported. No other language or Jupyter parity."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Timing",
+      "verification": "First job took 1.66 seconds directly and 1.92 seconds through the typed handler. The later four jobs include complete sandbox startup and teardown and show a regression. More measurements are needed for a reliable tail estimate. Warm p50 / p95 / p99 were 1,718,923,292 / 1,752,766,334 / 1,752,766,334 ns, then 2,613,097,250 / 3,101,286,500 / 3,101,286,500 ns. Throughput was 0.58 and 0.37 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=6 tests/test_fusion.py",
+      "passed": true,
+      "summary": "All 28 tests passed against the installed optimized wheel, including timeouts, host environment isolation, output and binary transfers."
+    },
+    {
+      "command": "Inspect importlib.metadata.metadata('wasmer-rl') for fusion",
+      "passed": true,
+      "summary": "The optional dependency is packaged in the rebuilt wheel."
+    },
+    {
+      "command": "ruff check changed Python modules",
+      "passed": true,
+      "summary": "Python lint passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check",
+      "passed": true,
+      "summary": "All four changed Python files are formatted."
+    },
+    {
+      "command": "Run the Python example in sandbox_fusion.md",
+      "passed": true,
+      "summary": "The documented request returned 42."
+    },
+    {
+      "command": "python3 benchmarks/wlk/fusion_runner.py",
+      "passed": true,
+      "summary": "All ten fresh jobs matched the arithmetic reference."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
