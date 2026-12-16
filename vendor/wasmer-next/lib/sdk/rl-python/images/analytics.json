@@ -1,0 +1,28 @@
+{
+  "runtime": "python313",
+  "numpy-2.5.1+wasix.3-cp313-cp313-wasix_wasm32.whl": {
+    "size": 5437168,
+    "sha256": "84c967049bdf089778addfdda3d4b8b1b69d620be8477f66eebbfe5b65728ab4",
+    "url": "https://python-registry.wasmer.app/simple/numpy/numpy-2.5.1%2Bwasix.3-cp313-cp313-wasix_wasm32.whl"
+  },
+  "pandas-3.0.4+wasix.3-cp313-cp313-wasix_wasm32.whl": {
+    "size": 8070340,
+    "sha256": "1878faffc31e6331c1ea7c3a2c578f21cad3d8c056b2aad9c52a7a24e58eef5a",
+    "url": "https://python-registry.wasmer.app/simple/pandas/pandas-3.0.4%2Bwasix.3-cp313-cp313-wasix_wasm32.whl"
+  },
+  "duckdb-1.5.5+wasix.2-cp313-cp313-wasix_wasm32.whl": {
+    "size": 10877796,
+    "sha256": "e66d133e7235f07f9329419f1a5cdca64c12648062114210b781c5a2c84d49a0",
+    "url": "https://python-registry.wasmer.app/simple/duckdb/duckdb-1.5.5%2Bwasix.2-cp313-cp313-wasix_wasm32.whl"
+  },
+  "python_dateutil-4.0.0-py3-none-any.whl": {
+    "size": 92853,
+    "sha256": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c",
+    "url": "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl"
+  },
+  "tzdata-2026.6-py2.py3-none-any.whl": {
+    "size": 348210,
+    "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec",
+    "url": "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl"
+  }
+}
