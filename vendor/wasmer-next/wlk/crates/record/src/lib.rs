@@ -3,7 +3,9 @@
 //! arbitrary pointed-to memory. Attach permitted bytes with [`Recorder::step`].
 //! Treat exports as sensitive. SHA-256 detects corruption, not forgery.
 
+mod callback;
 mod operation;
+pub use callback::{CallbackError, CallbackReplay, Divergence, Reply};
 pub use operation::{Operation, Outcome};
 
 use bincode::{BorrowDecode, Encode, config::standard, error::EncodeError};
@@ -49,6 +51,15 @@ pub enum Event<'a> {
         input: &'a [u8],
         output: &'a [u8],
         delta: &'a [u8],
+    },
+    HostCall {
+        task: u32,
+        name: &'a str,
+        request_hash: [u8; 32],
+    },
+    HostReply {
+        entry: u32,
+        reply: Reply<&'a [u8]>,
     },
 }
 
@@ -105,8 +116,8 @@ impl Recorder {
         }
         state.count += 1;
         match event {
-            Event::Enter { .. } => state.pending += 1,
-            Event::Exit { .. } => state.pending -= 1,
+            Event::Enter { .. } | Event::HostCall { .. } => state.pending += 1,
+            Event::Exit { .. } | Event::HostReply { .. } => state.pending -= 1,
             Event::Step { .. } => {}
         }
         Ok(index)
@@ -205,19 +216,37 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Vec<Event<'_>>, Error> {
         return Err(Error::Corrupt);
     }
     let mut events = Vec::new();
-    let mut open = Vec::new();
+    #[derive(PartialEq, Eq)]
+    enum Kind {
+        Syscall,
+        Host,
+    }
+    let mut open: Vec<Option<Kind>> = Vec::new();
     while !body.is_empty() {
         if events.len() >= limits.events as usize {
             return Err(Error::Limit);
         }
         let (event, used) = bincode::borrow_decode_from_slice::<Event, _>(body, standard())
             .map_err(|_| Error::Corrupt)?;
-        if let Event::Exit { entry, .. } = event {
-            let slot = open.get_mut(entry as usize).ok_or(Error::Corrupt)?;
-            if !std::mem::take(slot) {
-                return Err(Error::Corrupt);
+        let mut close = |entry: u32, kind: Kind| -> Result<(), Error> {
+            match open.get_mut(entry as usize).and_then(Option::take) {
+                Some(actual) if actual == kind => Ok(()),
+                _ => Err(Error::Corrupt),
             }
-        }
+        };
+        let pending = match event {
+            Event::Enter { .. } => Some(Kind::Syscall),
+            Event::HostCall { .. } => Some(Kind::Host),
+            Event::Exit { entry, .. } => {
+                close(entry, Kind::Syscall)?;
+                None
+            }
+            Event::HostReply { entry, .. } => {
+                close(entry, Kind::Host)?;
+                None
+            }
+            Event::Step { .. } => None,
+        };
         if let Event::Enter {
             operation: Operation::Linux(nr),
             args,
@@ -229,11 +258,11 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Vec<Event<'_>>, Error> {
         }
         open.try_reserve(1).map_err(|_| Error::Limit)?;
         events.try_reserve(1).map_err(|_| Error::Limit)?;
-        open.push(matches!(event, Event::Enter { .. }));
+        open.push(pending);
         events.push(event);
         body = &body[used..];
     }
-    if open.iter().any(|x| *x) {
+    if open.iter().any(Option::is_some) {
         return Err(Error::Corrupt);
     }
     Ok(events)
