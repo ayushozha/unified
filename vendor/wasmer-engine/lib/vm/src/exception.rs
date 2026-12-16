@@ -84,7 +84,17 @@ impl VMExceptionRef {
 
     /// Gets the raw u32 exnref value.
     pub fn to_u32_exnref(&self) -> u32 {
+        self.0.mark_escaped_to_wasm_untyped();
         self.0.internal_handle().index() as u32
+    }
+
+    /// Extracts a `VMExceptionRef` from a `RawValue` while retaining an external lease in `ctx`.
+    ///
+    /// # Safety
+    /// `raw` must be a valid `VMExceptionRef` instance belonging to `ctx`.
+    pub unsafe fn from_raw_retained(ctx: &StoreObjects, raw: RawValue) -> Option<Self> {
+        InternalStoreHandle::from_index(raw.exnref() as usize)
+            .map(|handle| Self(StoreHandle::retain_internal(ctx, handle)))
     }
 
     /// Extracts a `VMExceptionRef` from a `RawValue`.

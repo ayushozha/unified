@@ -832,6 +832,7 @@ impl Artifact {
             }
 
             self.preinstantiate()?;
+            context.reclaim_pending_if_idle();
 
             // Allocate the poll page before creating store objects backed by VMContext.
             let interrupt_page = context
@@ -859,9 +860,7 @@ impl Artifact {
 
             let module = self.create_module_info();
 
-            let tags = resolve_tags(&module, imports, context).map_err(InstantiationError::Link)?;
-
-            let imports = resolve_imports(
+            let resolved_imports = resolve_imports(
                 &module,
                 imports,
                 context,
@@ -870,6 +869,28 @@ impl Artifact {
                 self.table_styles(),
             )
             .map_err(InstantiationError::Link)?;
+
+            // The local tables of the module are charged to the store, which
+            // all the tables in it, local, imported or of the host, share.
+            // Reserve before allocating local tags, memories, tables, or globals so a
+            // store-budget failure leaves zero orphaned slots in `StoreObjects`.
+            let initial_table_elements = module
+                .tables
+                .values()
+                .skip(module.num_imported_tables)
+                .fold(0u32, |total, ty| total.saturating_add(ty.minimum()));
+            context
+                .reserve_table_elements(initial_table_elements)
+                .map_err(|e| InstantiationError::Link(LinkError::Resource(e)))?;
+
+            let tags = match resolve_tags(&module, imports, context) {
+                Ok(t) => t,
+                Err(e) => {
+                    context.unreserve_table_elements(initial_table_elements);
+                    return Err(InstantiationError::Link(e));
+                }
+            };
+            let local_tag_start = module.num_imported_tags.min(tags.len());
 
             // Get pointers to where metadata about local memories should live in VM memory.
             // Get pointers to where metadata about local tables should live in VM memory.
@@ -882,39 +903,64 @@ impl Artifact {
                 table_definition_locations,
                 global_definition_locations,
             ) = InstanceAllocator::new_with_offsets(cached_offsets, &module);
-            let finished_memories = tunables
-                .create_memories(
-                    context,
-                    &module,
-                    self.memory_styles(),
-                    &memory_definition_locations,
-                )
-                .map_err(InstantiationError::Link)?
-                .into_boxed_slice();
-            // The local tables of the module are charged to the store, which
-            // all the tables in it, local, imported or of the host, share.
-            let initial_table_elements = module
-                .tables
-                .values()
-                .skip(module.num_imported_tables)
-                .fold(0u32, |total, ty| total.saturating_add(ty.minimum()));
-            context
-                .reserve_table_elements(initial_table_elements)
-                .map_err(|e| InstantiationError::Link(LinkError::Resource(e)))?;
-            let finished_tables = tunables
-                .create_tables(
-                    context,
-                    &module,
-                    self.table_styles(),
-                    &table_definition_locations,
-                )
-                .map_err(InstantiationError::Link)?
-                .into_boxed_slice();
-            let finished_globals = tunables
-                .create_globals(context, &module, &global_definition_locations)
-                .map_err(InstantiationError::Link)?
-                .into_boxed_slice();
-            let handle = VMInstance::new(
+            let finished_memories = match tunables.create_memories(
+                context,
+                &module,
+                self.memory_styles(),
+                &memory_definition_locations,
+            ) {
+                Ok(m) => m.into_boxed_slice(),
+                Err(e) => {
+                    context.rollback_instantiation_handles(
+                        &[],
+                        &[],
+                        &[],
+                        &tags.values().as_slice()[local_tag_start..],
+                        initial_table_elements,
+                    );
+                    return Err(InstantiationError::Link(e));
+                }
+            };
+            let finished_tables = match tunables.create_tables(
+                context,
+                &module,
+                self.table_styles(),
+                &table_definition_locations,
+            ) {
+                Ok(t) => t.into_boxed_slice(),
+                Err(e) => {
+                    context.rollback_instantiation_handles(
+                        finished_memories.values().as_slice(),
+                        &[],
+                        &[],
+                        &tags.values().as_slice()[local_tag_start..],
+                        initial_table_elements,
+                    );
+                    return Err(InstantiationError::Link(e));
+                }
+            };
+            let finished_globals = match tunables.create_globals(
+                context,
+                &module,
+                &global_definition_locations,
+            ) {
+                Ok(g) => g.into_boxed_slice(),
+                Err(e) => {
+                    context.rollback_instantiation_handles(
+                        finished_memories.values().as_slice(),
+                        finished_tables.values().as_slice(),
+                        &[],
+                        &tags.values().as_slice()[local_tag_start..],
+                        initial_table_elements,
+                    );
+                    return Err(InstantiationError::Link(e));
+                }
+            };
+            let mem_rollback = finished_memories.values().as_slice().to_vec();
+            let tbl_rollback = finished_tables.values().as_slice().to_vec();
+            let glob_rollback = finished_globals.values().as_slice().to_vec();
+            let tag_rollback = tags.values().as_slice()[local_tag_start..].to_vec();
+            let handle = match VMInstance::new(
                 allocator,
                 module,
                 context,
@@ -925,10 +971,21 @@ impl Artifact {
                 finished_tables,
                 finished_globals,
                 tags,
-                imports,
+                resolved_imports,
                 self.signatures().clone(),
-            )
-            .map_err(InstantiationError::Start)?;
+            ) {
+                Ok(h) => h,
+                Err(e) => {
+                    context.rollback_instantiation_handles(
+                        &mem_rollback,
+                        &tbl_rollback,
+                        &glob_rollback,
+                        &tag_rollback,
+                        initial_table_elements,
+                    );
+                    return Err(InstantiationError::Start(e));
+                }
+            };
             Ok(handle)
         }
     }

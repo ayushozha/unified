@@ -187,6 +187,42 @@ impl Store {
         self.inner.objects.id()
     }
 
+    /// Sets the maximum total number of table elements allowed across all tables of this store.
+    pub fn set_max_table_elements(&mut self, max: u32) {
+        self.inner.objects.set_max_table_elements(max);
+    }
+
+    /// Maximum total number of table elements allowed across all tables of this store.
+    pub fn max_table_elements(&self) -> u32 {
+        self.inner.objects.max_table_elements()
+    }
+
+    /// Total number of table elements currently allocated across all live tables of this store.
+    pub fn table_elements_used(&self) -> u32 {
+        self.inner.objects.table_elements_used()
+    }
+
+    /// Remaining room in this store's aggregate table-element budget.
+    pub fn table_elements_room(&self) -> u32 {
+        self.inner.objects.table_elements_room()
+    }
+
+    /// Immediately reclaims all unreachable object slots whose external handles have dropped,
+    /// pushing freed slots onto generational freelists and crediting dropped table sizes back to
+    /// the store's table-element budget.
+    ///
+    /// Note that top-level store allocations (`Instance::new`, `Table::new`, `Memory::new`,
+    /// `Function::new_*`, `Global::new`) also trigger idle reclamation automatically; call
+    /// `reclaim` explicitly when you want immediate physical memory release after dropping a batch.
+    pub fn reclaim(&mut self) -> usize {
+        self.inner.objects.reclaim_unused()
+    }
+
+    /// Returns a live vs. capacity telemetry snapshot across all object arenas in this store.
+    pub fn object_stats(&self) -> StoreObjectStats {
+        self.inner.objects.stats()
+    }
+
     /// Runs `f` with the store this thread is currently executing, if that
     /// store has been lent out with [`StoreMut::parked`].
     ///

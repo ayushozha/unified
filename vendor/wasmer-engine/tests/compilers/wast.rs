@@ -53,7 +53,10 @@ pub fn run_wast(mut config: crate::Config, wast_path: &str) -> anyhow::Result<()
         config.set_allow_unaligned_memory_accesses(true);
     }
 
-    let store = config.store();
+    let mut store = config.store();
+    if wast_path.ends_with("table_grow_imported_max_elements.wast") {
+        store.set_max_table_elements(1_000_000);
+    }
     let mut wast = Wast::new_with_spectest(store);
     // `bulk-memory-operations/bulk.wast` checks for a message that
     // specifies which element is uninitialized, but our traps don't

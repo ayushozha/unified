@@ -88,12 +88,10 @@ impl Global {
 
     pub(crate) fn from_vm_extern(store: &mut impl AsStoreMut, vm_extern: VMExternGlobal) -> Self {
         Self {
-            handle: unsafe {
-                StoreHandle::from_internal(
-                    store.as_store_ref().objects().id(),
-                    vm_extern.unwrap_sys(),
-                )
-            },
+            handle: StoreHandle::retain_internal(
+                store.as_store_ref().objects().as_sys(),
+                vm_extern.unwrap_sys(),
+            ),
         }
     }
 

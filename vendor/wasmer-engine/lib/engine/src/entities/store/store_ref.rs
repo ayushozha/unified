@@ -81,6 +81,26 @@ impl<'a> StoreRef<'a> {
         StoreObjects::same(&a.inner.objects, &b.inner.objects)
     }
 
+    /// Maximum total number of table elements allowed across all tables of this store.
+    pub fn max_table_elements(&self) -> u32 {
+        self.inner.objects.max_table_elements()
+    }
+
+    /// Total number of table elements currently allocated across all live tables of this store.
+    pub fn table_elements_used(&self) -> u32 {
+        self.inner.objects.table_elements_used()
+    }
+
+    /// Remaining room in this store's aggregate table-element budget.
+    pub fn table_elements_room(&self) -> u32 {
+        self.inner.objects.table_elements_room()
+    }
+
+    /// Returns a live vs. capacity telemetry snapshot across all object arenas in this store.
+    pub fn object_stats(&self) -> super::StoreObjectStats {
+        self.inner.objects.stats()
+    }
+
     /// The signal handler
     #[cfg(feature = "sys")]
     #[inline]
@@ -114,6 +134,21 @@ impl StoreMut<'_> {
     /// Checks whether two handles are of the same store.
     pub fn same(a: &Self, b: &Self) -> bool {
         StoreObjects::same(&a.inner.objects, &b.inner.objects)
+    }
+
+    /// Sets the maximum total number of table elements allowed across all tables of this store.
+    pub fn set_max_table_elements(&mut self, max: u32) {
+        self.inner.objects.set_max_table_elements(max);
+    }
+
+    /// Reclaims unreachable object slots when no Wasm calls are active on this store.
+    pub fn reclaim(&mut self) -> usize {
+        self.inner.objects.reclaim_unused()
+    }
+
+    /// Returns a live vs. capacity telemetry snapshot across all object arenas in this store.
+    pub fn object_stats(&self) -> super::StoreObjectStats {
+        self.inner.objects.stats()
     }
 
     #[allow(unused)]

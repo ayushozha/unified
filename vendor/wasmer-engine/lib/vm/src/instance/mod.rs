@@ -102,6 +102,20 @@ pub(crate) struct Instance {
     /// will point to elements here for functions imported by this instance.
     imported_funcrefs: BoxedSlice<FunctionIndex, NonNull<VMCallerCheckedAnyfunc>>,
 
+    /// Handle and generation assigned when this `VMInstance` is inserted into `StoreObjects`.
+    self_handle: std::cell::Cell<Option<(InternalStoreHandle<VMInstance>, u32)>>,
+
+    /// Deduplicated cache of lazily exported local `VMFunction` handles by `LocalFunctionIndex`.
+    exported_functions: RefCell<HashMap<LocalFunctionIndex, InternalStoreHandle<VMFunction>>>,
+
+    /// All `VMFunction` handles in `StoreObjects` whose `MaybeInstanceOwned::Instance` pointer
+    /// points into `self.funcrefs` (both exported local functions and table-extracted funcrefs).
+    owned_functions: RefCell<Vec<InternalStoreHandle<VMFunction>>>,
+
+    /// Set to `true` if `VMFuncRef` pointers into `self.funcrefs` may have been written into
+    /// a `VMTable` or `VMGlobal` outside this instance's exclusively owned local tables/globals.
+    funcrefs_may_escape: std::sync::atomic::AtomicBool,
+
     /// Additional context used by compiled WebAssembly code. This
     /// field is last, and represents a dynamically-sized array that
     /// extends beyond the nominal end of the struct (similar to a
@@ -1180,6 +1194,25 @@ impl VMInstance {
                 // use dummy value to create an instance so we can get the vmctx pointer
                 let funcrefs = PrimaryMap::new().into_boxed_slice();
                 let imported_funcrefs = PrimaryMap::new().into_boxed_slice();
+                // Check at instantiation whether imported funcref tables or mutable funcref
+                // globals could immediately receive local `VMFuncRef`s from this instance.
+                let imports_funcref_container = module
+                    .tables
+                    .iter()
+                    .take(module.num_imported_tables)
+                    .any(|(_, ty)| ty.ty() == wasmer_types::Type::FuncRef)
+                    || module
+                        .globals
+                        .iter()
+                        .take(module.num_imported_globals)
+                        .any(|(_, ty)| {
+                            ty.mutability.is_mutable() && ty.ty == wasmer_types::Type::FuncRef
+                        })
+                    || module
+                        .globals
+                        .iter()
+                        .skip(module.num_imported_globals)
+                        .any(|(_, ty)| ty.ty == wasmer_types::Type::FuncRef);
                 // Create the `Instance`. The unique, the One.
                 let instance = Instance {
                     module,
@@ -1195,6 +1228,12 @@ impl VMInstance {
                     passive_data,
                     funcrefs,
                     imported_funcrefs,
+                    self_handle: std::cell::Cell::new(None),
+                    exported_functions: Default::default(),
+                    owned_functions: Default::default(),
+                    funcrefs_may_escape: std::sync::atomic::AtomicBool::new(
+                        imports_funcref_container,
+                    ),
                     vmctx: VMContext {},
                 };
 
@@ -1366,22 +1405,36 @@ impl VMInstance {
             ExportIndex::Function(index) => {
                 let sig_index = &instance.module.functions[index];
                 let handle = if let Some(def_index) = instance.module.local_func_index(index) {
-                    // A VMFunction is lazily created only for functions that are
-                    // exported.
-                    let signature = instance.module.signatures[*sig_index].clone();
-                    let vm_function = VMFunction {
-                        anyfunc: MaybeInstanceOwned::Instance(NonNull::from(
-                            &instance.funcrefs[def_index],
-                        )),
-                        signature,
-                        // Any function received is already static at this point as:
-                        // 1. All locally defined functions in the Wasm have a static signature.
-                        // 2. All the imported functions are already static (because
-                        //    they point to the trampolines rather than the dynamic addresses).
-                        kind: VMFunctionKind::Static,
-                        host_data: Box::new(()),
-                    };
-                    InternalStoreHandle::new(self.instance_mut().context_mut(), vm_function)
+                    if let Some(&cached) = instance.exported_functions.borrow().get(&def_index) {
+                        cached
+                    } else {
+                        // A VMFunction is lazily created once per exported local function.
+                        let signature = instance.module.signatures[*sig_index].clone();
+                        let owner = instance.self_handle.get();
+                        let vm_function = VMFunction {
+                            anyfunc: MaybeInstanceOwned::Instance(NonNull::from(
+                                &instance.funcrefs[def_index],
+                            )),
+                            signature,
+                            // Any function received is already static at this point as:
+                            // 1. All locally defined functions in the Wasm have a static signature.
+                            // 2. All the imported functions are already static (because
+                            //    they point to the trampolines rather than the dynamic addresses).
+                            kind: VMFunctionKind::Static,
+                            host_data: Box::new(()),
+                        };
+                        let fn_handle = self
+                            .instance_mut()
+                            .context_mut()
+                            .insert_instance_owned_function(vm_function, owner);
+                        let inst_ref = self.instance();
+                        inst_ref
+                            .exported_functions
+                            .borrow_mut()
+                            .insert(def_index, fn_handle);
+                        inst_ref.owned_functions.borrow_mut().push(fn_handle);
+                        fn_handle
+                    }
                 } else {
                     let import = instance.imported_function(index);
                     import.handle
@@ -1516,6 +1569,110 @@ impl VMInstance {
     /// bound to this instance (`FunctionIndex(0)..num_imported_functions`).
     pub(crate) fn imported_funcrefs_slice(&self) -> &[NonNull<VMCallerCheckedAnyfunc>] {
         self.instance().imported_funcrefs.values().as_slice()
+    }
+
+    /// Records this instance's `(handle, generation)` once inserted into `StoreObjects`.
+    pub(crate) fn set_self_handle(
+        &self,
+        handle: InternalStoreHandle<VMInstance>,
+        generation: u32,
+    ) {
+        self.instance().self_handle.set(Some((handle, generation)));
+    }
+
+    /// Registers an additional `VMFunction` handle (such as one constructed via
+    /// `Function::from_vm_funcref`) whose `anyfunc` points into `self.funcrefs`.
+    pub(crate) fn add_owned_function(&self, handle: InternalStoreHandle<VMFunction>) {
+        let mut owned = self.instance().owned_functions.borrow_mut();
+        if !owned.contains(&handle) {
+            owned.push(handle);
+        }
+    }
+
+    /// Marks that `VMFuncRef`s owned by this instance may have escaped into external tables or globals.
+    pub(crate) fn mark_funcrefs_may_escape(&self) {
+        self.instance()
+            .funcrefs_may_escape
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    /// Returns `true` if `VMFuncRef`s owned by this instance may have escaped into external tables or globals.
+    pub(crate) fn funcrefs_may_escape(&self) -> bool {
+        self.instance()
+            .funcrefs_may_escape
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Slice of local `VMMemory` handles owned by this instance.
+    pub(crate) fn local_memories_slice(&self) -> &[InternalStoreHandle<VMMemory>] {
+        self.instance().memories.values().as_slice()
+    }
+
+    /// Slice of local `VMTable` handles owned by this instance.
+    pub(crate) fn local_tables_slice(&self) -> &[InternalStoreHandle<VMTable>] {
+        self.instance().tables.values().as_slice()
+    }
+
+    /// Slice of local `VMGlobal` handles owned by this instance.
+    pub(crate) fn local_globals_slice(&self) -> &[InternalStoreHandle<VMGlobal>] {
+        self.instance().globals.values().as_slice()
+    }
+
+    /// Slice of local (non-imported) `VMTag` handles owned by this instance.
+    pub(crate) fn local_tags_slice(&self) -> &[InternalStoreHandle<VMTag>] {
+        let inst = self.instance();
+        let all = inst.tags.values().as_slice();
+        let imp = inst.module.num_imported_tags.min(all.len());
+        &all[imp..]
+    }
+
+    /// Slice of imported `VMTag` handles used by this instance.
+    pub(crate) fn imported_tags_slice(&self) -> &[InternalStoreHandle<VMTag>] {
+        let inst = self.instance();
+        let all = inst.tags.values().as_slice();
+        let imp = inst.module.num_imported_tags.min(all.len());
+        &all[..imp]
+    }
+
+    /// Snapshot of all `VMFunction` handles backed by `self.funcrefs`.
+    pub(crate) fn owned_functions_vec(&self) -> Vec<InternalStoreHandle<VMFunction>> {
+        self.instance().owned_functions.borrow().clone()
+    }
+
+    /// Collects all imported `VMMemory` handles referenced by this instance's `VMContext`.
+    pub(crate) fn imported_memories_vec(&self) -> Vec<InternalStoreHandle<VMMemory>> {
+        let inst = self.instance();
+        (0..inst.module.num_imported_memories)
+            .filter_map(|i| u32::try_from(i).ok())
+            .map(|i| inst.imported_memory(MemoryIndex::from_u32(i)).handle)
+            .collect()
+    }
+
+    /// Collects all imported `VMTable` handles referenced by this instance's `VMContext`.
+    pub(crate) fn imported_tables_vec(&self) -> Vec<InternalStoreHandle<VMTable>> {
+        let inst = self.instance();
+        (0..inst.module.num_imported_tables)
+            .filter_map(|i| u32::try_from(i).ok())
+            .map(|i| inst.imported_table(TableIndex::from_u32(i)).handle)
+            .collect()
+    }
+
+    /// Collects all imported `VMGlobal` handles referenced by this instance's `VMContext`.
+    pub(crate) fn imported_globals_vec(&self) -> Vec<InternalStoreHandle<VMGlobal>> {
+        let inst = self.instance();
+        (0..inst.module.num_imported_globals)
+            .filter_map(|i| u32::try_from(i).ok())
+            .map(|i| inst.imported_global(GlobalIndex::from_u32(i)).handle)
+            .collect()
+    }
+
+    /// Collects all imported `VMFunction` handles referenced by this instance's `VMContext`.
+    pub(crate) fn imported_functions_vec(&self) -> Vec<InternalStoreHandle<VMFunction>> {
+        let inst = self.instance();
+        (0..inst.module.num_imported_functions)
+            .filter_map(|i| u32::try_from(i).ok())
+            .map(|i| inst.imported_function(FunctionIndex::from_u32(i)).handle)
+            .collect()
     }
 
     /// Bounds-checked lookup of a `VMFuncRef` for `function_index` (either imported or local)

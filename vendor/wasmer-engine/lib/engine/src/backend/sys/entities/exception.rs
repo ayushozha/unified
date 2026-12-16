@@ -76,7 +76,7 @@ impl Exception {
         let exception = self.exnref.0.get(ctx);
         let tag_handle = exception.tag();
         crate::sys::tag::Tag {
-            handle: unsafe { StoreHandle::from_internal(ctx.id(), tag_handle) },
+            handle: StoreHandle::retain_internal(ctx, tag_handle),
         }
     }
 

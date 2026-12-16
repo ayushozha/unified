@@ -191,6 +191,13 @@ impl StoreInterrupts {
     pub fn handle(&self) -> InterruptHandle {
         InterruptHandle(self.0.clone())
     }
+
+    /// Returns `true` if one or more Wasm calls (including suspended async activations)
+    /// are currently installed on this store.
+    #[inline]
+    pub(crate) fn has_active_entries(&self) -> bool {
+        self.0.entries.load(Ordering::Acquire) >= ENTRY
+    }
 }
 
 impl Drop for StoreInterrupts {

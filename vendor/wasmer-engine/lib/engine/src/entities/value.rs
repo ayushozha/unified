@@ -213,8 +213,8 @@ impl Value {
                 #[cfg(feature = "sys")]
                 crate::BackendStore::Sys(_) => Self::ExceptionRef(
                     unsafe {
-                        crate::backend::sys::vm::VMExceptionRef::from_raw(
-                            store.objects_mut().id(),
+                        crate::backend::sys::vm::VMExceptionRef::from_raw_retained(
+                            store.as_store_ref().objects().as_sys(),
                             raw,
                         )
                     }

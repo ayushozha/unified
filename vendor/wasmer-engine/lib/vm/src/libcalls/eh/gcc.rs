@@ -294,8 +294,8 @@ pub unsafe fn throw(ctx: &StoreObjects, exnref: u32) -> ! {
             uw::_Unwind_RaiseException(exception_ptr as *mut libunwind::_Unwind_Exception);
         delete_exception(exception_ptr as *mut c_void);
 
-        let exnref = VMExceptionRef(StoreHandle::from_internal(
-            ctx.id(),
+        let exnref = VMExceptionRef(StoreHandle::retain_internal(
+            ctx,
             InternalStoreHandle::from_index(exnref as usize).unwrap(),
         ));
         log!(

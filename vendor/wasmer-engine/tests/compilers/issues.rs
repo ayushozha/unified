@@ -1862,7 +1862,8 @@ fn table_huge(config: crate::Config) -> Result<()> {
     Module::new(&store, "(module (table 10000000 funcref))")?;
 
     // Host tables share the limit of the store with the tables of its instances.
-    Table::new(
+    let limit = store.max_table_elements();
+    let _kept_one = Table::new(
         &mut store,
         TableType::new(Type::FuncRef, 1, Some(10_000_000)),
         Value::FuncRef(None),
@@ -1882,13 +1883,13 @@ fn table_huge(config: crate::Config) -> Result<()> {
     // So does growing them.
     let table = Table::new(
         &mut store,
-        TableType::new(Type::FuncRef, 999_998, None),
+        TableType::new(Type::FuncRef, limit - 2, None),
         Value::FuncRef(None),
     )
     .unwrap();
     assert!(table.grow(&mut store, 2, Value::FuncRef(None)).is_err());
-    assert_eq!(table.grow(&mut store, 1, Value::FuncRef(None))?, 999_998);
-    assert_eq!(table.size(&store), 999_999);
+    assert_eq!(table.grow(&mut store, 1, Value::FuncRef(None))?, limit - 2);
+    assert_eq!(table.size(&store), limit - 1);
 
     Ok(())
 }
