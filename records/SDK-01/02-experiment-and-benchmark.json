@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-01",
+  "capability_ids": [
+    "SDK-01"
+  ],
+  "timestamp_utc": "2026-12-16T18:53:10Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/python_world.py",
+  "method": "Run in a clean Python 3.12.13 environment with the local wasmer-rl wheel. Five fresh processes per mode, acquiring a bytes copy or memoryview of one 1 MiB snapshot. Acquisition latency excludes hashing. Throughput includes full SHA-256 verification. Keep 32 buffers alive through the final footprint and RSS samples. Process counters include the interpreter and runtime. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 5384033.4,
+      "p50": 5200208,
+      "p95": 6737709,
+      "p99": 6737709
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 205400,
+      "p50": 172750,
+      "p95": 340208,
+      "p99": 340208
+    },
+    "warm_step_ns": {
+      "n": 1280,
+      "mean": 30805.65,
+      "p50": 18084,
+      "p95": 85209,
+      "p99": 141041
+    },
+    "verified_steps_per_second": 2339.12,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 13713912,
+        "rss": 25198592
+      },
+      "live": {
+        "ri_phys_footprint": 55067296,
+        "rss": 87031808
+      }
+    },
+    "sha256": [
+      "770ba91d3dff3aeb8181cc73bc0bdf1b639ec7f1653a73c4749a2dafc409373c"
+    ],
+    "held": [
+      32
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 5488841.6,
+      "p50": 5250750,
+      "p95": 6206250,
+      "p99": 6206250
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 2791.6,
+      "p50": 2750,
+      "p95": 3542,
+      "p99": 3542
+    },
+    "warm_step_ns": {
+      "n": 1280,
+      "mean": 3623.99,
+      "p50": 375,
+      "p95": 10375,
+      "p99": 49500
+    },
+    "verified_steps_per_second": 2135.95,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 13730296,
+        "rss": 25214976
+      },
+      "live": {
+        "ri_phys_footprint": 16450136,
+        "rss": 48480256
+      }
+    },
+    "sha256": [
+      "770ba91d3dff3aeb8181cc73bc0bdf1b639ec7f1653a73c4749a2dafc409373c"
+    ],
+    "held": [
+      32
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Bytes",
+      "passed": true,
+      "detail": "Each process hashed all 257 full guest images, expected 770ba91d3dff3aeb8181cc73bc0bdf1b639ec7f1653a73c4749a2dafc409373c."
+    },
+    {
+      "name": "Pinned exporter",
+      "passed": true,
+      "detail": "Each borrowed view reported the original checkpoint as its read-only owner."
+    }
+  ],
+  "verdict": "PASS"
+}
