@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:55:01Z",
+  "updated_at_utc": "2026-12-16T22:02:09Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3702,10 +3702,18 @@
       "description": "Reward verification and RL environments.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build WasmerPythonEnv & WasmerStatefulToolEnv for verifiers."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verifiers.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_verifiers.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/verifiers.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+        "benchmarks/wlk/verifiers_tools.py"
+      ],
+      "evidence": [
+        "records/INT-06a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The stateful tool interface is verified. Add the separate persistent Python environment with host-side cancellation and cleanup."
     },
     {
       "id": "INT-07",
