@@ -1,5 +1,7 @@
 //! Shared latency summaries. Construct these only after timed work finishes.
 
+mod c_api;
+
 use hdrhistogram::Histogram;
 use serde_json::{Value, json};
 
