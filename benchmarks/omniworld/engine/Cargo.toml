@@ -13,3 +13,9 @@ wasmer-types = { path = "../../../vendor/wasmer-engine/lib/types", default-featu
 wasmer-vm = { path = "../../../vendor/wasmer-engine/lib/vm" }
 libc = "0.2"
 sha2 = "0.10.9"
+
+[dev-dependencies]
+wlk-abi = { path = "../../../vendor/wasmer-next/wlk/crates/abi" }
+wlk-checkpoint = { path = "../../../vendor/wasmer-next/wlk/crates/checkpoint" }
+wlk-vnet = { path = "../../../vendor/wasmer-next/wlk/crates/vnet" }
+wlk-vnet-switch = { path = "../../../vendor/wasmer-next/wlk/crates/vnet-switch" }
