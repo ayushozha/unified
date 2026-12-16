@@ -21,6 +21,8 @@ pub(super) struct Library {
     pub source: Arc<Vec<u8>>,
     pub table_analysis: wasix_exec::table_analysis::TableAnalysis,
     pub metadata: Arc<Module>,
+    /// Function index to import ordinal. Locally defined functions follow these indices.
+    function_imports: Arc<[usize]>,
     /// The source's [`ContentHash`], computed only when asked for if no image recorded it.
     pub hash: wlk_syscalls::ContentHashCell,
     /// The source, compiled as it is: set for side modules, which this loader instantiates.
@@ -44,7 +46,19 @@ pub(super) struct Library {
 impl Library {
     #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
     pub fn retained_bytes(&self) -> usize {
-        size_of::<Self>() + self.source.capacity() + self.metadata.retained_bytes()
+        size_of::<Self>()
+            + self.source.capacity()
+            + self.metadata.retained_bytes()
+            + size_of_val(self.function_imports.as_ref())
+    }
+
+    fn fixup(&self, ordinal: usize) -> Option<&Fixup> {
+        // A full plan records one fixup per import in order. The main library
+        // can instead hold a sparse list of weak imports.
+        self.fixups
+            .get(ordinal)
+            .filter(|fixup| fixup.import == ordinal)
+            .or_else(|| self.fixups.iter().find(|fixup| fixup.import == ordinal))
     }
 
     /// The source as an image, for a loader to compile.
@@ -122,6 +136,14 @@ impl Library {
         Ok(Self {
             source: Arc::new(source),
             table_analysis,
+            function_imports: metadata
+                .imports()
+                .iter()
+                .enumerate()
+                .filter_map(|(ordinal, import)| {
+                    matches!(import.ty, ExternType::Function(_)).then_some(ordinal)
+                })
+                .collect(),
             metadata: Arc::new(metadata),
             hash: Default::default(),
             code: None,
@@ -391,24 +413,19 @@ impl Graph {
             if !seen.insert((module, index)) {
                 return Err(failure("function alias cycle has no definition"));
             }
-            let lib = &self.libraries[module];
+            let lib = self
+                .libraries
+                .get(module)
+                .ok_or_else(|| failure("function module out of bounds"))?;
             let signature = lib
                 .metadata
                 .functions
                 .get(index as usize)
                 .ok_or_else(|| failure("function index out of bounds"))?;
-            let imported = lib
-                .metadata
-                .imports()
-                .iter()
-                .enumerate()
-                .filter(|(_, import)| matches!(import.ty, ExternType::Function(_)))
-                .nth(index as usize);
-            let Some((ordinal, _)) = imported else {
+            let Some(&ordinal) = lib.function_imports.get(index as usize) else {
                 return Ok((module, index));
             };
-            let fixup = lib.fixups.iter().find(|fixup| fixup.import == ordinal);
-            match fixup.map(|fixup| &fixup.target) {
+            match lib.fixup(ordinal).map(|fixup| &fixup.target) {
                 None if module == 0 => return Ok((module, index)),
                 // Main host imports already have concrete engine functions.
                 Some(BindingTarget::Host) => return Ok((module, index)),
@@ -417,10 +434,10 @@ impl Graph {
                     index: function,
                     ..
                 }) => {
-                    if self.libraries[*next]
-                        .metadata
-                        .functions
-                        .get(*function as usize)
+                    if self
+                        .libraries
+                        .get(*next)
+                        .and_then(|next| next.metadata.functions.get(*function as usize))
                         != Some(signature)
                     {
                         return Err(failure("function alias signature mismatch"));
@@ -538,7 +555,7 @@ impl Graph {
             global = global
                 .checked_add(1)
                 .ok_or_else(|| failure("global overflow"))?;
-            let Some(fixup) = library.fixups.iter().find(|fixup| fixup.import == ordinal) else {
+            let Some(fixup) = library.fixup(ordinal) else {
                 continue;
             };
             let BindingTarget::Data {
