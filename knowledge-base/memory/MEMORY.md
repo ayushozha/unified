@@ -25,3 +25,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-019-namespace-queues.md](mem-019-namespace-queues.md) | **CHK-17a** · Hold weak identities and require both stream ends. A wildcard sender's routed IP can differ from getsockname. |
 | [mem-020-switch-checkpoint.md](mem-020-switch-checkpoint.md) | **CHK-17** · Include the backend queues and error quotes in the shared budget. Check all attachment identities before writing. |
 | [mem-021-fleet-barrier.md](mem-021-fleet-barrier.md) | **CHK-18** · Stage all forks before switch commit. Use WorldSlot::fork_cow to isolate writable state. Gate every step and callback. |
+| [mem-022-native-trace.md](mem-022-native-trace.md) | **CI-01** · Host descriptors can bypass typed tracing. Test both pipe variants with and without diagnostics. |

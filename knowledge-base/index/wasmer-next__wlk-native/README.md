@@ -1,6 +1,6 @@
 # Crate Index: `wlk-native` (`vendor/wasmer-next/wlk/crates/native`)
 
-- **Source tree:** `wasmer-next` · **Files:** `30` · **Lines:** `13599` · **Functions:** `507` (`172` public)
+- **Source tree:** `wasmer-next` · **Files:** `30` · **Lines:** `13634` · **Functions:** `509` (`173` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -12,11 +12,11 @@
 | `src/fs.rs` | 815 | 22 (6) | `unsafe` | Linux x86_64 filesystem syscall translation for the native tracee. |
 | `src/hostfd.rs` | 488 | 24 (16) | `unsafe`, `mmap-cow`, `locks`, `panics` | Host objects behind WLK descriptors (design D1 of the native GUI plan). |
 | `src/hostfs.rs` | 321 | 36 (3) | `unsafe`, `locks` | The hostfs driver: one WLK file per registered host object ([`crate::hostfd`]). |
-| `src/hostops.rs` | 287 | 8 (3) | `unsafe`, `mmap-cow`, `locks` | Calls the adapter serves on host objects ([`crate::hostfd`]) rather than in WLK. |
+| `src/hostops.rs` | 321 | 10 (4) | `unsafe`, `mmap-cow`, `locks` | Calls the adapter serves on host objects ([`crate::hostfd`]) rather than in WLK. |
 | `src/hostsock.rs` | 1546 | 50 (10) | `unsafe`, `panics` | Guest AF_UNIX sockets connected to host services (a Wayland compositor, D-Bus, X11). |
 | `src/injection.rs` | 359 | 19 (6) | `unsafe`, `mmap-cow` | A signal-delivery stop that ended an injection: the task is back at its own syscall, to be |
 | `src/ioctl.rs` | 73 | 1 (1) | — | Bounded native ioctl argument translation for the syscall bridge. |
-| `src/main.rs` | 1692 | 47 (19) | `unsafe`, `mmap-cow`, `locks` | — |
+| `src/main.rs` | 1693 | 47 (19) | `unsafe`, `mmap-cow`, `locks` | — |
 | `src/mapping.rs` | 467 | 15 (1) | `mmap-cow`, `locks` | — |
 | `src/memory.rs` | 75 | 6 (6) | — | Stable 32-bit aliases for native addresses. WLK pointers are wasm32, so native pointers |
 | `src/msg.rs` | 435 | 17 (2) | `panics` | Native `sendmsg`/`recvmsg` and their `mmsg` forms for WLK sockets. |

@@ -1166,9 +1166,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/native",
       "files": 30,
-      "lines": 13599,
-      "fns": 507,
-      "pub_fns": 172,
+      "lines": 13634,
+      "fns": 509,
+      "pub_fns": 173,
       "flag_file_counts": {
         "unsafe": 19,
         "mmap-cow": 8,
