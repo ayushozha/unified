@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-06a",
+  "capability_ids": [
+    "INT-06"
+  ],
+  "timestamp_utc": "2026-12-16T22:01:49Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/verifiers_tools.py",
+  "method": "Install the optimized SDK with the verifiers extra on macOS. Run the trusted tool directly, then through the official StatefulToolEnv message parser and dispatcher. Exclude dataset preparation, message construction, scoring, cleanup and model inference. Memory includes imports and the shared template. Peak allocation and compression are unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 2756,
+      "p50": 2375,
+      "p95": 4417,
+      "p99": 4417
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 13702.57,
+      "p50": 10000,
+      "p95": 40542,
+      "p99": 40542
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 7280.62,
+      "p50": 6875,
+      "p95": 8833,
+      "p99": 14416
+    },
+    "verified_steps_per_second": 137351.0,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 233456720,
+        "rss": 305577984
+      },
+      "live": {
+        "ri_phys_footprint": 233456720,
+        "rss": 305577984
+      }
+    },
+    "sha256": "3141127bbbbe1b9f2d8f0d63650bd06413a811b24920eabb66639898af0fc310"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 7529.71,
+      "p50": 3250,
+      "p95": 26250,
+      "p99": 26250
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 38619.29,
+      "p50": 14459,
+      "p95": 130417,
+      "p99": 130417
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 10519.34,
+      "p50": 10209,
+      "p95": 12084,
+      "p99": 16708
+    },
+    "verified_steps_per_second": 95063.02,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 233489488,
+        "rss": 305610752
+      },
+      "live": {
+        "ri_phys_footprint": 233489488,
+        "rss": 305610752
+      }
+    },
+    "sha256": "3141127bbbbe1b9f2d8f0d63650bd06413a811b24920eabb66639898af0fc310"
+  },
+  "correctness_checks": [
+    {
+      "name": "State and ordered tool responses",
+      "passed": true,
+      "detail": "Verified 1799 replies per path across 7 branches and checked the template."
+    }
+  ],
+  "verdict": "PASS"
+}
