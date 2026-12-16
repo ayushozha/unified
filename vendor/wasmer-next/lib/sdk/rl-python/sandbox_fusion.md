@@ -113,3 +113,33 @@ work. Estimate p99 over a sample window with the following PromQL query.
 ```promql
 histogram_quantile(0.99, sum by (le) (rate(wasmer_rl_request_duration_seconds_bucket[5m])))
 ```
+
+### Handle bursts
+
+The server reserves a slot before reading the body. The default returns
+503 immediately if all slots are busy. Set `--max-queue` to allow a
+bounded number of waiting clients. They wait at most ten seconds for a
+slot, then have the usual ten seconds to upload. A cancelled client frees
+its place in the queue. An already running job keeps its slot until the
+runner returns.
+
+Install the metrics extra to use either optional memory check. Neither
+requires exposing the scrape route. Use integer bytes for both options.
+
+- `--max-rss-bytes` rejects a job when the process resident size reaches
+  the selected limit.
+- `--min-available-bytes` rejects a job when the operating system reports
+  less available memory than the selected reserve.
+
+The same settings are available as `max_queue`, `max_rss_bytes` and
+`min_available_bytes` in `create_app`. Set thresholds for the specific host
+and workload. A failed sample returns 503. Checks run before upload and
+again before dispatch. They do not stop a running job, reserve memory for
+concurrent allocations or control server transport buffers. Leave headroom
+for those costs. On a compressing host, RSS can decrease during pressure.
+
+With monitoring enabled, `wasmer_rl_waiting_jobs` counts queued callers.
+`wasmer_rl_rejections_total` separates a full queue (`full`), an expired
+wait (`expired`), process size (`rss`), host reserve (`available`) and
+a failed memory reading (`sample_error`). These labels never contain
+client data.

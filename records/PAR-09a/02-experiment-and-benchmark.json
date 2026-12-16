@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-09a",
+  "capability_ids": [
+    "PAR-09"
+  ],
+  "timestamp_utc": "2026-12-16T23:05:02Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/worker_admission.py",
+  "method": "Use the installed release SDK with current Python modules and fusion and metrics extras, WASMER_TEST_FILES and the local Git reference 2c5e7833c5ddf26bb125607f9dc6ff1f92d67c3a. Compare the old and new routes sequentially with a held worker and prebuilt 1 MiB bodies. Times measure application rejection only, excluding network, transport buffers, guest execution and request construction. Throughput includes validation. Measure footprint and RSS in one shared process with possible system compression. Then run an independent loopback WASIX smoke check.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 8946958,
+      "p50": 8946958,
+      "p95": 8946958,
+      "p99": 8946958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 348000,
+      "p50": 348000,
+      "p95": 348000,
+      "p99": 348000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 141882.22,
+      "p50": 110334,
+      "p95": 286208,
+      "p99": 640750,
+      "p99.9": 1565695,
+      "p99.99": 4685823,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 6960.78,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 49070656,
+        "rss": 64208896
+      },
+      "live": {
+        "ri_phys_footprint": 52314736,
+        "rss": 67485696
+      }
+    },
+    "read_bytes": 10486808576,
+    "sha256": "c860db42d23be6302f20d560aadc32407f8f3bc280cbf978c0211b2f744e3dc7"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 855083,
+      "p50": 855083,
+      "p95": 855083,
+      "p99": 855083,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 34709,
+      "p50": 34709,
+      "p95": 34709,
+      "p99": 34709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 2807.96,
+      "p50": 2750,
+      "p95": 2916,
+      "p99": 3375,
+      "p99.9": 19135,
+      "p99.99": 65855,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 300129.06,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 52478576,
+        "rss": 67649536
+      },
+      "live": {
+        "ri_phys_footprint": 52511344,
+        "rss": 67682304
+      }
+    },
+    "read_bytes": 0,
+    "sha256": "c860db42d23be6302f20d560aadc32407f8f3bc280cbf978c0211b2f744e3dc7"
+  },
+  "correctness_checks": [
+    {
+      "name": "Same busy status and payload",
+      "passed": true,
+      "detail": "One occupied worker, 10001 declined requests on each route."
+    },
+    {
+      "name": "Early decline",
+      "passed": true,
+      "detail": "Delivered 10486808576 bytes to the original application and 0 to the new one."
+    },
+    {
+      "name": "Loopback jobs",
+      "passed": true,
+      "detail": "All 5 WASIX results matched the independent arithmetic check with the RSS guard on. Digest aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a."
+    }
+  ],
+  "verdict": "PASS"
+}
