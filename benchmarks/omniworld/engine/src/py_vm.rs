@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -101,9 +101,9 @@ pub fn mk_pages(n: u32) -> Pages {
     Pages::try_from_pages(n).expect("valid wasm page count")
 }
 
-/// Virtual reservation per CPython 3.13 + SQLite 3.53 world: 64 MiB (1,024 Wasm pages).
+/// Virtual reservation per CPython 3.13 + SQLite 3.53 world: 128 MiB (2,048 Wasm pages).
 /// Physical RAM committed at fork time via `mach_vm_remap(copy=TRUE)` = 0 bytes!
-pub const PY_MAX_RESERVATION_BYTES: usize = 64 * 1024 * 1024;
+pub const PY_MAX_RESERVATION_BYTES: usize = 128 * 1024 * 1024;
 pub const PY_MAX_PAGES: u32 = (PY_MAX_RESERVATION_BYTES / (WASM_PAGE_SIZE as usize)) as u32;
 
 pub struct CowMemBuffer {
@@ -462,6 +462,14 @@ pub struct BaseMemFs {
 
 impl BaseMemFs {
     pub fn load_from_host_dir(host_root: &Path, extra_files: &[(&str, Vec<u8>)]) -> Arc<Self> {
+        Self::load_from_host_dir_with_mounts(host_root, &[], extra_files)
+    }
+
+    pub fn load_from_host_dir_with_mounts(
+        host_root: &Path,
+        extra_mounts: &[(&str, &Path)],
+        extra_files: &[(&str, Vec<u8>)],
+    ) -> Arc<Self> {
         let mut files = BTreeMap::new();
         let mut dirs = BTreeSet::new();
         dirs.insert("/".to_string());
@@ -471,6 +479,7 @@ impl BaseMemFs {
         fn walk(
             cur: &Path,
             base: &Path,
+            mount_prefix: &str,
             files: &mut BTreeMap<String, Arc<Vec<u8>>>,
             dirs: &mut BTreeSet<String>,
         ) {
@@ -478,7 +487,12 @@ impl BaseMemFs {
             for entry in rd.flatten() {
                 let p = entry.path();
                 let rel = p.strip_prefix(base).unwrap();
-                let vpath = format!("/{}", rel.to_string_lossy().replace('\\', "/"));
+                let rel_s = rel.to_string_lossy().replace('\\', "/");
+                let vpath = if mount_prefix == "/" {
+                    format!("/{rel_s}")
+                } else {
+                    format!("{mount_prefix}/{rel_s}")
+                };
                 let mut anc = Path::new(&vpath);
                 while let Some(par) = anc.parent() {
                     let s = par.to_string_lossy().to_string();
@@ -491,7 +505,7 @@ impl BaseMemFs {
                 if let Ok(ft) = entry.file_type() {
                     if ft.is_dir() {
                         dirs.insert(vpath);
-                        walk(&p, base, files, dirs);
+                        walk(&p, base, mount_prefix, files, dirs);
                     } else if ft.is_file()
                         && let Ok(bytes) = fs::read(&p)
                     {
@@ -500,12 +514,225 @@ impl BaseMemFs {
                 }
             }
         }
-        walk(host_root, host_root, &mut files, &mut dirs);
+        walk(host_root, host_root, "/", &mut files, &mut dirs);
+        for &(mp, hdir) in extra_mounts {
+            dirs.insert(mp.to_string());
+            walk(hdir, hdir, mp, &mut files, &mut dirs);
+        }
         for (vp, data) in extra_files {
-            files.insert((*vp).to_string(), Arc::new(data.clone()));
+            let vpath = (*vp).to_string();
+            let mut anc = Path::new(&vpath);
+            while let Some(par) = anc.parent() {
+                let s = par.to_string_lossy().to_string();
+                if s.is_empty() {
+                    break;
+                }
+                dirs.insert(s);
+                anc = par;
+            }
+            files.insert(vpath, Arc::new(data.clone()));
         }
         Arc::new(Self { files, dirs })
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct DylinkMeta {
+    pub mem_size: u32,
+    pub mem_align_p2: u32,
+    pub table_size: u32,
+    pub table_align_p2: u32,
+    pub tls_exports: BTreeSet<String>,
+}
+
+pub fn parse_dylink0(wasm: &[u8]) -> DylinkMeta {
+    fn read_leb_u32(b: &[u8], mut p: usize) -> Option<(u32, usize)> {
+        let mut res: u32 = 0;
+        let mut shift: u32 = 0;
+        loop {
+            let byte = *b.get(p)?;
+            p += 1;
+            res |= ((byte & 0x7f) as u32) << shift;
+            if (byte & 0x80) == 0 {
+                return Some((res, p));
+            }
+            shift += 7;
+            if shift >= 35 {
+                return None;
+            }
+        }
+    }
+
+    let mut meta = DylinkMeta {
+        mem_size: 0,
+        mem_align_p2: 4,
+        table_size: 0,
+        table_align_p2: 0,
+        tls_exports: BTreeSet::new(),
+    };
+    if wasm.len() < 8 || &wasm[0..8] != b"\0asm\x01\0\0\0" {
+        return meta;
+    }
+    let mut p = 8usize;
+    while p < wasm.len() {
+        let sid = wasm[p];
+        p += 1;
+        let Some((slen, next_p)) = read_leb_u32(wasm, p) else {
+            break;
+        };
+        p = next_p;
+        let end_sec = p.saturating_add(slen as usize);
+        if end_sec > wasm.len() {
+            break;
+        }
+        let sec = &wasm[p..end_sec];
+        p = end_sec;
+        if sid == 0
+            && let Some((nlen, q0)) = read_leb_u32(sec, 0)
+            && q0 + (nlen as usize) <= sec.len()
+        {
+            let cname = &sec[q0..q0 + (nlen as usize)];
+            let mut q = q0 + (nlen as usize);
+            if cname == b"dylink.0" {
+                while q < sec.len() {
+                    let sub_id = sec[q];
+                    q += 1;
+                    let Some((sub_len, q_sub)) = read_leb_u32(sec, q) else {
+                        break;
+                    };
+                    q = q_sub;
+                    let sub_end = q.saturating_add(sub_len as usize);
+                    if sub_end > sec.len() {
+                        break;
+                    }
+                    let sub = &sec[q..sub_end];
+                    q = sub_end;
+                    if sub_id == 1 {
+                        if let Some((ms, r1)) = read_leb_u32(sub, 0)
+                            && let Some((ma, r2)) = read_leb_u32(sub, r1)
+                            && let Some((ts, r3)) = read_leb_u32(sub, r2)
+                            && let Some((ta, _)) = read_leb_u32(sub, r3)
+                        {
+                            meta.mem_size = ms;
+                            meta.mem_align_p2 = ma;
+                            meta.table_size = ts;
+                            meta.table_align_p2 = ta;
+                        }
+                    } else if sub_id == 3
+                        && let Some((cnt, mut r)) = read_leb_u32(sub, 0)
+                    {
+                        for _ in 0..cnt {
+                            let Some((sl, r1)) = read_leb_u32(sub, r) else {
+                                break;
+                            };
+                            if r1 + (sl as usize) > sub.len() {
+                                break;
+                            }
+                            let sname =
+                                String::from_utf8_lossy(&sub[r1..r1 + (sl as usize)]).to_string();
+                            let Some((flags, r2)) = read_leb_u32(sub, r1 + (sl as usize)) else {
+                                break;
+                            };
+                            r = r2;
+                            if (flags & 0x04) != 0 {
+                                meta.tls_exports.insert(sname);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    meta
+}
+
+#[derive(Clone)]
+pub struct SharedDylinkCache {
+    pub engine: Engine,
+    pub main_tls_exports: Arc<BTreeSet<String>>,
+    pub cache_dir: Option<PathBuf>,
+    pub modules: Arc<Mutex<BTreeMap<String, (DylinkMeta, Module)>>>,
+}
+
+impl SharedDylinkCache {
+    pub fn new(engine: &Engine) -> Self {
+        Self::with_cache_dir(engine, None)
+    }
+
+    pub fn with_cache_dir(engine: &Engine, cache_dir: Option<PathBuf>) -> Self {
+        if let Some(ref d) = cache_dir {
+            let _ = fs::create_dir_all(d);
+        }
+        let mut tls = BTreeSet::new();
+        for s in [
+            "errno",
+            "__wasilibc_pthread_self",
+            "__vfork_jump_free_index",
+            "__vfork_jump",
+            "__wasm_lpad_context",
+            "_Py_tss_tstate",
+            "_mi_heap_default",
+            "pkgcontext",
+        ] {
+            tls.insert(s.to_string());
+        }
+        Self {
+            engine: engine.clone(),
+            main_tls_exports: Arc::new(tls),
+            cache_dir,
+            modules: Arc::new(Mutex::new(BTreeMap::new())),
+        }
+    }
+
+    pub fn get_or_compile(
+        &self,
+        vfs_path: &str,
+        wasm_bytes: &[u8],
+    ) -> Result<(DylinkMeta, Module), String> {
+        if let Some(hit) = self.modules.lock().unwrap().get(vfs_path).cloned() {
+            return Ok(hit);
+        }
+        let meta = parse_dylink0(wasm_bytes);
+        let tmp_store = Store::new(self.engine.clone());
+        let compiled = if let Some(ref cdir) = self.cache_dir {
+            let safe_name = vfs_path
+                .trim_start_matches('/')
+                .replace(['/', '\\', ':'], "__")
+                + ".wasmu";
+            let art_path = cdir.join(safe_name);
+            if art_path.is_file() {
+                unsafe {
+                    Module::deserialize_from_file(&tmp_store, &art_path).map_err(|e| {
+                        format!("deserialize cached side module `{}`: {e}", art_path.display())
+                    })?
+                }
+            } else {
+                let m = Module::new(&tmp_store, wasm_bytes)
+                    .map_err(|e| format!("failed to compile WASIX side module `{vfs_path}`: {e}"))?;
+                let _ = m.serialize_to_file(&art_path);
+                m
+            }
+        } else {
+            Module::new(&tmp_store, wasm_bytes)
+                .map_err(|e| format!("failed to compile WASIX side module `{vfs_path}`: {e}"))?
+        };
+        let mut guard = self.modules.lock().unwrap();
+        let entry = guard
+            .entry(vfs_path.to_string())
+            .or_insert_with(|| (meta, compiled));
+        Ok(entry.clone())
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct DylinkModRecord {
+    pub handle_id: u32,
+    pub vfs_path: String,
+    pub mem_base: i32,
+    pub table_base: u32,
+    #[allow(dead_code)]
+    pub table_size: u32,
+    pub sym_slots: BTreeMap<String, u32>,
 }
 
 #[derive(Clone)]
@@ -535,6 +762,7 @@ pub struct KernelState {
     pub stdout_buf: Vec<u8>,
     pub stderr_buf: Vec<u8>,
     pub env_vars: Vec<Vec<u8>>,
+    pub dl_handles: Vec<DylinkModRecord>,
 }
 
 impl KernelState {
@@ -553,7 +781,7 @@ impl KernelState {
             "/nix/store/wf0002v5izqcb7kg59n8cilx58lcp373-python3-static-wasm32-unknown-wasi-3.13.15";
         let env_vars = vec![
             format!("PYTHONHOME={prefix}").into_bytes(),
-            format!("PYTHONPATH=/world:{prefix}/lib/python3.13").into_bytes(),
+            format!("PYTHONPATH=/world:/wheels:{prefix}/lib/python3.13").into_bytes(),
             b"PYTHONDONTWRITEBYTECODE=1".to_vec(),
             b"PYTHONHASHSEED=0".to_vec(),
             b"PYTHONIOENCODING=utf-8".to_vec(),
@@ -571,6 +799,7 @@ impl KernelState {
             stdout_buf: Vec::with_capacity(1024),
             stderr_buf: Vec::with_capacity(256),
             env_vars,
+            dl_handles: Vec::new(),
         }
     }
 
@@ -633,10 +862,18 @@ impl KernelState {
     }
 }
 
+pub struct DylinkWorldHandles {
+    pub wasm_mem: Memory,
+    pub stack_pointer: Global,
+    pub main_instance: Instance,
+    pub side_instances: Vec<Instance>,
+}
+
 pub struct GuestCtx {
     pub mem: MachCowSharedMemory,
     pub table: Mutex<Option<Table>>,
     pub kernel: Mutex<KernelState>,
+    pub dylink_handles: Mutex<Option<DylinkWorldHandles>>,
 }
 
 impl GuestCtx {
@@ -699,10 +936,12 @@ const WASI_EEXIST: i32 = 20;
 const WASI_EINVAL: i32 = 28;
 const WASI_EISDIR: i32 = 31;
 const WASI_ENOENT: i32 = 44;
+const WASI_ENOEXEC: i32 = 45;
 const WASI_ENOSYS: i32 = 52;
 const WASI_ENOTDIR: i32 = 54;
 const WASI_EOVERFLOW: i32 = 61;
 const WASI_ERANGE: i32 = 68;
+const WASI_EUNKNOWN: i32 = 79;
 
 pub const CMD_BUF_CAP: usize = 32768;
 const MAIN_STACK_TOP: i32 = 4 * 1024 * 1024;
@@ -716,11 +955,34 @@ pub struct PythonWorldSnapshot {
     pub cmd_buf_ptr: i32,
 }
 
+/// Multi-instance world checkpoint combining Mach CoW linear memory, deterministic WASIX VFS/dlopen
+/// handle state, and `CHK-04` atomic [`wasmer_engine::InstanceGroupSnapshot`] (`[python, side_0..side_k]`
+/// mutable globals + shared `__indirect_function_table` symbolic `FuncRef`s).
+#[derive(Clone)]
+pub struct MultiInstanceWorldSnapshot {
+    pub mem_snap: Arc<CowMemBuffer>,
+    pub kernel_snap: KernelState,
+    pub group_snap: wasmer_engine::InstanceGroupSnapshot,
+    pub cmd_buf_ptr: i32,
+}
+
+#[derive(Clone)]
+struct PoolEnvData {
+    dylink_cache: SharedDylinkCache,
+    tag_longjmp: Tag,
+    tag_cpp: Tag,
+    env_host_fns: BTreeMap<String, Function>,
+}
+
 /// Per-thread Store owning pre-built WASI host syscall trampolines once for thousands of worlds!
 pub struct ThreadWorldPool {
     pub store: Store,
     pub module: Module,
     pub base_imports: Imports,
+    pub dylink_cache: SharedDylinkCache,
+    tag_longjmp: Tag,
+    tag_cpp: Tag,
+    env_host_fns: BTreeMap<String, Function>,
 }
 
 pub struct PooledPythonWorld {
@@ -728,9 +990,12 @@ pub struct PooledPythonWorld {
     pub mem: MachCowSharedMemory,
     pub wasm_mem: Memory,
     pub table: Table,
+    #[allow(dead_code)]
+    pub stack_pointer: Global,
     pub fn_py_run: TypedFunction<i32, i32>,
     pub cmd_buf_ptr: i32,
     pub instance: Instance,
+    pub side_instances: Vec<Instance>,
 }
 
 pub fn build_engine_and_module(wasm_path: &Path, cache_artifact: &Path) -> (Engine, Module, f64, f64) {
@@ -860,6 +1125,15 @@ fn do_path_open(
 impl ThreadWorldPool {
     /// Creates ONE shared host-syscall table on this thread's `Store`, reused across thousands of Python worlds!
     pub fn new(engine: &Engine, module: &Module) -> Self {
+        Self::new_with_dylink(engine, module, SharedDylinkCache::new(engine))
+    }
+
+    /// Creates a `ThreadWorldPool` sharing an across-threads compiled `.so` `SharedDylinkCache`.
+    pub fn new_with_dylink(
+        engine: &Engine,
+        module: &Module,
+        dylink_cache: SharedDylinkCache,
+    ) -> Self {
         let mut store = Store::new(engine.clone());
         let mut imports = Imports::new();
         let dummy_env = FunctionEnv::new(&mut store, ());
@@ -871,15 +1145,16 @@ impl ThreadWorldPool {
 
         let tag_longjmp = Tag::new(&mut store, vec![Type::I32]).unwrap();
         let tag_cpp = Tag::new(&mut store, vec![Type::I32]).unwrap();
-        imports.define("env", "__c_longjmp", tag_longjmp);
-        imports.define("env", "__cpp_exception", tag_cpp);
+        imports.define("env", "__c_longjmp", tag_longjmp.clone());
+        imports.define("env", "__cpp_exception", tag_cpp.clone());
 
-        imports.define("env", "_ZTH5errno", Function::new_typed(&mut store, || {}));
-        imports.define(
-            "env",
-            "__cxa_thread_atexit_impl",
-            Function::new_typed(&mut store, |_a: i32, _b: i32, _c: i32| -> i32 { 0 }),
-        );
+        let fn_zth = Function::new_typed(&mut store, || {});
+        let fn_cxa = Function::new_typed(&mut store, |_a: i32, _b: i32, _c: i32| -> i32 { 0 });
+        imports.define("env", "_ZTH5errno", fn_zth.clone());
+        imports.define("env", "__cxa_thread_atexit_impl", fn_cxa.clone());
+        let mut env_host_fns = BTreeMap::new();
+        env_host_fns.insert("_ZTH5errno".to_string(), fn_zth);
+        env_host_fns.insert("__cxa_thread_atexit_impl".to_string(), fn_cxa);
 
         let ns_p1 = "wasi_snapshot_preview1";
         let ns_wx = "wasix_32v1";
@@ -1590,6 +1865,541 @@ impl ThreadWorldPool {
             ),
         );
 
+        let pool_fe = FunctionEnv::new(
+            &mut store,
+            PoolEnvData {
+                dylink_cache: dylink_cache.clone(),
+                tag_longjmp: tag_longjmp.clone(),
+                tag_cpp: tag_cpp.clone(),
+                env_host_fns: env_host_fns.clone(),
+            },
+        );
+
+        let write_dl_err = |c: &GuestCtx, err_p: i32, err_len: i32, msg: &str| -> i32 {
+            if err_p > 0 && err_len > 0 {
+                let cap = (err_len as usize).saturating_sub(1);
+                let mb = msg.as_bytes();
+                let take = mb.len().min(cap);
+                let dst = &mut c.mem_slice_mut()[err_p as usize..err_p as usize + take + 1];
+                dst[..take].copy_from_slice(&mb[..take]);
+                dst[take] = 0;
+            }
+            WASI_EUNKNOWN
+        };
+
+        imports.define(
+            ns_wx,
+            "dl_invalid_handle",
+            Function::new_typed(&mut store, |handle: i32| -> i32 {
+                if handle == 0 || handle == 1 {
+                    return WASI_ESUCCESS;
+                }
+                let c = cur_ctx();
+                let k = c.kernel.lock().unwrap();
+                if handle >= 2 && ((handle - 2) as usize) < k.dl_handles.len() {
+                    WASI_ESUCCESS
+                } else {
+                    WASI_ENOEXEC
+                }
+            }),
+        );
+
+        imports.define(
+            ns_wx,
+            "dlopen",
+            Function::new_typed_with_env(
+                &mut store,
+                &pool_fe,
+                move |mut fe: FunctionEnvMut<PoolEnvData>,
+                      path_p: i32,
+                      path_len: i32,
+                      _flags: i32,
+                      err_p: i32,
+                      err_len: i32,
+                      search_p: i32,
+                      search_len: i32,
+                      handle_out_p: i32|
+                      -> Result<i32, RuntimeError> {
+                    let c = cur_ctx();
+                    if path_p == 0 {
+                        // Handle 1 represents the main program (`graph[0]`), non-NULL in C!
+                        c.write_u32(handle_out_p as u32, 1);
+                        return Ok(WASI_ESUCCESS);
+                    }
+                    let raw_path = c.read_str(path_p as u32, path_len as u32);
+                    if raw_path.is_empty() || raw_path.as_bytes().contains(&0) {
+                        return Ok(write_dl_err(&c, err_p, err_len, "invalid dlopen path"));
+                    }
+                    let search_raw = if search_p != 0 && search_len > 0 {
+                        c.read_str(search_p as u32, search_len as u32)
+                    } else {
+                        String::new()
+                    };
+
+                    // Resolve candidate VFS path and check if already loaded
+                    let (vfs_path, wasm_bytes, prev_recs) = {
+                        let k = c.kernel.lock().unwrap();
+                        let mut candidates = Vec::new();
+                        if raw_path.contains('/') {
+                            candidates.push(k.normalize_path(&k.cwd, &raw_path));
+                        } else {
+                            for sp in search_raw
+                                .split(':')
+                                .filter(|s| !s.is_empty())
+                                .chain(["/wheels", "/world", "/lib", "/usr/lib"])
+                            {
+                                candidates.push(k.normalize_path(sp, &raw_path));
+                            }
+                        }
+                        let mut found: Option<(String, Arc<Vec<u8>>)> = None;
+                        for cand in candidates {
+                            if let Some(existing) =
+                                k.dl_handles.iter().find(|r| r.vfs_path == cand)
+                            {
+                                let hid = existing.handle_id;
+                                drop(k);
+                                c.write_u32(handle_out_p as u32, hid);
+                                return Ok(WASI_ESUCCESS);
+                            }
+                            if let Some(bytes) = k.get_file(&cand) {
+                                found = Some((cand, bytes));
+                                break;
+                            }
+                        }
+                        let Some((vp, bytes)) = found else {
+                            drop(k);
+                            return Ok(write_dl_err(
+                                &c,
+                                err_p,
+                                err_len,
+                                &format!("dlopen: `{raw_path}` not found"),
+                            ));
+                        };
+                        (vp, bytes, k.dl_handles.clone())
+                    };
+
+                    let pdata = fe.data().clone();
+                    let (meta, side_mod) = match pdata
+                        .dylink_cache
+                        .get_or_compile(&vfs_path, &wasm_bytes)
+                    {
+                        Ok(pair) => pair,
+                        Err(msg) => return Ok(write_dl_err(&c, err_p, err_len, &msg)),
+                    };
+
+                    let tbl = c.table.lock().unwrap().clone().unwrap();
+                    let (wasm_mem, stack_pointer, main_inst, prev_sides) = {
+                        let dh = c.dylink_handles.lock().unwrap();
+                        let h = dh.as_ref().expect("dylink_handles initialized");
+                        (
+                            h.wasm_mem.clone(),
+                            h.stack_pointer.clone(),
+                            h.main_instance.clone(),
+                            h.side_instances.clone(),
+                        )
+                    };
+
+                    let fn_malloc = main_inst
+                        .exports
+                        .get_typed_function::<i32, i32>(&fe, "malloc")
+                        .map_err(|e| RuntimeError::new(format!("dlopen malloc lookup: {e}")))?;
+
+                    let align_m = (1i32 << meta.mem_align_p2.min(12)).max(64);
+                    let alloc_sz = ((meta.mem_size as i32) + align_m + 32).max(128);
+                    let raw_ptr = fn_malloc.call(&mut fe, alloc_sz)?;
+                    let mem_base = (raw_ptr + (align_m - 1)) & !(align_m - 1);
+                    if meta.mem_size > 0 {
+                        let ms = meta.mem_size as usize;
+                        c.mem_slice_mut()[mem_base as usize..mem_base as usize + ms].fill(0);
+                    }
+
+                    let cur_tbl_sz = tbl.size(&fe);
+                    let align_t = 1u32 << meta.table_align_p2.min(16);
+                    let table_base = (cur_tbl_sz + align_t - 1) & !(align_t - 1);
+                    let reserve_t = (table_base - cur_tbl_sz) + meta.table_size;
+                    if reserve_t > 0 {
+                        tbl.grow(&mut fe, reserve_t, Value::FuncRef(None))?;
+                    }
+
+                    let main_tls_base = match main_inst
+                        .exports
+                        .get_global("__tls_base")
+                        .ok()
+                        .map(|g| g.get(&mut fe))
+                    {
+                        Some(Value::I32(v)) => v,
+                        _ => 0,
+                    };
+
+                    let mut side_imports = Imports::new();
+                    let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> =
+                        Vec::new();
+                    for imp in side_mod.imports() {
+                        match (imp.module(), imp.name(), imp.ty()) {
+                            ("env", "memory", _) => {
+                                side_imports.define("env", "memory", wasm_mem.clone());
+                            }
+                            ("env", "__indirect_function_table", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__indirect_function_table",
+                                    tbl.clone(),
+                                );
+                            }
+                            ("env", "__memory_base", _) => {
+                                let g = Global::new(&mut fe, Value::I32(mem_base)).unwrap();
+                                side_imports.define("env", "__memory_base", g);
+                            }
+                            ("env", "__table_base", _) => {
+                                let g =
+                                    Global::new(&mut fe, Value::I32(table_base as i32)).unwrap();
+                                side_imports.define("env", "__table_base", g);
+                            }
+                            ("env", "__stack_pointer", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__stack_pointer",
+                                    stack_pointer.clone(),
+                                );
+                            }
+                            ("env", "__c_longjmp", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__c_longjmp",
+                                    pdata.tag_longjmp.clone(),
+                                );
+                            }
+                            ("env", "__cpp_exception", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__cpp_exception",
+                                    pdata.tag_cpp.clone(),
+                                );
+                            }
+                            ("env", fname, ExternType::Function(fty)) => {
+                                if let Ok(f) = main_inst.exports.get_function(fname) {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if let Some(f) = prev_sides
+                                    .iter()
+                                    .rev()
+                                    .find_map(|s| s.exports.get_function(fname).ok())
+                                {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if let Some(f) = pdata.env_host_fns.get(fname) {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if side_mod.exports().any(|e| e.name() == fname) {
+                                    let cell: Arc<Mutex<Option<Function>>> =
+                                        Arc::new(Mutex::new(None));
+                                    let cell_fe = FunctionEnv::new(&mut fe, cell.clone());
+                                    let late_fn = Function::new_with_env(
+                                        &mut fe,
+                                        &cell_fe,
+                                        fty,
+                                        |mut inner_fe: FunctionEnvMut<
+                                            Arc<Mutex<Option<Function>>>,
+                                        >,
+                                         args: &[Value]| {
+                                            let target = inner_fe
+                                                .data()
+                                                .lock()
+                                                .unwrap()
+                                                .clone()
+                                                .expect("self-exported weak symbol bound");
+                                            target.call(&mut inner_fe, args).map(|b| b.to_vec())
+                                        },
+                                    );
+                                    late_self_exports.push((fname.to_string(), cell));
+                                    side_imports.define("env", fname, late_fn);
+                                } else {
+                                    let ret_tys: Vec<Type> = fty.results().to_vec();
+                                    let stub = Function::new(&mut fe, fty, move |_args| {
+                                        Ok(ret_tys
+                                            .iter()
+                                            .map(|t| match t {
+                                                Type::I32 => Value::I32(WASI_ENOSYS),
+                                                Type::I64 => Value::I64(WASI_ENOSYS as i64),
+                                                Type::F32 => Value::F32(0.0),
+                                                Type::F64 => Value::F64(0.0),
+                                                _ => Value::I32(0),
+                                            })
+                                            .collect())
+                                    });
+                                    side_imports.define("env", fname, stub);
+                                }
+                            }
+                            ("GOT.mem", sname, _) => {
+                                let resolved = if sname == "__stack_high" {
+                                    MAIN_STACK_TOP
+                                } else if sname == "__stack_low" {
+                                    65536
+                                } else if let Ok(g) = main_inst.exports.get_global(sname) {
+                                    let Value::I32(off) = g.get(&mut fe) else {
+                                        return Ok(write_dl_err(
+                                            &c,
+                                            err_p,
+                                            err_len,
+                                            "non-i32 GOT.mem global",
+                                        ));
+                                    };
+                                    let base = if pdata
+                                        .dylink_cache
+                                        .main_tls_exports
+                                        .contains(sname)
+                                    {
+                                        main_tls_base
+                                    } else {
+                                        MAIN_MEMORY_BASE
+                                    };
+                                    base + off
+                                } else if let Some((s_idx, sg)) = prev_sides
+                                    .iter()
+                                    .enumerate()
+                                    .rev()
+                                    .find_map(|(i, s)| {
+                                        s.exports.get_global(sname).ok().map(|g| (i, g))
+                                    })
+                                {
+                                    let Value::I32(off) = sg.get(&mut fe) else {
+                                        return Ok(write_dl_err(
+                                            &c,
+                                            err_p,
+                                            err_len,
+                                            "non-i32 side GOT.mem",
+                                        ));
+                                    };
+                                    prev_recs[s_idx].mem_base + off
+                                } else {
+                                    return Ok(write_dl_err(
+                                        &c,
+                                        err_p,
+                                        err_len,
+                                        &format!("unresolved GOT.mem `{sname}`"),
+                                    ));
+                                };
+                                let gm = Global::new_mut(&mut fe, Value::I32(resolved)).unwrap();
+                                side_imports.define("GOT.mem", sname, gm);
+                            }
+                            ("GOT.func", sname, _) => {
+                                let target_fn = if let Ok(f) = main_inst.exports.get_function(sname)
+                                {
+                                    f.clone()
+                                } else if let Some(f) = prev_sides
+                                    .iter()
+                                    .rev()
+                                    .find_map(|s| s.exports.get_function(sname).ok())
+                                {
+                                    f.clone()
+                                } else if let Some(f) = pdata.env_host_fns.get(sname) {
+                                    f.clone()
+                                } else {
+                                    return Ok(write_dl_err(
+                                        &c,
+                                        err_p,
+                                        err_len,
+                                        &format!("unresolved GOT.func `{sname}`"),
+                                    ));
+                                };
+                                let slot = tbl.grow(&mut fe, 1, Value::FuncRef(Some(target_fn)))?;
+                                let gf =
+                                    Global::new_mut(&mut fe, Value::I32(slot as i32)).unwrap();
+                                side_imports.define("GOT.func", sname, gf);
+                            }
+                            (m, n, _) => {
+                                return Ok(write_dl_err(
+                                    &c,
+                                    err_p,
+                                    err_len,
+                                    &format!("unsupported side import `{m}`.`{n}`"),
+                                ));
+                            }
+                        }
+                    }
+
+                    let side_inst = match Instance::new(&mut fe, &side_mod, &side_imports) {
+                        Ok(inst) => inst,
+                        Err(e) => {
+                            return Ok(write_dl_err(
+                                &c,
+                                err_p,
+                                err_len,
+                                &format!("instantiate `{vfs_path}` failed: {e}"),
+                            ));
+                        }
+                    };
+                    for (fname, cell) in late_self_exports {
+                        if let Ok(self_f) = side_inst.exports.get_function(&fname) {
+                            *cell.lock().unwrap() = Some(self_f.clone());
+                        }
+                    }
+
+                    if let Ok(reloc) = side_inst
+                        .exports
+                        .get_typed_function::<(), ()>(&fe, "__wasm_apply_data_relocs")
+                    {
+                        reloc.call(&mut fe)?;
+                    }
+
+                    if let Ok(g_tls_base) = side_inst.exports.get_global("__tls_base") {
+                        let tls_sz = match side_inst
+                            .exports
+                            .get_global("__tls_size")
+                            .ok()
+                            .map(|g| g.get(&mut fe))
+                        {
+                            Some(Value::I32(sz)) => sz,
+                            _ => 0,
+                        };
+                        if tls_sz > 0 {
+                            let raw_tls = fn_malloc.call(&mut fe, tls_sz + 64)?;
+                            let aligned_tls = (raw_tls + 63) & !63;
+                            c.mem_slice_mut()
+                                [aligned_tls as usize..(aligned_tls + tls_sz) as usize]
+                                .fill(0);
+                            let _ = g_tls_base.set(&mut fe, Value::I32(aligned_tls));
+                            if let Ok(init_tls) = side_inst
+                                .exports
+                                .get_typed_function::<i32, ()>(&fe, "__wasm_init_tls")
+                            {
+                                init_tls.call(&mut fe, aligned_tls)?;
+                            }
+                        } else {
+                            let _ = g_tls_base.set(&mut fe, Value::I32(0));
+                        }
+                    }
+
+                    if let Ok(ctors) = side_inst
+                        .exports
+                        .get_typed_function::<(), ()>(&fe, "__wasm_call_ctors")
+                    {
+                        ctors.call(&mut fe)?;
+                    }
+
+                    // Handle 1 is main (`graph[0]`); side modules start at handle 2 (`graph[1..]`).
+                    let handle_id = (prev_recs.len() as u32) + 2;
+                    c.dylink_handles
+                        .lock()
+                        .unwrap()
+                        .as_mut()
+                        .unwrap()
+                        .side_instances
+                        .push(side_inst);
+                    c.kernel.lock().unwrap().dl_handles.push(DylinkModRecord {
+                        handle_id,
+                        vfs_path,
+                        mem_base,
+                        table_base,
+                        table_size: meta.table_size,
+                        sym_slots: BTreeMap::new(),
+                    });
+                    c.write_u32(handle_out_p as u32, handle_id);
+                    Ok(WASI_ESUCCESS)
+                },
+            ),
+        );
+
+        imports.define(
+            ns_wx,
+            "dlsym",
+            Function::new_typed_with_env(
+                &mut store,
+                &pool_fe,
+                move |mut fe: FunctionEnvMut<PoolEnvData>,
+                      handle: i32,
+                      name_p: i32,
+                      name_len: i32,
+                      err_p: i32,
+                      err_len: i32,
+                      out_addr_p: i32|
+                      -> Result<i32, RuntimeError> {
+                    let c = cur_ctx();
+                    let sym_name = c.read_str(name_p as u32, name_len as u32);
+                    if sym_name.is_empty() || sym_name.as_bytes().contains(&0) {
+                        return Ok(write_dl_err(&c, err_p, err_len, "invalid dlsym name"));
+                    }
+                    let tbl = c.table.lock().unwrap().clone().unwrap();
+
+                    if handle == 0 || handle == 1 {
+                        let (main_inst, sides) = {
+                            let dh = c.dylink_handles.lock().unwrap();
+                            let h = dh.as_ref().unwrap();
+                            (h.main_instance.clone(), h.side_instances.clone())
+                        };
+                        if let Ok(func) = main_inst.exports.get_function(&sym_name) {
+                            let slot =
+                                tbl.grow(&mut fe, 1, Value::FuncRef(Some(func.clone())))?;
+                            c.write_u32(out_addr_p as u32, slot);
+                            return Ok(WASI_ESUCCESS);
+                        }
+                        if let Ok(g) = main_inst.exports.get_global(&sym_name)
+                            && let Value::I32(off) = g.get(&mut fe)
+                        {
+                            c.write_u32(out_addr_p as u32, (MAIN_MEMORY_BASE + off) as u32);
+                            return Ok(WASI_ESUCCESS);
+                        }
+                        for s in &sides {
+                            if let Ok(func) = s.exports.get_function(&sym_name) {
+                                let slot =
+                                    tbl.grow(&mut fe, 1, Value::FuncRef(Some(func.clone())))?;
+                                c.write_u32(out_addr_p as u32, slot);
+                                return Ok(WASI_ESUCCESS);
+                            }
+                        }
+                        return Ok(write_dl_err(&c, err_p, err_len, "symbol not found"));
+                    }
+
+                    if handle < 2 {
+                        return Ok(write_dl_err(&c, err_p, err_len, "invalid dlopen handle"));
+                    }
+                    let idx = (handle - 2) as usize;
+                    let rec_mem_base = {
+                        let k = c.kernel.lock().unwrap();
+                        let Some(rec) = k.dl_handles.get(idx) else {
+                            drop(k);
+                            return Ok(write_dl_err(
+                                &c,
+                                err_p,
+                                err_len,
+                                "invalid or unwound dlopen handle",
+                            ));
+                        };
+                        if let Some(&cached_slot) = rec.sym_slots.get(&sym_name) {
+                            drop(k);
+                            c.write_u32(out_addr_p as u32, cached_slot);
+                            return Ok(WASI_ESUCCESS);
+                        }
+                        rec.mem_base
+                    };
+
+                    let side_inst = {
+                        let dh = c.dylink_handles.lock().unwrap();
+                        dh.as_ref().unwrap().side_instances[idx].clone()
+                    };
+
+                    if let Ok(func) = side_inst.exports.get_function(&sym_name) {
+                        let slot = tbl.grow(&mut fe, 1, Value::FuncRef(Some(func.clone())))?;
+                        c.kernel.lock().unwrap().dl_handles[idx]
+                            .sym_slots
+                            .insert(sym_name, slot);
+                        c.write_u32(out_addr_p as u32, slot);
+                        Ok(WASI_ESUCCESS)
+                    } else if let Ok(g) = side_inst.exports.get_global(&sym_name) {
+                        let Value::I32(off) = g.get(&mut fe) else {
+                            return Ok(write_dl_err(&c, err_p, err_len, "non-i32 dlsym global"));
+                        };
+                        c.write_u32(out_addr_p as u32, (rec_mem_base + off) as u32);
+                        Ok(WASI_ESUCCESS)
+                    } else {
+                        Ok(write_dl_err(
+                            &c,
+                            err_p,
+                            err_len,
+                            &format!("dlsym: `{sym_name}` not found"),
+                        ))
+                    }
+                },
+            ),
+        );
+
         for imp in module.imports() {
             if imports.exists(imp.module(), imp.name()) {
                 continue;
@@ -1617,6 +2427,10 @@ impl ThreadWorldPool {
             store,
             module: module.clone(),
             base_imports: imports,
+            dylink_cache,
+            tag_longjmp,
+            tag_cpp,
+            env_host_fns,
         }
     }
 
@@ -1624,10 +2438,11 @@ impl ThreadWorldPool {
         &mut self,
         ctx_data: &Arc<GuestCtx>,
         mem: &MachCowSharedMemory,
-    ) -> (Imports, Memory, Table) {
+    ) -> (Imports, Memory, Table, Global) {
         let mut imports = self.base_imports.clone();
         NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
-        let host_mem = Memory::new(&mut self.store, mem.ty()).expect("create host MachCowSharedMemory");
+        let host_mem =
+            Memory::new(&mut self.store, mem.ty()).expect("create host MachCowSharedMemory");
         imports.define("env", "memory", host_mem.clone());
 
         let table_ty = TableType::new(Type::FuncRef, 12816, None);
@@ -1641,13 +2456,13 @@ impl ThreadWorldPool {
         let g_zth_errno = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
         let g_cxa_atexit = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
 
-        imports.define("env", "__stack_pointer", g_stack_ptr);
+        imports.define("env", "__stack_pointer", g_stack_ptr.clone());
         imports.define("GOT.mem", "__stack_high", g_stack_high);
         imports.define("GOT.mem", "__stack_low", g_stack_low);
         imports.define("GOT.func", "_ZTH5errno", g_zth_errno);
         imports.define("GOT.func", "__cxa_thread_atexit_impl", g_cxa_atexit);
 
-        (imports, host_mem, table)
+        (imports, host_mem, table, g_stack_ptr)
     }
 
     pub fn boot_golden_master(&mut self, base_fs: Arc<BaseMemFs>, seed: u64) -> PooledPythonWorld {
@@ -1658,12 +2473,20 @@ impl ThreadWorldPool {
             mem: mem.clone(),
             table: Mutex::new(None),
             kernel: Mutex::new(KernelState::new(base_fs, seed)),
+            dylink_handles: Mutex::new(None),
         });
-        let (imports, wasm_mem, table) = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance =
             Instance::new(&mut self.store, &self.module, &imports).expect("instantiate python313");
+        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
+            wasm_mem: wasm_mem.clone(),
+            stack_pointer: stack_pointer.clone(),
+            main_instance: instance.clone(),
+            side_instances: Vec::new(),
+        });
+
         if let Ok(reloc) = instance
             .exports
             .get_typed_function::<(), ()>(&self.store, "__wasm_apply_data_relocs")
@@ -1708,14 +2531,25 @@ impl ThreadWorldPool {
             .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
             .unwrap();
 
+        let side_instances = ctx_data
+            .dylink_handles
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .side_instances
+            .clone();
+
         PooledPythonWorld {
             ctx_data,
             mem,
             wasm_mem,
             table,
+            stack_pointer,
             fn_py_run,
             cmd_buf_ptr,
             instance,
+            side_instances,
         }
     }
 
@@ -1730,6 +2564,35 @@ impl ThreadWorldPool {
             mem_snap,
             kernel_snap,
             globals_snap,
+            cmd_buf_ptr: world.cmd_buf_ptr,
+        }
+    }
+
+    /// Captures an atomic `CHK-04` multi-instance checkpoint across `[python, side_0..side_k]`
+    /// and the shared `__indirect_function_table`.
+    pub fn snapshot_multi_instance(
+        &self,
+        world: &PooledPythonWorld,
+    ) -> MultiInstanceWorldSnapshot {
+        let mem_snap = world.mem.snapshot_cow();
+        let kernel_snap = world.ctx_data.kernel.lock().unwrap().clone();
+        assert_eq!(
+            kernel_snap.dl_handles.len(),
+            world.side_instances.len(),
+            "dl_handles must align 1:1 with side_instances"
+        );
+        let mut group_refs: Vec<&Instance> = Vec::with_capacity(1 + world.side_instances.len());
+        group_refs.push(&world.instance);
+        for side in &world.side_instances {
+            group_refs.push(side);
+        }
+        let group_snap =
+            wasmer_engine::InstanceGroupSnapshot::capture(&self.store, &group_refs, &[&world.table])
+                .expect("CHK-04 InstanceGroupSnapshot::capture");
+        MultiInstanceWorldSnapshot {
+            mem_snap,
+            kernel_snap,
+            group_snap,
             cmd_buf_ptr: world.cmd_buf_ptr,
         }
     }
@@ -1753,8 +2616,9 @@ impl ThreadWorldPool {
             mem: mem.clone(),
             table: Mutex::new(None),
             kernel: Mutex::new(kclone),
+            dylink_handles: Mutex::new(None),
         });
-        let (imports, wasm_mem, table) = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance = Instance::new(&mut self.store, &self.module, &imports)
@@ -1767,6 +2631,13 @@ impl ThreadWorldPool {
             .restore_mutable_globals(&mut self.store, &snap.globals_snap)
             .expect("CHK-02 restore_mutable_globals on fork");
 
+        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
+            wasm_mem: wasm_mem.clone(),
+            stack_pointer: stack_pointer.clone(),
+            main_instance: instance.clone(),
+            side_instances: Vec::new(),
+        });
+
         let fn_py_run = instance
             .exports
             .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
@@ -1777,9 +2648,206 @@ impl ThreadWorldPool {
             mem,
             wasm_mem,
             table,
+            stack_pointer,
             fn_py_run,
             cmd_buf_ptr: snap.cmd_buf_ptr,
             instance,
+            side_instances: Vec::new(),
+        }
+    }
+
+    /// Forks a full multi-instance `CPython 3.13 + SQLite 3.53 + k dynamically loaded WASIX .so`
+    /// world into `self.store` (even across threads or after the source `Store` was dropped!)
+    /// using Hardware Copy-on-Write (`mach_vm_remap`) + `CHK-04` [`wasmer_engine::InstanceGroupSnapshot`].
+    pub fn fork_multi_instance_world(
+        &mut self,
+        snap: &MultiInstanceWorldSnapshot,
+        seed_mix: u64,
+    ) -> PooledPythonWorld {
+        let mem = MachCowSharedMemory::new_fresh(
+            MemoryType::new(
+                mk_pages(snap.mem_snap.used_pages),
+                Some(mk_pages(65536)),
+                true,
+            )
+            .unwrap(),
+        );
+        let mut kclone = snap.kernel_snap.clone();
+        if seed_mix != 0 {
+            kclone.rng_state ^= seed_mix;
+        }
+        let ctx_data = Arc::new(GuestCtx {
+            mem: mem.clone(),
+            table: Mutex::new(None),
+            kernel: Mutex::new(kclone),
+            dylink_handles: Mutex::new(None),
+        });
+        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
+        let _guard = ActiveCtxGuard::set(ctx_data.clone());
+
+        if let Some(tbl_snap) = snap.group_snap.tables().first() {
+            let cur_sz = table.size(&self.store);
+            if tbl_snap.table_size() > cur_sz {
+                table
+                    .grow(
+                        &mut self.store,
+                        tbl_snap.table_size() - cur_sz,
+                        Value::FuncRef(None),
+                    )
+                    .expect("grow forked table to snapshot size");
+            }
+        }
+
+        let main_instance = Instance::new(&mut self.store, &self.module, &imports)
+            .expect("instantiate forked python");
+
+        let mut side_instances: Vec<Instance> =
+            Vec::with_capacity(snap.kernel_snap.dl_handles.len());
+        for rec in &snap.kernel_snap.dl_handles {
+            let wasm_bytes = snap
+                .kernel_snap
+                .get_file(&rec.vfs_path)
+                .expect("side module bytes in VFS");
+            let (_meta, side_mod) = self
+                .dylink_cache
+                .get_or_compile(&rec.vfs_path, &wasm_bytes)
+                .expect("compile/fetch side module for fork");
+
+            let mut side_imports = Imports::new();
+            let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> = Vec::new();
+            for imp in side_mod.imports() {
+                match (imp.module(), imp.name(), imp.ty()) {
+                    ("env", "memory", _) => {
+                        side_imports.define("env", "memory", wasm_mem.clone());
+                    }
+                    ("env", "__indirect_function_table", _) => {
+                        side_imports.define("env", "__indirect_function_table", table.clone());
+                    }
+                    ("env", "__memory_base", _) => {
+                        let g = Global::new(&mut self.store, Value::I32(rec.mem_base)).unwrap();
+                        side_imports.define("env", "__memory_base", g);
+                    }
+                    ("env", "__table_base", _) => {
+                        let g =
+                            Global::new(&mut self.store, Value::I32(rec.table_base as i32)).unwrap();
+                        side_imports.define("env", "__table_base", g);
+                    }
+                    ("env", "__stack_pointer", _) => {
+                        side_imports.define("env", "__stack_pointer", stack_pointer.clone());
+                    }
+                    ("env", "__c_longjmp", _) => {
+                        side_imports.define("env", "__c_longjmp", self.tag_longjmp.clone());
+                    }
+                    ("env", "__cpp_exception", _) => {
+                        side_imports.define("env", "__cpp_exception", self.tag_cpp.clone());
+                    }
+                    ("env", fname, ExternType::Function(fty)) => {
+                        if let Ok(f) = main_instance.exports.get_function(fname) {
+                            side_imports.define("env", fname, f.clone());
+                        } else if let Some(f) = side_instances
+                            .iter()
+                            .rev()
+                            .find_map(|s| s.exports.get_function(fname).ok())
+                        {
+                            side_imports.define("env", fname, f.clone());
+                        } else if let Some(f) = self.env_host_fns.get(fname) {
+                            side_imports.define("env", fname, f.clone());
+                        } else if side_mod.exports().any(|e| e.name() == fname) {
+                            let cell: Arc<Mutex<Option<Function>>> = Arc::new(Mutex::new(None));
+                            let cell_fe = FunctionEnv::new(&mut self.store, cell.clone());
+                            let late_fn = Function::new_with_env(
+                                &mut self.store,
+                                &cell_fe,
+                                fty,
+                                |mut inner_fe: FunctionEnvMut<Arc<Mutex<Option<Function>>>>,
+                                 args: &[Value]| {
+                                    let target = inner_fe
+                                        .data()
+                                        .lock()
+                                        .unwrap()
+                                        .clone()
+                                        .expect("self-exported weak symbol bound");
+                                    target.call(&mut inner_fe, args).map(|b| b.to_vec())
+                                },
+                            );
+                            late_self_exports.push((fname.to_string(), cell));
+                            side_imports.define("env", fname, late_fn);
+                        } else {
+                            let ret_tys: Vec<Type> = fty.results().to_vec();
+                            let stub = Function::new(&mut self.store, fty, move |_args| {
+                                Ok(ret_tys
+                                    .iter()
+                                    .map(|t| match t {
+                                        Type::I32 => Value::I32(WASI_ENOSYS),
+                                        Type::I64 => Value::I64(WASI_ENOSYS as i64),
+                                        Type::F32 => Value::F32(0.0),
+                                        Type::F64 => Value::F64(0.0),
+                                        _ => Value::I32(0),
+                                    })
+                                    .collect())
+                            });
+                            side_imports.define("env", fname, stub);
+                        }
+                    }
+                    ("GOT.mem", sname, _) => {
+                        let gm = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
+                        side_imports.define("GOT.mem", sname, gm);
+                    }
+                    ("GOT.func", sname, _) => {
+                        let gf = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
+                        side_imports.define("GOT.func", sname, gf);
+                    }
+                    (m, n, _) => panic!("unexpected side import `{m}`.`{n}` during fork"),
+                }
+            }
+
+            let side_inst = Instance::new(&mut self.store, &side_mod, &side_imports)
+                .expect("instantiate forked side module");
+            for (fname, cell) in late_self_exports {
+                if let Ok(self_f) = side_inst.exports.get_function(&fname) {
+                    *cell.lock().unwrap() = Some(self_f.clone());
+                }
+            }
+            side_instances.push(side_inst);
+        }
+
+        // 1. Overwrite linear memory with zero-copy Mach CoW snapshot (`0` bytes copied!)
+        mem.rewind_from(&snap.mem_snap);
+
+        // 2. Atomically restore ALL `1 + k` Instance mutable global sets (GOT.mem, GOT.func,
+        //    __tls_base, mimalloc TLS, C/C++ side-module static globals) AND resolve ALL symbolic
+        //    FuncRefs in `__indirect_function_table` via CHK-04!
+        let mut group_refs: Vec<&Instance> = Vec::with_capacity(1 + side_instances.len());
+        group_refs.push(&main_instance);
+        for s in &side_instances {
+            group_refs.push(s);
+        }
+        snap.group_snap
+            .restore(&mut self.store, &group_refs, &[&table])
+            .expect("CHK-04 InstanceGroupSnapshot::restore on fork");
+
+        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
+            wasm_mem: wasm_mem.clone(),
+            stack_pointer: stack_pointer.clone(),
+            main_instance: main_instance.clone(),
+            side_instances: side_instances.clone(),
+        });
+
+        let fn_py_run = main_instance
+            .exports
+            .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
+            .unwrap();
+
+        PooledPythonWorld {
+            ctx_data,
+            mem,
+            wasm_mem,
+            table,
+            stack_pointer,
+            fn_py_run,
+            cmd_buf_ptr: snap.cmd_buf_ptr,
+            instance: main_instance,
+            side_instances,
         }
     }
 
@@ -1792,6 +2860,37 @@ impl ThreadWorldPool {
             .instance
             .restore_mutable_globals(&mut self.store, &snap.globals_snap)
             .expect("CHK-02 restore_mutable_globals on rewind");
+    }
+
+    /// Atomically rewinds a multi-instance `CPython 3.13 + SQLite 3.53 + WASIX .so` world in-place
+    /// to `snap`, restoring all `1 + k` instance mutable global sets, truncating and restoring
+    /// `__indirect_function_table`, and detaching any extra `.so` instances loaded via `dlopen`
+    /// after `snap` was captured! Returns the count of unwound post-snapshot `.so` instances.
+    pub fn rewind_multi_instance(
+        &mut self,
+        world: &mut PooledPythonWorld,
+        snap: &MultiInstanceWorldSnapshot,
+    ) -> usize {
+        world.mem.rewind_from(&snap.mem_snap);
+        *world.ctx_data.kernel.lock().unwrap() = snap.kernel_snap.clone();
+        world.cmd_buf_ptr = snap.cmd_buf_ptr;
+
+        let mut active_group = Vec::with_capacity(1 + world.side_instances.len());
+        active_group.push(world.instance.clone());
+        active_group.append(&mut world.side_instances);
+
+        let unwound = snap
+            .group_snap
+            .restore_and_unwind_extra(&mut self.store, &mut active_group, &[&world.table])
+            .expect("CHK-04 InstanceGroupSnapshot::restore_and_unwind_extra on rewind");
+
+        let mut iter = active_group.into_iter();
+        world.instance = iter.next().expect("main python instance");
+        world.side_instances = iter.collect();
+        if let Some(dh) = world.ctx_data.dylink_handles.lock().unwrap().as_mut() {
+            dh.side_instances = world.side_instances.clone();
+        }
+        unwound
     }
 
     pub fn exec_python(&mut self, world: &mut PooledPythonWorld, code: &str) -> (i32, String) {
@@ -1812,6 +2911,11 @@ impl ThreadWorldPool {
             .fn_py_run
             .call(&mut self.store, world.cmd_buf_ptr)
             .expect("PyRun_SimpleString trap");
+        if let Some(dh) = world.ctx_data.dylink_handles.lock().unwrap().as_ref()
+            && dh.side_instances.len() != world.side_instances.len()
+        {
+            world.side_instances = dh.side_instances.clone();
+        }
         let mut k = world.ctx_data.kernel.lock().unwrap();
         let mut out = String::from_utf8_lossy(&k.stdout_buf).to_string();
         if rc != 0 && !k.stderr_buf.is_empty() {

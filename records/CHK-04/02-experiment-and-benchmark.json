@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-04",
+  "capability_ids": ["CHK-04", "LNG-17"],
+  "timestamp_utc": "2026-12-16T02:45:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin)"
+  },
+  "reproduce_command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk04-bench ../../../records/CHK-04/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "engine_baseline_commit": "17118add9a + PR #1 (CHK-02) + PR #2 (CHK-03)",
+    "atomic_multi_instance_dlopen_checkpoint_supported": false,
+    "unmodified_wasix_python_so_wheels_branched": false,
+    "post_snapshot_dlopen_unwind_on_rewind": "UNSUPPORTED (no atomic two-pass multi-instance globals + shared table snapshot/restore or post-snapshot dlopen extra-instance unwind)",
+    "single_module_chk02_rewind_p50_us": 32.54,
+    "single_table_chk03_rewind_p50_us": 56.17
+  },
+  "candidate_metrics": {
+    "atomic_multi_instance_dlopen_checkpoint_supported": true,
+    "unmodified_wasix_python_so_wheels_branched": true,
+    "unmodified_python_wasm_bytes": 18086812,
+    "unmodified_python_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "verified_wasix_so_wheel_count": 10,
+    "verified_wasix_so_wheels_total_bytes": 7150177,
+    "checkpoint_c_active_instances": 8,
+    "checkpoint_c_loaded_so_wheel_count": 7,
+    "checkpoint_c_loaded_so_wheels": ["numpy/_core/_multiarray_umath.cpython-313-wasm32-wasi.so", "numpy/linalg/_umath_linalg.cpython-313-wasm32-wasi.so", "markupsafe/_speedups.cpython-313-wasm32-wasi.so", "sklearn/utils/_typedefs.cpython-313-wasm32-wasi.so", "sklearn/_cyutility.cpython-313-wasm32-wasi.so", "sklearn/utils/murmurhash.cpython-313-wasm32-wasi.so", "sklearn/utils/_fast_dict.cpython-313-wasm32-wasi.so"],
+    "post_snapshot_dlopen_unwound_so_wheels": [
+      "scipy/_cyutility.cpython-313-wasm32-wasi.so",
+      "scipy/special/_comb.cpython-313-wasm32-wasi.so"
+    ],
+    "checkpoint_c_table_slots": 18905,
+    "post_snapshot_scipy_dlopen_table_slots": 19050,
+    "total_captured_mutable_globals_across_group": 313,
+    "side_modules_captured_mutable_globals": 305,
+    "side_modules_captured_funcrefs": 5985,
+    "per_ordinal_captured_funcrefs": [{"ordinal": 0, "funcrefs": 12908}, {"ordinal": 1, "funcrefs": 5611}, {"ordinal": 2, "funcrefs": 76}, {"ordinal": 3, "funcrefs": 2}, {"ordinal": 4, "funcrefs": 69}, {"ordinal": 5, "funcrefs": 111}, {"ordinal": 6, "funcrefs": 47}, {"ordinal": 7, "funcrefs": 69}],
+    "macho_deserialize_cold_ms": 10.374,
+    "macho_deserialize_warm_p50_ms": 8.113,
+    "cpython313_sqlite353_boot_ms": 29.525,
+    "dlopen_numpy_sklearn_markupsafe_wheels_ms": 241.383,
+    "instance_group_snapshot_p50_us": 103.46,
+    "instance_group_snapshot_p95_us": 125.58,
+    "instance_group_snapshot_p99_us": 169.08,
+    "instance_group_snapshot_mean_us": 106.18,
+    "instance_group_in_place_restore_p50_us": 42.54,
+    "instance_group_in_place_restore_p95_us": 53.29,
+    "instance_group_in_place_restore_p99_us": 72.12,
+    "instance_group_in_place_restore_mean_us": 44.77,
+    "full_multi_instance_world_snapshot_us": 570.17,
+    "post_snapshot_scipy_dlopen_unwind_rewind_p50_us": 97.58,
+    "post_snapshot_scipy_dlopen_unwind_rewind_p95_us": 187.42,
+    "post_snapshot_scipy_dlopen_unwind_rewind_p99_us": 208.71,
+    "full_multi_instance_world_rewind_1000_p50_us": 103.17,
+    "full_multi_instance_world_rewind_1000_p95_us": 199.04,
+    "full_multi_instance_world_rewind_1000_p99_us": 259.54,
+    "full_multi_instance_world_rewind_1000_mean_us": 115.97,
+    "cross_store_multi_instance_group_restore_p50_us": 42.54,
+    "cross_store_full_multi_instance_world_fork_us": 6274.29,
+    "worlds_1024_fork_wall_ms": 8.66,
+    "worlds_1024_fork_per_sec": 118228.9,
+    "worlds_1024_step_and_cext_mutate_wall_ms": 362.74,
+    "worlds_1024_base_phys_footprint_mb": 286.11,
+    "worlds_1024_base_rss_mb": 311.56,
+    "worlds_1024_standby_phys_kb_per_world": 230.89,
+    "worlds_1024_standby_rss_kb_per_world": 230.78,
+    "worlds_1024_post_mutation_phys_kb_per_world": 425.31,
+    "worlds_1024_post_mutation_rss_kb_per_world": 424.69
+  },
+  "correctness_checks": [
+    {
+      "name": "unmodified_python313_and_10_wasix_numpy_sklearn_scipy_markupsafe_so_wheels_sha256",
+      "passed": true,
+      "detail": "Verified 18,086,812-byte unmodified python313.wasm (sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4) plus 10 SHA-256-verified unmodified prebuilt WASIX .cpython-313-wasm32-wasi.so wheels from NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, and MarkupSafe 3.0.3 (7150177 bytes verified core .so binaries)"
+    },
+    {
+      "name": "atomic_multi_instance_capture_numpy_svd_got_tls_cpp_heap_and_table",
+      "passed": true,
+      "detail": "Atomically captured 8 active Wasm Instances (CPython + 7 dynamically loaded NumPy/scikit-learn/MarkupSafe .so libraries) with 313 total mutable globals (305 side-module GOT.mem/GOT.func/__tls_base globals) and 18905-slot grown __indirect_function_table (5985 side-module FuncRefs) while holding an open SQLite transaction, live NumPy SVD ndarray state, and C++ IntFloatDict heap container"
+    },
+    {
+      "name": "post_snapshot_scipy_dlopen_100x_unwind_and_replay_sha256_parity",
+      "passed": true,
+      "detail": "Dynamically imported scipy.special._comb post-snapshot (+2 extra .so instances = 10 total instances, C(30,15)=155117520, table grown 18905 -> 19050 slots), rewound & unwound via InstanceGroupSnapshot::restore_and_unwind_extra across 100 repeated dlopen+unwind cycles and 1,000 mutation+rewind cycles with 0 StoreObjects leak, restoring Checkpoint C SHA-256 (fdadd7e41f132647e5cd46b1215890bb8af8c12ef11f7409870e2ae9901c1cfd) and Future B SHA-256 (aca6876238f2c79cb48faa578b5e847f3f480cf81e5ceebda919ee10fcdcaaa4) bit-for-bit"
+    },
+    {
+      "name": "cross_store_multi_instance_fork_from_dropped_source_store_plus_post_fork_dlopen",
+      "passed": true,
+      "detail": "Captured 8-instance MultiInstanceWorldSnapshot in an ephemeral Store, dropped that Store completely, forked onto fresh instances in a new Store on another thread, matched Future B SHA-256 (aca6876238f2c79cb48faa578b5e847f3f480cf81e5ceebda919ee10fcdcaaa4) bit-for-bit across SQLite + NumPy SVD + C++ IntFloatDict + MurmurHash3 + MarkupSafe, and dynamically dlopened scipy.special._comb (C(30,15)=155117520) on the forked world"
+    },
+    {
+      "name": "parallel_1024_multi_instance_worlds_isolation",
+      "passed": true,
+      "detail": "Forked and stepped 1,024 concurrent 8-instance CPython+SQLite+NumPy+scikit-learn+MarkupSafe worlds across 16 CPU cores with 8/8 distinct branch SHA-256 fingerprints"
+    }
+  ],
+  "verdict": "PASS"
+}
