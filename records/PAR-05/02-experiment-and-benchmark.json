@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-05",
+  "capability_ids": [
+    "PAR-05"
+  ],
+  "timestamp_utc": "2026-12-16T20:53:41Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/omni_steps.py",
+  "method": "Follow benchmarks/wlk/omni_bytes.md for the verified Python fixtures. Run one optimized process per mode. Replay the same 32 actions for each of eight seeds with alternating regimes. Each sample includes the real Python and SQLite step. Compare the legacy text output and an eight-slot ring of immutable records in the guest. Include parsing or decoding, exclude hashing and resets. Record process memory before construction and after the final episode. Memory compression and peak consumption are not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1320471042,
+      "p50": 1320471042,
+      "p95": 1320471042,
+      "p99": 1320471042
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1216792,
+      "p50": 1216792,
+      "p95": 1216792,
+      "p99": 1216792
+    },
+    "warm_step_ns": {
+      "n": 255,
+      "mean": 96333.03,
+      "p50": 32625,
+      "p95": 269792,
+      "p99": 424875
+    },
+    "verified_steps_per_second": 10380.66,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472,
+        "rss": 3080192
+      },
+      "live": {
+        "ri_phys_footprint": 113820224,
+        "rss": 135053312
+      }
+    },
+    "sha256": "3ad68ae5c0db82730741a5a3cddc87140aec665f66fe2ee4eab5105797591b26"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 430025500,
+      "p50": 430025500,
+      "p95": 430025500,
+      "p99": 430025500
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 485583,
+      "p50": 485583,
+      "p95": 485583,
+      "p99": 485583
+    },
+    "warm_step_ns": {
+      "n": 255,
+      "mean": 70679.24,
+      "p50": 10125,
+      "p95": 238708,
+      "p99": 429042
+    },
+    "verified_steps_per_second": 14148.43,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 3047424
+      },
+      "live": {
+        "ri_phys_footprint": 113099352,
+        "rss": 134332416
+      }
+    },
+    "sha256": "3ad68ae5c0db82730741a5a3cddc87140aec665f66fe2ee4eab5105797591b26"
+  },
+  "correctness_checks": [
+    {
+      "name": "Full turn and final state parity",
+      "passed": true,
+      "detail": "Matched 256 step outputs, eight state fingerprints and transaction flags. Each episode reached a terminal state."
+    }
+  ],
+  "verdict": "PASS"
+}
