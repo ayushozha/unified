@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-06",
+  "timestamp_utc": "2026-12-16T22:05:28Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/verifiers_python.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verifiers.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_verifiers.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/verifiers.md"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.verifiers.WasmerPythonEnv",
+    "wasmer_rl.monty.MontySession.feed_cell",
+    "wasmer_rl.monty.MessageLimitError"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Session ownership",
+      "verification": "Cleanup interrupts the pending command and joins the owning thread. A running guest was cancelled during a 30 second wait and cleanup completed within the test timeout. Final physical footprint and RSS were 729,351,848 and 889,274,368 bytes, then 907,593,720 and 1,149,566,976 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Private notebooks",
+      "verification": "Concurrent model transcripts retained distinct values. A syntax error, division by zero and an oversized cell allowed recovery without losing earlier state."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Guest execution",
+      "verification": "Only source text is exposed to the model. The worker and counters are overwritten by trusted state. Display strings are produced inside the WASIX guest."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Measured on macOS arm64 with Python 3.12.13. Linux x86_64 and arm64 were not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Optimized AGT-25a release module with current Python sources. No code generation or compiler changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Adds the Verifiers 0.3.1 classic adapter and a cell method. The original feed uses the same request shape. No C or WASIX changes."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Prime added 49.042 microseconds to the warm median. Startup plus the first cell took 1.696 s directly and 1.580 s through Prime. The small sample included a direct 6.53 ms outlier. Warm p50 / p95 / p99 were 109,375 / 451,125 / 6,529,458 ns, then 158,417 / 264,500 / 347,167 ns. Throughput was 3734.05 and 5830.76 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_verifiers.py",
+      "passed": true,
+      "summary": "8 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "two cells produced 42."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/verifiers_python.py",
+      "passed": true,
+      "summary": "The three sessions on each path returned the expected 63 numbered cell outputs per path with identical digests."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=4 tests/test_monty.py tests/test_cancel.py",
+      "passed": true,
+      "summary": "25 existing Monty and native cancellation tests passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

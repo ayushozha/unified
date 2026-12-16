@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-06",
+  "capability_ids": [
+    "INT-06"
+  ],
+  "timestamp_utc": "2026-12-16T22:05:10Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/verifiers_python.py",
+  "method": "Use the optimized SDK with the verifiers extra and pinned WASMER_TEST_FILES on macOS. Run the same WASIX notebook first through direct feed_cell, then through Prime tool messages. Compare setup plus first call because the Prime guest starts lazily. Later cell times include display formatting but exclude creating the input message and model inference. Measure both process memory counters while the guest is live. Peak use and compression were not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 1827594041.67,
+      "p50": 1695704041,
+      "p95": 2100234917,
+      "p99": 2100234917
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 417819.33,
+      "p50": 445667,
+      "p95": 476958,
+      "p99": 476958
+    },
+    "warm_step_ns": {
+      "n": 60,
+      "mean": 267805.45,
+      "p50": 109375,
+      "p95": 451125,
+      "p99": 6529458
+    },
+    "verified_steps_per_second": 3734.05,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 615401080,
+        "rss": 749666304
+      },
+      "live": {
+        "ri_phys_footprint": 729351848,
+        "rss": 889274368
+      }
+    },
+    "sha256": "ce65b9e6a2a074f9b9c997c0f2d9f1e8ccb6a38aecb1c25d77fbf79d0f7870b5",
+    "median_setup_plus_first_ns": 1696149708
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 43375,
+      "p50": 18375,
+      "p95": 94708,
+      "p99": 94708
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 1594303097.33,
+      "p50": 1580378125,
+      "p95": 1662168750,
+      "p99": 1662168750
+    },
+    "warm_step_ns": {
+      "n": 60,
+      "mean": 171504.12,
+      "p50": 158417,
+      "p95": 264500,
+      "p99": 347167
+    },
+    "verified_steps_per_second": 5830.76,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 810944360,
+        "rss": 1052999680
+      },
+      "live": {
+        "ri_phys_footprint": 907593720,
+        "rss": 1149566976
+      }
+    },
+    "sha256": "ce65b9e6a2a074f9b9c997c0f2d9f1e8ccb6a38aecb1c25d77fbf79d0f7870b5",
+    "median_setup_plus_first_ns": 1580396500
+  },
+  "correctness_checks": [
+    {
+      "name": "Cell output and namespace parity",
+      "passed": true,
+      "detail": "Checked 63 numbered returns per path over 3 isolated sessions."
+    }
+  ],
+  "verdict": "PASS"
+}
