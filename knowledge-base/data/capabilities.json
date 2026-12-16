@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:12:29Z",
+  "updated_at_utc": "2026-12-16T22:16:23Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2704,13 +2704,21 @@
         "benchmarks/wlk/measure.py",
         "benchmarks/wlk/test_latency.py",
         "benchmarks/latency/README.md",
-        "benchmarks/wlk/latency_cost.py"
+        "benchmarks/wlk/latency_cost.py",
+        "benchmarks/rl-bench/bench1_batch_stragglers.py",
+        "benchmarks/rl-bench/pyodide_helper.cjs",
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py",
+        "benchmarks/rl-bench/bench5_paused_worlds_and_branching.py",
+        "benchmarks/rl-bench/task_latency.py",
+        "benchmarks/rl-bench/test_task_latency.py",
+        "benchmarks/wlk/latency_batches.py"
       ],
       "evidence": [
         "p50/p95/p99 recorded today",
-        "records/RT-15a/02-experiment-and-benchmark.json"
+        "records/RT-15a/02-experiment-and-benchmark.json",
+        "records/RT-15b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The WLK shared distribution now measures both requested tails. Integrate the standalone OmniWorld, Forge and RL runners."
+      "gaps": "The WLK and RL runners now report both rare percentiles where sample counts allow. Standalone OmniWorld and Forge remain."
     },
     {
       "id": "FIN-01",
