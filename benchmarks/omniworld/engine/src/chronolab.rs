@@ -3,6 +3,8 @@ use crate::{PooledPythonWorld, ThreadWorldPool};
 use serde_json::Value;
 use std::time::Instant;
 
+mod branches;
+
 fn exec(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, code: &str) -> String {
     let (rc, log) = pool.try_exec_python(world, code).expect("guest ran");
     assert_eq!(rc, 0, "{log}");
