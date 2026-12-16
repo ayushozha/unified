@@ -38,3 +38,85 @@ fn decode(frame: &[u8]) -> Result<StepOut, RuntimeError> {
         crisis: frame[0] & 4 != 0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        PY_BRIDGE_SETUP, env_boot, env_fingerprint, env_step, env_step_text,
+        test_world::python_world,
+    };
+
+    #[test]
+    fn reject_invalid_records() {
+        assert!(decode(&[]).is_err());
+        assert!(decode(&[0; FRAME_LEN - 1]).is_err());
+        assert!(decode(&[0; FRAME_LEN + 1]).is_err());
+        let mut record = [0; FRAME_LEN];
+        record[0] = 8;
+        assert!(decode(&record).is_err());
+        record[0] = 0;
+        record[1..9].copy_from_slice(&f64::NAN.to_le_bytes());
+        assert!(decode(&record).is_err());
+        record[1..9].copy_from_slice(&f64::INFINITY.to_le_bytes());
+        assert!(decode(&record).is_err());
+    }
+
+    fn initialized() -> (ThreadWorldPool, PooledPythonWorld) {
+        let (mut pool, mut world) = python_world();
+        let (rc, log) = pool.exec_python(&mut world, PY_BRIDGE_SETUP);
+        assert_eq!(rc, 0, "{log}");
+        (pool, world)
+    }
+
+    #[test]
+    #[ignore = "requires the pinned OmniWorld CPython image"]
+    fn records_follow_snapshots() {
+        let (mut pool, mut world) = initialized();
+        let base = pool.snapshot(&world);
+        env_boot(&mut pool, &mut world, &base, 20261215, false, 18);
+        let initial = pool.snapshot(&world);
+        let mut reference = pool.try_fork_world(&initial, 0).unwrap();
+        let mut history = Vec::new();
+        for step in 0..12 {
+            let action = step * 3 + 1;
+            let out = env_step(&mut pool, &mut world, action);
+            assert_eq!(out, env_step_text(&mut pool, &mut reference, action));
+            history.push(out);
+        }
+        let state = env_fingerprint(&mut pool, &mut world);
+        assert!(state.1);
+        assert_eq!(state, env_fingerprint(&mut pool, &mut reference));
+        let checkpoint = pool.snapshot(&world);
+        let mut sibling = pool.try_fork_world(&checkpoint, 0).unwrap();
+        for age in 0..8 {
+            assert_eq!(
+                request(&mut pool, &mut sibling, c"_read_step", age).unwrap(),
+                history[11 - age as usize]
+            );
+        }
+        assert!(request(&mut pool, &mut sibling, c"_read_step", 8).is_err());
+        assert_eq!(state, env_fingerprint(&mut pool, &mut sibling));
+        for step in 12..21 {
+            let action = step * 3 + 1;
+            let out = env_step(&mut pool, &mut world, action);
+            assert_eq!(out, env_step_text(&mut pool, &mut reference, action));
+            if step >= 17 {
+                assert!(out.done);
+            }
+        }
+        assert_eq!(
+            env_fingerprint(&mut pool, &mut world),
+            env_fingerprint(&mut pool, &mut reference)
+        );
+        assert_eq!(state, env_fingerprint(&mut pool, &mut sibling));
+        pool.rewind(&mut world, &checkpoint);
+        assert_eq!(
+            request(&mut pool, &mut world, c"_read_step", 0).unwrap(),
+            history[11]
+        );
+        assert_eq!(state, env_fingerprint(&mut pool, &mut world));
+        env_boot(&mut pool, &mut world, &base, 20261215, true, 12);
+        assert!(request(&mut pool, &mut world, c"_read_step", 0).is_err());
+    }
+}
