@@ -17,11 +17,16 @@ impl Pool {
         if !(1..=MAX_BATCH_SIZE).contains(&size) {
             return Err(Error::Config("batch size outside the supported range"));
         }
-        let max = size.min(std::thread::available_parallelism().map_or(1, usize::from));
+        // A shared quota must admit lanes in input order, including the last credit.
+        let max = if template.budget.is_some() {
+            1
+        } else {
+            size.min(std::thread::available_parallelism().map_or(1, usize::from))
+        };
         let count = workers.unwrap_or(max);
         if !(1..=max).contains(&count) {
             return Err(Error::Config(
-                "workers must be positive and fit the batch and host",
+                "workers must fit the batch, host and shared budget",
             ));
         }
         let workers = ThreadPoolBuilder::new()

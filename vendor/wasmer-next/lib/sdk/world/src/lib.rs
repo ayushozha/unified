@@ -21,6 +21,8 @@ use wasmer_middlewares::{
 };
 
 mod batch;
+mod budget;
+pub use budget::AgentBudget;
 mod parity;
 mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool};
@@ -42,6 +44,8 @@ pub enum Error {
     Signature,
     #[error("guest exhausted its per-call instruction budget")]
     Exhausted,
+    #[error("agent budget: {0}")]
+    Budget(&'static str),
     #[error("episode finished, reset or rewind before stepping")]
     ResetRequired,
     #[error("invalid environment result: {0}")]
@@ -187,6 +191,7 @@ impl Program {
     /// Start at the original, untouched module image.
     pub fn create(&self) -> World {
         World {
+            budget: None,
             program: self.clone(),
             image: self.0.start.clone(),
             episode: Episode::default(),
@@ -274,6 +279,7 @@ impl<S: AsRef<[u8]>> WorldBuilder<S> {
 
 /// A branch with its own committed memory and mutable globals.
 pub struct World {
+    budget: Option<AgentBudget>,
     program: Program,
     image: Arc<WorldSlot>,
     episode: Episode,
@@ -347,13 +353,33 @@ impl World {
         {
             return Err(Error::Signature);
         }
-        set_remaining_points(store, instance, self.program.0.limits.fuel);
+        // Reserve work before entering the guest. Never refund a trap: its
+        // final basic block may fail before reaching a metering point.
+        let mut balance = self.budget.as_ref().map(AgentBudget::lock).transpose()?;
+        let mut granted = self.program.0.limits.fuel;
+        if let Some(account) = &mut balance {
+            if account.calls == 0 {
+                return Err(Error::Budget("call limit reached"));
+            }
+            if account.fuel == 0 {
+                return Err(Error::Budget("fuel limit reached"));
+            }
+            granted = granted.min(account.fuel);
+            account.fuel -= granted;
+            account.calls -= 1;
+        }
+        set_remaining_points(store, instance, granted);
         let result = function.call(store, args).map_err(|trap| {
             match get_remaining_points(store, instance) {
                 MeteringPoints::Exhausted => Error::Exhausted,
                 _ => Error::Trap(trap.to_string()),
             }
         })?;
+        if let Some(mut account) = balance
+            && let MeteringPoints::Remaining(left) = get_remaining_points(store, instance)
+        {
+            account.fuel += left.min(granted);
+        }
         self.image = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
         Ok(result)
     }
@@ -361,7 +387,8 @@ impl World {
     /// Start a fresh episode through the guest's reset(i64) -> i32 function.
     /// A failing reset leaves the current episode intact.
     pub fn reset_episode(&mut self, seed: u64) -> Result<i32, Error> {
-        let mut next = self.program.create();
+        let mut next = self.fork();
+        next.reset();
         let result = next.call("reset", &[Value::I64(seed as i64)])?;
         let [Value::I32(observation)] = &*result else {
             return Err(Error::Transition("reset must return one i32"));
@@ -435,6 +462,7 @@ impl World {
     /// Create an independent branch without compiling or instantiating again.
     pub fn fork(&self) -> Self {
         Self {
+            budget: self.budget.clone(),
             program: self.program.clone(),
             image: self.image.clone(),
             episode: self.episode,

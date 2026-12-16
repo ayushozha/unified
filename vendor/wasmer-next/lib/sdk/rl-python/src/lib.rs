@@ -175,6 +175,24 @@ fn result(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
     }
 }
 
+/// Cumulative host accounting. All attached branches share one balance.
+#[pyclass(frozen, module = "wasmer_rl")]
+struct AgentBudget(wasmer_world::AgentBudget);
+
+#[pymethods]
+impl AgentBudget {
+    #[new]
+    #[pyo3(signature = (*, fuel, calls))]
+    fn new(fuel: u64, calls: u64) -> Self {
+        Self(wasmer_world::AgentBudget::new(fuel, calls))
+    }
+
+    #[getter]
+    fn remaining(&self, py: Python<'_>) -> PyResult<(u64, u64)> {
+        py.detach(|| self.0.remaining()).map_err(exception)
+    }
+}
+
 /// A live branch. Forking shares an immutable image until the next successful call.
 #[pyclass(module = "wasmer_rl")]
 struct World(wasmer_world::World);
@@ -219,6 +237,10 @@ impl World {
                 Ok(PyTuple::new(py, items)?.into_any().unbind())
             }
         }
+    }
+
+    fn attach_budget(&mut self, budget: &AgentBudget) -> PyResult<()> {
+        self.0.attach_budget(budget.0.clone()).map_err(exception)
     }
 
     /// Atomically publish a local checkpoint, replacing any existing file.
@@ -279,6 +301,7 @@ impl World {
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<AgentBudget>()?;
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;
     module.add_class::<World>()?;
