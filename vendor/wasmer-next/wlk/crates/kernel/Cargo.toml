@@ -24,6 +24,7 @@ futures-util = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 futures.workspace = true
+wlk-record = { path = "../record" }
 wlk-vfs-mem = { path = "../vfs-mem" }
 wlk-vnet-switch = { path = "../vnet-switch" }
 

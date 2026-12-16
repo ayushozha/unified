@@ -1220,6 +1220,7 @@ dependencies = [
  "wlk-abi",
  "wlk-host",
  "wlk-pages",
+ "wlk-record",
  "wlk-syscalls",
  "wlk-vfs",
  "wlk-vfs-host",
@@ -1263,6 +1264,12 @@ version = "0.0.2"
 [[package]]
 name = "wlk-record"
 version = "0.0.2"
+dependencies = [
+ "bincode",
+ "futures",
+ "sha2",
+ "wlk-syscalls",
+]
 
 [[package]]
 name = "wlk-stdio-web"
