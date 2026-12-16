@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:29:05Z",
+  "updated_at_utc": "2026-12-16T21:39:16Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3734,10 +3734,21 @@
       "description": "Agent code execution.",
       "priority": "P1",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Plug Monty external_lookup shim into FastMCP CodeMode."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_cancel.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+        "benchmarks/wlk/cancel_guest.py"
+      ],
+      "evidence": [
+        "records/INT-12a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The native stop signal and Monty checkout passed. FastMCP still needs its own asynchronous tool cancellation and integration check."
     },
     {
       "id": "INT-13",

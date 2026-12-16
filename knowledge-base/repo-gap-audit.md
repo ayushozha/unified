@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:29:05Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:39:16Z`
 
 ## 1. Executive Summary by Status
 
@@ -9,8 +9,8 @@
 | **Validated** | `123` | `44.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `109` | `39.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `108` | `39.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -28,7 +28,7 @@
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
-| 12. Ecosystem Integrations | **18** | 3 | 0 | 0 | 0 | 15 |
+| 12. Ecosystem Integrations | **18** | 3 | 0 | 0 | 1 | 14 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
@@ -330,7 +330,7 @@
 | `INT-09` | OpenRLHF | `P1` | **Not Implemented** | — | Add remote reward server adapter for OpenRLHF. |
 | `INT-10` | NVIDIA NeMo Gym | `P1` | **Not Implemented** | — | Provide NeMo Gym sandbox execution adapter. |
 | `INT-11` | Tinker | `P1` | **Not Implemented** | — | Provide low-latency local/cluster verifier hook for Tinker. |
-| `INT-12` | FastMCP | `P0-Launch` | **Not Implemented** | — | Plug Monty external_lookup shim into FastMCP CodeMode. |
+| `INT-12` | FastMCP | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | The native stop signal and Monty checkout passed. FastMCP still needs its own asynchronous tool cancellation and integration check. |
 | `INT-13` | Pydantic AI | `P1` | **Not Implemented** | — | Provide Pydantic AI safe Python toolset backed by Wasmer 8. |
 | `INT-14` | LangGraph | `P1` | **Not Implemented** | — | Map LangGraph checkpointer to Wasmer CoW world snapshots. |
 | `INT-15` | Dify | `P1` | **Not Implemented** | — | Drop-in replacement for dify-sandbox HTTP code runner. |
