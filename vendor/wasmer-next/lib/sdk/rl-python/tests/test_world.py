@@ -306,3 +306,48 @@ def test_corrupted_or_incompatible_checkpoints_leave_live_guest_unchanged(tmp_pa
         world.save(tmp_path)
     assert world.call("step", 1) == 4
     assert list(tmp_path.iterdir()) == [tmp_path / path]
+
+
+def test_diff_includes_memory_globals_and_episode_state():
+    world = rl.World.create(EPISODE)
+    before = world.snapshot()
+    world.step(5)
+    changes = world.diff(before)
+    assert changes["changed_globals"] and not changes["identical"]
+    assert changes["memory"]["sample_changed_chunk_indices"] == [0]
+    assert changes["episode_before"] == (0, False)
+    assert changes["episode_after"] == (1, False)
+    world.rewind(before)
+    assert world.diff(before)["identical"]
+    with pytest.raises(ValueError):
+        rl.World.create(EPISODE).diff(before)
+
+
+@pytest.mark.parametrize("stop", [2, 3, -1, -2, -3])
+def test_lazy_trace_reports_failures_and_never_advances_live_world(stop):
+    live = rl.World.create(EPISODE)
+    live.reset(seed=5)
+    consumed = []
+
+    def actions():
+        consumed.append(1)
+        yield 1
+        consumed.append(stop)
+        yield stop
+        pytest.fail("advanced after a stop")
+
+    trace = rl.trace(live, actions())
+    live.reset(seed=10)
+    before = live.snapshot()
+    assert not consumed
+    first = next(trace)
+    assert first["result"][0] == 6 and consumed == [1]
+    last = next(trace)
+    if stop < 0:
+        assert last["result"] is None and last["error"]["type"] == "RuntimeError"
+        assert last["diff"]["identical"]
+    else:
+        assert last["error"] is None and last["result"][2:4] == (stop == 2, stop == 3)
+        assert last["diff"]["episode_after"] == (2, True)
+    assert list(trace) == []
+    assert live.diff(before)["identical"]

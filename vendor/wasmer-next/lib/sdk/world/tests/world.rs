@@ -401,3 +401,41 @@ fn parity_rejects_empty_oversize_or_ambiguous_records() {
         Err(Error::Record { run: 1, .. })
     ));
 }
+
+#[test]
+fn inspect_growth_global_changes_and_rewind() {
+    let mut w = program().create();
+    let start = w.snapshot();
+    assert!(w.diff(&start).unwrap().is_identical());
+    call(&mut w, "step", 4);
+    call(&mut w, "grow", 1);
+    let changed = w.diff(&start).unwrap();
+    assert!(!changed.is_identical());
+    assert_eq!(changed.state.memory.dirty_4k_chunks, 1);
+    assert_eq!(changed.state.memory.used_pages_after.pages(), 2);
+    assert!(!changed.state.changed_globals.is_empty());
+    let end = w.snapshot();
+    w.rewind(&start).unwrap();
+    assert_eq!(w.diff(&end).unwrap().state.memory.zeroed_4k_chunks, 1);
+    assert!(w.diff(&start).unwrap().is_identical());
+    assert!(matches!(
+        program().create().diff(&start),
+        Err(Error::ForeignSnapshot)
+    ));
+}
+
+#[test]
+fn episode_position_is_part_of_a_diff_even_when_guest_state_repeats() {
+    let mut w = World::create(ENV).unwrap();
+    w.step(0).unwrap();
+    let before = w.snapshot();
+    w.step(0).unwrap();
+    let change = w.diff(&before).unwrap();
+    assert!(change.state.is_identical());
+    assert!(!change.is_identical());
+    assert_eq!(change.episode_before, (1, false));
+    assert_eq!(change.episode_after, (2, false));
+    let saved = w.snapshot();
+    assert!(w.step(-1).is_err());
+    assert!(w.diff(&saved).unwrap().is_identical());
+}
