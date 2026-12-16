@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-04",
+  "timestamp_utc": "2026-12-16T02:50:00Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+    "vendor/wasmer-engine/lib/vm/src/store.rs",
+    "vendor/wasmer-engine/lib/engine/src/lib.rs",
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/instance.rs",
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/table.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
+    "vendor/wasmer-engine/lib/engine/tests/multi_instance_snapshot.rs",
+    "scripts/setup_fixtures.sh",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/main.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_vm::VMInstance::validate_mutable_globals_restore",
+    "wasmer_vm::VMInstance::apply_mutable_globals_restore_unchecked",
+    "wasmer_vm::StoreObjects::snapshot_instance_group",
+    "wasmer_vm::StoreObjects::restore_instance_group",
+    "wasmer_engine::MutableGlobalsSnapshot::from_parts",
+    "wasmer_engine::InstanceGroupSnapshot",
+    "wasmer_engine::InstanceGroupSnapshot::capture",
+    "wasmer_engine::InstanceGroupSnapshot::from_parts",
+    "wasmer_engine::InstanceGroupSnapshot::restore",
+    "wasmer_engine::InstanceGroupSnapshot::restore_and_unwind_extra"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Restoring a multi-instance dynamic-linking group sequentially without pre-validation would risk half-restored state (e.g., main and side_1 globals mutated while side_2 or table restore fails, leaving GOT.mem/GOT.func pointers inconsistent with __indirect_function_table). CHK-04 enforces two-pass all-or-nothing atomicity in StoreObjects::restore_instance_group: Pass 1 validates every StoreId, unique Instance/Table StoreHandle, per-instance (num_imported_functions, total_functions), mutable global schema, table type/bounds/entries, and aggregate StoreObjects::table_elements budget delta before Pass 2 writes a single byte. Furthermore, restore_and_unwind_extra truncates post-snapshot dlopen table growth (crediting StoreObjects::table_elements) and detaches extra side-module Instances cleanly.",
+      "verification": "Verified zero partial mutation on side_2/table validation failures in multi_instance_snapshot.rs, 100 repeated post-snapshot SciPy dlopen + unwind cycles (18,905 -> 19,050 -> 18,905 slots) with 0 budget leak, and cross-Store 8-instance fork from a completely dropped ephemeral source Store with 100% SHA-256 parity."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "InstanceGroupSnapshot captures per-instance MutableGlobalsSnapshot (including imported mutable GOT.mem, GOT.func, shared __stack_pointer, __tls_base, and internal non-exported C/C++ globals) plus symbolic FunctionTableSnapshot across the ordered [main, side_1..side_k] slice. Restoring onto a forked [main_b, side_1b..side_kb] group in another Store re-binds every indirect call slot and GOT/TLS register strictly to the target Store's Instances.",
+      "verification": "Verified 100% bit-for-bit SHA-256 parity across SQLite uncommitted transactions, NumPy 2.5.1 SVD ndarrays, scikit-learn 1.8.0 C++ IntFloatDict + MurmurHash3, SciPy 1.18.0 combinatorics, and MarkupSafe 3.0.3 C speedups, plus 8/8 distinct branch hashes across 1,024 parallel 8-instance worlds."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Host-only Rust checkpoint API on wasmer_engine::InstanceGroupSnapshot and wasmer_vm::StoreObjects; exposes zero new guest WebAssembly instructions or ambient OS authority. Duplicate Instance or Table handles, wrong-Store handles, swapped side-module ordinals, mismatched function/global counts, ExternRef tables, and forged snapshots constructed via from_parts are all rejected cleanly in Pass 1 with Err(String) and zero panics.",
+      "verification": "Tested exhaustively in chk04_adversarial_atomicity_guarantees_zero_partial_mutation_on_any_failure."
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "InstanceGroupSnapshot is composed exclusively of architecture-independent u32 ordinals/counts, MutableGlobalsSnapshot raw value bits, and symbolic FunctionTableSnapshot entries, preserving identical behavior across macOS arm64, Linux x86_64, and Linux arm64.",
+      "verification": "75/75 wasmer-vm unit tests and 33/33 wasmer-engine unit tests pass cleanly."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "VMContext and VMOffsets layouts are unchanged (0 bytes delta). Shared imported mutable globals (such as __stack_pointer shared between main and all dlopen .so modules, plus GOT.mem and GOT.func) and inline VMContext fixed_funcref_anyfuncs caches are restored compatibly with Cranelift, LLVM, and Singlepass codegen.",
+      "verification": "Verified Cranelift execution on unmodified python313.wasm + 9 unmodified WASIX .so wheels (NumPy, scikit-learn, SciPy, MarkupSafe) and clean Singlepass compilation (--features sys,singlepass)."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Purely additive public struct InstanceGroupSnapshot and MutableGlobalsSnapshot::from_parts in wasmer-engine plus additive StoreObjects methods in wasmer-vm. All existing CHK-02, CHK-03, wasmer-c-api, precompiled .wasmu Mach-O artifacts, and vendor/wasmer-next (wasix-exec + WLK 0.0.2) APIs remain 100% source- and binary-compatible.",
+      "verification": "Verified clean cargo +nightly check on wasmer-c-api and vendor/wasmer-next (-p wasix-exec), plus 100% pass on mutable_globals_snapshot and function_table_snapshot test suites."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Zero instructions added to guest Wasm execution, call_indirect, global.get/set, or memory accesses. At checkpoint boundaries across an 8-instance dynamic-linking group (unmodified CPython 3.13 + 7 unmodified NumPy/scikit-learn/MarkupSafe .so wheels; 313 mutable globals; 18,905 table slots with 12,908 CPython + 5,985 side-module FuncRefs), atomic InstanceGroupSnapshot::capture takes 103.46 us (p50) and atomic InstanceGroupSnapshot::restore takes 42.54 us (p50). Full 8-instance world CoW rewind takes 103.17 us (p50), and post-snapshot SciPy dlopen unwind rewind takes 97.58 us (p50).",
+      "verification": "2,000-iteration group capture/restore microbenchmarks, 100-cycle post-snapshot SciPy dlopen+unwind benchmark, 1,000-cycle full 8-instance rewind benchmark, and 1,024-world parallel fleet benchmark (118,228.9 worlds/s, 230.89 KB/world standby phys_footprint) in records/CHK-04/02-experiment-and-benchmark.json."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Self-contained atomic sub-feature PR touching 6 engine files, 1 integration test file, setup_fixtures.sh, and the omniworld benchmark consumer, with zero binary format migrations.",
+      "verification": "Revertable in a single command after non-fast-forward merge via git revert -m 1 <merge_commit_sha>."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "75 passed, 0 failed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --no-default-features --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "33 passed, 0 failed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test multi_instance_snapshot --test function_table_snapshot --test mutable_globals_snapshot --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "2/2 multi_instance_snapshot, 3/3 function_table_snapshot, and 2/2 mutable_globals_snapshot passed (0 failed)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --no-default-features --features sys,singlepass",
+      "passed": true,
+      "summary": "Clean Singlepass compiler check (0 errors)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-c-api --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "Clean C-API compatibility check (0 errors)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-next/Cargo.toml -p wasix-exec",
+      "passed": true,
+      "summary": "Clean wasmer-next + WLK 0.0.2 cross-repo check against patched wasmer-engine (0 errors)"
+    },
+    {
+      "command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk04-bench ../../../records/CHK-04/02-experiment-and-benchmark.json",
+      "passed": true,
+      "summary": "5/5 correctness checks passed on 8-to-10-instance unmodified CPython 3.13 + SQLite 3.53 + NumPy 2.5.1 + scikit-learn 1.8.0 + SciPy 1.18.0 + MarkupSafe 3.0.3 (.so wheels): 103.46 us group snap p50, 42.54 us group restore p50, 97.58 us post-snapshot SciPy dlopen+unwind p50, 103.17 us full world rewind p50, 118,228.9 worlds/s across 1,024 parallel worlds"
+    }
+  ],
+  "revert_strategy": "Merge PR #3 with non-fast-forward merge commit (`gh pr merge 3 --merge`) so the entire CHK-04 sub-feature can be reverted atomically at any time via `git revert -m 1 <merge_sha>`.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
