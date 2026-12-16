@@ -5,23 +5,28 @@
 use std::{
     fs::File,
     io,
-    os::{
-        fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd},
-        unix::fs::MetadataExt,
-    },
+    os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd},
 };
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
-use std::os::unix::fs::FileExt;
+use std::os::unix::fs::{FileExt, MetadataExt};
 
 use crate::{SharedPages, new_id};
 
+// XNU permits only one ftruncate. Reserve the wasm32 address space without
+// faulting in any pages. A larger initial object keeps its requested capacity.
+#[cfg(target_os = "macos")]
+const WASM32_BYTES: u64 = 1 << u32::BITS;
+
 /// [`SharedPages`] in an anonymous host file, which every mapping of it shares.
 ///
-/// On macOS the size can be set only once, which [`Memfd::new`] does: [`SharedPages::resize`]
-/// fails after. [`SharedPages::allocated`] is 0 there, as XNU's `fstat` of the object
-/// (`pshm_stat`) reports no blocks.
+/// On macOS one sparse backing object keeps its identity across growth. Its
+/// logical length can grow up to 4 GiB or the original size, whichever is larger.
 pub struct Memfd {
+    #[cfg(target_os = "macos")]
+    length: std::sync::Mutex<u64>,
+    #[cfg(target_os = "macos")]
+    capacity: u64,
     file: File,
     id: u64,
 }
@@ -29,12 +34,21 @@ pub struct Memfd {
 impl Memfd {
     /// A new object of `size` bytes, all zero, which takes host memory only as it is written.
     pub fn new(size: u64) -> io::Result<Self> {
-        let memfd = Self {
-            file: File::from(create()?),
+        let file = File::from(create()?);
+        #[cfg(target_os = "macos")]
+        let capacity = size.max(WASM32_BYTES);
+        #[cfg(not(target_os = "macos"))]
+        let capacity = size;
+        to_off(capacity)?;
+        file.set_len(capacity)?;
+        Ok(Self {
+            #[cfg(target_os = "macos")]
+            length: std::sync::Mutex::new(size),
+            #[cfg(target_os = "macos")]
+            capacity,
+            file,
             id: new_id(),
-        };
-        memfd.file.set_len(size)?;
-        Ok(memfd)
+        })
     }
 }
 
@@ -70,6 +84,10 @@ fn create() -> io::Result<OwnedFd> {
 
 #[cfg(target_os = "macos")]
 impl Memfd {
+    fn length(&self) -> std::sync::MutexGuard<'_, u64> {
+        self.length.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Runs `f` on the object's bytes `offset..offset + len`, which must lie inside it unless
     /// empty, through a temporary `MAP_SHARED` mapping. XNU's POSIX shared memory has no `read` or `write`
     /// (`pshmops` in `bsd/kern/posix_shm.c`, and `pread` fails with `ESPIPE`): only `mmap`.
@@ -78,7 +96,7 @@ impl Memfd {
         offset: u64,
         len: usize,
         writable: bool,
-        f: impl FnOnce(*mut u8),
+        f: impl FnOnce(*mut u8) -> io::Result<()>,
     ) -> io::Result<()> {
         use std::os::fd::AsRawFd;
         if len == 0 {
@@ -86,11 +104,14 @@ impl Memfd {
         }
         let end = offset
             .checked_add(len as u64)
-            .filter(|&end| end <= self.size())
+            .filter(|&end| end <= self.capacity)
             .ok_or_else(|| io::Error::from_raw_os_error(libc::EINVAL))?;
         let page = crate::map::host_page_size() as u64;
         let start = offset - offset % page;
-        let map_len = usize::try_from(end.div_ceil(page) * page - start)
+        let aligned_end = end
+            .checked_next_multiple_of(page)
+            .ok_or_else(|| io::Error::from_raw_os_error(libc::EINVAL))?;
+        let map_len = usize::try_from(aligned_end - start)
             .map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
         let prot = match writable {
             true => libc::PROT_READ | libc::PROT_WRITE,
@@ -112,10 +133,47 @@ impl Memfd {
             return Err(io::Error::last_os_error());
         }
         // SAFETY: `offset` lies inside the mapping, which starts at `start`.
-        f(unsafe { ptr.cast::<u8>().add((offset - start) as usize) });
+        let result = f(unsafe { ptr.cast::<u8>().add((offset - start) as usize) });
         // SAFETY: the mapping made above, which nothing refers to any more.
         unsafe { libc::munmap(ptr, map_len) };
-        Ok(())
+        result
+    }
+
+    /// Caller holds the length lock. Query existing host pages in bounded
+    /// batches. A sparse truncate must not allocate all the intervening holes.
+    fn scan(&self, from: u64, end: u64, clear: bool) -> io::Result<u64> {
+        // Darwin sys/mman.h. libc exposes INCORE but omits PAGED_OUT.
+        const MINCORE_PAGED_OUT: i32 = 0x20;
+        let page = crate::map::host_page_size() as u64;
+        let mut start = from - from % page;
+        let mut resident = 0;
+        let mut flags = [0 as libc::c_char; 1024];
+        while start < end {
+            let len = (end - start).min(page * flags.len() as u64);
+            let entries = &mut flags[..len.div_ceil(page) as usize];
+            self.with_mapped(start, len as usize, clear, |ptr| {
+                // SAFETY: page-aligned live mapping, one result byte per host page.
+                if unsafe { libc::mincore(ptr.cast(), len as usize, entries.as_mut_ptr()) } != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                for (index, &bits) in entries.iter().enumerate() {
+                    let bits = i32::from(bits);
+                    if bits & libc::MINCORE_INCORE != 0 {
+                        resident += page;
+                    }
+                    if clear && bits & (libc::MINCORE_INCORE | MINCORE_PAGED_OUT) != 0 {
+                        let at = index as u64 * page;
+                        let first = at.max(from.saturating_sub(start));
+                        let count = (at + page).min(len) - first;
+                        // SAFETY: clear only the intersection with this writable page.
+                        unsafe { ptr.add(first as usize).write_bytes(0, count as usize) };
+                    }
+                }
+                Ok(())
+            })?;
+            start += len;
+        }
+        Ok(resident)
     }
 }
 
@@ -124,10 +182,30 @@ impl SharedPages for Memfd {
         self.id
     }
 
+    #[cfg(target_os = "macos")]
+    fn size(&self) -> u64 {
+        *self.length()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn resize(&self, size: u64) -> io::Result<()> {
+        if size > self.capacity {
+            return Err(io::Error::from_raw_os_error(libc::EFBIG));
+        }
+        let mut length = self.length();
+        if size < *length {
+            self.scan(size, *length, true)?;
+        }
+        *length = size;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn size(&self) -> u64 {
         self.file.metadata().map_or(0, |meta| meta.len())
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn resize(&self, size: u64) -> io::Result<()> {
         self.file.set_len(size)
     }
@@ -152,11 +230,13 @@ impl SharedPages for Memfd {
 
     #[cfg(target_os = "macos")]
     fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<()> {
-        let inside = self.size().saturating_sub(offset).min(buf.len() as u64) as usize;
+        let length = self.length();
+        let inside = length.saturating_sub(offset).min(buf.len() as u64) as usize;
         let out = buf.as_mut_ptr();
         // SAFETY: `inside` bytes of the mapping into `buf`, which holds at least as many.
         self.with_mapped(offset, inside, false, |at| unsafe {
-            std::ptr::copy_nonoverlapping(at, out, inside)
+            std::ptr::copy_nonoverlapping(at, out, inside);
+            Ok(())
         })?;
         buf[inside..].fill(0);
         Ok(())
@@ -164,9 +244,14 @@ impl SharedPages for Memfd {
 
     #[cfg(target_os = "macos")]
     fn write_at(&self, data: &[u8], offset: u64) -> io::Result<()> {
+        let length = self.length();
+        if data.len() as u64 > length.saturating_sub(offset) {
+            return Err(io::Error::from_raw_os_error(libc::EINVAL));
+        }
         // SAFETY: all of `data` into the mapping, which is as long.
         self.with_mapped(offset, data.len(), true, |at| unsafe {
-            std::ptr::copy_nonoverlapping(data.as_ptr(), at, data.len())
+            std::ptr::copy_nonoverlapping(data.as_ptr(), at, data.len());
+            Ok(())
         })
     }
 
@@ -186,13 +271,21 @@ impl SharedPages for Memfd {
     /// macOS has no hole punching for shared memory: the bytes are overwritten with zeros.
     #[cfg(target_os = "macos")]
     fn punch_hole(&self, offset: u64, len: u64) -> io::Result<()> {
-        let end = offset.saturating_add(len).min(self.size());
-        let len = usize::try_from(end.saturating_sub(offset))
-            .map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
-        // SAFETY: `len` bytes of the mapping, which is as long.
-        self.with_mapped(offset, len, true, |at| unsafe { at.write_bytes(0, len) })
+        let length = self.length();
+        let end = offset.saturating_add(len).min(*length);
+        if offset < end {
+            self.scan(offset, end, true)?;
+        }
+        Ok(())
     }
 
+    #[cfg(target_os = "macos")]
+    fn allocated(&self) -> u64 {
+        // Darwin's pshm_stat always reports st_blocks = 0.
+        self.scan(0, *self.length(), false).unwrap_or(0)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn allocated(&self) -> u64 {
         // `st_blocks` counts 512-byte units whatever the file system's block size.
         self.file.metadata().map_or(0, |meta| meta.blocks() * 512)
