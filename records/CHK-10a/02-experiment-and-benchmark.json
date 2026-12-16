@@ -1,0 +1,679 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-10a",
+  "capability_ids": [
+    "CHK-10"
+  ],
+  "timestamp_utc": "2026-12-16T23:36:10Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_density.py",
+  "method": "Compare parent live instances, object count and table charge after explicit cleanup at every depth and width. Record memory before and after reclaim. Use the stock ChronoLab image described in benchmarks/omniworld/ChronoLab.md. Run depth checks first and use a fresh native process for each width [4, 8, 16]. One thread owns each store. Compare raw restoring of fresh children with restoring those same children after a fitted 500-row update, new savepoint, charge and file write. Timers exclude verification, step work and initialization. First restore per mode and process reported separately. Report footprint and RSS before each set of restores and record remaining stages separately. System page events include other applications. Guard samples cap additional observed process growth at 1073741824 bytes. The sampled widths are not a saturation test or a tail guarantee.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 7073003556,
+      "p50": 7105817792,
+      "p95": 8415637917,
+      "p99": 8415637917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 659055.33,
+      "p50": 657792,
+      "p95": 764833,
+      "p99": 764833,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 25,
+      "mean": 731616.68,
+      "p50": 726792,
+      "p95": 962958,
+      "p99": 984708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 1366.84,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 487687224,
+        "rss": 563216384
+      },
+      "live": {
+        "ri_phys_footprint": 638059744,
+        "rss": 713474048
+      }
+    },
+    "sha256": "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 7073003556,
+      "p50": 7105817792,
+      "p95": 8415637917,
+      "p99": 8415637917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 2314319.33,
+      "p50": 2200000,
+      "p95": 2582875,
+      "p99": 2582875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 25,
+      "mean": 1852330,
+      "p50": 1802375,
+      "p95": 2387958,
+      "p99": 2529083,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 539.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 487687224,
+        "rss": 563216384
+      },
+      "live": {
+        "ri_phys_footprint": 893814704,
+        "rss": 968736768
+      }
+    },
+    "sha256": "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+    "retained": [
+      {
+        "active": [
+          697435624,
+          772669440
+        ],
+        "base": [
+          487097400,
+          562626560
+        ],
+        "base_sha256": "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+        "clean_ns": [
+          764833,
+          927000,
+          962958,
+          892292
+        ],
+        "dirty_ns": [
+          2160083,
+          1879292,
+          1948583,
+          1908042
+        ],
+        "distinct": 4,
+        "extensions": 179,
+        "fork_ns": [
+          41784208,
+          43150583,
+          44145042,
+          42300500
+        ],
+        "n": 4,
+        "parent_live": [
+          180,
+          49518,
+          48151
+        ],
+        "reclaim_ns": 201134750,
+        "reclaimed": [
+          507315328,
+          634863616
+        ],
+        "released": [
+          624428520,
+          699662336
+        ],
+        "restored": [
+          622544360,
+          697778176
+        ],
+        "setup_ns": 8415637917,
+        "standby": [
+          569377920,
+          644857856
+        ],
+        "start": [
+          1753472,
+          3096576
+        ],
+        "step_ns": [
+          30629541,
+          29068417,
+          29542959,
+          30160417
+        ],
+        "verified": [
+          622495208,
+          697729024
+        ],
+        "system_page_events": {
+          "Decompressions": 43926,
+          "Compressions": 0,
+          "Swapins": 260,
+          "Swapouts": 0
+        }
+      },
+      {
+        "active": [
+          893814704,
+          968736768
+        ],
+        "base": [
+          488064080,
+          563576832
+        ],
+        "base_sha256": "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+        "clean_ns": [
+          554541,
+          578791,
+          601333,
+          601084,
+          599708,
+          549959,
+          526250,
+          560125
+        ],
+        "dirty_ns": [
+          2582875,
+          1802375,
+          2387958,
+          1777417,
+          1394875,
+          1559083,
+          1261208,
+          1446416
+        ],
+        "distinct": 8,
+        "extensions": 179,
+        "fork_ns": [
+          31261625,
+          38444750,
+          36672291,
+          28882541,
+          29858167,
+          30073750,
+          30567417,
+          29453750
+        ],
+        "n": 8,
+        "parent_live": [
+          180,
+          49518,
+          48151
+        ],
+        "reclaim_ns": 548660125,
+        "reclaimed": [
+          599901408,
+          728285184
+        ],
+        "released": [
+          745785264,
+          820707328
+        ],
+        "restored": [
+          743950256,
+          818872320
+        ],
+        "setup_ns": 7105817792,
+        "standby": [
+          638059744,
+          713474048
+        ],
+        "start": [
+          1753472,
+          3096576
+        ],
+        "step_ns": [
+          26484250,
+          23647291,
+          23552542,
+          29000917,
+          23041084,
+          22233291,
+          25165458,
+          24074541
+        ],
+        "verified": [
+          743868336,
+          818790400
+        ],
+        "system_page_events": {
+          "Decompressions": 16590,
+          "Compressions": 10227,
+          "Swapins": 8,
+          "Swapouts": 0
+        }
+      },
+      {
+        "active": [
+          1298467456,
+          1372897280
+        ],
+        "base": [
+          487687224,
+          563216384
+        ],
+        "base_sha256": "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+        "clean_ns": [
+          657792,
+          852125,
+          822416,
+          865334,
+          787583,
+          747625,
+          984708,
+          747917,
+          727250,
+          695833,
+          621458,
+          698250,
+          633959,
+          902042,
+          726792,
+          677625
+        ],
+        "dirty_ns": [
+          2200000,
+          2345042,
+          1647750,
+          2028500,
+          1665458,
+          2223250,
+          1681916,
+          2335833,
+          1744292,
+          2030209,
+          1634834,
+          2529083,
+          1650625,
+          1956750,
+          1645792,
+          1823667
+        ],
+        "distinct": 16,
+        "extensions": 179,
+        "fork_ns": [
+          29840834,
+          29778292,
+          30426417,
+          31659541,
+          32478458,
+          31587375,
+          31062916,
+          31848166,
+          33234250,
+          33914291,
+          33810083,
+          32780250,
+          35082833,
+          33820291,
+          33982750,
+          35922625
+        ],
+        "n": 16,
+        "parent_live": [
+          180,
+          49518,
+          48151
+        ],
+        "reclaim_ns": 2582653333,
+        "reclaimed": [
+          688014704,
+          907362304
+        ],
+        "released": [
+          934218368,
+          1056210944
+        ],
+        "restored": [
+          998787712,
+          1073217536
+        ],
+        "setup_ns": 5697554959,
+        "standby": [
+          787514736,
+          862830592
+        ],
+        "start": [
+          1753472,
+          3096576
+        ],
+        "step_ns": [
+          26296792,
+          26992667,
+          24912958,
+          26236250,
+          24612875,
+          27197250,
+          24192167,
+          23179042,
+          23625708,
+          24026083,
+          23070666,
+          25274833,
+          25167417,
+          25211917,
+          23969042,
+          25010166
+        ],
+        "verified": [
+          998558336,
+          1072988160
+        ],
+        "system_page_events": {
+          "Decompressions": 16542,
+          "Compressions": 0,
+          "Swapins": 24,
+          "Swapouts": 0
+        }
+      }
+    ],
+    "nested": {
+      "depths": [
+        {
+          "deepest": [
+            889587584,
+            964542464
+          ],
+          "depth": 8,
+          "digests": [
+            "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+            "ab680e9fafc7dfd412e7baa9a14ad30a5507e483adb7454668abecdcee9f3e05",
+            "2c528757748f924db5ce629eb50a9e5ec22898f08b4f50b97b6abd951f8ecd2b",
+            "4223cdca6f1f1e78d00c3362661ccc2f535601a6b007a1a77a867afb6b7597c1",
+            "7e4cdd566fb5d3c59eb67ac08225b7f6d898ef8579fb4b4824f81cad1c3ff9f4",
+            "241b340a34fc4cfb7dfd38e699fa2509882d2c908decfed99ac2e456d2b48298",
+            "4633f2ff2eff62e7b296795ae9d44ceac1ca30828827da273f01eb27ddc75911",
+            "b9d0fa8707de174c5fa5fde5ed544c2b14740f7ccd385076084658afa5f3c536",
+            "283898c581173259eb85e7e131fae6760b0a7202242719a71f3147a663ac719a"
+          ],
+          "fork_ns": [
+            30827500,
+            33432792,
+            30994125,
+            30624958,
+            30613250,
+            30784834,
+            31145667,
+            30082000
+          ],
+          "parent_live": [
+            180,
+            49518,
+            48151
+          ],
+          "reclaim_ns": 558677292,
+          "reclaimed": [
+            614565088,
+            737689600
+          ],
+          "replayed": 8,
+          "restored": 8,
+          "rewind_ns": [
+            1579750,
+            1869708,
+            3318792,
+            1721333,
+            1518000,
+            1885750,
+            1670292,
+            1998583
+          ],
+          "save_ns": [
+            2092875,
+            2533667,
+            1687417,
+            1716125,
+            1772917,
+            1770750,
+            1749959,
+            1696000
+          ],
+          "start": [
+            485016608,
+            560545792
+          ]
+        },
+        {
+          "deepest": [
+            1049954656,
+            1172324352
+          ],
+          "depth": 12,
+          "digests": [
+            "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+            "ab680e9fafc7dfd412e7baa9a14ad30a5507e483adb7454668abecdcee9f3e05",
+            "2c528757748f924db5ce629eb50a9e5ec22898f08b4f50b97b6abd951f8ecd2b",
+            "4223cdca6f1f1e78d00c3362661ccc2f535601a6b007a1a77a867afb6b7597c1",
+            "7e4cdd566fb5d3c59eb67ac08225b7f6d898ef8579fb4b4824f81cad1c3ff9f4",
+            "241b340a34fc4cfb7dfd38e699fa2509882d2c908decfed99ac2e456d2b48298",
+            "4633f2ff2eff62e7b296795ae9d44ceac1ca30828827da273f01eb27ddc75911",
+            "b9d0fa8707de174c5fa5fde5ed544c2b14740f7ccd385076084658afa5f3c536",
+            "283898c581173259eb85e7e131fae6760b0a7202242719a71f3147a663ac719a",
+            "70f39943ec3f1751fc01981f500c14663bccfb6c166548212b960d0a9a7d9300",
+            "6b0ef3ddae507efc9e3cb82d19b5a04b8c97c3a39892b6c2ff4d28801c638cde",
+            "9c0d8e3c830d2a629e1dd9be3c166ddb56030ae5532c798824ff2c7f8bcec1d6",
+            "f9469a51c4db35fd5f4632754e9da2874247a06396ebed0895d80fcf9f32d8b6"
+          ],
+          "fork_ns": [
+            33799250,
+            34280209,
+            32389584,
+            34396708,
+            32327208,
+            29910417,
+            55296167,
+            52449583,
+            47083833,
+            63168375,
+            46489375,
+            46710667
+          ],
+          "parent_live": [
+            180,
+            49518,
+            48151
+          ],
+          "reclaim_ns": 1440331834,
+          "reclaimed": [
+            656753984,
+            864714752
+          ],
+          "replayed": 12,
+          "restored": 12,
+          "rewind_ns": [
+            2262500,
+            2240417,
+            3676959,
+            2171750,
+            2249375,
+            2125166,
+            6494583,
+            13801666,
+            1952291,
+            2319458,
+            2232750,
+            2331000
+          ],
+          "save_ns": [
+            1840416,
+            2061000,
+            1755208,
+            1872417,
+            1795459,
+            1799333,
+            1994542,
+            2238833,
+            2015375,
+            2459750,
+            2463792,
+            2554334
+          ],
+          "start": [
+            614565088,
+            737722368
+          ]
+        },
+        {
+          "deepest": [
+            1286277952,
+            1493188608
+          ],
+          "depth": 16,
+          "digests": [
+            "e85730397999322297441ea3bb982d618c92535dc6fcd08096946d822ec6b3d8",
+            "ab680e9fafc7dfd412e7baa9a14ad30a5507e483adb7454668abecdcee9f3e05",
+            "2c528757748f924db5ce629eb50a9e5ec22898f08b4f50b97b6abd951f8ecd2b",
+            "4223cdca6f1f1e78d00c3362661ccc2f535601a6b007a1a77a867afb6b7597c1",
+            "7e4cdd566fb5d3c59eb67ac08225b7f6d898ef8579fb4b4824f81cad1c3ff9f4",
+            "241b340a34fc4cfb7dfd38e699fa2509882d2c908decfed99ac2e456d2b48298",
+            "4633f2ff2eff62e7b296795ae9d44ceac1ca30828827da273f01eb27ddc75911",
+            "b9d0fa8707de174c5fa5fde5ed544c2b14740f7ccd385076084658afa5f3c536",
+            "283898c581173259eb85e7e131fae6760b0a7202242719a71f3147a663ac719a",
+            "70f39943ec3f1751fc01981f500c14663bccfb6c166548212b960d0a9a7d9300",
+            "6b0ef3ddae507efc9e3cb82d19b5a04b8c97c3a39892b6c2ff4d28801c638cde",
+            "9c0d8e3c830d2a629e1dd9be3c166ddb56030ae5532c798824ff2c7f8bcec1d6",
+            "f9469a51c4db35fd5f4632754e9da2874247a06396ebed0895d80fcf9f32d8b6",
+            "d981acc7beb8f7946222bafc6e64926dcf9111c562af340a6b0c4c7c040d7724",
+            "fc45ab4a54340bf490744b6befac919baeb7fa92aee53589c63679bf30ebadfa",
+            "46b22e3208d934f0ddc9918cb5829180b749abb530d35197fa80b8682a47d22c",
+            "3ac8ffb94e6d93c7cd69ab390249be7ab80288d209ead1b0172b5e22a55e09f8"
+          ],
+          "fork_ns": [
+            32754584,
+            31944250,
+            32020292,
+            33296125,
+            31816250,
+            31411500,
+            32599917,
+            34281958,
+            31595083,
+            31961834,
+            33054250,
+            32097166,
+            32273625,
+            31909208,
+            31441625,
+            31978625
+          ],
+          "parent_live": [
+            180,
+            49518,
+            48151
+          ],
+          "reclaim_ns": 3020921000,
+          "reclaimed": [
+            657048968,
+            590675968
+          ],
+          "replayed": 16,
+          "restored": 16,
+          "rewind_ns": [
+            2275250,
+            2291541,
+            2381791,
+            2075875,
+            3486292,
+            2316959,
+            3246125,
+            3443334,
+            2286541,
+            2265333,
+            2068167,
+            2281833,
+            1791541,
+            2051583,
+            1675625,
+            1985083
+          ],
+          "save_ns": [
+            1770709,
+            1764792,
+            1743917,
+            1763500,
+            1813542,
+            1777292,
+            2019792,
+            1821375,
+            1795458,
+            1776125,
+            2250875,
+            1729000,
+            1827708,
+            1735792,
+            1726834,
+            1765208
+          ],
+          "start": [
+            656753984,
+            864714752
+          ]
+        }
+      ],
+      "system_page_events": {
+        "Decompressions": 110261,
+        "Compressions": 342822,
+        "Swapins": 60,
+        "Swapouts": 0
+      }
+    },
+    "fork_ns": {
+      "n": 28,
+      "mean": 33850857,
+      "p50": 32478458,
+      "p95": 43150583,
+      "p99": 44145042,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "advance_ns": {
+      "n": 28,
+      "mean": 25556305.04,
+      "p50": 25010166,
+      "p95": 30160417,
+      "p99": 30629541,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Every parent and its next continuation",
+      "passed": true,
+      "detail": "All 36 parent digests and repeated updates matched at depths [8, 12, 16]. Restored savepoints accepted rollback and the fitted state, rolling table, generator frame, RNG, six SQL tables and guest file agreed."
+    },
+    {
+      "name": "Independent updates and clean restores",
+      "passed": true,
+      "detail": "Across 28 live children, validated every clean restore, checked every mutated child twice and restored every dirty child to the original digest."
+    }
+  ],
+  "verdict": "PASS"
+}

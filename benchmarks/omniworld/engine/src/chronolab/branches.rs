@@ -27,11 +27,22 @@ fn update(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, n: usize) {
     exec(pool, world, &format!("expand(book,s,{n})"));
 }
 
+fn live(pool: &mut ThreadWorldPool) -> (usize, usize, u32) {
+    pool.store.reclaim();
+    let stats = pool.store.object_stats();
+    (
+        stats.live_instances,
+        stats.total_live_objects(),
+        stats.table_elements_used,
+    )
+}
+
 #[test]
 #[ignore = "requires the full pinned ChronoLab wheel mount"]
 fn recursive() {
     let (mut pool, mut current) = root();
     let first = digest(&mut pool, &mut current);
+    let baseline = live(&mut pool);
     for depth in [8, 12, 16] {
         let start = memory();
         let mut save = Vec::with_capacity(depth);
@@ -87,9 +98,12 @@ fn recursive() {
             current = parent;
         }
         assert_eq!(digest(&mut pool, &mut current), first);
+        let timer = Instant::now();
+        assert_eq!(live(&mut pool), baseline);
+        let reclaim = timer.elapsed().as_nanos();
         println!(
             "NESTED {}",
-            json!({"depth":depth,"start":start,"deepest":deepest,"digests":digests,"restored":depth,"replayed":depth,"save_ns":save,"fork_ns":fork,"rewind_ns":rewind})
+            json!({"depth":depth,"start":start,"reclaim_ns":reclaim,"parent_live":baseline,"reclaimed":memory(),"deepest":deepest,"digests":digests,"restored":depth,"replayed":depth,"save_ns":save,"fork_ns":fork,"rewind_ns":rewind})
         );
     }
 }
@@ -115,6 +129,7 @@ fn measure_fitted() -> Result<(), &'static str> {
     let expected = digest(&mut pool, &mut parent);
     let snap = pool.snapshot_multi_instance(&parent);
     let extensions = parent.side_instances.len();
+    let baseline = live(&mut pool);
     let setup = timer.elapsed().as_nanos();
     let base = memory();
     let check = || {
@@ -173,14 +188,20 @@ fn measure_fitted() -> Result<(), &'static str> {
     }
     assert_eq!(digest(&mut pool, &mut parent), expected);
     let restored = check()?;
+    let timer = Instant::now();
     drop(branches);
     let released = memory();
+    assert_eq!(live(&mut pool), baseline);
+    let reclaim = timer.elapsed().as_nanos();
+    let reclaimed = memory();
+    assert_eq!(digest(&mut pool, &mut parent), expected);
     println!(
         "FITTED {}",
         json!({
             "n":count,"extensions":extensions,"setup_ns":setup,"base_sha256":expected,
             "distinct":changed.len(),"start":start,"base":base,"standby":standby,
             "verified":verified,"active":active,"restored":restored,"released":released,
+            "reclaim_ns":reclaim,"parent_live":baseline,"reclaimed":reclaimed,
             "fork_ns":fork,"clean_ns":clean,"dirty_ns":dirty,"step_ns":steps
         })
     );

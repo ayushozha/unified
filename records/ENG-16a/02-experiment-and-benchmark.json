@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-16a",
+  "capability_ids": [
+    "ENG-16"
+  ],
+  "timestamp_utc": "2026-12-16T23:32:37Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_reclaim.py",
+  "method": "Run two optimized native processes with the pinned guest in ChronoLab.md. Each drops one mutated child, then measures individual i32 global import allocation, read and drop in the same store. The control holds the previous callback roots explicitly through the measurement, reproducing the ownership issue. The other process uses normal cleanup. Excludes guest initialization, reclamation of the initial branch, verification and hashing. Memory sampled after imports, before releasing control roots. These are import timings, not Python step or whole fork timings.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 11442761250,
+      "p50": 11442761250,
+      "p95": 11442761250,
+      "p99": 11442761250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 2333,
+      "p50": 2333,
+      "p95": 2333,
+      "p99": 2333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 9548093.92,
+      "p50": 8986958,
+      "p95": 13830500,
+      "p99": 19967958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 104.73,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1786240,
+        "rss": 3145728
+      },
+      "live": {
+        "ri_phys_footprint": 534545536,
+        "rss": 407994368
+      }
+    },
+    "sha256": "5d9c28e1355250a47bade887393d6825bbb187c922fbc4581b6376b7fb6f85ab"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 9612039375,
+      "p50": 9612039375,
+      "p95": 9612039375,
+      "p99": 9612039375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 19917,
+      "p50": 19917,
+      "p95": 19917,
+      "p99": 19917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 125.5,
+      "p50": 125,
+      "p95": 125,
+      "p99": 209,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 7968127.49,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3129344
+      },
+      "live": {
+        "ri_phys_footprint": 506725432,
+        "rss": 391348224
+      }
+    },
+    "sha256": "5d9c28e1355250a47bade887393d6825bbb187c922fbc4581b6376b7fb6f85ab"
+  },
+  "correctness_checks": [
+    {
+      "name": "All imported values and parent outcomes matched",
+      "passed": true,
+      "detail": "257 allocations, reads and drops per process. Live instance and table charges doubled only with deliberately retained roots. After releasing all roots, both processes had exactly the parent's occupancy across all nine arenas."
+    }
+  ],
+  "verdict": "PASS"
+}
