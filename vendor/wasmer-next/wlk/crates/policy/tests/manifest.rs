@@ -38,3 +38,33 @@ fn unknown_modes_fields_and_noncanonical_names_fail_closed() {
         assert!(Capabilities::from_json(invalid).is_err(), "{invalid}");
     }
 }
+
+#[test]
+fn tools_require_an_exact_grant_and_have_no_socket_side_effect() {
+    assert!(!Capabilities::default().permits_tool("rate"));
+    let caps =
+        Capabilities::from_json(r#"{"host_tools":["rate","é","*"]}"#).expect("valid tool list");
+    assert_eq!(caps.network, Network::Disabled);
+    assert!(caps.permits_tool("rate"));
+    assert!(caps.permits_tool("é"));
+    assert!(!caps.permits_launch("rate", false));
+    for denied in ["rates", "Rate", "other", "e\u{301}", "../rate"] {
+        assert!(!caps.permits_tool(denied), "{denied}");
+    }
+}
+
+#[test]
+fn malformed_and_overlong_tool_grants_are_rejected() {
+    for bad in [
+        r#"{"host_tools":[""]}"#,
+        r#"{"host_tools":["a\u0000b"]}"#,
+        r#"{"host_tools":[false]}"#,
+        r#"{"host_tools":"echo"}"#,
+    ] {
+        assert!(Capabilities::from_json(bad).is_err());
+    }
+    let valid = "é".repeat(wlk_policy::MAX_TOOL_NAME_BYTES / 2);
+    let manifest = |name: &str| format!(r#"{{"host_tools":["{name}"]}}"#);
+    assert!(Capabilities::from_json(&manifest(&valid)).is_ok());
+    assert!(Capabilities::from_json(&manifest(&(valid + "x"))).is_err());
+}
