@@ -7,7 +7,7 @@ use pyo3::{
     },
     ffi,
     prelude::*,
-    types::{PyBytes, PyString, PyTuple},
+    types::{PyBytes, PyDict, PyString, PyTuple},
 };
 use std::sync::Arc;
 use wasmer_world::{Error, Limits, Type, Value};
@@ -205,9 +205,34 @@ impl World {
     fn rewind(&mut self, snapshot: &Snapshot) -> PyResult<()> {
         self.0.rewind(&snapshot.0).map_err(exception)
     }
-    fn reset(&mut self) {
-        self.0.reset()
+    /// Return (observation, reward, terminated, truncated, info).
+    fn step(&mut self, py: Python<'_>, action: i32) -> PyResult<Py<PyAny>> {
+        let step = py.detach(|| self.0.step(action)).map_err(exception)?;
+        let info = PyDict::new(py);
+        info.set_item("step", step.number)?;
+        (
+            step.observation,
+            step.reward,
+            step.terminated,
+            step.truncated,
+            info,
+        )
+            .into_py_any(py)
     }
+
+    /// Reset an episode or rewind a plain module to its original image.
+    #[pyo3(signature = (*, seed=None))]
+    fn reset(&mut self, py: Python<'_>, seed: Option<u64>) -> PyResult<Py<PyAny>> {
+        if seed.is_none() && self.0.parameters("reset").is_err() {
+            self.0.reset();
+            return Ok(py.None());
+        }
+        let obs = py
+            .detach(|| self.0.reset_episode(seed.unwrap_or_default()))
+            .map_err(exception)?;
+        (obs, PyDict::new(py)).into_py_any(py)
+    }
+
     #[getter]
     fn pages(&self) -> u32 {
         self.0.pages()

@@ -36,6 +36,10 @@ pub enum Error {
     Signature,
     #[error("guest exhausted its per-call instruction budget")]
     Exhausted,
+    #[error("episode finished, reset or rewind before stepping")]
+    ResetRequired,
+    #[error("invalid environment result: {0}")]
+    Transition(&'static str),
     #[error("guest trapped: {0}")]
     Trap(String),
     #[error("cannot restore a snapshot from another program")]
@@ -162,8 +166,25 @@ impl Program {
         World {
             program: self.clone(),
             image: self.0.start.clone(),
+            episode: Episode::default(),
         }
     }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Episode {
+    number: u64,
+    done: bool,
+}
+
+/// A successful guest transition, with a one-based position in the episode.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Step {
+    pub observation: i32,
+    pub reward: f64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub number: u64,
 }
 
 /// A process-local, immutable checkpoint. Only its originating program may mount it.
@@ -171,6 +192,7 @@ impl Program {
 pub struct Snapshot {
     program: Program,
     image: Arc<WorldSlot>,
+    episode: Episode,
 }
 
 impl Snapshot {
@@ -217,6 +239,7 @@ impl<S: AsRef<[u8]>> WorldBuilder<S> {
 pub struct World {
     program: Program,
     image: Arc<WorldSlot>,
+    episode: Episode,
 }
 
 impl World {
@@ -298,11 +321,65 @@ impl World {
         Ok(result)
     }
 
+    /// Start a fresh episode through the guest's reset(i64) -> i32 function.
+    /// A failing reset leaves the current episode intact.
+    pub fn reset_episode(&mut self, seed: u64) -> Result<i32, Error> {
+        let mut next = self.program.create();
+        let result = next.call("reset", &[Value::I64(seed as i64)])?;
+        let [Value::I32(observation)] = &*result else {
+            return Err(Error::Transition("reset must return one i32"));
+        };
+        *self = next;
+        Ok(*observation)
+    }
+
+    /// Run the scalar step protocol and commit only a validated transition.
+    pub fn step(&mut self, action: i32) -> Result<Step, Error> {
+        if self.episode.done {
+            return Err(Error::ResetRequired);
+        }
+        let number = self
+            .episode
+            .number
+            .checked_add(1)
+            .ok_or(Error::Transition("episode counter overflow"))?;
+        let mut next = self.fork();
+        let values = next.call("step", &[Value::I32(action)])?;
+        let [
+            Value::I32(obs),
+            Value::F64(reward),
+            Value::I32(terminated),
+            Value::I32(truncated),
+        ] = &*values
+        else {
+            return Err(Error::Transition("step must return i32, f64, i32, i32"));
+        };
+        if !reward.is_finite() || !matches!(terminated, 0 | 1) || !matches!(truncated, 0 | 1) {
+            return Err(Error::Transition(
+                "reward must be finite and flags must be zero or one",
+            ));
+        }
+        let step = Step {
+            observation: *obs,
+            reward: *reward,
+            terminated: *terminated != 0,
+            truncated: *truncated != 0,
+            number,
+        };
+        next.episode = Episode {
+            number,
+            done: step.terminated || step.truncated,
+        };
+        *self = next;
+        Ok(step)
+    }
+
     /// Take a cheap handle to the current immutable checkpoint.
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             program: self.program.clone(),
             image: self.image.clone(),
+            episode: self.episode,
         }
     }
 
@@ -311,6 +388,7 @@ impl World {
         Self {
             program: self.program.clone(),
             image: self.image.clone(),
+            episode: self.episode,
         }
     }
 
@@ -320,12 +398,14 @@ impl World {
             return Err(Error::ForeignSnapshot);
         }
         self.image = snapshot.image.clone();
+        self.episode = snapshot.episode;
         Ok(())
     }
 
     /// Return to the original program state.
     pub fn reset(&mut self) {
         self.image = self.program.0.start.clone();
+        self.episode = Episode::default();
     }
 
     /// Currently committed WebAssembly pages.
