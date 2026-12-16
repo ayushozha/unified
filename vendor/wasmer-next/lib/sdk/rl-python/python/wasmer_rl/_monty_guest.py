@@ -72,13 +72,15 @@ def run(code):
 scope = Scope(__name__="__main__")
 response = b""
 while request := lookup("feed", response):
-    code, inputs, bindings, filename = json.loads(request)
+    code, inputs, bindings, filename, *cell = json.loads(request)
     scope.update(inputs)
     events = []
     remaining = LIMIT
     try:
         with contextlib.redirect_stdout(Stream("stdout")), contextlib.redirect_stderr(Stream("stderr")):
             value = run(code)
+            if cell and value is not None:
+                value = repr(value)
         response = encode([None, value, events])
     except Exception as exc:  # noqa: BLE001 - forward the guest failure to the client
         error = [type(exc).__name__, str(exc)[:1024]]

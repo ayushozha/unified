@@ -141,6 +141,13 @@ class MontySession:
         return kind, data
 
     def feed_run(self, code, *, inputs=None, external_lookup=None, print_callback=None):
+        return self._submit(code, inputs, external_lookup, print_callback, cell=False)
+
+    def feed_cell(self, code):
+        """Return guest-rendered text and output events for one notebook cell."""
+        return self._submit(code, None, None, None, cell=True)
+
+    def _submit(self, code, inputs, external_lookup, print_callback, *, cell):
         if self._closing.is_set() or self._busy or get_ident() != self._thread:
             raise RuntimeError("session closed, busy or owned by another thread")
         if not isinstance(code, str) or (print_callback is not None and not callable(print_callback)):
@@ -154,7 +161,10 @@ class MontySession:
                 raise ValueError("expected a dictionary of Python names")
         bindings = bindings.copy()
         flags = {name: callable(value) for name, value in bindings.items()}
-        request = _encode([code, inputs, flags, self._filename])
+        payload = [code, inputs, flags, self._filename]
+        if cell:
+            payload.append(True)
+        request = _encode(payload)
         self._busy = True
         try:
             self._replies.put(request)
@@ -162,20 +172,26 @@ class MontySession:
             while kind == "lookup":
                 self._replies.put(_lookup(data, bindings))
                 kind, data = self._receive()
-            return self._result(data, print_callback)
+            return self._result(data, print_callback, cell=cell)
         finally:
             self._busy = False
 
     @staticmethod
-    def _result(data, print_callback):
+    def _result(data, print_callback, *, cell=False):
         error, value, events = _decode(data)
         for stream, text in events:
             if stream not in ("stdout", "stderr") or not isinstance(text, str):
                 raise MontyRuntimeError("invalid print event")
+            if cell:
+                continue
             if print_callback is None:
                 (sys.stdout if stream == "stdout" else sys.stderr).write(text)
             else:
                 print_callback(stream, text)
+        if cell:
+            if not all(part is None or isinstance(part, str) for part in (error, value)):
+                raise MontyRuntimeError("invalid notebook response")
+            return error, value, events
         if error in ("SyntaxError", "IndentationError", "TabError"):
             raise MontySyntaxError(value)
         if error is not None:
