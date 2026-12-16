@@ -297,3 +297,24 @@ pub(crate) fn map_raw(request: Request, fd: RawFd, access: i32) -> std::io::Resu
     injection.finish()?;
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::trace_suffix;
+
+    #[test]
+    fn descriptor_names_match_typed_dispatch_only_for_supported_calls() {
+        for (nr, expected) in [
+            (libc::SYS_pipe, " (Pipe2)"),
+            (libc::SYS_pipe2, " (Pipe2)"),
+            (libc::SYS_memfd_create, " (MemfdCreate)"),
+            (libc::SYS_fcntl, " (Fcntl64)"),
+            (libc::SYS_fallocate, " (Fallocate)"),
+            (libc::SYS_read, ""),
+            (-1, ""),
+            (i64::MAX, ""),
+        ] {
+            assert_eq!(trace_suffix(nr), expected);
+        }
+    }
+}

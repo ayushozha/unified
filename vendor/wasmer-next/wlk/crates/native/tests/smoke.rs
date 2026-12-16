@@ -660,6 +660,23 @@ fn shared_file_mmap_snapshots_read_only_and_writes_the_file_when_writable() {
 }
 
 #[test]
+fn native_pipe_trace_preserves_raw_status_and_guest_output() {
+    let guest = fixture("poll");
+    let quiet = run_guest(&guest, &[], false);
+    let traced = run_guest(&guest, &[], true);
+    assert_success(&quiet);
+    assert_success(&traced);
+    assert_eq!(stdout(&quiet), stdout(&traced));
+    assert!(!stderr(&quiet).contains("host object call"));
+    let expected = format!("host object call {} -> 0 (Pipe2)", libc::SYS_pipe2);
+    assert!(
+        stderr(&traced)
+            .lines()
+            .any(|line| line.ends_with(&expected))
+    );
+}
+
+#[test]
 fn poll_and_select_report_pipe_readiness_timeouts_and_invalid_descriptors() {
     let output = run_guest(&fixture("poll"), &[], false);
     assert_success(&output);
