@@ -9,6 +9,7 @@ use std::{
 enum State {
     Idle,
     Running(Instant),
+    Cancelled,
     Closed,
 }
 
@@ -19,8 +20,15 @@ struct Timer {
 
 impl Timer {
     fn set(&self, new: State) {
-        *self.state.lock().unwrap_or_else(|e| e.into_inner()) = new;
-        self.changed.notify_one();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        // Each executor has one fixed duration. A new call can only move the
+        // deadline later. Leave the thread sleeping until its earlier check.
+        let wake = matches!(new, State::Closed)
+            || (matches!(*state, State::Idle) && matches!(new, State::Running(_)));
+        *state = new;
+        if wake {
+            self.changed.notify_one();
+        }
     }
 }
 
@@ -45,10 +53,13 @@ impl Watchdog {
                 loop {
                     state = match *state {
                         State::Closed => break,
-                        State::Idle => worker
-                            .changed
-                            .wait(state)
-                            .unwrap_or_else(|e| e.into_inner()),
+                        State::Idle | State::Cancelled => {
+                            *state = State::Idle;
+                            worker
+                                .changed
+                                .wait(state)
+                                .unwrap_or_else(|e| e.into_inner())
+                        }
                         State::Running(end) => {
                             let mut remaining = end.saturating_duration_since(Instant::now());
                             if remaining.is_zero() {
@@ -108,6 +119,6 @@ impl Armed<'_> {
 
 impl Drop for Armed<'_> {
     fn drop(&mut self) {
-        self.0.set(State::Idle);
+        self.0.set(State::Cancelled);
     }
 }
