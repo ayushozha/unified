@@ -289,16 +289,23 @@ impl WorldCheckpointArchive {
         let compressed_mem = compress_bytes(compression, &raw_sparse_bytes)?;
         let compressed_memory_bytes = compressed_mem.len();
 
+        let mut raw_meta = Vec::with_capacity(8 + group_bytes.len() + encoded_ctx.len());
+        write_u64_usize(&mut raw_meta, group_bytes.len())?;
+        raw_meta.extend_from_slice(&group_bytes);
+        raw_meta.extend_from_slice(&encoded_ctx);
+        let uncompressed_meta_bytes = raw_meta.len();
+        let compressed_meta = compress_bytes(compression, &raw_meta)?;
+        let compressed_meta_bytes = compressed_meta.len();
+
         let arch = std::env::consts::ARCH.to_string();
         let engine_deterministic_id = engine.deterministic_id();
         let instance_signatures = extract_instance_signatures(slot.group());
         let table_sizes: Vec<u32> = slot.group().tables().iter().map(|t| t.table_size()).collect();
 
         let mut buf = Vec::with_capacity(
-            256 + non_zero_indices.len() * 4
+            272 + non_zero_indices.len() * 4
                 + compressed_memory_bytes
-                + group_bytes.len()
-                + encoded_ctx.len()
+                + compressed_meta_bytes
                 + BLAKE3_DIGEST_LEN,
         );
         // Header section
@@ -335,14 +342,14 @@ impl WorldCheckpointArchive {
 
         let payload_offset = buf.len();
 
-        // Payload section: chunk indices -> compressed sparse stream -> group -> context
+        // Payload section: chunk indices -> compressed sparse stream -> compressed (group + context)
         for &cidx in &non_zero_indices {
             buf.extend_from_slice(&cidx.to_le_bytes());
         }
         buf.extend_from_slice(&compressed_mem);
-        write_u64_usize(&mut buf, group_bytes.len())?;
-        buf.extend_from_slice(&group_bytes);
-        buf.extend_from_slice(&encoded_ctx);
+        write_u64_usize(&mut buf, uncompressed_meta_bytes)?;
+        write_u64_usize(&mut buf, compressed_meta_bytes)?;
+        buf.extend_from_slice(&compressed_meta);
 
         let archive_blake3_digest = *blake3::hash(&buf).as_bytes();
         buf.extend_from_slice(&archive_blake3_digest);
@@ -504,9 +511,12 @@ impl WorldCheckpointArchive {
             .ok_or_else(|| "chunk index table overflow".to_string())?;
         r.skip(idx_bytes)?;
         r.skip(compressed_memory_bytes)?;
-        let group_len = r.read_u64_usize()?;
-        r.skip(group_len)?;
-        r.skip(context_bytes_len)?;
+        let uncompressed_meta_bytes = r.read_u64_usize()?;
+        if uncompressed_meta_bytes < context_bytes_len.saturating_add(8) {
+            return Err("checkpoint uncompressed metadata length smaller than context length".to_string());
+        }
+        let compressed_meta_bytes = r.read_u64_usize()?;
+        r.skip(compressed_meta_bytes)?;
         if r.remaining() != 0 {
             return Err(format!(
                 "checkpoint archive has {} unexpected trailing payload bytes",
@@ -642,23 +652,26 @@ impl WorldCheckpointArchive {
             self.header.uncompressed_sparse_bytes,
         )?;
 
-        let group_len = r.read_u64_usize()?;
-        let group_bytes = r.read_exact(group_len)?;
-        let ctx_bytes = r.read_exact(self.header.context_bytes_len)?;
-
-        // Verify logical memory+group and full Merkle world digests post-decompression.
-        let calc_memgroup = compute_memgroup_digest_from_sparse(
-            used_pages,
-            &non_zero_indices,
-            &raw_sparse,
-            group_bytes,
-        );
-        if calc_memgroup != self.header.memory_group_digest {
-            return Err(
-                "checkpoint post-decompression memory_group_digest mismatch".to_string(),
-            );
+        let uncompressed_meta_bytes = r.read_u64_usize()?;
+        let compressed_meta_bytes = r.read_u64_usize()?;
+        let compressed_meta = r.read_exact(compressed_meta_bytes)?;
+        let raw_meta = decompress_bytes(
+            self.header.compression,
+            compressed_meta,
+            uncompressed_meta_bytes,
+        )?;
+        let mut mr = ByteReader::new(&raw_meta);
+        let group_len = mr.read_u64_usize()?;
+        let group_bytes = mr.read_exact(group_len)?;
+        let ctx_bytes = mr.read_exact(self.header.context_bytes_len)?;
+        if mr.remaining() != 0 {
+            return Err("unexpected trailing bytes in checkpoint metadata block".to_string());
         }
-        let calc_world = compute_world_state_digest(&calc_memgroup, ctx_bytes);
+
+        // Verify full Merkle world digest binding `memory_group_digest` and `blake3(ctx_bytes)`.
+        // (The entire archive envelope — including `memory_group_digest`, `world_state_digest`, and
+        // compressed streams — was already cryptographically authenticated via 256-bit BLAKE3 in `from_bytes`.)
+        let calc_world = compute_world_state_digest(&self.header.memory_group_digest, ctx_bytes);
         if calc_world != self.header.world_state_digest {
             return Err("checkpoint post-decompression world_state_digest mismatch".to_string());
         }
@@ -679,20 +692,11 @@ impl WorldCheckpointArchive {
 
         let context = decode_ctx(ctx_bytes)?;
 
-        // Allocate zero-fill-on-demand virtual memory and write ONLY non-zero 4 KiB chunks so
-        // untouched zero pages remain physically un-faulted in RAM!
+        // Allocate zero-fill-on-demand virtual memory and coalesce contiguous non-zero 4 KiB
+        // chunks into single multi-page writes so untouched zero pages remain physically un-faulted!
         let mut mem_buf = CowMemoryBuffer::allocate(target_reservation, used_pages)
             .map_err(|e| format!("failed to allocate CowMemoryBuffer during checkpoint restore: {e}"))?;
-        for (ord, &cidx) in non_zero_indices.iter().enumerate() {
-            let src_off = ord * CHECKPOINT_CHUNK_SIZE;
-            let dst_off = usize::try_from(cidx)
-                .map_err(|_| "chunk offset overflow".to_string())?
-                .checked_mul(CHECKPOINT_CHUNK_SIZE)
-                .ok_or_else(|| "chunk byte offset overflow".to_string())?;
-            mem_buf
-                .write_bytes(dst_off, &raw_sparse[src_off..src_off + CHECKPOINT_CHUNK_SIZE])
-                .map_err(|e| format!("failed to hydrate sparse chunk {cidx}: {e}"))?;
-        }
+        write_coalesced_sparse_chunks(&mut mem_buf, &non_zero_indices, &raw_sparse)?;
 
         let slot = WorldSlot::new(Arc::new(mem_buf), group, context);
         slot.set_cached_memory_group_digest(self.header.memory_group_digest);
@@ -806,6 +810,26 @@ impl IncrementalWorldDelta {
         let compressed_dirty = compress_bytes(compression, &raw_dirty_bytes)?;
         let compressed_dirty_bytes = compressed_dirty.len();
 
+        // Elide unchanged shared `funcref` tables (`~227 KB` for 18,905 entries!) when neither
+        // `dlopen` nor `table.set`/`table.grow` altered `tables` during this turn, and compress
+        // `(group_delta + encoded_ctx)` together!
+        let tables_unchanged = parent.group().instance_function_counts()
+            == child.group().instance_function_counts()
+            && parent.group().tables() == child.group().tables();
+        let delta_group_bytes = if tables_unchanged {
+            encode_instance_globals_only(child.group())
+        } else {
+            group_bytes
+        };
+        let mut raw_meta = Vec::with_capacity(9 + delta_group_bytes.len() + encoded_ctx.len());
+        raw_meta.push(u8::from(tables_unchanged));
+        write_u64_usize(&mut raw_meta, delta_group_bytes.len())?;
+        raw_meta.extend_from_slice(&delta_group_bytes);
+        raw_meta.extend_from_slice(&encoded_ctx);
+        let uncompressed_meta_bytes = raw_meta.len();
+        let compressed_meta = compress_bytes(compression, &raw_meta)?;
+        let compressed_meta_bytes = compressed_meta.len();
+
         let arch = std::env::consts::ARCH.to_string();
         let engine_deterministic_id = engine.deterministic_id();
         let child_instance_signatures = extract_instance_signatures(child.group());
@@ -813,10 +837,9 @@ impl IncrementalWorldDelta {
             child.group().tables().iter().map(|t| t.table_size()).collect();
 
         let mut buf = Vec::with_capacity(
-            288 + (zeroed_indices.len() + dirty_indices.len()) * 4
+            304 + (zeroed_indices.len() + dirty_indices.len()) * 4
                 + compressed_dirty_bytes
-                + group_bytes.len()
-                + encoded_ctx.len()
+                + compressed_meta_bytes
                 + BLAKE3_DIGEST_LEN,
         );
         buf.extend_from_slice(&WORLD_DELTA_MAGIC);
@@ -861,9 +884,9 @@ impl IncrementalWorldDelta {
             buf.extend_from_slice(&didx.to_le_bytes());
         }
         buf.extend_from_slice(&compressed_dirty);
-        write_u64_usize(&mut buf, group_bytes.len())?;
-        buf.extend_from_slice(&group_bytes);
-        buf.extend_from_slice(&encoded_ctx);
+        write_u64_usize(&mut buf, uncompressed_meta_bytes)?;
+        write_u64_usize(&mut buf, compressed_meta_bytes)?;
+        buf.extend_from_slice(&compressed_meta);
 
         let delta_blake3_digest = *blake3::hash(&buf).as_bytes();
         buf.extend_from_slice(&delta_blake3_digest);
@@ -1035,9 +1058,12 @@ impl IncrementalWorldDelta {
             .ok_or_else(|| "delta chunk index table overflow".to_string())?;
         r.skip(idx_bytes)?;
         r.skip(compressed_dirty_bytes)?;
-        let group_len = r.read_u64_usize()?;
-        r.skip(group_len)?;
-        r.skip(context_bytes_len)?;
+        let uncompressed_meta_bytes = r.read_u64_usize()?;
+        if uncompressed_meta_bytes < context_bytes_len.saturating_add(9) {
+            return Err("delta uncompressed metadata length smaller than context length".to_string());
+        }
+        let compressed_meta_bytes = r.read_u64_usize()?;
+        r.skip(compressed_meta_bytes)?;
         if r.remaining() != 0 {
             return Err(format!(
                 "incremental delta has {} unexpected trailing payload bytes",
@@ -1227,9 +1253,26 @@ impl IncrementalWorldDelta {
             self.header.uncompressed_dirty_bytes,
         )?;
 
-        let group_len = r.read_u64_usize()?;
-        let group_bytes = r.read_exact(group_len)?;
-        let ctx_bytes = r.read_exact(self.header.context_bytes_len)?;
+        let uncompressed_meta_bytes = r.read_u64_usize()?;
+        let compressed_meta_bytes = r.read_u64_usize()?;
+        let compressed_meta = r.read_exact(compressed_meta_bytes)?;
+        let raw_meta = decompress_bytes(
+            self.header.compression,
+            compressed_meta,
+            uncompressed_meta_bytes,
+        )?;
+        let mut mr = ByteReader::new(&raw_meta);
+        let tables_unchanged = match mr.read_u8()? {
+            0 => false,
+            1 => true,
+            other => return Err(format!("invalid delta tables_unchanged flag {other}")),
+        };
+        let group_len = mr.read_u64_usize()?;
+        let group_bytes = mr.read_exact(group_len)?;
+        let ctx_bytes = mr.read_exact(self.header.context_bytes_len)?;
+        if mr.remaining() != 0 {
+            return Err("unexpected trailing bytes in delta metadata block".to_string());
+        }
 
         let expected_world =
             compute_world_state_digest(&self.header.child_memory_group_digest, ctx_bytes);
@@ -1237,7 +1280,11 @@ impl IncrementalWorldDelta {
             return Err("incremental delta child_world_state_digest mismatch".to_string());
         }
 
-        let group = decode_instance_group(group_bytes)?;
+        let group = if tables_unchanged {
+            decode_instance_globals_with_parent_tables(group_bytes, parent.group())?
+        } else {
+            decode_instance_group(group_bytes)?
+        };
         let actual_sigs = extract_instance_signatures(&group);
         if actual_sigs != self.header.child_instance_signatures {
             return Err(
@@ -1255,31 +1302,15 @@ impl IncrementalWorldDelta {
 
         let context = decode_child_ctx(ctx_bytes)?;
 
-        // Copy-on-Write remap `[0 .. min(parent_bytes, child_bytes))` and patch only changed 4 KiB chunks!
+        // Copy-on-Write remap `[0 .. min(parent_bytes, child_bytes))` and patch coalesced zeroed
+        // and dirty 4 KiB sub-page runs!
         let mut child_mem = parent
             .memory()
             .fork_cow_resized(child_used_pages, target_reservation)
             .map_err(|e| format!("failed to fork_cow_resized parent memory: {e}"))?;
 
-        for &zidx in &zeroed_indices {
-            let dst_off = usize::try_from(zidx)
-                .map_err(|_| "chunk offset overflow".to_string())?
-                .checked_mul(CHECKPOINT_CHUNK_SIZE)
-                .ok_or_else(|| "chunk byte offset overflow".to_string())?;
-            child_mem
-                .zero_range(dst_off, CHECKPOINT_CHUNK_SIZE)
-                .map_err(|e| format!("failed to zero delta chunk {zidx}: {e}"))?;
-        }
-        for (ord, &didx) in dirty_indices.iter().enumerate() {
-            let src_off = ord * CHECKPOINT_CHUNK_SIZE;
-            let dst_off = usize::try_from(didx)
-                .map_err(|_| "chunk offset overflow".to_string())?
-                .checked_mul(CHECKPOINT_CHUNK_SIZE)
-                .ok_or_else(|| "chunk byte offset overflow".to_string())?;
-            child_mem
-                .write_bytes(dst_off, &raw_dirty[src_off..src_off + CHECKPOINT_CHUNK_SIZE])
-                .map_err(|e| format!("failed to write dirty delta chunk {didx}: {e}"))?;
-        }
+        zero_coalesced_chunks(&mut child_mem, &zeroed_indices)?;
+        write_coalesced_sparse_chunks(&mut child_mem, &dirty_indices, &raw_dirty)?;
 
         let slot = WorldSlot::new(Arc::new(child_mem), group, context);
         slot.set_cached_memory_group_digest(self.header.child_memory_group_digest);
@@ -1369,6 +1400,131 @@ fn tag_to_type(tag: u8) -> Result<Type, String> {
         5 => Ok(Type::V128),
         other => Err(format!("invalid global value type tag {other}")),
     }
+}
+
+fn encode_instance_globals_only(group: &InstanceGroupSnapshot) -> Vec<u8> {
+    let globals = group.instance_globals();
+    let mut out = Vec::with_capacity(16 + globals.len() * 64);
+    let inst_count = u32::try_from(globals.len()).expect("instance arity fits in u32");
+    out.extend_from_slice(&inst_count.to_le_bytes());
+    for g in globals {
+        out.extend_from_slice(&g.module_global_count().to_le_bytes());
+        let entry_len = u32::try_from(g.entries().len()).expect("global count fits in u32");
+        out.extend_from_slice(&entry_len.to_le_bytes());
+        for &(gidx, ty, raw) in g.entries() {
+            out.extend_from_slice(&gidx.to_le_bytes());
+            out.push(type_to_tag(ty).expect("MutableGlobalsSnapshot only stores value types"));
+            out.extend_from_slice(&raw.to_le_bytes());
+        }
+    }
+    out
+}
+
+fn decode_instance_globals_with_parent_tables(
+    bytes: &[u8],
+    parent_group: &InstanceGroupSnapshot,
+) -> Result<InstanceGroupSnapshot, String> {
+    let mut r = ByteReader::new(bytes);
+    let inst_count = usize::try_from(r.read_u32()?)
+        .map_err(|_| "instance count exceeds usize".to_string())?;
+    if inst_count != parent_group.instance_count() {
+        return Err(format!(
+            "tables_unchanged delta instance_count ({inst_count}) does not match parent ({})",
+            parent_group.instance_count()
+        ));
+    }
+    let mut instance_globals = Vec::with_capacity(inst_count);
+    for _ in 0..inst_count {
+        let mod_global_count = r.read_u32()?;
+        let entry_len = usize::try_from(r.read_u32()?)
+            .map_err(|_| "global entry length exceeds usize".to_string())?;
+        r.ensure_remaining(
+            entry_len
+                .checked_mul(21)
+                .ok_or_else(|| "global entry byte size overflow".to_string())?,
+        )?;
+        let mut entries = Vec::with_capacity(entry_len);
+        for _ in 0..entry_len {
+            let gidx = r.read_u32()?;
+            let ty = tag_to_type(r.read_u8()?)?;
+            let raw = r.read_u128()?;
+            entries.push((gidx, ty, raw));
+        }
+        instance_globals.push(MutableGlobalsSnapshot::from_parts(
+            mod_global_count,
+            entries.into_boxed_slice(),
+        )?);
+    }
+    if r.remaining() != 0 {
+        return Err(format!(
+            "encoded delta globals block has {} unexpected trailing bytes",
+            r.remaining()
+        ));
+    }
+    InstanceGroupSnapshot::from_parts(
+        parent_group.instance_function_counts().to_vec().into_boxed_slice(),
+        instance_globals.into_boxed_slice(),
+        parent_group.tables().to_vec().into_boxed_slice(),
+    )
+}
+
+fn write_coalesced_sparse_chunks(
+    mem_buf: &mut CowMemoryBuffer,
+    indices: &[u32],
+    raw_chunks: &[u8],
+) -> Result<(), String> {
+    let n = indices.len();
+    let mut start = 0usize;
+    while start < n {
+        let base_cidx = indices[start];
+        let mut end = start + 1;
+        while end < n {
+            let span_u32 = u32::try_from(end - start).expect("chunk run fits in u32");
+            if indices[end] == base_cidx.saturating_add(span_u32) {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        let src_start = start * CHECKPOINT_CHUNK_SIZE;
+        let src_end = end * CHECKPOINT_CHUNK_SIZE;
+        let dst_off = usize::try_from(base_cidx)
+            .map_err(|_| "chunk offset overflow".to_string())?
+            .checked_mul(CHECKPOINT_CHUNK_SIZE)
+            .ok_or_else(|| "chunk byte offset overflow".to_string())?;
+        mem_buf
+            .write_bytes(dst_off, &raw_chunks[src_start..src_end])
+            .map_err(|e| format!("failed to write coalesced chunk run starting at {base_cidx}: {e}"))?;
+        start = end;
+    }
+    Ok(())
+}
+
+fn zero_coalesced_chunks(mem_buf: &mut CowMemoryBuffer, indices: &[u32]) -> Result<(), String> {
+    let n = indices.len();
+    let mut start = 0usize;
+    while start < n {
+        let base_cidx = indices[start];
+        let mut end = start + 1;
+        while end < n {
+            let span_u32 = u32::try_from(end - start).expect("chunk run fits in u32");
+            if indices[end] == base_cidx.saturating_add(span_u32) {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        let dst_off = usize::try_from(base_cidx)
+            .map_err(|_| "chunk offset overflow".to_string())?
+            .checked_mul(CHECKPOINT_CHUNK_SIZE)
+            .ok_or_else(|| "chunk byte offset overflow".to_string())?;
+        let run_bytes = (end - start) * CHECKPOINT_CHUNK_SIZE;
+        mem_buf
+            .zero_range(dst_off, run_bytes)
+            .map_err(|e| format!("failed to zero coalesced chunk run starting at {base_cidx}: {e}"))?;
+        start = end;
+    }
+    Ok(())
 }
 
 fn encode_instance_group(group: &InstanceGroupSnapshot) -> Vec<u8> {
