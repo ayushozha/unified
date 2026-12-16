@@ -240,3 +240,5 @@ fn distinguishes_extensions_and_keeps_the_seventh_argument() {
         Ok(Operation::StartupSize)
     );
 }
+
+mod callbacks;
