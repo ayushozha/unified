@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-06",
+  "capability_ids": [
+    "LNG-06"
+  ],
+  "timestamp_utc": "2026-12-16T20:16:45Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_validation.py",
+  "method": "One interpreter per mode with the same prepared WASMER_RL_WHEELS cache and WASMER_TEST_FILES. Time guest validation and error extraction, including construction for the per-row path. The warm distribution excludes the first record. Host footprint and RSS are measured after return. Peak memory and compression are unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1731078245,
+      "p50": 1731078245,
+      "p95": 1731078245,
+      "p99": 1731078245
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 30642833,
+      "p50": 30642833,
+      "p95": 30642833,
+      "p99": 30642833
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 169769.71,
+      "p50": 156792,
+      "p95": 226792,
+      "p99": 423792
+    },
+    "verified_steps_per_second": 5890.33,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 437666944,
+        "rss": 666484736
+      },
+      "live": {
+        "ri_phys_footprint": 531547384,
+        "rss": 760643584
+      }
+    },
+    "sha256": "aa320ae65eb2e895c12ee0c479e0d61009fa44036bae801add7391380a436bca"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1063881756,
+      "p50": 1063881756,
+      "p95": 1063881756,
+      "p99": 1063881756
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 40458,
+      "p50": 40458,
+      "p95": 40458,
+      "p99": 40458
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 8149.88,
+      "p50": 8458,
+      "p95": 9500,
+      "p99": 10792
+    },
+    "verified_steps_per_second": 122701.15,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 531547384,
+        "rss": 760643584
+      },
+      "live": {
+        "ri_phys_footprint": 535201016,
+        "rss": 764297216
+      }
+    },
+    "sha256": "aa320ae65eb2e895c12ee0c479e0d61009fa44036bae801add7391380a436bca"
+  },
+  "correctness_checks": [
+    {
+      "name": "Validation parity",
+      "passed": true,
+      "detail": "Checked 257 outcomes per path, including valid, malformed and out-of-range inputs."
+    }
+  ],
+  "verdict": "PASS"
+}

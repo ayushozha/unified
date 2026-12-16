@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-06",
+  "timestamp_utc": "2026-12-16T20:17:14Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_trials.py",
+    "benchmarks/wlk/wasix_validation.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_validation_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/validation.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/validation.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wheels.wheel_source",
+    "wasix_image.python_image"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Install wheels once per guest. Importing native modules adds memory overhead.",
+      "verification": "Both modes shared the same sandbox. The final footprint reflects host caching and excludes measurements of peak memory and compression. Final physical footprint and RSS were 531,547,384 and 760,643,584 bytes, then 535,201,016 and 764,297,216 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Return structured errors without persisting validator state between calls.",
+      "verification": "Checked strict booleans, strings, extra fields, missing fields, malformed input, lower and upper bounds and recovery. Compare error locations and types independently of order."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Only allow pinned WASIX CPython 3.13 downloads with exact package URLs. Do not load these modules on the host.",
+      "verification": "Unexpected hosts, version tags and query strings were refused. The package files and scripts are trusted build inputs. Execution stays offline."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use the Wasmer Python registry target and the existing WebC interpreter.",
+      "verification": "Verified CPython 3.13.15 on macOS arm64. Linux hosts remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Load the compiled extension in the guest using the default native backend.",
+      "verification": "Read the WebAssembly header from the imported pydantic-core 2.46.4 module. Other compilers were not tested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Existing pure Python bundles still use zip imports. No host ABI changes.",
+      "verification": "All three previous SQLAlchemy tests passed after the loader change."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compare rebuilding a TypeAdapter with reuse inside a fresh interpreter for each mode.",
+      "verification": "Measured 256 warm records per mode. Timings exclude Python startup, package extraction and host transport. Warm p50 / p95 / p99 were 156,792 / 226,792 / 423,792 ns, then 8,458 / 9,500 / 10,792 ns. Throughput was 5890.33 and 122701.15 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_validation_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_validation.py",
+      "passed": true,
+      "summary": "All 514 results matched across two modes, with 64 valid and 193 rejected records in each."
+    },
+    {
+      "command": "Run the Python example in images/validation.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider test_database_image.py",
+      "passed": true,
+      "summary": "SQLAlchemy regression suite passed."
+    },
+    {
+      "command": "python wheels.py validation \"$WASMER_RL_WHEELS\"",
+      "passed": true,
+      "summary": "Package length and digest verification passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
