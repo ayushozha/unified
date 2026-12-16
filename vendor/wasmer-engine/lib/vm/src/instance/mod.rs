@@ -1495,6 +1495,113 @@ impl VMInstance {
     pub fn get_local_table(&mut self, index: LocalTableIndex) -> &mut VMTable {
         self.instance_mut().get_local_table(index)
     }
+
+    /// Snapshots all mutable value-typed globals (both imported and non-exported
+    /// internal local globals) of this instance as `(total_module_globals, Box<[(global_idx, ty, raw_u128)]>)`.
+    ///
+    /// Reference-typed mutable globals (`funcref`, `externref`) carry store/instance-affine
+    /// pointers and return an `Err` rather than risking dangling pointer restoration across instances.
+    pub fn snapshot_mutable_globals(
+        &self,
+    ) -> Result<(u32, Box<[(u32, wasmer_types::Type, u128)]>), String> {
+        let instance = self.instance();
+        let total = u32::try_from(instance.module.globals.len())
+            .map_err(|_| "module global count exceeds u32".to_string())?;
+        let mut entries = Vec::new();
+        for (global_idx, global_ty) in instance.module.globals.iter() {
+            if !global_ty.mutability.is_mutable() {
+                continue;
+            }
+            if !matches!(
+                global_ty.ty,
+                wasmer_types::Type::I32
+                    | wasmer_types::Type::I64
+                    | wasmer_types::Type::F32
+                    | wasmer_types::Type::F64
+                    | wasmer_types::Type::V128
+            ) {
+                return Err(format!(
+                    "mutable reference global {} ({}) cannot be raw-snapshotted across instances",
+                    global_idx.as_u32(),
+                    global_ty.ty
+                ));
+            }
+            let raw = if let Some(local_idx) = instance.module.local_global_index(global_idx) {
+                instance.global(local_idx).val.u128()
+            } else {
+                // SAFETY: `imported_global(global_idx)` points to a valid `VMGlobalDefinition`
+                // alive for at least the lifetime of the owning `Store`.
+                unsafe { instance.imported_global(global_idx).definition.as_ref().val.u128() }
+            };
+            entries.push((global_idx.as_u32(), global_ty.ty, raw));
+        }
+        Ok((total, entries.into_boxed_slice()))
+    }
+
+    /// Atomically validates and restores a mutable-globals snapshot captured by
+    /// [`Self::snapshot_mutable_globals`] onto this instance (supporting both in-place
+    /// rewind and cross-instance CoW forking of unmodified WASIX modules).
+    pub fn restore_mutable_globals(
+        &mut self,
+        expected_total_globals: u32,
+        entries: &[(u32, wasmer_types::Type, u128)],
+    ) -> Result<(), String> {
+        let instance = self.instance();
+        let actual_total = u32::try_from(instance.module.globals.len())
+            .map_err(|_| "module global count exceeds u32".to_string())?;
+        if actual_total != expected_total_globals {
+            return Err(format!(
+                "module global count mismatch: instance has {actual_total}, snapshot expected {expected_total_globals}"
+            ));
+        }
+        // Pass 1: validate every entry before mutating any global (all-or-nothing atomicity).
+        for &(idx_u32, snap_ty, _) in entries {
+            let g_idx = GlobalIndex::from_u32(idx_u32);
+            let Some(g_ty) = instance.module.globals.get(g_idx) else {
+                return Err(format!("snapshot global index {idx_u32} out of bounds"));
+            };
+            if !g_ty.mutability.is_mutable() {
+                return Err(format!("target global {idx_u32} is immutable"));
+            }
+            if g_ty.ty != snap_ty {
+                return Err(format!(
+                    "global {idx_u32} type mismatch: instance has {}, snapshot has {}",
+                    g_ty.ty, snap_ty
+                ));
+            }
+            if !matches!(
+                snap_ty,
+                wasmer_types::Type::I32
+                    | wasmer_types::Type::I64
+                    | wasmer_types::Type::F32
+                    | wasmer_types::Type::F64
+                    | wasmer_types::Type::V128
+            ) {
+                return Err(format!(
+                    "unsupported reference type {} in global {idx_u32}",
+                    snap_ty
+                ));
+            }
+        }
+        // Pass 2: write all validated scalar values.
+        for &(idx_u32, _, raw_val) in entries {
+            let g_idx = GlobalIndex::from_u32(idx_u32);
+            if let Some(local_idx) = instance.module.local_global_index(g_idx) {
+                // SAFETY: `local_idx` was validated in Pass 1 and `&mut self` guarantees
+                // exclusive mutable access via the caller's `AsStoreMut`.
+                unsafe {
+                    (*instance.global_ptr(local_idx).as_ptr()).val = RawValue::from(raw_val);
+                }
+            } else {
+                // SAFETY: `g_idx` is a valid imported mutable value-typed global in this `Store`.
+                unsafe {
+                    (*instance.imported_global(g_idx).definition.as_ptr()).val =
+                        RawValue::from(raw_val);
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 #[allow(clippy::mut_from_ref)]

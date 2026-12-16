@@ -1,8 +1,12 @@
 //! Data types, functions and traits for `sys` runtime's `Instance` implementation.
 
 use crate::{
-    Extern, error::InstantiationError, exports::Exports, imports::Imports, module::Module,
-    store::AsStoreMut,
+    Extern,
+    error::InstantiationError,
+    exports::Exports,
+    imports::Imports,
+    module::Module,
+    store::{AsStoreMut, AsStoreRef},
 };
 use wasmer_vm::{StoreHandle, VMInstance};
 
@@ -73,6 +77,34 @@ impl Instance {
                 (name, extern_)
             })
             .collect::<Exports>()
+    }
+
+    pub(crate) fn snapshot_mutable_globals(
+        &self,
+        store: &impl AsStoreRef,
+    ) -> Result<(u32, Box<[(u32, wasmer_types::Type, u128)]>), String> {
+        let store_ref = store.as_store_ref();
+        if self._handle.store_id() != store_ref.objects().id() {
+            return Err("Instance does not belong to the provided Store".to_string());
+        }
+        self._handle
+            .get(store_ref.objects().as_sys())
+            .snapshot_mutable_globals()
+    }
+
+    pub(crate) fn restore_mutable_globals(
+        &self,
+        store: &mut impl AsStoreMut,
+        expected_total_globals: u32,
+        entries: &[(u32, wasmer_types::Type, u128)],
+    ) -> Result<(), String> {
+        let mut store_mut = store.as_store_mut();
+        if self._handle.store_id() != store_mut.objects().id() {
+            return Err("Instance does not belong to the provided Store".to_string());
+        }
+        self._handle
+            .get_mut(store_mut.objects_mut().as_sys_mut())
+            .restore_mutable_globals(expected_total_globals, entries)
     }
 }
 
