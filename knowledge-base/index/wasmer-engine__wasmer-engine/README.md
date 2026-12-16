@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `151` · **Lines:** `46543` · **Functions:** `2487` (`1473` public)
+- **Source tree:** `wasmer-engine` · **Files:** `151` · **Lines:** `46552` · **Functions:** `2488` (`1474` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -138,7 +138,7 @@
 | `src/entities/tag/mod.rs` | 72 | 6 (5) | — | A WebAssembly `tag` instance. |
 | `src/entities/trap.rs` | 112 | 8 (6) | `panics` | An enumeration of all the trap kinds supported by the runtimes. |
 | `src/entities/value.rs` | 633 | 41 (9) | `unsafe`, `panics` | WebAssembly computations manipulate values of basic value types: |
-| `src/entities/world_checkpoint.rs` | 2149 | 60 (28) | `unsafe`, `panics` | Persistent, versioned, `BLAKE3`-authenticated, sparse compressed, and incremental |
+| `src/entities/world_checkpoint.rs` | 2158 | 61 (29) | `unsafe`, `panics` | Persistent, versioned, `BLAKE3`-authenticated, sparse compressed, and incremental |
 | `src/entities/world_slot.rs` | 770 | 46 (43) | `mmap-cow`, `panics` | Engine-native Copy-on-Write [`WorldSlot`] and [`WorldExecutor`] multiplexer (`ENG-15` / `ENG-02`). |
 | `src/error.rs` | 543 | 29 (16) | `panics` | The WebAssembly.LinkError object indicates an error during |
 | `src/lib.rs` | 538 | 0 (0) | `panics` | — |

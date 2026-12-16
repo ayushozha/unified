@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:04:29Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:07:53Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `102` | `37.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `103` | `37.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `46` | `16.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `121` | `43.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `120` | `43.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 9 | 0 | 0 | 4 | 5 |
+| 11. Developer SDKs & APIs | **18** | 10 | 0 | 0 | 4 | 4 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -307,7 +307,7 @@
 | `SDK-09` | Branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `231,556 worlds/sec CoW fork` | Expose world.fork(n=K, reseed=...) in SDK. |
 | `SDK-10` | Rewinding | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.6 us median rewind` | Expose world.rewind(snap_id) in SDK. |
 | `SDK-11` | Reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `env_boot via 31.6 us rewind to base_snap` | Expose world.reset(seed=...) in SDK. |
-| `SDK-12` | Persistence | `P1` | **Not Implemented** | — | Build on CHK-13..15 compressed disk snapshots. |
+| `SDK-12` | Persistence | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/persistence.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs` | Local WCHK recovery verified for identical source and limits. Use trusted local archives only. |
 | `SDK-13` | Suspend and resume | `P1` | **Not Implemented** | — | Build on AGT-21 demand-paged hibernation. |
 | `SDK-14` | Event subscription | `P1` | **Not Implemented** | — | Stream stdout, metrics, and trace events asynchronously. |
 | `SDK-15` | Resource configuration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `DynamicCowTunables 64 MiB + stack limits` | Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig. |

@@ -34,3 +34,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-028-episode.md](mem-028-episode.md) | **SDK-06** · Commit only well-formed transitions. Rewind restores the counter and terminal status. |
 | [mem-029-batch.md](mem-029-batch.md) | **SDK-07** · Keep batch publication atomic and select failures by lane index. |
 | [mem-030-gymnasium.md](mem-030-gymnasium.md) | **INT-07** · Preserve Gymnasium mask semantics and isolate the returned arrays. |
+| [mem-031-persistence.md](mem-031-persistence.md) | **SDK-12** · Compare grown images against the configured page limit and module maximum. |

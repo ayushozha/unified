@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:04:29Z",
+  "updated_at_utc": "2026-12-16T19:07:53Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3318,10 +3318,17 @@
       "description": "world.save() / world.restore()",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build on CHK-13..15 compressed disk snapshots."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/src/persistence.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "benchmarks/wlk/world_restore.py"
+      ],
+      "evidence": [
+        "records/SDK-12/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Local WCHK recovery verified for identical source and limits. Use trusted local archives only."
     },
     {
       "id": "SDK-13",

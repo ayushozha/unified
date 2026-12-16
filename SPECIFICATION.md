@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:04:29Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:07:53Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -275,7 +275,7 @@
 | `SDK-09` | **Branching** | world.fork() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-10` | **Rewinding** | world.rewind() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-11` | **Reset** | world.reset() | `P0` | `P0-Launch` | **Validated** |
-| `SDK-12` | **Persistence** | world.save() / world.restore() | `P1` | `P1` | **Not Implemented** |
+| `SDK-12` | **Persistence** | world.save() / world.restore() | `P1` | `P1` | **Validated** |
 | `SDK-13` | **Suspend and resume** | world.suspend() / world.resume() | `P1` | `P1` | **Not Implemented** |
 | `SDK-14` | **Event subscription** | world.subscribe() | `P1` | `P1` | **Not Implemented** |
 | `SDK-15` | **Resource configuration** | CPU, RAM, permissions and execution limits. | `P0` | `P0-Launch` | **Partially Implemented** |
