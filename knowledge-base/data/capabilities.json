@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:32:31Z",
+  "updated_at_utc": "2026-12-16T20:33:37Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1009,14 +1009,21 @@
       "description": "FastAPI, Starlette, supported ASGI execution.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+        "benchmarks/rl-bench/bench2_real_python_cliff.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_web.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/web.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_web_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/web.md",
+        "benchmarks/wlk/wasix_web.py"
       ],
       "evidence": [
-        "HTTPServer + SQLite threaded app validated (110.4 ms)"
+        "HTTPServer + SQLite threaded app validated (110.4 ms)",
+        "records/LNG-09/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verify FastAPI + Starlette + pydantic-core + ASGI bridge (LNG-21)."
+      "gaps": "FastAPI 0.168.1 and Starlette 1.10.0 handled real HTTPX ASGI requests in the sandbox with the WASIX Pydantic core. The shared-memory host bridge is tracked under LNG-21."
     },
     {
       "id": "LNG-10",
