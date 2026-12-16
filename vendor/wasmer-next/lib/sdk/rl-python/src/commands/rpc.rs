@@ -9,12 +9,12 @@ use pyo3::{
 use std::{collections::BTreeMap, time::Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use wasmer_sdk::{ProcessStdin, ProcessStdout, Stdio};
+use wlk_policy::{Capabilities, MAX_TOOL_NAME_BYTES as MAX_NAME, valid_tool_name};
 use wlk_record::{CallbackReplay, Limits, Recorder, Reply};
 use wlk_syscalls::TaskId;
 
 const MAX_CALLS: usize = 64;
 const MAX_FRAME: usize = 64 * 1024;
-const MAX_NAME: usize = 128;
 const LIMITS: Limits = Limits {
     bytes: MAX_CALLS * (MAX_FRAME + MAX_NAME + 128),
     events: (MAX_CALLS * 2) as u32,
@@ -52,6 +52,7 @@ async fn wait_for_stop(cancel: Option<&RpcCancellation>) {
 }
 
 struct Exchange<'a> {
+    policy: Option<&'a Capabilities>,
     cancel: Option<&'a RpcCancellation>,
     tools: Tools,
     tape: Recorder,
@@ -114,6 +115,9 @@ impl Exchange<'_> {
                 return Err("timeout");
             }
             let name = std::str::from_utf8(&frame[..end]).map_err(|_| "invalid name")?;
+            if self.policy.is_some_and(|policy| !policy.permits_tool(name)) {
+                return Err("tool denied");
+            }
             let live;
             let reply = if let Some(cursor) = self.replay.as_mut() {
                 let id = cursor
@@ -183,11 +187,14 @@ pub(super) fn execute(
     }
     let tools = tools.unwrap_or_default();
     for (name, tool) in &tools {
-        if name.is_empty()
-            || name.len() > MAX_NAME
-            || name.contains('\0')
-            || !tool.bind(py).is_callable()
+        if runner
+            .policy
+            .as_ref()
+            .is_some_and(|policy| !policy.permits_tool(name))
         {
+            return Err(PyPermissionError::new_err("tool not permitted by manifest"));
+        }
+        if !valid_tool_name(name) || !tool.bind(py).is_callable() {
             return Err(PyValueError::new_err("invalid tool binding"));
         }
     }
@@ -195,6 +202,7 @@ pub(super) fn execute(
         return Err(PyRuntimeError::new_err("cancelled before launch"));
     }
     let mut channel = Exchange {
+        policy: runner.policy.as_ref(),
         cancel,
         tools,
         max_calls,

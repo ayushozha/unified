@@ -15,12 +15,20 @@ pub enum Network {
     Loopback,
 }
 
+/// Wire limit for a named host tool, in UTF-8 bytes.
+pub const MAX_TOOL_NAME_BYTES: usize = 128;
+
+pub fn valid_tool_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= MAX_TOOL_NAME_BYTES && !name.contains('\0')
+}
+
 /// Missing permissions deny access. Archive identities are lowercase SHA-256.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Capabilities {
     package_sha256: BTreeSet<String>,
     commands: BTreeSet<String>,
+    host_tools: BTreeSet<String>,
     stdin: bool,
     pub workspace: bool,
     pub network: Network,
@@ -47,6 +55,13 @@ impl Capabilities {
         }) {
             return Err("expected a simple package command name");
         }
+        if manifest
+            .host_tools
+            .iter()
+            .any(|name| !valid_tool_name(name))
+        {
+            return Err("invalid host tool name");
+        }
         Ok(manifest)
     }
 
@@ -57,6 +72,11 @@ impl Capabilities {
             let _ = write!(hex, "{byte:02x}");
         }
         self.package_sha256.contains(&hex)
+    }
+
+    /// Exact names only. Wildcards never expand and replay requires the same grant.
+    pub fn permits_tool(&self, name: &str) -> bool {
+        self.host_tools.contains(name)
     }
 
     /// No path lookup, shell expansion or prefix matching is allowed here.
