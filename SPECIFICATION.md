@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:39:41Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:44:18Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -190,7 +190,7 @@
 | `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-23` | **Speculative dry-run world fork** | Test risky code/SQL edits on a CoW clone before live commit. | `P1` | `P1` | **Not Implemented** |
 | `AGT-24` | **Live code & schema hot-migration** | Upgrade agent code without wiping persisted workspace state. | `P1` | `P1` | **Not Implemented** |
-| `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Not Implemented** |
+| `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Partially Implemented** |
 
 ## 8. Real-Time Execution Infrastructure
 

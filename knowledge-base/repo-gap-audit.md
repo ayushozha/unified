@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:39:41Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:44:18Z`
 
 ## 1. Executive Summary by Status
 
@@ -9,8 +9,8 @@
 | **Validated** | `124` | `44.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `108` | `39.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `107` | `38.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -23,7 +23,7 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 5 | 1 | 0 | 1 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 16 | 0 | 0 | 5 | 7 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 3 | 0 | 0 | 4 | 18 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 3 | 0 | 0 | 5 | 17 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
@@ -222,7 +222,7 @@
 | `AGT-22` | Outbound HTTP cassette proxy & idempotency gateway | `P0-Scale` | **Not Implemented** | — | Build host HTTP/TLS intercepting cassette proxy. |
 | `AGT-23` | Speculative dry-run world fork | `P1` | **Not Implemented** | — | Add world.fork(dry_run=True) with outbound network blocked. |
 | `AGT-24` | Live code & schema hot-migration | `P1` | **Not Implemented** | — | Decouple code base image upgrades from persistent data overlay. |
-| `AGT-25` | Zero-secret host credential broker | `P0-Launch` | **Not Implemented** | — | Strip secrets from guest env; inject at host egress proxy. |
+| `AGT-25` | Zero-secret host credential broker | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs` | The manifest supports exact service names and checks replay. Credentials still need a host-side HTTPS integration. |
 
 ### 8. Real-Time Execution Infrastructure
 

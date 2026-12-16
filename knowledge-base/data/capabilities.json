@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:39:41Z",
+  "updated_at_utc": "2026-12-16T21:44:18Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2475,10 +2475,20 @@
       "description": "Inject OAuth/API headers outside guest Wasm memory.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Strip secrets from guest env; inject at host egress proxy."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+        "vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_tool_grants.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+        "benchmarks/wlk/tool_grants.py"
+      ],
+      "evidence": [
+        "records/AGT-25a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The manifest supports exact service names and checks replay. Credentials still need a host-side HTTPS integration."
     },
     {
       "id": "RT-01",
