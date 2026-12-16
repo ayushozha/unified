@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:14:37Z",
+  "updated_at_utc": "2026-12-16T20:17:15Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -936,10 +936,19 @@
       "description": "Pydantic, pydantic-core.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Cross-compile pydantic-core Rust PyO3 wheel to WASIX."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/validation.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_validation_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/validation.md",
+        "benchmarks/wlk/wasix_validation.py"
+      ],
+      "evidence": [
+        "records/LNG-06/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Verified Pydantic 2.13.4 and its compiled WASIX pydantic-core 2.46.4, strict validation, JSON errors and TypeAdapter reuse."
     },
     {
       "id": "LNG-07",

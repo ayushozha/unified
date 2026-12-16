@@ -48,3 +48,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-042-offline-coding-tools.md](mem-042-offline-coding-tools.md) | **LNG-23a** · Combine original command modules without competing /bin mounts. Verify the new digest at preparation and load time. |
 | [mem-043-wasix-dash.md](mem-043-wasix-dash.md) | **LNG-23b** · Use the WASIX compiler without exception handling for dash fork. Use explicit stdin with ripgrep and test shell error propagation. |
 | [mem-044-offline-git.md](mem-044-offline-git.md) | **LNG-23** · Read Git stdin to EOF. Use the packaged /bin/git for subcommands and keep maintenance in the foreground. |
+| [mem-045-pydantic-core.md](mem-045-pydantic-core.md) | **LNG-06** · Extract verified WASIX wheels inside the guest for compiled extensions. Reuse immutable schema adapters within a process. |
