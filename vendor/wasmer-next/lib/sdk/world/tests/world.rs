@@ -1,0 +1,130 @@
+use wasmer_world::{Error, Limits, Program, Value, World};
+
+const SOURCE: &[u8] = include_bytes!("fixtures/counter.wat");
+
+fn program() -> Program {
+    Program::compile(
+        SOURCE,
+        Limits {
+            pages: 2,
+            fuel: 1000,
+        },
+    )
+    .unwrap()
+}
+
+fn call(w: &mut World, name: &str, argument: i32) -> i32 {
+    let values = w.call(name, &[Value::I32(argument)]).unwrap();
+    match &*values {
+        [Value::I32(n)] => *n,
+        other => panic!("unexpected result {other:?}"),
+    }
+}
+
+#[test]
+fn forks_keep_memory_and_hidden_globals_separate() {
+    let mut root = program().create();
+    assert_eq!(call(&mut root, "step", 5), 6);
+    let checkpoint = root.snapshot();
+    let mut other = root.fork();
+    for i in 1..=64 {
+        assert_eq!(call(&mut root, "step", 3), 6 + 4 * i);
+        assert_eq!(call(&mut other, "step", -3), 6 - 2 * i);
+    }
+    other.rewind(&checkpoint).unwrap();
+    assert_eq!(call(&mut other, "step", 1), 8);
+    root.reset();
+    assert_eq!(call(&mut root, "step", 1), 2);
+}
+
+#[test]
+fn rejects_foreign_handles_bad_signatures_and_missing_exports() {
+    let mut world = program().create();
+    assert_eq!(call(&mut world, "step", 2), 3);
+    assert!(matches!(
+        world.rewind(&program().create().snapshot()),
+        Err(Error::ForeignSnapshot)
+    ));
+    assert!(matches!(world.call("step", &[]), Err(Error::Signature)));
+    assert!(matches!(
+        world.call("step", &[Value::I64(5)]),
+        Err(Error::Signature)
+    ));
+    assert!(matches!(world.call("missing", &[]), Err(Error::Missing(_))));
+    assert_eq!(call(&mut world, "step", 0), 4);
+}
+
+#[test]
+fn failed_calls_cannot_publish_partial_state() {
+    let mut world = program().create();
+    assert_eq!(call(&mut world, "step", 1), 2);
+    for i in 1..=8 {
+        assert!(matches!(world.call("trap", &[]), Err(Error::Trap(_))));
+        assert!(matches!(world.call("spin", &[]), Err(Error::Exhausted)));
+        assert_eq!(call(&mut world, "step", 1), 2 + 2 * i);
+    }
+}
+
+#[test]
+fn memory_growth_is_bounded_and_rewind_clears_new_pages() {
+    let mut world = program().create();
+    let start = world.snapshot();
+    assert_eq!(call(&mut world, "grow", 1), 1);
+    assert_eq!(world.pages(), 2);
+    assert_eq!(call(&mut world, "grow", 1), -1);
+    world
+        .call("write", &[Value::I32(65536), Value::I32(123)])
+        .unwrap();
+    assert_eq!(call(&mut world, "read", 65536), 123);
+    world.rewind(&start).unwrap();
+    assert_eq!(world.pages(), 1);
+    assert!(matches!(
+        world.call("read", &[Value::I32(65536)]),
+        Err(Error::Trap(_))
+    ));
+    assert_eq!(call(&mut world, "grow", 1), 1);
+    assert_eq!(call(&mut world, "read", 65536), 0);
+}
+
+#[test]
+fn reject_invalid_limits_imports_and_uncheckpointed_state() {
+    for (pages, fuel) in [(0, 1), (1, 0), (u32::MAX, 10)] {
+        assert!(matches!(
+            Program::compile(SOURCE, Limits { pages, fuel }),
+            Err(Error::Config(_))
+        ));
+    }
+    for input in [
+        "not wasm",
+        "(module)",
+        r#"(module (memory 1))"#,
+        r#"(module (memory (export "memory") 257))"#,
+        r#"(module (import "env" "read" (func)) (memory (export "m") 1))"#,
+        r#"(module (memory (export "m") 1) (table 1 funcref))"#,
+        r#"(module (memory (export "m") 1) (data "bytes"))"#,
+        r#"(module (memory (export "m") 1) (func $init) (start $init))"#,
+    ] {
+        assert!(
+            Program::compile(input, Limits::default()).is_err(),
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn workers_can_take_branches_without_cross_talk() {
+    let root = program().create();
+    let workers: Vec<_> = (0..4)
+        .map(|n| {
+            let mut child = root.fork();
+            std::thread::spawn(move || {
+                for i in 1..=32 {
+                    assert_eq!(call(&mut child, "step", n), (n + 1) * i);
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().unwrap();
+    }
+}
