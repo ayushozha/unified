@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:02:15Z",
+  "updated_at_utc": "2026-12-16T18:11:50Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1310,12 +1310,16 @@
       "description": "Reproduce recorded network interactions.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/record/"
+        "vendor/wasmer-next/wlk/crates/record/",
+        "vendor/wasmer-next/wlk/crates/record/src/network.rs",
+        "benchmarks/wlk/socket_replay.py"
       ],
-      "evidence": [],
-      "gaps": "Record and replay virtual socket packet streams deterministically."
+      "evidence": [
+        "records/DET-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Virtual TCP and UDP socket traffic verified with the opt-in recorder. Connection setup and DNS are separate operations."
     },
     {
       "id": "DET-09",

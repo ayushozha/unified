@@ -21,3 +21,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-015-switch-at-scale.md](mem-015-switch-at-scale.md) | **DET-07** · 1,024 switch-connected kernels used the same service port. Reverse-order drains check for cross-delivery. |
 | [mem-016-bounded-event-recording.md](mem-016-bounded-event-recording.md) | **DET-05** · Call indices link interleaved entries and completions. Export refuses pending or truncated history. |
 | [mem-017-host-callback-replay.md](mem-017-host-callback-replay.md) | **DET-11** · Never retry AfterCall errors. Replay checks task, name and request hash before consuming any recorded result. |
+| [mem-018-virtual-socket-replay.md](mem-018-virtual-socket-replay.md) | **DET-08** · Preserve TCP discard semantics, UDP truncation and scoped IPv6 addresses. Allocate one ID per open endpoint. |

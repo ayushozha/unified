@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:02:15Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:11:50Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `93` | `33.7%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `94` | `34.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `51` | `18.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `125` | `45.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `124` | `44.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -20,7 +20,7 @@
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 20 | 0 | 0 | 3 | 3 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
-| 4. Deterministic Execution & Virtual Environment | **12** | 9 | 0 | 0 | 2 | 1 |
+| 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
@@ -135,7 +135,7 @@
 | `DET-05` | Event recording | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/trace/`, `vendor/wasmer-next/wlk/crates/record/src/lib.rs` | Bounded syscall and trajectory export verified. Pointed-to guest memory requires explicit application capture. |
 | `DET-06` | Virtual filesystem | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `Shared 1,819-file RAM base FS + per-world CoW overlay` | Benchmark large multi-thousand-file repo overlays. |
 | `DET-07` | Virtual networking | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs`, `benchmarks/wlk/switch.py` | 1,024 WLK kernels routed TCP and UDP on one switch. This benchmark does not run Wasm guest code. |
-| `DET-08` | Network event replay | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/record/` | Record and replay virtual socket packet streams deterministically. |
+| `DET-08` | Network event replay | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/record/src/network.rs`, `benchmarks/wlk/socket_replay.py` | Virtual TCP and UDP socket traffic verified with the opt-in recorder. Connection setup and DNS are separate operations. |
 | `DET-09` | State fingerprinting | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `SHA-256 state_fingerprint() across SQLite+gen+VFS` | Add engine-level fast Blake3 dirty-page memory hasher. |
 | `DET-10` | Deterministic scheduling | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/cooperative.rs`, `Cooperative scheduler foundation in wasix/exec` | Enforce deterministic thread turn quanta when deterministic mode is on. |
 | `DET-11` | Host callback recording | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/record/src/callback.rs`, `benchmarks/wlk/callback.py`, `records/DET-11/02-experiment-and-benchmark.json` | Byte-level host callback recording and replay verified. Language adapters remain tracked separately. |
