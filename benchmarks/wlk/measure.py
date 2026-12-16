@@ -36,13 +36,13 @@ def distribution(values):
             **{f"p{p}": samples[math.ceil(len(samples) * p / 100) - 1] for p in (50, 95, 99)}}
 
 
-def save(ident, script, before, after, checks, method):
+def save(ident, script, before, after, checks, method, *, capability=None):
     def sysctl(name):
         return subprocess.check_output(["sysctl", "-n", name], text=True).strip()
 
     passed = bool(checks) and all(check["passed"] is True for check in checks)
     record = {
-        "schema_version": "1.0.0", "subfeature_id": ident, "capability_ids": [ident],
+        "schema_version": "1.0.0", "subfeature_id": ident, "capability_ids": [capability or ident],
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "hardware": {
             "cpu": sysctl("machdep.cpu.brand_string"), "cores": int(sysctl("hw.ncpu")),

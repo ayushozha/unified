@@ -12,6 +12,7 @@ const NONBLOCK: i32 = SocketFlags::SOCK_NONBLOCK.0 as i32;
 const FLEET: usize = 1024;
 
 struct Machine {
+    net: Arc<wlk_vnet::Net>,
     kernel: Kernel,
     task: TaskId,
     memory: FlatMemory,
@@ -30,7 +31,8 @@ impl Machine {
         let address = machine_addr(i);
         let ip = address.ip();
         let net = switch.network(ip, 16).expect("unique machine");
-        let (kernel, task, memory) = super::super::cred::machine_with(|k| k.with_network(net));
+        let (kernel, task, memory) =
+            super::super::cred::machine_with(|k| k.with_network(net.clone()));
         let caller = Caller::new(task, &memory);
         let listener = socket(&kernel, &caller, STREAM | NONBLOCK);
         let udp = socket(&kernel, &caller, DGRAM | NONBLOCK);
@@ -43,6 +45,7 @@ impl Machine {
         }
         assert_eq!(block_on(kernel.listen(&caller, listener, 1)), Ok(0));
         Self {
+            net,
             kernel,
             task,
             memory,
@@ -384,5 +387,84 @@ fn measure_socket_replay() {
     }
     println!(
         r#"WLK_RESULT {{"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?},"calls":{calls}}}"#
+    );
+}
+
+#[test]
+fn restores_all_inflight_namespace_queues_before_resuming_the_fleet() {
+    let switch = Switch::new(Default::default()).unwrap();
+    let (nodes, links) = ring(&switch, FLEET);
+    let nets: Vec<_> = nodes.iter().map(|m| m.net.clone()).collect();
+    for (i, node) in nodes.iter().enumerate() {
+        node.send(links[i].0, request(i).as_bytes(), &i.to_le_bytes());
+    }
+    let saved = wlk_vnet::NamespaceQueues::capture(&nets, FLEET * 1024).unwrap();
+    assert!(saved.charged_bytes() >= FLEET * (request(0).len() + 8));
+    for run in 0..3 {
+        if run != 0 {
+            saved.restore(&nets).unwrap();
+        }
+        for (i, node) in nodes.iter().enumerate().rev() {
+            let next = &nodes[(i + 1) % FLEET];
+            next.receive(
+                links[i].1,
+                node.address,
+                request(i).as_bytes(),
+                &i.to_le_bytes(),
+            );
+            assert_eq!(errno(next.datagram(8, MsgFlags(0))), Errno::EAGAIN);
+        }
+    }
+    drop(nodes);
+    drop(nets);
+    assert!(switch.listeners().is_empty());
+    drop(saved);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/namespace_queues.py on an idle Mac"]
+fn measure_namespace_queues() {
+    use sha2::{Digest, Sha256};
+    use std::time::Instant;
+    let rewind = std::env::var_os("WLK_REWIND").is_some();
+    let start = process_memory();
+    let setup = Instant::now();
+    let switch = Switch::new(Default::default()).unwrap();
+    let (nodes, links) = ring(&switch, 2);
+    let nets: Vec<_> = nodes.iter().map(|m| m.net.clone()).collect();
+    let (a, b) = (&nodes[0], &nodes[1]);
+    let (client, server) = links[0];
+    let http = request(0);
+    let tag = 0u64.to_le_bytes();
+    let setup_ns = setup.elapsed().as_nanos();
+    a.send(client, http.as_bytes(), &tag);
+    let timer = Instant::now();
+    let image = rewind.then(|| wlk_vnet::NamespaceQueues::capture(&nets, 1024).unwrap());
+    let capture_ns = timer.elapsed().as_nanos();
+    b.receive(server, a.address, http.as_bytes(), &tag);
+    let mut sha = Sha256::new();
+    let mut step = || {
+        let t = Instant::now();
+        if let Some(image) = &image {
+            image.restore(&nets).unwrap();
+        } else {
+            a.send(client, http.as_bytes(), &tag);
+        }
+        let (tcp, udp) = b.receive(server, a.address, http.as_bytes(), &tag);
+        let ns = t.elapsed().as_nanos();
+        sha.update(tcp);
+        sha.update(udp);
+        ns
+    };
+    let cold = step();
+    let now = Instant::now();
+    let warm: Vec<_> = (0..8192).map(|_| step()).collect();
+    let elapsed_ns = now.elapsed().as_nanos();
+    let live = process_memory();
+    let hash: [u8; 32] = sha.finalize().into();
+    let charge = image.as_ref().map_or(0, |s| s.charged_bytes());
+    println!(
+        r#"WLK_RESULT {{"rewind":{rewind},"capture_ns":{capture_ns},"charge":{charge},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?}}}"#
     );
 }
