@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:50:48Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:54:50Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `119` | `43.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `120` | `43.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `37` | `13.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `113` | `40.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -21,7 +21,7 @@
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 5 | 7 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
-| 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
+| 5. Parallel & Distributed Execution | **15** | 5 | 1 | 0 | 1 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 3 | 0 | 0 | 4 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
@@ -149,7 +149,7 @@
 | `PAR-02` | Vectorized environments | `P0-Launch` | **Validated** | `benchmarks/forge-1m/`, `benchmarks/omniworld/`, `1M robotic arms @ 159,908 eps/s; 32,768 Python+SQLite worlds` | Wrap in Gymnasium VectorEnv Python interface. |
 | `PAR-03` | Batch stepping | `P0-Launch` | **Validated** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Batch stepping verified across 16 threads` | Expose zero-copy batch action/obs tensors in PyO3. |
 | `PAR-04` | Batch verification | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `1,000 reward programs graded in 27.1 ms (150 crashes isolated)` | Add Python/SQL/JS polyglot batch grader API. |
-| `PAR-05` | Shared-memory communication | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/engine/src/py_vm/exchange.rs`, `benchmarks/omniworld/engine/src/test_world.rs` | Direct bounded transfers passed on unmodified CPython. The full OmniWorld step path and result ring remain to be tested. |
+| `PAR-05` | Shared-memory communication | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/engine/src/py_vm/exchange.rs`, `benchmarks/omniworld/engine/src/test_world.rs` | OmniWorld uses checked binary results with a snapshot-aware ring in guest memory. This path has one owner per Store. |
 | `PAR-06` | Work-stealing scheduler | `P1` | **Partially Implemented** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `Rayon / atomic work-stealing in Forge-1M & RL-Bench` | Build Store-affine work-stealing queue for variable-length Python turns. |
 | `PAR-07` | Asynchronous execution | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/async_.rs`, `Async call_async support in wasmer-engine` | Integrate async suspension with GPU inference batching. |
 | `PAR-08` | Priority scheduling | `P1` | **Not Implemented** | — | Add multi-queue priority admission in worker pool. |

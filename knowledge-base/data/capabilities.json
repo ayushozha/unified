@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:50:48Z",
+  "updated_at_utc": "2026-12-16T20:54:50Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1554,19 +1554,23 @@
       "description": "Avoid unnecessary HTTP and serialization overhead.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/py_vm.rs",
         "benchmarks/omniworld/engine/src/py_vm/exchange.rs",
         "benchmarks/omniworld/engine/src/test_world.rs",
         "benchmarks/wlk/omni_trial.py",
-        "benchmarks/wlk/omni_bytes.py"
+        "benchmarks/wlk/omni_bytes.py",
+        "benchmarks/omniworld/engine/src/step_frame.rs",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/wlk/omni_steps.py"
       ],
       "evidence": [
         "Direct guest linear-memory cmd_buf write in py_vm.rs",
-        "records/PAR-05a/02-experiment-and-benchmark.json"
+        "records/PAR-05a/02-experiment-and-benchmark.json",
+        "records/PAR-05/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Direct bounded transfers passed on unmodified CPython. The full OmniWorld step path and result ring remain to be tested."
+      "gaps": "OmniWorld uses checked binary results with a snapshot-aware ring in guest memory. This path has one owner per Store."
     },
     {
       "id": "PAR-06",
