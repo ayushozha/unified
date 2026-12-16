@@ -5,6 +5,8 @@ mod eng15_bench;
 mod eng16_bench;
 mod eng17_bench;
 mod eng20_bench;
+#[cfg(test)]
+mod http;
 mod py_vm;
 mod rl;
 mod step_frame;
