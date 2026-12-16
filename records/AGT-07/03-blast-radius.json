@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-07",
+  "timestamp_utc": "2026-12-16T20:36:48Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_tools.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_tools.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_tools_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/tools.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasix_image.agent_image",
+    "shell_image.shell_packages",
+    "guest_tools.process"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Workspace memory",
+      "verification": "Workspaces hold local files until the commands finish and the context closes. Guest SQL connections and clients close on both success and failure. Host process samples include cached modules. Peak and compression effects are unmeasured. Final physical footprint and RSS were 747,177,304 and 866,680,832 bytes, then 897,631,816 and 782,483,456 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Transactions and isolation",
+      "verification": "SQLite rolled back a valid first request if a later request failed. Earlier transactions survived. The second workspace did not contain the first workspace's marker or database. A signed integer overflow also rolled back earlier writes in the batch."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Permissions",
+      "verification": "Only opt-in agent sessions combine the tools. The shell and Python share a trust boundary. Guest code can modify the supplied application. Pass arguments and data separately. The host environment marker was absent and the host call to ungranted Git was denied."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Verified macOS arm64 with the pinned WASIX packages. Linux execution was not repeated here."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Runtime coverage",
+      "verification": "The installed local SDK runs Python and dash. It did not compare compiler tiers."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Existing interfaces",
+      "verification": "Existing shell and Python entry points keep their own policies. All 18 standalone regression checks passed. No changes to Rust, C or WASIX ABI."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Batch timings",
+      "verification": "Each measured group executes four HTTP calls and SQL writes. The per-item path reconstructs the app, client and transaction each time. Grouping changes rollback granularity. Warm p50 / p95 / p99 were 43,959,083 / 73,622,208 / 73,622,208 ns, then 24,986,458 / 57,402,500 / 57,402,500 ns. Throughput was 21.33 and 36.42 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_tools_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_tools.py",
+      "passed": true,
+      "summary": "All 136 persisted labels and totals and all 34 cumulative counts matched independent expectations across both modes."
+    },
+    {
+      "command": "Run the Python example in images/tools.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider test_dash_image.py test_shell_image.py test_validation_image.py test_web_image.py test_git_image.py",
+      "passed": true,
+      "summary": "All 18 existing tool, shell, validation, and web checks passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

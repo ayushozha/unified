@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-07",
+  "capability_ids": [
+    "AGT-07"
+  ],
+  "timestamp_utc": "2026-12-16T20:35:30Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_tools.py",
+  "method": "Each step executes 4 jobs in one guest. Use separate sessions and transactions per job, then one session and transaction per group. Both paths load the same ASGI app from a file staged through dash. Exclude file staging, checking saved rows and the first step from warm timings. Two independent sandboxes run in one host process. Host memory includes compiled caches. Peak usage and compression are unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 981962585,
+      "p50": 981962585,
+      "p95": 981962585,
+      "p99": 981962585
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 3859913792,
+      "p50": 3859913792,
+      "p95": 3859913792,
+      "p99": 3859913792
+    },
+    "warm_step_ns": {
+      "n": 16,
+      "mean": 46872903.5,
+      "p50": 43959083,
+      "p95": 73622208,
+      "p99": 73622208
+    },
+    "verified_steps_per_second": 21.33,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 631080208,
+        "rss": 890077184
+      },
+      "live": {
+        "ri_phys_footprint": 747177304,
+        "rss": 866680832
+      }
+    },
+    "sha256": "77bf9f3fd9590baddeb5a21e161f67ec745ac40649b1c13b3a304ce4a25dd3b2"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1727503541,
+      "p50": 1727503541,
+      "p95": 1727503541,
+      "p99": 1727503541
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 9773383625,
+      "p50": 9773383625,
+      "p95": 9773383625,
+      "p99": 9773383625
+    },
+    "warm_step_ns": {
+      "n": 16,
+      "mean": 27456677.12,
+      "p50": 24986458,
+      "p95": 57402500,
+      "p99": 57402500
+    },
+    "verified_steps_per_second": 36.42,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 874710552,
+        "rss": 820346880
+      },
+      "live": {
+        "ri_phys_footprint": 897631816,
+        "rss": 782483456
+      }
+    },
+    "sha256": "77bf9f3fd9590baddeb5a21e161f67ec745ac40649b1c13b3a304ce4a25dd3b2"
+  },
+  "correctness_checks": [
+    {
+      "name": "Persisted API responses",
+      "passed": true,
+      "detail": "Verified every label, total and cumulative count for 68 jobs per mode."
+    }
+  ],
+  "verdict": "PASS"
+}
