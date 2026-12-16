@@ -996,7 +996,18 @@ pub struct PooledPythonWorld {
 }
 
 pub fn build_engine_and_module(wasm_path: &Path, cache_artifact: &Path) -> (Engine, Module, f64, f64) {
-    let compiler = wasmer_compiler_cranelift::Cranelift::default();
+    build_configurable_engine_and_module(wasm_path, cache_artifact, false, false)
+}
+
+pub fn build_configurable_engine_and_module(
+    wasm_path: &Path,
+    cache_artifact: &Path,
+    fuel_metering: bool,
+    host_interrupts: bool,
+) -> (Engine, Module, f64, f64) {
+    let mut compiler = wasmer_compiler_cranelift::Cranelift::default();
+    compiler.enable_fuel_metering(fuel_metering);
+    compiler.enable_host_interrupts(host_interrupts);
     let mut features = wasmer_types::Features::default();
     features.exceptions = true;
     features.threads = true;
@@ -2979,6 +2990,15 @@ impl ThreadWorldPool {
     }
 
     pub fn exec_python(&mut self, world: &mut PooledPythonWorld, code: &str) -> (i32, String) {
+        self.try_exec_python(world, code)
+            .expect("PyRun_SimpleString trap")
+    }
+
+    pub fn try_exec_python(
+        &mut self,
+        world: &mut PooledPythonWorld,
+        code: &str,
+    ) -> Result<(i32, String), RuntimeError> {
         let bytes = code.as_bytes();
         assert!(bytes.len() + 1 < CMD_BUF_CAP);
         {
@@ -2992,10 +3012,7 @@ impl ThreadWorldPool {
             dst[bytes.len()] = 0;
         }
         let _guard = ActiveCtxGuard::set(world.ctx_data.clone());
-        let rc = world
-            .fn_py_run
-            .call(&mut self.store, world.cmd_buf_ptr)
-            .expect("PyRun_SimpleString trap");
+        let rc = world.fn_py_run.call(&mut self.store, world.cmd_buf_ptr)?;
         if let Some(dh) = world.ctx_data.dylink_handles.lock().unwrap().as_ref()
             && dh.side_instances.len() != world.side_instances.len()
         {
@@ -3009,6 +3026,6 @@ impl ThreadWorldPool {
         }
         k.stdout_buf.clear();
         k.stderr_buf.clear();
-        (rc, out)
+        Ok((rc, out))
     }
 }

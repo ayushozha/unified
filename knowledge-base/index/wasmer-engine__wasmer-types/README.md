@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-types` (`vendor/wasmer-engine/lib/types`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `8442` · **Functions:** `556` (`342` public)
+- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `8454` · **Functions:** `557` (`343` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -29,9 +29,9 @@
 | `src/store_id.rs` | 171 | 7 (1) | `locks`, `panics` | Unique ID to identify a context. |
 | `src/table.rs` | 28 | 1 (1) | — | Implementation styles for WebAssembly tables. |
 | `src/target.rs` | 235 | 11 (8) | — | Target configuration |
-| `src/trapcode.rs` | 199 | 4 (1) | — | Trap codes describing the reason for a trap. |
+| `src/trapcode.rs` | 206 | 4 (1) | — | Trap codes describing the reason for a trap. |
 | `src/types.rs` | 1099 | 65 (42) | `panics` | A list of all possible value types in WebAssembly. |
 | `src/units.rs` | 273 | 20 (6) | `panics` | WebAssembly page sizes are fixed to be 64KiB. |
 | `src/utils.rs` | 5 | 1 (1) | — | Check if the provided bytes are wasm-like |
 | `src/value.rs` | 226 | 17 (6) | `unsafe` | Raw representation of a WebAssembly value. |
-| `src/vmoffsets.rs` | 976 | 123 (114) | `panics` | Offsets and sizes of various structs in wasmer-vm's vmcontext |
+| `src/vmoffsets.rs` | 981 | 124 (115) | `panics` | Offsets and sizes of various structs in wasmer-vm's vmcontext |

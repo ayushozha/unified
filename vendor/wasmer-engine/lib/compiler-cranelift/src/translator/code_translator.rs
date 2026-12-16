@@ -533,7 +533,9 @@ pub fn translate_operator(
             state.popn(return_count);
             state.reachable = false;
         }
-        Operator::BrIf { relative_depth } => translate_br_if(*relative_depth, builder, state),
+        Operator::BrIf { relative_depth } => {
+            translate_br_if(*relative_depth, builder, state, environ, 0, false, false)
+        }
         Operator::BrTable { targets } => {
             let default = targets.default();
             let mut min_depth = default;
@@ -3451,15 +3453,110 @@ fn translate_vector_fcmp(
     state.push1(builder.ins().fcmp(cc, bitcast_a, bitcast_b))
 }
 
-fn translate_br_if(
+pub(crate) fn translate_metered_loop_br(
     relative_depth: u32,
     builder: &mut FunctionBuilder,
     state: &mut FuncTranslationState,
+    environ: &mut FuncEnvironment<'_>,
+    cost: u32,
+) {
+    let (has_fuel, cold_block) = environ
+        .deduct_fuel_and_has_fuel_cond(builder, cost)
+        .expect("fuel metering active");
+    let i = state.control_stack.len() - 1 - (relative_depth as usize);
+    let (return_count, br_destination) = {
+        let frame = &mut state.control_stack[i];
+        frame.set_branched_to_exit();
+        debug_assert!(frame.is_loop());
+        (frame.num_param_values(), frame.br_destination())
+    };
+    let destination_args = state.peekn(return_count);
+    canonicalise_brif(
+        builder,
+        has_fuel,
+        br_destination,
+        destination_args,
+        cold_block,
+        &[],
+    );
+    state.popn(return_count);
+    state.reachable = false;
+}
+
+pub(crate) fn translate_br_if(
+    relative_depth: u32,
+    builder: &mut FunctionBuilder,
+    state: &mut FuncTranslationState,
+    environ: &mut FuncEnvironment<'_>,
+    edge_fuel_cost: u32,
+    is_loop_backedge: bool,
+    fuse_top_level_loop_exit_check: bool,
 ) {
     let val = state.pop1();
-    let (br_destination, inputs) = translate_br_if_args(relative_depth, state);
     let next_block = builder.create_block();
-    canonicalise_brif(builder, val, br_destination, inputs, next_block, &[]);
+    if is_loop_backedge && edge_fuel_cost > 0 {
+        // Fuse `(val != 0) & (updated_fuel >= 0)` into ONE conditional loop back-edge branch,
+        // checking `updated_fuel < 0 -> cold_block` only on the cold post-loop exit block!
+        let (has_fuel, _cold_block) = environ
+            .deduct_fuel_and_has_fuel_cond(builder, edge_fuel_cost)
+            .expect("fuel metering active");
+        let cond_nz = builder.ins().icmp_imm_s(IntCC::NotEqual, val, 0);
+        let keep_looping = builder.ins().band(cond_nz, has_fuel);
+        let exit_or_exhausted = builder.create_block();
+        let (br_destination, inputs) = translate_br_if_args(relative_depth, state);
+        canonicalise_brif(
+            builder,
+            keep_looping,
+            br_destination,
+            inputs,
+            exit_or_exhausted,
+            &[],
+        );
+        builder.seal_block(exit_or_exhausted);
+        builder.switch_to_block(exit_or_exhausted);
+        environ.emit_fuel_check(builder);
+        builder.ins().jump(next_block, &[]);
+    } else if fuse_top_level_loop_exit_check && edge_fuel_cost > 0 {
+        // Dominance optimization for canonical `while` / `for` loops:
+        // `(loop $hdr ... (br_if $exit (!cond)) ... (br $hdr))` where `br_if $exit` sits at the
+        // unconditional top level of `$hdr`. Merging the sign bit of `fuel_var` (`fuel_var >> 63`)
+        // into the existing loop-exit branch (`orr x_tmp, x_val, x_fuel, lsr #63; cbnz x_tmp`)
+        // checks fuel on EVERY iteration using the loop's existing exit branch, eliminating the
+        // extra back-edge conditional branch (`3 -> 2` branches/iteration)!
+        let fuel_val = environ
+            .current_fuel_value(builder)
+            .expect("fuel metering active");
+        let val_64 = builder.ins().uextend(I64, val);
+        let sign_64 = builder.ins().ushr_imm_u(fuel_val, 63);
+        let exit_or_exhausted_cond = builder.ins().bor(val_64, sign_64);
+        let taken_or_exhausted = builder.create_block();
+        canonicalise_brif(
+            builder,
+            exit_or_exhausted_cond,
+            taken_or_exhausted,
+            &[],
+            next_block,
+            &[],
+        );
+        builder.seal_block(taken_or_exhausted);
+        builder.switch_to_block(taken_or_exhausted);
+        // If `sign_64 == 1` (`fuel_val < 0` from previous iteration), trap before exiting loop!
+        environ.emit_fuel_check(builder);
+        environ.emit_fuel_deduct(builder, edge_fuel_cost);
+        let (br_destination, inputs) = translate_br_if_args(relative_depth, state);
+        canonicalise_then_jump(builder, br_destination, inputs);
+    } else if edge_fuel_cost > 0 {
+        let taken_block = builder.create_block();
+        canonicalise_brif(builder, val, taken_block, &[], next_block, &[]);
+        builder.seal_block(taken_block);
+        builder.switch_to_block(taken_block);
+        environ.emit_fuel_deduct(builder, edge_fuel_cost);
+        let (br_destination, inputs) = translate_br_if_args(relative_depth, state);
+        canonicalise_then_jump(builder, br_destination, inputs);
+    } else {
+        let (br_destination, inputs) = translate_br_if_args(relative_depth, state);
+        canonicalise_brif(builder, val, br_destination, inputs, next_block, &[]);
+    }
 
     builder.seal_block(next_block); // The only predecessor is the current block.
     builder.switch_to_block(next_block);
@@ -3944,6 +4041,7 @@ fn create_dispatch_block(
     let dispatch_block = builder.create_block();
 
     builder.switch_to_block(catch_block);
+    environ.emit_fuel_reload(builder);
     let catch_all_tag = builder.ins().iconst(I64, 0);
     let matches = builder
         .ins()

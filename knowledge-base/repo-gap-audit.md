@@ -6,10 +6,10 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `70` | `25.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `10` | `3.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Validated** | `72` | `26.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Implemented** | `9` | `3.3%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `59` | `21.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `58` | `21.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `137` | `49.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -17,7 +17,7 @@
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 9 | 3 | 0 | 8 | 2 |
+| 1. Core Execution Engine | **22** | 10 | 3 | 0 | 7 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 10 | 0 | 0 | 4 | 12 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 9 | 2 | 0 | 3 | 9 |
+| 10. Security & Isolation | **23** | 10 | 1 | 0 | 3 | 9 |
 | 11. Developer SDKs & APIs | **18** | 4 | 0 | 0 | 8 | 6 |
 | 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
@@ -56,7 +56,7 @@
 | `ENG-14` | Memory reclamation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `ENG-15` | Decoupled code/table sharing (World-Slot Multiplexing) | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Stage 2B 16-executor CoW multiplexer` | Move world-slot multiplexing directly into wasmer-engine / wlk-checkpoint. |
 | `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/compiler/src/constants.rs` |  |
-| `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/middlewares/src/metering.rs`, `bench3 deterministic step-budget grading (0.0% score flips)` | Optimize block-level Cranelift fuel emission without atomic contention. |
+| `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/code_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/func_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/func_environ.rs` |  |
 | `ENG-18` | Tiered compilation (Cranelift -> LLVM) | `P1` | **Not Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `vendor/wasmer-engine/lib/compiler-llvm/` | Design background function hot-swap trampoline. |
 | `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Not Implemented** | — | Build pinned host-guest shared-memory view API. |
 | `ENG-20` | Content-addressed multi-process artifact cache | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-engine/lib/cache/`, `vendor/wasmer-next/lib/module-cache/`, `PR #196 deserialize_from_file` | Add multi-process lock-free eviction and version key. |
@@ -273,7 +273,7 @@
 | `SEC-03` | Network isolation | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/`, `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `0 unauthorized socket escapes` | Test L7 DNS/HTTP policy rules (SEC-20). |
 | `SEC-04` | CPU execution limits | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `Blocked while True: pass bombs where Monty default hung` | Combine Cranelift fuel metering (ENG-17) + Store::interrupter(). |
 | `SEC-05` | Memory limits | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Hard 64 MiB PY_MAX_PAGES cap in LinearMemory::grow` | Test 10GB allocation bomb inside NumPy/pandas. |
-| `SEC-06` | Execution interruption | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `Store::interrupter() + poll page in wasmer-engine` | Enable CompilerConfig::enable_host_interrupts in ChronoLab fault storm. |
+| `SEC-06` | Execution interruption | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs`, `vendor/wasmer-engine/lib/vm/src/interrupt_registry/unix.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs` |  |
 | `SEC-07` | Crash containment | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `850/850 valid tasks completed alongside 150 fatal C traps in 27.1 ms` | Test Cython/C-extension segfault containment under dlopen. |
 | `SEC-08` | Capability-based permissions | `P0-Launch` | **Implemented** | `vendor/wasmer-next/wlk/crates/policy/`, `wlk-policy capability crate` | Expose declarative capability manifest in Python SDK. |
 | `SEC-09` | Secrets management | `P1` | **Not Implemented** | — | Implement via Zero-Secret Host Credential Broker (AGT-25). |

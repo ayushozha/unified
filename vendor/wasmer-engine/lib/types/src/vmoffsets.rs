@@ -806,6 +806,11 @@ impl VMOffsets {
         VMOffset(self.vmctx_stack_limit_begin + self.pointer_size as u32)
     }
 
+    /// Offset of the pointer to the store's deterministic `i64` fuel counter.
+    pub fn vmctx_fuel_slot(&self) -> VMOffset {
+        VMOffset(self.vmctx_gas_limiter_pointer)
+    }
+
     /// Return the offset to `VMFunctionImport` index `index`.
     pub fn vmctx_vmfunction_import(&self, index: FunctionIndex) -> VMOffset {
         assert_lt!(index.as_u32(), self.num_imported_functions);

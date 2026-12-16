@@ -223,6 +223,27 @@ impl Store {
         self.inner.objects.stats()
     }
 
+    /// Configures the deterministic fuel budget for Wasm modules compiled with
+    /// `CompilerConfig::enable_fuel_metering(true)`.
+    ///
+    /// When remaining fuel drops below the cost of the next basic block, execution traps
+    /// deterministically with `TrapCode::OutOfFuel` without mutating guest global indices or
+    /// corrupting instance state; refilling fuel via `set_fuel` allows immediate subsequent calls.
+    pub fn set_fuel(&mut self, fuel: u64) {
+        self.inner.objects.set_fuel(fuel);
+    }
+
+    /// Remaining deterministic fuel units in this store (`0` once exhausted).
+    pub fn remaining_fuel(&self) -> u64 {
+        self.inner.objects.remaining_fuel()
+    }
+
+    /// Deterministic fuel units consumed since the most recent [`Self::set_fuel`] call
+    /// (or since store creation if `set_fuel` has not yet been called).
+    pub fn consumed_fuel(&self) -> u64 {
+        self.inner.objects.consumed_fuel()
+    }
+
     /// Runs `f` with the store this thread is currently executing, if that
     /// store has been lent out with [`StoreMut::parked`].
     ///

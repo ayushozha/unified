@@ -120,6 +120,7 @@ pub struct Cranelift {
     pub(crate) max_table_elements: u32,
     pub(crate) opt_level: CraneliftOptLevel,
     pub(crate) host_interrupts: bool,
+    pub(crate) fuel_metering: bool,
     /// The number of threads to use for compilation.
     pub num_threads: NonZero<usize>,
     /// The middleware chain.
@@ -137,6 +138,7 @@ impl Cranelift {
             enable_verifier: false,
             opt_level: CraneliftOptLevel::Speed,
             host_interrupts: false,
+            fuel_metering: false,
             enable_pic: false,
             max_table_elements: DEFAULT_MAX_TABLE_ELEMENTS,
             num_threads: std::thread::available_parallelism().unwrap_or(NonZero::new(1).unwrap()),
@@ -182,6 +184,23 @@ impl Cranelift {
     /// The optimization levels when optimizing the IR.
     pub fn opt_level(&mut self, opt_level: CraneliftOptLevel) -> &mut Self {
         self.opt_level = opt_level;
+        self
+    }
+
+    /// Enable or disable asynchronous host-interrupt polls at function entry and loop headers.
+    pub fn enable_host_interrupts(&mut self, enable: bool) -> &mut Self {
+        self.host_interrupts = enable;
+        self
+    }
+
+    /// Enable or disable native coalesced basic-block deterministic fuel metering.
+    ///
+    /// When enabled (`true`), straight-line Wasm basic blocks coalesce operator costs into a
+    /// function-local register-cached `i64` counter backed by `VMOffsets::vmctx_fuel_slot()`,
+    /// raising `TrapCode::OutOfFuel` on exhaustion without mutating `ModuleInfo` globals or
+    /// exports. Disabled by default (`0.0%` overhead).
+    pub fn enable_fuel_metering(&mut self, enable: bool) -> &mut Self {
+        self.fuel_metering = enable;
         self
     }
 
@@ -344,6 +363,10 @@ impl CompilerConfig for Cranelift {
 
     fn enable_host_interrupts(&mut self, enable: bool) {
         self.host_interrupts = enable;
+    }
+
+    fn enable_fuel_metering(&mut self, enable: bool) {
+        self.fuel_metering = enable;
     }
 
     /// Transform it into the compiler

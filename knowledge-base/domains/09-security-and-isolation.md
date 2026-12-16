@@ -7,5 +7,5 @@
 - `benchmarks/rl-bench/bench3_stability_and_cheating.py` & `bench4_locked_servers_and_crashes.py`
 
 ## 2. Core Invariants
-- **Zero Neighbor Corruption (`SEC-01`, `SEC-07`, `SEC-11`):** Out-of-bounds pointers, stack overflows, `unreachable` panics, C-extension segfaults, and infinite loops inside one sandbox must trap cleanly without crashing the host worker or altering a single byte in sibling sandboxes or parent CoW snapshots.
+- **Zero Neighbor Corruption (`SEC-01`, `SEC-06`, `SEC-07`, `SEC-11`):** Out-of-bounds pointers, stack overflows, `unreachable` panics, C-extension segfaults, CPU-bound infinite loops (`ENG-17` `TrapCode::OutOfFuel`), and stalled/atomic-waiting threads (`SEC-06` `Store::interrupter()`) inside one sandbox must trap cleanly without crashing the host worker or altering a single byte in sibling sandboxes or parent CoW snapshots (`25 / 25` hostile fault/loop/atomic-wait attacks + live CPython `while True:` loops verified in `records/ENG-17/02-experiment-and-benchmark.json`).
 - **Unprivileged Host Execution (`SEC-12`, `SEC-22`):** Everything must operate inside non-root Slurm (`Apptainer`), restricted Kubernetes pods (`PodSecurity=restricted`), and macOS `sandbox-exec` without `/dev/kvm` or privileged Docker sockets.

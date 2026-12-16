@@ -10,7 +10,7 @@
 
 ## 2. Core Invariants & Data Layout
 - `VMInstance` ends with a dynamically sized `VMContext` buffer computed by `VMOffsets`. Changing `VMOffsets` changes machine-code offsets emitted by `Cranelift`, `LLVM`, and `Singlepass` simultaneously!
-- `StoreObjects` holds 1-based `InternalStoreHandle<T>` indices into generational `StoreArena<T>` freelists (`ENG-16`: `u32` slot generations + atomic `SlotLease` external handle tracking + fixed-point connected-component reclamation + `DEFAULT_STORE_MAX_TABLE_ELEMENTS = 8,388,608`) and retains `keep_alive: Vec<Arc<dyn Any + Send + Sync>>` for compiled code pages.
+- `StoreObjects` holds 1-based `InternalStoreHandle<T>` indices into generational `StoreArena<T>` freelists (`ENG-16`: `u32` slot generations + atomic `SlotLease` external handle tracking + fixed-point connected-component reclamation + `DEFAULT_STORE_MAX_TABLE_ELEMENTS = 8,388,608`), a heap-stable `Box<VMStoreFuel>` wired to `VMOffsets::vmctx_fuel_slot()` (`ENG-17`: zero-AST-mutation Cranelift basic-block fuel metering at `+1.58%` ML / `+2.33%` Forge-1M overhead), and retains `keep_alive: Vec<Arc<dyn Any + Send + Sync>>` for compiled code pages.
 - Bounded RL/agent modules (`<= 64 MiB`) must use `MemoryStyle::Dynamic { offset_guard_size: 0 }` (`ENG-01`) rather than `8 GiB` `Static` cages.
 
 ## 3. Blast-Radius Checklist for Engine Edits

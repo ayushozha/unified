@@ -658,6 +658,44 @@ impl StoreObject for VMFunction {
     }
 }
 
+/// Maximum deterministic fuel budget representable in a single `set_fuel` call (`i64::MAX`).
+pub const MAX_STORE_FUEL: u64 = i64::MAX as u64;
+
+/// Per-store non-atomic deterministic fuel counter referenced by `VMContext::vmctx_fuel_slot`.
+///
+/// Compiled code with `enable_fuel_metering(true)` reads and updates `remaining` directly via
+/// plain non-atomic `i64` loads and stores while holding an exclusive `&mut Store` borrow.
+#[repr(C)]
+pub struct VMStoreFuel {
+    remaining: std::cell::UnsafeCell<i64>,
+    budget: u64,
+}
+
+// SAFETY: `VMStoreFuel` is owned uniquely inside `StoreObjects` (`Box<VMStoreFuel>`). Mutations
+// happen exclusively when the caller holds `&mut StoreObjects` (either via `set_fuel` or during
+// an active Wasm call holding `&mut Store`), matching `VMGlobal`'s borrow discipline.
+unsafe impl Send for VMStoreFuel {}
+unsafe impl Sync for VMStoreFuel {}
+
+impl Default for VMStoreFuel {
+    fn default() -> Self {
+        Self {
+            remaining: std::cell::UnsafeCell::new(i64::MAX),
+            budget: MAX_STORE_FUEL,
+        }
+    }
+}
+
+impl fmt::Debug for VMStoreFuel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let rem = unsafe { *self.remaining.get() };
+        f.debug_struct("VMStoreFuel")
+            .field("remaining", &rem)
+            .field("budget", &self.budget)
+            .finish()
+    }
+}
+
 /// How many table elements the tables of a store may hold together, and how
 /// many they hold.
 #[derive(Debug, Clone, Copy)]
@@ -703,6 +741,8 @@ pub struct StoreObjects {
     /// Set when a funcref table is restored, truncated, mutated, or dropped so deferred owners
     /// are re-evaluated on the next idle reclamation pass.
     deferred_dirty: bool,
+    /// Per-store deterministic fuel counter pointed to by `VMContext::vmctx_fuel_slot`.
+    fuel: Box<VMStoreFuel>,
     /// The compiler of the modules instantiated in the store.
     compiler: Option<CompilerKind>,
     /// What the objects above point into without owning it, such as the code
@@ -746,6 +786,7 @@ impl StoreObjects {
             deferred_instances: Vec::new(),
             deferred_functions: Vec::new(),
             deferred_dirty: false,
+            fuel: Box::default(),
             compiler: None,
             keep_alive: Vec::new(),
         }
@@ -780,6 +821,41 @@ impl StoreObjects {
     /// The compiler of the modules instantiated in the store, if any.
     pub fn compiler(&self) -> Option<CompilerKind> {
         self.compiler
+    }
+
+    /// Returns the stable raw pointer to this store's `i64` remaining-fuel slot for `VMContext`.
+    #[inline]
+    pub fn fuel_counter_ptr(&self) -> *mut i64 {
+        self.fuel.remaining.get()
+    }
+
+    /// Configures the deterministic fuel budget for Wasm modules compiled with
+    /// `CompilerConfig::enable_fuel_metering(true)`.
+    ///
+    /// Budgets exceeding [`MAX_STORE_FUEL`] (`i64::MAX as u64`) are clamped to [`MAX_STORE_FUEL`].
+    #[inline]
+    pub fn set_fuel(&mut self, fuel: u64) {
+        let clamped = fuel.min(MAX_STORE_FUEL);
+        // SAFETY: `&mut self` guarantees no Wasm frame is currently accessing `remaining`.
+        unsafe {
+            *self.fuel.remaining.get() = clamped as i64;
+        }
+        self.fuel.budget = clamped;
+    }
+
+    /// Remaining deterministic fuel units in this store (`0` once exhausted).
+    #[inline]
+    pub fn remaining_fuel(&self) -> u64 {
+        // SAFETY: `&self` cannot coexist with `&mut self` running Wasm.
+        let rem = unsafe { *self.fuel.remaining.get() };
+        if rem <= 0 { 0 } else { rem as u64 }
+    }
+
+    /// Deterministic fuel units consumed since the last [`Self::set_fuel`] call
+    /// (or since store creation if `set_fuel` has not been called).
+    #[inline]
+    pub fn consumed_fuel(&self) -> u64 {
+        self.fuel.budget.saturating_sub(self.remaining_fuel())
     }
 
     /// Returns the stable address read by compiled interrupt polls, allocating

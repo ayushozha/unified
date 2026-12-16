@@ -20,7 +20,7 @@ use cranelift_codegen::{
     },
     isa::{CallConv, TargetFrontendConfig},
 };
-use cranelift_frontend::FunctionBuilder;
+use cranelift_frontend::{FunctionBuilder, Variable};
 use smallvec::SmallVec;
 use std::convert::TryFrom;
 use target_lexicon::Architecture;
@@ -32,6 +32,15 @@ use wasmer_types::{
     Type as WasmerType, VMBuiltinFunctionIndex, VMOffset, VMOffsets, WasmError, WasmResult,
     entity::{EntityRef, PrimaryMap, SecondaryMap},
 };
+
+fn fuel_mem_flags(func: &mut Function) -> MemFlagsData {
+    let mut flags = MemFlagsData::trusted();
+    flags.set_alias_region(Some(func.dfg.alias_regions.insert(ir::AliasRegionData {
+        user_id: 2,
+        description: "fuel".into(),
+    })));
+    flags
+}
 
 fn insert_mem_flags(func: &mut Function, flags: ir::MemFlagsData) -> ir::MemFlags {
     func.dfg.mem_flags.insert(flags).unwrap()
@@ -196,6 +205,10 @@ pub struct FuncEnvironment<'module_environment> {
 
     table_styles: &'module_environment PrimaryMap<TableIndex, TableStyle>,
     host_interrupts: bool,
+    fuel_metering: bool,
+    fuel_ptr_gv: Option<ir::GlobalValue>,
+    fuel_var: Option<Variable>,
+    cold_fuel_block: Option<ir::Block>,
 }
 
 impl<'module_environment> FuncEnvironment<'module_environment> {
@@ -209,6 +222,7 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
         memory_styles: &'module_environment PrimaryMap<MemoryIndex, MemoryStyle>,
         table_styles: &'module_environment PrimaryMap<TableIndex, TableStyle>,
         host_interrupts: bool,
+        fuel_metering: bool,
     ) -> Result<Self, CompileError> {
         Ok(Self {
             target_config,
@@ -251,6 +265,10 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
             tables: Default::default(),
             table_styles,
             host_interrupts,
+            fuel_metering,
+            fuel_ptr_gv: None,
+            fuel_var: None,
+            cold_fuel_block: None,
         })
     }
 
@@ -402,6 +420,230 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
             .with_trap_code(Some(crate::TRAP_INTERRUPT))
             .with_volatile(true);
         builder.ins().load(ir::types::I8, flags, page, 0);
+        Ok(())
+    }
+
+    /// Whether native coalesced basic-block fuel metering is enabled for this compilation.
+    #[inline]
+    pub(crate) fn fuel_metering_enabled(&self) -> bool {
+        self.fuel_metering
+    }
+
+    /// Initializes the function-local SSA `fuel_var` (`I64`) from `vmctx_fuel_slot()` in the
+    /// function entry block AFTER all Wasm parameter and local `Variable` indices have been
+    /// declared.
+    pub(crate) fn init_fuel_metering(
+        &mut self,
+        builder: &mut FunctionBuilder<'_>,
+    ) -> WasmResult<()> {
+        if !self.fuel_metering {
+            return Ok(());
+        }
+        let pointer_type = self.pointer_type();
+        let vmctx = self.vmctx(builder.func);
+        let ro_flags = insert_mem_flags(builder.func, MemFlagsData::trusted().with_readonly(true));
+        let fuel_ptr_gv = builder.func.create_global_value(ir::GlobalValueData::Load {
+            base: vmctx,
+            offset: Offset32::new(self.offsets.vmctx_fuel_slot().try_into()?),
+            global_type: pointer_type,
+            flags: ro_flags,
+        });
+        self.fuel_ptr_gv = Some(fuel_ptr_gv);
+        self.cold_fuel_block = None;
+
+        let fuel_var = builder.declare_var(I64);
+        builder.ensure_inserted_block();
+        let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
+        let fuel_flags = fuel_mem_flags(builder.func);
+        let initial_fuel = builder.ins().load(I64, fuel_flags, fuel_ptr, 0);
+        builder.def_var(fuel_var, initial_fuel);
+        self.fuel_var = Some(fuel_var);
+
+        // Prologue check: if the store enters this function with `fuel <= 0` (e.g. `set_fuel(0)`),
+        // trap immediately before any instruction in the function executes.
+        let cold_block = *self
+            .cold_fuel_block
+            .get_or_insert_with(|| builder.create_block());
+        let cont_block = builder.create_block();
+        let no_fuel = builder
+            .ins()
+            .icmp_imm_s(IntCC::SignedLessThanOrEqual, initial_fuel, 0);
+        builder
+            .ins()
+            .brif(no_fuel, cold_block, &[], cont_block, &[]);
+        builder.seal_block(cont_block);
+        builder.switch_to_block(cont_block);
+        builder.ensure_inserted_block();
+        Ok(())
+    }
+
+    /// Returns the current SSA `fuel_var` (`I64`) value when fuel metering is enabled.
+    #[inline]
+    pub(crate) fn current_fuel_value(&self, builder: &mut FunctionBuilder<'_>) -> Option<ir::Value> {
+        if !self.fuel_metering {
+            return None;
+        }
+        let fuel_var = self.fuel_var?;
+        builder.ensure_inserted_block();
+        Some(builder.use_var(fuel_var))
+    }
+
+    /// Deducts `cost` coalesced Wasm operators inline from `fuel_var` (`1` register `sub` ALU op,
+    /// zero basic-block splits, preserving Cranelift LICM/GVN/egraph optimization across forward
+    /// branches).
+    #[inline]
+    pub(crate) fn emit_fuel_deduct(&mut self, builder: &mut FunctionBuilder<'_>, cost: u32) {
+        if !self.fuel_metering || cost == 0 {
+            return;
+        }
+        let Some(fuel_var) = self.fuel_var else {
+            return;
+        };
+        builder.ensure_inserted_block();
+        let current_fuel = builder.use_var(fuel_var);
+        let updated_fuel = builder.ins().iadd_imm_s(current_fuel, -i64::from(cost));
+        builder.def_var(fuel_var, updated_fuel);
+    }
+
+    /// Deducts `cost` coalesced Wasm operators from `fuel_var` and returns
+    /// `(updated_fuel >= 0, cold_out_of_fuel_block)` so an unconditional loop back-edge (`br $loop`)
+    /// or conditional loop back-edge (`br_if $loop`) can fuse the fuel check and the backward loop
+    /// jump into a single conditional branch (`0` extra dynamic branch instructions per iteration!).
+    #[inline]
+    pub(crate) fn deduct_fuel_and_has_fuel_cond(
+        &mut self,
+        builder: &mut FunctionBuilder<'_>,
+        cost: u32,
+    ) -> Option<(ir::Value, ir::Block)> {
+        if !self.fuel_metering {
+            return None;
+        }
+        let fuel_var = self.fuel_var?;
+        let cold_block = *self
+            .cold_fuel_block
+            .get_or_insert_with(|| builder.create_block());
+        builder.ensure_inserted_block();
+        let current_fuel = builder.use_var(fuel_var);
+        let updated_fuel = if cost > 0 {
+            let v = builder.ins().iadd_imm_s(current_fuel, -i64::from(cost));
+            builder.def_var(fuel_var, v);
+            v
+        } else {
+            current_fuel
+        };
+        let has_fuel = builder
+            .ins()
+            .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, updated_fuel, 0);
+        Some((has_fuel, cold_block))
+    }
+
+    /// Deducts `cost` coalesced Wasm operators from `fuel_var` and branches to the shared cold
+    /// `OutOfFuel` block if `updated_fuel < 0` (`subs` + `b.lt` on AArch64 / `sub` + `jl` on x86_64).
+    #[inline]
+    pub(crate) fn emit_fuel_deduct_and_check(
+        &mut self,
+        builder: &mut FunctionBuilder<'_>,
+        cost: u32,
+    ) {
+        if !self.fuel_metering {
+            return;
+        }
+        let Some(fuel_var) = self.fuel_var else {
+            return;
+        };
+        let cold_block = *self
+            .cold_fuel_block
+            .get_or_insert_with(|| builder.create_block());
+        let cont_block = builder.create_block();
+        builder.ensure_inserted_block();
+        let current_fuel = builder.use_var(fuel_var);
+        let updated_fuel = if cost > 0 {
+            let v = builder.ins().iadd_imm_s(current_fuel, -i64::from(cost));
+            builder.def_var(fuel_var, v);
+            v
+        } else {
+            current_fuel
+        };
+        let exhausted = builder
+            .ins()
+            .icmp_imm_s(IntCC::SignedLessThan, updated_fuel, 0);
+        builder
+            .ins()
+            .brif(exhausted, cold_block, &[], cont_block, &[]);
+        builder.seal_block(cont_block);
+        builder.switch_to_block(cont_block);
+        builder.ensure_inserted_block();
+    }
+
+    /// Emits a branch check (`fuel_var < 0 -> cold_out_of_fuel_block`) at outgoing calls and
+    /// function returns.
+    #[inline]
+    pub(crate) fn emit_fuel_check(&mut self, builder: &mut FunctionBuilder<'_>) {
+        self.emit_fuel_deduct_and_check(builder, 0);
+    }
+
+    /// Writes the register-cached `fuel_var` back to `*fuel_ptr` before outgoing calls, returns,
+    /// throws, or explicit unreachable traps.
+    #[inline]
+    pub(crate) fn emit_fuel_flush(&mut self, builder: &mut FunctionBuilder<'_>) {
+        if !self.fuel_metering {
+            return;
+        }
+        let (Some(fuel_ptr_gv), Some(fuel_var)) = (self.fuel_ptr_gv, self.fuel_var) else {
+            return;
+        };
+        builder.ensure_inserted_block();
+        let pointer_type = self.pointer_type();
+        let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
+        let current_fuel = builder.use_var(fuel_var);
+        let fuel_flags = fuel_mem_flags(builder.func);
+        builder.ins().store(fuel_flags, current_fuel, fuel_ptr, 0);
+    }
+
+    /// Reloads `fuel_var` from `*fuel_ptr` after an outgoing non-tail call returns or upon
+    /// entering a Wasm exception `catch` landing pad.
+    #[inline]
+    pub(crate) fn emit_fuel_reload(&mut self, builder: &mut FunctionBuilder<'_>) {
+        if !self.fuel_metering {
+            return;
+        }
+        let (Some(fuel_ptr_gv), Some(fuel_var)) = (self.fuel_ptr_gv, self.fuel_var) else {
+            return;
+        };
+        builder.ensure_inserted_block();
+        let pointer_type = self.pointer_type();
+        let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
+        let fuel_flags = fuel_mem_flags(builder.func);
+        let reloaded = builder.ins().load(I64, fuel_flags, fuel_ptr, 0);
+        builder.def_var(fuel_var, reloaded);
+    }
+
+    /// Emits the single out-of-line cold `OutOfFuel` epilogue block for the function, if any
+    /// basic-block fuel check branched to it. Uses a zero-call hardware `TRAP_OUT_OF_FUEL`
+    /// terminator so leaf Wasm functions remain pure leaf functions for Cranelift's register
+    /// allocator and loop optimizer.
+    pub(crate) fn finalize_fuel_blocks(
+        &mut self,
+        builder: &mut FunctionBuilder<'_>,
+    ) -> WasmResult<()> {
+        let Some(cold_block) = self.cold_fuel_block.take() else {
+            return Ok(());
+        };
+        builder.switch_to_block(cold_block);
+        builder.ensure_inserted_block();
+        builder.set_cold_block(cold_block);
+        builder.seal_block(cold_block);
+
+        if let Some(fuel_ptr_gv) = self.fuel_ptr_gv {
+            let pointer_type = self.pointer_type();
+            let fuel_ptr =
+                materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
+            let zero = builder.ins().iconst(I64, 0);
+            let fuel_flags = fuel_mem_flags(builder.func);
+            builder.ins().store(fuel_flags, zero, fuel_ptr, 0);
+        }
+
+        builder.ins().trap(crate::TRAP_OUT_OF_FUEL);
         Ok(())
     }
 
@@ -1394,6 +1636,7 @@ impl FuncEnvironment<'_> {
         &mut self,
         builder: &mut FunctionBuilder,
     ) -> WasmResult<()> {
+        self.emit_fuel_flush(builder);
         let (func_sig, func_idx) = self.get_raise_trap_func(builder.func);
         let mut pos = builder.cursor();
         let (_, func_addr) = self.translate_load_builtin_function_address(&mut pos, func_idx)?;
@@ -2158,6 +2401,7 @@ impl FuncEnvironment<'_> {
             );
         }
 
+        self.emit_fuel_flush(builder);
         let (throw_sig, throw_idx) = self.get_throw_func(builder.func);
         let mut pos = builder.cursor();
         let (vmctx_value, throw_addr) =
@@ -2183,6 +2427,7 @@ impl FuncEnvironment<'_> {
         exnref: ir::Value,
         landing_pad: Option<LandingPad>,
     ) -> WasmResult<()> {
+        self.emit_fuel_flush(builder);
         let (throw_sig, throw_idx) = self.get_throw_func(builder.func);
         let mut pos = builder.cursor();
         let (vmctx_value, throw_addr) =
@@ -2559,6 +2804,8 @@ impl FuncEnvironment<'_> {
     }
 
     pub(crate) fn emit_wasm_return(&mut self, builder: &mut FunctionBuilder, values: &[ir::Value]) {
+        self.emit_fuel_check(builder);
+        self.emit_fuel_flush(builder);
         let return_abi = abi::classify_returns(self.architecture, &self.return_types);
         match &return_abi {
             ReturnAbi::Sret(types) => {

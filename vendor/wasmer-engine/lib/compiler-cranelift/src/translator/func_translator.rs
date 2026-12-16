@@ -7,7 +7,7 @@
 //! function to Cranelift IR guided by a `FuncEnvironment` which provides information about the
 //! WebAssembly module and the runtime environment.
 
-use super::code_translator::translate_operator;
+use super::code_translator::{translate_br_if, translate_metered_loop_br, translate_operator};
 use super::func_state::FuncTranslationState;
 use super::translation_utils::get_vmctx_value_label;
 use crate::func_environ::FuncEnvironment;
@@ -17,7 +17,7 @@ use cranelift_codegen::entity::EntityRef;
 use cranelift_codegen::ir::{self, Block, InstBuilder, ValueLabel};
 use cranelift_codegen::timing;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
-use wasmer_compiler::wasmparser::RefType;
+use wasmer_compiler::wasmparser::{Operator, RefType};
 use wasmer_compiler::{FunctionBinaryReader, ModuleTranslationState, wptype_to_type};
 use wasmer_compiler::{wasm_unsupported, wasmparser};
 use wasmer_types::{LocalFunctionIndex, WasmResult};
@@ -125,6 +125,7 @@ impl FuncTranslator {
         );
 
         parse_local_decls(reader, &mut builder, num_params, environ)?;
+        environ.init_fuel_metering(&mut builder)?;
         parse_function_body(
             module_translation_state,
             reader,
@@ -257,10 +258,379 @@ fn parse_function_body(
     // The control stack is initialized with a single block representing the whole function.
     debug_assert_eq!(state.control_stack.len(), 1, "State not initialized");
 
+    let fuel_enabled = environ.fuel_metering_enabled();
+    let mut pending_fuel_ops: u32 = 0;
+
+    // Single-pass leaf-loop bound analyzer (`<= 4,096` provably bounded unsigned `for` loops):
+    // Recognizes canonical inner loops `(loop $L (br_if $exit (i32.ge_u (local.get $j) (i32.const K)))
+    // ... ($j += STEP) ... (br $L))` with `K <= 4,096` and `1 <= STEP <= 4,096`. Because unsigned
+    // `ge_u` + unconditional positive step guarantees exit in `<= K` iterations without overflow,
+    // the loop body only needs `1` inline `sub` on an idle integer ALU port (zero extra branches
+    // or flag-materialization inside the inner loop) plus one post-loop check at `End`!
+    #[derive(Clone, Copy, Default)]
+    struct LeafLoopTracker {
+        is_loop_frame: bool,
+        op_pos: u32,
+        cand_local: Option<u32>,
+        cand_limit: u32,
+        header_cmp_ok: bool,
+        guard_local: Option<u32>,
+        step_stage: u8,
+        incremented_once: bool,
+        disqualified: bool,
+        elided_bound_ops: u32,
+    }
+    let mut frame_trackers: Vec<LeafLoopTracker> = vec![LeafLoopTracker::default()];
+    let mut unchecked_bounded_ops: u32 = 0;
+
     // Keep going until the final `End` operator which pops the outermost block.
     while !state.control_stack.is_empty() {
         builder.set_srcloc(cur_srcloc(reader));
         let op = reader.read_operator()?;
+        if fuel_enabled && state.reachable {
+            match op {
+                Operator::Block { .. } => {
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                    {
+                        t.disqualified = true;
+                    }
+                    frame_trackers.push(LeafLoopTracker::default());
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                }
+                Operator::Loop { .. } => {
+                    for t in &mut frame_trackers {
+                        if t.is_loop_frame {
+                            t.disqualified = true;
+                        }
+                    }
+                    if pending_fuel_ops > 0 {
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                    }
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    frame_trackers.push(LeafLoopTracker {
+                        is_loop_frame: true,
+                        ..LeafLoopTracker::default()
+                    });
+                    pending_fuel_ops = if state.reachable { 1 } else { 0 };
+                    continue;
+                }
+                Operator::TryTable { .. } => {
+                    for t in &mut frame_trackers {
+                        if t.is_loop_frame {
+                            t.disqualified = true;
+                        }
+                    }
+                    if pending_fuel_ops > 0 {
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                    }
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    frame_trackers.push(LeafLoopTracker::default());
+                    pending_fuel_ops = if state.reachable { 1 } else { 0 };
+                    continue;
+                }
+                Operator::If { .. } => {
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                    {
+                        t.disqualified = true;
+                    }
+                    frame_trackers.push(LeafLoopTracker::default());
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                }
+                Operator::Else => {
+                    if pending_fuel_ops > 0 {
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
+                    }
+                }
+                Operator::End => {
+                    let popped_tracker = frame_trackers.pop().unwrap_or_default();
+                    if popped_tracker.elided_bound_ops > 0 {
+                        unchecked_bounded_ops =
+                            unchecked_bounded_ops.saturating_add(popped_tracker.elided_bound_ops);
+                    }
+                    if pending_fuel_ops > 0 || state.control_stack.len() == 1 {
+                        pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
+                    }
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    if unchecked_bounded_ops > 0 && state.reachable {
+                        let has_enclosing_loop =
+                            state.control_stack.iter().any(|f| f.is_loop());
+                        if !has_enclosing_loop || unchecked_bounded_ops >= 32_768 {
+                            environ.emit_fuel_check(builder);
+                            unchecked_bounded_ops = 0;
+                        }
+                    }
+                    if !state.reachable {
+                        pending_fuel_ops = 0;
+                    }
+                    continue;
+                }
+                Operator::Br { relative_depth } => {
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    let target_idx = state.control_stack.len() - 1 - (relative_depth as usize);
+                    if state.control_stack[target_idx].is_loop() {
+                        let can_elide_check = relative_depth == 0
+                            && frame_trackers.last().is_some_and(|t| {
+                                t.is_loop_frame
+                                    && !t.disqualified
+                                    && t.guard_local.is_some()
+                                    && t.incremented_once
+                            });
+                        if can_elide_check {
+                            if let Some(t) = frame_trackers.last_mut() {
+                                t.elided_bound_ops =
+                                    t.cand_limit.saturating_mul(pending_fuel_ops.max(1)).max(1);
+                            }
+                            environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                            pending_fuel_ops = 0;
+                        } else {
+                            let cost = pending_fuel_ops;
+                            pending_fuel_ops = 0;
+                            unchecked_bounded_ops = 0;
+                            translate_metered_loop_br(relative_depth, builder, state, environ, cost);
+                            continue;
+                        }
+                    } else {
+                        if let Some(t) = frame_trackers.last_mut()
+                            && t.is_loop_frame
+                        {
+                            t.disqualified = true;
+                        }
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
+                    }
+                }
+                Operator::BrIf { relative_depth } => {
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    let target_idx = state.control_stack.len() - 1 - (relative_depth as usize);
+                    if state.control_stack[target_idx].is_loop() {
+                        if let Some(t) = frame_trackers.last_mut()
+                            && t.is_loop_frame
+                        {
+                            t.disqualified = true;
+                        }
+                        let cost = pending_fuel_ops;
+                        pending_fuel_ops = 0;
+                        translate_br_if(relative_depth, builder, state, environ, cost, true, false);
+                        continue;
+                    }
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                    {
+                        if t.op_pos == 3 && t.header_cmp_ok && t.cand_local.is_some() {
+                            t.guard_local = t.cand_local;
+                            t.op_pos += 1;
+                        } else {
+                            t.disqualified = true;
+                        }
+                    }
+                    // Keep `icmp` fused directly into Cranelift's native `cmp + b.hs`!
+                    translate_br_if(
+                        relative_depth,
+                        builder,
+                        state,
+                        environ,
+                        pending_fuel_ops,
+                        false,
+                        false,
+                    );
+                    continue;
+                }
+                Operator::BrTable { ref targets } => {
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                    {
+                        t.disqualified = true;
+                    }
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    let cs_len = state.control_stack.len();
+                    let mut any_loop = state.control_stack[cs_len - 1 - (targets.default() as usize)]
+                        .is_loop();
+                    if !any_loop {
+                        for d in targets.targets().flatten() {
+                            if state.control_stack[cs_len - 1 - (d as usize)].is_loop() {
+                                any_loop = true;
+                                break;
+                            }
+                        }
+                    }
+                    if any_loop {
+                        environ.emit_fuel_deduct_and_check(builder, pending_fuel_ops);
+                    } else {
+                        environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                    }
+                    pending_fuel_ops = 0;
+                }
+                Operator::Return | Operator::Unreachable => {
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                    {
+                        t.disqualified = true;
+                    }
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_deduct(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                }
+                Operator::Throw { .. } | Operator::ThrowRef => {
+                    for t in &mut frame_trackers {
+                        if t.is_loop_frame {
+                            t.disqualified = true;
+                        }
+                    }
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_deduct_and_check(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                }
+                Operator::Call { .. }
+                | Operator::CallIndirect { .. }
+                | Operator::ReturnCall { .. }
+                | Operator::ReturnCallIndirect { .. } => {
+                    for t in &mut frame_trackers {
+                        if t.is_loop_frame {
+                            t.disqualified = true;
+                        }
+                    }
+                    let is_tail = matches!(
+                        op,
+                        Operator::ReturnCall { .. } | Operator::ReturnCallIndirect { .. }
+                    );
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_deduct_and_check(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                    environ.emit_fuel_flush(builder);
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    if !is_tail && state.reachable {
+                        environ.emit_fuel_reload(builder);
+                    }
+                    continue;
+                }
+                _ => {
+                    if let Some(t) = frame_trackers.last_mut()
+                        && t.is_loop_frame
+                        && !t.disqualified
+                    {
+                        match (t.op_pos, &op) {
+                            (0, Operator::LocalGet { local_index }) => {
+                                t.cand_local = Some(*local_index);
+                            }
+                            (1, Operator::I32Const { value }) if (0..=4096).contains(value) => {
+                                t.cand_limit = *value as u32;
+                            }
+                            (2, Operator::I32GeU | Operator::I32Eq) => {
+                                t.header_cmp_ok = true;
+                            }
+                            _ => {
+                                if t.op_pos < 3 {
+                                    t.disqualified = true;
+                                } else if let Some(gl) = t.guard_local {
+                                    match &op {
+                                        Operator::LocalGet { local_index } if *local_index == gl => {
+                                            t.step_stage = 1;
+                                        }
+                                        Operator::I32Const { value }
+                                            if t.step_stage == 1 && (1..=4096).contains(value) =>
+                                        {
+                                            t.step_stage = 2;
+                                        }
+                                        Operator::I32Add if t.step_stage == 2 => {
+                                            t.step_stage = 3;
+                                        }
+                                        Operator::LocalSet { local_index }
+                                        | Operator::LocalTee { local_index }
+                                            if *local_index == gl =>
+                                        {
+                                            if t.step_stage == 3 && !t.incremented_once {
+                                                t.incremented_once = true;
+                                                t.step_stage = 0;
+                                            } else {
+                                                t.disqualified = true;
+                                            }
+                                        }
+                                        _ => {
+                                            t.step_stage = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        t.op_pos = t.op_pos.saturating_add(1);
+                    }
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                }
+            }
+        } else if fuel_enabled && !state.reachable {
+            // Keep `frame_trackers` push/pop balanced with `state.control_stack` in unreachable code!
+            match op {
+                Operator::Block { .. }
+                | Operator::Loop { .. }
+                | Operator::If { .. }
+                | Operator::TryTable { .. } => {
+                    frame_trackers.push(LeafLoopTracker::default());
+                }
+                Operator::End => {
+                    let popped_tracker = frame_trackers.pop().unwrap_or_default();
+                    if popped_tracker.elided_bound_ops > 0 {
+                        unchecked_bounded_ops =
+                            unchecked_bounded_ops.saturating_add(popped_tracker.elided_bound_ops);
+                    }
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    if unchecked_bounded_ops > 0 && state.reachable {
+                        let has_enclosing_loop =
+                            state.control_stack.iter().any(|f| f.is_loop());
+                        if !has_enclosing_loop || unchecked_bounded_ops >= 32_768 {
+                            environ.emit_fuel_check(builder);
+                            unchecked_bounded_ops = 0;
+                        }
+                    }
+                    if !state.reachable {
+                        pending_fuel_ops = 0;
+                    }
+                    continue;
+                }
+                _ => {}
+            }
+        }
         translate_operator(
             module_translation_state,
             &op,
@@ -269,6 +639,9 @@ fn parse_function_body(
             environ,
             allow_unaligned_memory_accesses,
         )?;
+        if !state.reachable {
+            pending_fuel_ops = 0;
+        }
     }
 
     // The final `End` operator left us in the exit block where we need to manually add a return
@@ -282,6 +655,8 @@ fn parse_function_body(
             environ.emit_wasm_return(builder, &state.stack);
         }
     }
+
+    environ.finalize_fuel_blocks(builder)?;
 
     // Discard any remaining values on the stack. Either we just returned them,
     // or the end of the function is unreachable.

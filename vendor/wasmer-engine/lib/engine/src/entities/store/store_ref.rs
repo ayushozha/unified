@@ -101,6 +101,16 @@ impl<'a> StoreRef<'a> {
         self.inner.objects.stats()
     }
 
+    /// Remaining deterministic fuel units in this store (`0` once exhausted).
+    pub fn remaining_fuel(&self) -> u64 {
+        self.inner.objects.remaining_fuel()
+    }
+
+    /// Deterministic fuel units consumed since the last `set_fuel` call.
+    pub fn consumed_fuel(&self) -> u64 {
+        self.inner.objects.consumed_fuel()
+    }
+
     /// The signal handler
     #[cfg(feature = "sys")]
     #[inline]
@@ -149,6 +159,22 @@ impl StoreMut<'_> {
     /// Returns a live vs. capacity telemetry snapshot across all object arenas in this store.
     pub fn object_stats(&self) -> super::StoreObjectStats {
         self.inner.objects.stats()
+    }
+
+    /// Configures the deterministic fuel budget for Wasm modules compiled with
+    /// `CompilerConfig::enable_fuel_metering(true)`.
+    pub fn set_fuel(&mut self, fuel: u64) {
+        self.inner.objects.set_fuel(fuel);
+    }
+
+    /// Remaining deterministic fuel units in this store (`0` once exhausted).
+    pub fn remaining_fuel(&self) -> u64 {
+        self.inner.objects.remaining_fuel()
+    }
+
+    /// Deterministic fuel units consumed since the last `set_fuel` call.
+    pub fn consumed_fuel(&self) -> u64 {
+        self.inner.objects.consumed_fuel()
     }
 
     #[allow(unused)]

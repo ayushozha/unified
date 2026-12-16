@@ -1320,6 +1320,11 @@ impl VMInstance {
                 instance.vmctx_plus_offset(instance.offsets.vmctx_interrupt_slot()),
                 interrupt_page,
             );
+            let fuel_ptr = instance.context().fuel_counter_ptr();
+            ptr::write(
+                instance.vmctx_plus_offset(instance.offsets.vmctx_fuel_slot()),
+                fuel_ptr,
+            );
 
             // Perform infallible initialization in this constructor, while fallible
             // initialization is deferred to the `initialize` method.

@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-17",
+  "capability_ids": ["ENG-17", "SEC-06"],
+  "timestamp_utc": "2026-12-16T04:55:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 48,
+    "os": "macOS Darwin 25.3.0 arm64"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --eng17-bench records/ENG-17/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "description": "Legacy AST opcode middleware metering (wasmer_middlewares::Metering injecting 2 synthetic mutable globals + 12 Wasm ops per basic block) and noisy wall-clock RL timeout grading under 16-core saturation (EC-12)",
+    "unmetered_cranelift_reference": {
+      "ml_logreg_svd_compile_p50_ms": 1.649,
+      "ml_logreg_svd_exec_p50_ms": 2.428,
+      "ml_logreg_svd_exec_p95_ms": 2.470,
+      "ml_logreg_svd_exec_p99_ms": 2.484,
+      "ml_checksum_ieee754_hex": "0xc0745ead9f8b73ba",
+      "ml_export_count": 2,
+      "forge_1m_4096ep_1core_p50_ms": 234.380,
+      "forge_1m_4096ep_1core_p95_ms": 235.514,
+      "forge_1m_4096ep_1core_p99_ms": 235.514,
+      "forge_1m_16384ep_16core_wall_ms": 84.406,
+      "forge_1m_16core_episodes_per_sec": 194108.7,
+      "forge_1m_16core_substeps_per_sec": 66938934.5,
+      "forge_1m_fnv1a_hash_hex": "0xea1f84c42c8fa2af",
+      "forge_1m_export_count": 2
+    },
+    "legacy_opcode_middleware_metering": {
+      "ml_logreg_svd_compile_p50_ms": 2.228,
+      "ml_logreg_svd_exec_p50_ms": 7.222,
+      "ml_logreg_svd_exec_p95_ms": 7.359,
+      "ml_logreg_svd_exec_p99_ms": 7.367,
+      "ml_overhead_vs_unmetered_pct": 197.45,
+      "ml_consumed_points": 149938664,
+      "ml_mutated_export_count": 4,
+      "forge_1m_4096ep_1core_p50_ms": 253.150,
+      "forge_1m_4096ep_1core_p95_ms": 254.844,
+      "forge_1m_4096ep_1core_p99_ms": 254.844,
+      "forge_1m_overhead_vs_unmetered_pct": 8.01,
+      "forge_1m_16384ep_16core_wall_ms": 93.010,
+      "forge_1m_consumed_points_4096ep": 5640427472,
+      "forge_1m_mutated_export_count": 4
+    },
+    "wall_clock_timeout_grading_under_16core_saturation": {
+      "tasks_evaluated": 80,
+      "timeout_limit_ms": 3.522,
+      "idle_passes": 56,
+      "saturated_16core_passes": 29,
+      "flaky_score_flips": 27,
+      "flaky_score_flip_pct": 33.75
+    },
+    "process_memory_start": {
+      "phys_footprint_mb": 93.704,
+      "rss_mb": 98.859
+    }
+  },
+  "candidate_metrics": {
+    "description": "ENG-17 native Cranelift basic-block pre-charged SSA register-cached fuel metering (VMOffsets::vmctx_fuel_slot, shared cold OutOfFuel block, 0 ModuleInfo mutations) + SEC-06 Store::interrupter() asynchronous interruption",
+    "native_cranelift_basic_block_fuel_metering": {
+      "ml_logreg_svd_compile_p50_ms": 1.672,
+      "ml_logreg_svd_exec_p50_ms": 2.466,
+      "ml_logreg_svd_exec_p95_ms": 2.616,
+      "ml_logreg_svd_exec_p99_ms": 2.621,
+      "ml_overhead_vs_unmetered_pct": 1.58,
+      "ml_speedup_vs_legacy_middleware_x": 2.93,
+      "ml_consumed_fuel_ops": 155072578,
+      "ml_checksum_ieee754_hex": "0xc0745ead9f8b73ba",
+      "ml_unmodified_export_count": 2,
+      "forge_1m_4096ep_1core_p50_ms": 239.834,
+      "forge_1m_4096ep_1core_p95_ms": 241.284,
+      "forge_1m_4096ep_1core_p99_ms": 241.284,
+      "forge_1m_overhead_vs_unmetered_pct": 2.33,
+      "forge_1m_speedup_vs_legacy_middleware_x": 1.06,
+      "forge_1m_16384ep_16core_wall_ms": 85.074,
+      "forge_1m_16core_episodes_per_sec": 192585.9,
+      "forge_1m_16core_substeps_per_sec": 66413820.8,
+      "forge_1m_consumed_fuel_ops_4096ep": 5649171485,
+      "forge_1m_fnv1a_hash_hex": "0xea1f84c42c8fa2af",
+      "forge_1m_unmodified_export_count": 2
+    },
+    "deterministic_fuel_grading_under_16core_saturation": {
+      "tasks_evaluated": 80,
+      "fuel_budget_limit_ops": 51920011,
+      "idle_passes": 56,
+      "saturated_16core_passes": 56,
+      "flaky_score_flips": 0,
+      "flaky_score_flip_pct": 0.00,
+      "idle_fuel_trace_sha256": "3d0d6ce565735cf6f100d85c455578e9cad2fb920435353f58cce76a52b75465",
+      "saturated_fuel_trace_sha256": "3d0d6ce565735cf6f100d85c455578e9cad2fb920435353f58cce76a52b75465"
+    },
+    "hostile_fault_and_infinite_loop_containment": {
+      "attacks_tested": 25,
+      "attacks_contained": 25,
+      "escape_or_hang_count": 0
+    },
+    "unmodified_python313_fuel_and_interrupter_validation": {
+      "python313_wasm_bytes": 18086812,
+      "python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+      "metered_wasmu_cold_load_ms": 8.884,
+      "metered_wasmu_warm_load_p50_ms": 8.424,
+      "unmodified_export_count": 19551,
+      "boot_consumed_fuel_ops": 292300346,
+      "episode_10turn_wall_ms": 4.881,
+      "episode_10turn_consumed_fuel_run1_ops": 27049419,
+      "episode_10turn_consumed_fuel_chk02_replay_ops": 27049419,
+      "episode_10turn_consumed_fuel_post_faults_ops": 27049419,
+      "python_while_true_out_of_fuel_trap_ms": 13.293,
+      "python_while_true_host_interrupt_trap_ms": 21.452,
+      "episode_sqlite_fingerprint_sha256": "50b4902a88532fe9",
+      "phys_footprint_end_mb": 410.829,
+      "rss_end_mb": 735.250
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "ENG-17 Cranelift basic-block fuel metering stays strictly under <5% execution overhead across both 600x16 ML LogReg+SVD and Forge-1M SIMD128 3D robotics while preserving 100% bitwise output parity",
+      "passed": true,
+      "detail": "ML overhead=+1.58% (2.466 ms vs 2.428 ms unmetered, 2.93x faster than 7.222 ms legacy middleware, IEEE-754=0xc0745ead9f8b73ba); Forge-1M overhead=+2.33% (239.83 ms vs 234.38 ms unmetered, 1.06x faster than 253.15 ms legacy middleware, FNV-1a=0xea1f84c42c8fa2af)"
+    },
+    {
+      "name": "Zero ModuleInfo mutation (0 synthetic exports or globals injected), preserving unmodified CHK-02/CHK-03/CHK-04 compatibility",
+      "passed": true,
+      "detail": "ML exports=2 (legacy mutated to 4), Forge-1M exports=2 (legacy mutated to 4), unmodified python313.wasm exports=19551"
+    },
+    {
+      "name": "0.0% flaky RL grading score flips and bit-identical consumed_fuel trace under 100% 16-core CPU saturation (EC-12 resolved)",
+      "passed": true,
+      "detail": "ENG-17 flips=0/80 (0.0%, sha256=3d0d6ce565735cf6f100d85c455578e9cad2fb920435353f58cce76a52b75465) vs wall-clock flips=27/80 (33.8%)"
+    },
+    {
+      "name": "25/25 hostile infinite-loop, tail-call bomb, exception-refund, memory fault, and blocking atomic-wait attacks deterministically trapped via ENG-17 + SEC-06 Store::interrupter()",
+      "passed": true,
+      "detail": "25/25 trapped cleanly with immediate post-trap Store+Instance recovery"
+    },
+    {
+      "name": "Unmodified python313.wasm (sha256=3fc48792...) executes with 0-operator drift across CHK-02 rewinds and recovers cleanly from guest Python `while True:` under both OutOfFuel and HostInterrupt",
+      "passed": true,
+      "detail": "10-turn fuel=27049419 == CHK-02 replay=27049419 == post-fault=27049419, fingerprint=50b4902a88532fe9"
+    }
+  ],
+  "verdict": "PASS"
+}

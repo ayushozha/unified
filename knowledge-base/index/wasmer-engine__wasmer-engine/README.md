@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37594` · **Functions:** `2158` (`1256` public)
+- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37676` · **Functions:** `2169` (`1267` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -127,9 +127,9 @@
 | `src/entities/store/async_.rs` | 887 | 49 (28) | `unsafe`, `panics` | How async calls reach their store. |
 | `src/entities/store/context.rs` | 590 | 29 (14) | `unsafe`, `panics` | Thread-local storage for the stores executing on a thread. |
 | `src/entities/store/inner.rs` | 168 | 17 (8) | — | We require the context to have a fixed memory address for its lifetime since |
-| `src/entities/store/mod.rs` | 331 | 28 (17) | `unsafe`, `globals`, `tables` | Defines the [`Store`] data type and various useful traits and data types to interact with a |
-| `src/entities/store/obj.rs` | 244 | 14 (14) | `globals`, `tables`, `panics` | Snapshot of live vs. high-water slot capacity and aggregate table-element usage in a [`crate::Store`]. |
-| `src/entities/store/store_ref.rs` | 324 | 35 (22) | `unsafe`, `tables` | How a handle reached its store. |
+| `src/entities/store/mod.rs` | 352 | 31 (20) | `unsafe`, `globals`, `tables` | Defines the [`Store`] data type and various useful traits and data types to interact with a |
+| `src/entities/store/obj.rs` | 279 | 17 (17) | `globals`, `tables`, `panics` | Snapshot of live vs. high-water slot capacity and aggregate table-element usage in a [`crate::Store`]. |
+| `src/entities/store/store_ref.rs` | 350 | 40 (27) | `unsafe`, `tables` | How a handle reached its store. |
 | `src/entities/table/inner.rs` | 293 | 15 (14) | `tables`, `panics` | The typed form of `element`, which `table` gave for `index`: what every |
 | `src/entities/table/mod.rs` | 464 | 23 (21) | `tables`, `panics` | Portable symbolic reference to a WebAssembly or imported function owned by a |
 | `src/entities/tag/inner.rs` | 91 | 6 (5) | — | Create a new tag with event of type P -> [], that is a function that takes parameters `P` |

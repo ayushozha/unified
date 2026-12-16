@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-17",
+  "timestamp_utc": "2026-12-16T05:24:00Z",
+  "touched_crates": [
+    "wasmer-types",
+    "wasmer-vm",
+    "wasmer-compiler",
+    "wasmer-compiler-cranelift",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/types/src/trapcode.rs",
+    "vendor/wasmer-engine/lib/types/src/vmoffsets.rs",
+    "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+    "vendor/wasmer-engine/lib/vm/src/store.rs",
+    "vendor/wasmer-engine/lib/compiler/src/compiler.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/lib.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/compiler.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/func_environ.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/translator/func_translator.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/translator/code_translator.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/store/obj.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/store/store_ref.rs",
+    "vendor/wasmer-engine/lib/engine/tests/deterministic_fuel_and_interrupter.rs",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/src/eng06_bench.rs",
+    "benchmarks/omniworld/engine/src/eng17_bench.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/py_vm.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_types::TrapCode::OutOfFuel",
+    "wasmer_types::VMOffsets::vmctx_fuel_slot",
+    "wasmer_vm::MAX_STORE_FUEL",
+    "wasmer_vm::StoreObjects::{set_fuel, remaining_fuel, consumed_fuel, fuel_counter_ptr}",
+    "wasmer_compiler::DeterministicIdComponent::FuelMetering",
+    "wasmer_compiler::CompilerConfig::enable_fuel_metering",
+    "wasmer_compiler::Compiler::fuel_metering_enabled",
+    "wasmer_compiler_cranelift::TRAP_OUT_OF_FUEL",
+    "wasmer_compiler_cranelift::Cranelift::{enable_fuel_metering, enable_host_interrupts}",
+    "wasmer_engine::{Store, StoreMut, StoreObjects}::set_fuel",
+    "wasmer_engine::{Store, StoreRef, StoreMut, StoreObjects}::{remaining_fuel, consumed_fuel}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Zero bytes added to VMContext and zero shifts to any existing VMOffsets slot: VMOffsets::vmctx_fuel_slot() reuses the already-reserved pointer-sized slot vmctx_gas_limiter_pointer between vmctx_trap_handler_begin and vmctx_stack_limit_begin. Every StoreObjects owns a heap-stable Box<VMStoreFuel> (remaining: UnsafeCell<i64> initialized to i64::MAX, budget: u64) whose raw *mut i64 address never moves across StoreArena allocations or reclamations (ENG-16), and VMInstance::new writes context.fuel_counter_ptr() into vmctx_fuel_slot() unconditionally so even mixed-engine calls never dereference null. Dedicated Cranelift AliasRegionData (\"fuel\", user_id=2) keeps fuel loads/stores disjoint from linear memory (MemFlags::trusted().with_heap()) and VMContext vmctx tables without relaxing any Wasm linear-memory bounds checks. All FunctionBuilder::cursor() GlobalValue materializations explicitly call builder.ensure_inserted_block() first so block placement stays 100% sound under Cranelift's verifier.",
+      "verification": "Verified 7/7 deterministic_fuel_and_interrupter integration tests with Cranelift::enable_verifier() active, 51/51 wasmer-types unit tests, 76/76 wasmer-vm unit tests, 48/48 wasmer-engine --features async unit tests, and 16,384 parallel Forge-1M episodes + unmodified CPython 3.13.15 + SQLite 3.53.3 runs in --eng17-bench."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Unlike legacy AST Metering middleware (which injected two synthetic Wasm globals and two extra module exports, shifting GlobalIndex layout and breaking unmodified CHK-02/CHK-04 binary indices), native Cranelift basic-block fuel metering performs zero AST or ModuleInfo mutation (exports and global indices remain 100% identical to unmetered compilation). Straight-line Wasm operator costs are pre-charged at basic-block boundaries into a function-local SSA fuel_var synced to StoreObjects::VMStoreFuel before calls/returns/traps, and cold taken-exit BrIf trampolines plus try_table catch_block memory reloads ensure consumed_fuel() is deterministic to the exact single Wasm operator across CHK-02/CHK-04 rewinds, cross-thread saturation, and Wasm exception unwinds.",
+      "verification": "Verified 0/80 flaky RL grading flips (0.00% vs 33.75% wall-clock flips) with identical SHA-256 consumed_fuel trace (3d0d6ce565735cf6f100d85c455578e9cad2fb920435353f58cce76a52b75465) under 16-core saturation, bit-exact 27,049,419 consumed Wasm operators across unmodified python313.wasm initial run, CHK-02 rewind replay, post-OutOfFuel replay, and post-HostInterrupt replay, and 7/7 CHK-02/03/04 snapshot tests."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Pre-charging straight-line basic-block cost before executing block body instructions guarantees set_fuel(0) and exact_cost - 1 trap with TrapCode::OutOfFuel before partial side effects commit. Bounded leaf-loop inner back-edge branch elision is strictly restricted to leaf loops with zero calls, unsigned termination (ge_u / eq), positive compile-time literal step (1 <= STEP <= 4,096), compile-time constant bound <= 4,096, and a cumulative 32,768-op unchecked_bounded_ops ceiling (at most ~15 µs bounded delay before guaranteed trap, zero escape possibility). Wasm 3.0 try_table catch blocks reload fuel_var from VMStoreFuel in memory before entering handlers so throw/catch cannot refund fuel spent inside try bodies. Layered alongside SEC-06 Store::interrupter(), both CPU-bound loops (while(1), mutual tail-call bombs, deep recursion) and blocking atomic waits (memory.atomic.wait32) or host loops terminate deterministically and recover cleanly on the same Store + Instance.",
+      "verification": "Verified 25/25 hostile fault & infinite-loop containment attacks in --eng17-bench (tight loops, tail-call bombs, deep recursion, out-of-bounds memory faults, division-by-zero, try_table throw-refund attempts, and blocking atomic.wait32 threads), plus guest Python `while True:` traps under both OutOfFuel (13.293 ms) and Store::interrupter() (21.452 ms) with immediate CPython + SQLite recovery."
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Cranelift fuel instrumentation emits target-independent CLIF IR (iadd_imm_s, icmp_imm_s, brif, load, store, trap(TRAP_OUT_OF_FUEL)) lowered natively by Cranelift across aarch64 and x86_64 without inline assembly or architecture-specific hooks, while TrapCode::OutOfFuel integrates directly into Wasmer's existing signal/unwind trap tables alongside SEC-06 InterruptRegistry.",
+      "verification": "Verified native Cranelift lowering, hardware trap decoding (TRAP_OUT_OF_FUEL -> TrapCode::OutOfFuel), and .wasmu serialization/deserialization round-trip."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Fuel metering is opt-in via CompilerConfig::enable_fuel_metering / Cranelift::enable_fuel_metering(true) (default false). When enabled, Cranelift appends DeterministicIdComponent::FuelMetering (\"-fuel\") to Engine::deterministic_id(), isolating metered and unmetered .wasmu artifact cache keys automatically. Unmetered Cranelift, Singlepass, and LLVM share the unchanged VMOffsets layout (since vmctx_gas_limiter_pointer already existed) with zero codegen changes when disabled.",
+      "verification": "Verified distinct Engine::deterministic_id() (\"cranelift-...-fuel\" vs \"cranelift-...\"), .wasmu artifact round-trip, 34/34 Singlepass unit tests, and clean cross-compiler checks."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All new Rust APIs (Cranelift::enable_fuel_metering, Cranelift::enable_host_interrupts, Store::{set_fuel, remaining_fuel, consumed_fuel}, TrapCode::OutOfFuel, MAX_STORE_FUEL) are additive, fully documented under #![deny(missing_docs, trivial_numeric_casts)], and preserve existing Store, Engine, C-API, and wasix-exec signatures.",
+      "verification": "Verified clean compilation and test checks across wasmer-c-api and vendor/wasmer-next (-p wasix-exec)."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "0.0% overhead and 0 extra instructions when enable_fuel_metering(false) (default). When enabled, keeping fuel in a register-allocated function-local SSA variable, routing forward BrIf deductions onto cold exit trampolines, using call-free hardware TRAP_OUT_OF_FUEL in cold_block so leaf functions remain leaf functions, and eliding inner back-edge checks on bounded (<= 4,096) leaf loops achieves +1.58% overhead on 600x16 ML Logistic Regression + 16x16 Power-SVD (2.466 ms vs 2.428 ms unmetered; 2.93x faster / 125x lower overhead than legacy AST middleware's 7.222 ms / +197.45%) and +2.33% overhead on Forge-1M 3D SIMD128 7-DOF contact physics (239.834 ms vs 234.380 ms unmetered; 192,585.9 eps/s / 66.41M substeps/s across 16 cores with zero atomic contention).",
+      "verification": "Measured in --release mode on Apple M3 Max in records/ENG-17/02-experiment-and-benchmark.json across scalar ML/SVD, SIMD128 Forge-1M robotics, 80-task 16-core RL grading, and unmodified 18.09 MB python313.wasm (4.881 ms metered 10-turn CPython + SQLite replay)."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Self-contained atomic PR on feat/eng-17-fuel-metering with zero external schema migrations and automatic Engine::deterministic_id() cache separation for metered .wasmu artifacts.",
+      "verification": "Revertable in one command after non-fast-forward merge via `git revert -m 1 <merge_commit_sha>`."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-types --lib",
+      "passed": true,
+      "summary": "51/51 unit tests passed (including TrapCode::OutOfFuel formatting/parsing and VMOffsets::vmctx_fuel_slot invariance)"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "76/76 unit tests passed (including StoreObjects fuel accounting, budget saturation at MAX_STORE_FUEL, and ENG-16 arena invariance)"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --release --test deterministic_fuel_and_interrupter --test function_table_snapshot --test interrupt --test multi_instance_snapshot --test mutable_globals_snapshot --test store_reclamation_and_table_budget --no-default-features --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "23/23 integration tests passed (7/7 ENG-17 + SEC-06 Cranelift-verified fuel/exception-refund/bounded-loop/interrupter tests, 3/3 interrupt tests, 7/7 CHK-02/03/04 snapshot tests, and 6/6 ENG-16 reclamation tests)"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --no-default-features --features sys,cranelift,wat,async",
+      "passed": true,
+      "summary": "48/48 unit tests passed (including async runtime slices and checkpoint unwinding)"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --no-default-features --features sys,singlepass,wat",
+      "passed": true,
+      "summary": "34/34 Singlepass unit tests passed (verifying zero impact on non-Cranelift compilers)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-c-api --no-default-features --features sys,cranelift",
+      "passed": true,
+      "summary": "Clean C-API compatibility check (0 errors)"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-next/Cargo.toml -p wasix-exec",
+      "passed": true,
+      "summary": "Clean wasix-exec cross-repo compatibility check (0 errors)"
+    },
+    {
+      "command": "./benchmarks/omniworld/engine/target/release/wasmer8-omniworld --eng17-bench records/ENG-17/02-experiment-and-benchmark.json",
+      "passed": true,
+      "summary": "5/5 correctness checks passed: +1.58% ML/SVD overhead (vs +197.45% legacy middleware), +2.33% Forge-1M SIMD physics overhead (192,585.9 eps/s on 16 cores), 0/80 flaky RL grading flips under 16-core saturation (vs 27/80 = 33.75% wall-clock flips), 25/25 hostile loops/faults trapped, and unmodified python313.wasm exact 27,049,419-op CHK-02 replay + while-True loop recovery"
+    }
+  ],
+  "revert_strategy": "Merge PR #6 with non-fast-forward merge commit (`gh pr merge 6 --merge`) so the entire ENG-17 / SEC-06 sub-feature can be reverted atomically at any time via `git revert -m 1 <merge_sha>`.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
