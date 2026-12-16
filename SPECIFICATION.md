@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:18:27Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:19:14Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -184,7 +184,7 @@
 | `AGT-16` | **Idempotent tool execution** | Prevent duplicate external actions during retries. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-18` | **Transaction compensation** | Support corrective actions when workflows fail. | `P1` | `P1` | **Not Implemented** |
-| `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-20` | **Persistent execution history** | Inspect and debug long-running agent activity. | `P1` | `P1` | **Not Implemented** |
 | `AGT-21` | **Scale-to-zero hibernation (0 MB idle RAM)** | Page inactive agents to NVMe/S3 and wake in <10 ms. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Not Implemented** |

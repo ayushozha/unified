@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:18:27Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:19:14Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `106` | `38.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `107` | `38.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `45` | `16.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `44` | `15.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -23,7 +23,7 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 2 | 0 | 0 | 5 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
@@ -216,7 +216,7 @@
 | `AGT-16` | Idempotent tool execution | `P0-Scale` | **Not Implemented** | — | Deduplicate outbound tool calls by (agent_id, turn, call_hash). |
 | `AGT-17` | Side-effect tracking | `P0-Scale` | **Not Implemented** | — | Append irreversible external calls to tamper-evident side-effect ledger. |
 | `AGT-18` | Transaction compensation | `P1` | **Not Implemented** | — | Register saga compensation handlers for committed external calls. |
-| `AGT-19` | Agent resource budgets | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `64 MiB cap + Store::interrupter()` | Add per-agent cumulative CPU-fuel & tool-call quotas. |
+| `AGT-19` | Agent resource budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `vendor/wasmer-next/lib/sdk/world/src/budget.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs` | Cumulative host fuel and invocation limits verified on scalar guests. Persistence of a host balance across process restarts is external. |
 | `AGT-20` | Persistent execution history | `P1` | **Not Implemented** | — | Build timeline viewer over saved checkpoints & tool logs. |
 | `AGT-21` | Scale-to-zero hibernation (0 MB idle RAM) | `P0-Scale` | **Not Implemented** | — | Implement file-backed demand-paged checkpoint wake. |
 | `AGT-22` | Outbound HTTP cassette proxy & idempotency gateway | `P0-Scale` | **Not Implemented** | — | Build host HTTP/TLS intercepting cassette proxy. |

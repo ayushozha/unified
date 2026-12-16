@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:18:27Z",
+  "updated_at_utc": "2026-12-16T19:19:14Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2272,14 +2272,19 @@
       "description": "Limit CPU, memory, time and tool consumption.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs"
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/budget.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "benchmarks/wlk/world_budget.py"
       ],
       "evidence": [
-        "64 MiB cap + Store::interrupter()"
+        "64 MiB cap + Store::interrupter()",
+        "records/AGT-19/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add per-agent cumulative CPU-fuel & tool-call quotas."
+      "gaps": "Cumulative host fuel and invocation limits verified on scalar guests. Persistence of a host balance across process restarts is external."
     },
     {
       "id": "AGT-20",

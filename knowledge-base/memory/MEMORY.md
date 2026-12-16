@@ -38,3 +38,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-032-parity.md](mem-032-parity.md) | **INF-17** · Use an expected run count to detect truncated inputs with complete JSON lines. |
 | [mem-033-world-cli.md](mem-033-world-cli.md) | **SDK-17** · Publish new CLI checkpoints without clobbering an existing path. |
 | [mem-034-world-debug.md](mem-034-world-debug.md) | **SDK-18** · Guest bytes can repeat while the episode position changes. |
+| [mem-035-agent-budget.md](mem-035-agent-budget.md) | **AGT-19** · Keep cumulative usage outside every rewindable image. |
