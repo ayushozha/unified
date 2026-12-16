@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-05",
+  "timestamp_utc": "2026-12-16T21:55:01Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/openenv_steps.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/openenv.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/openenv.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_openenv.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.openenv.WasmerOpenEnvProvider",
+    "wasmer_rl.openenv.WasmerOpenEnvClient"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Server lifetime",
+      "verification": "A single server thread owns the socket. The owner shuts it down and joins the thread. The port reuse test passes. Memory includes both client and server. Final physical footprint and RSS were 176,440,136 and 215,826,432 bytes, then 179,176,264 and 218,791,936 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Session isolation",
+      "verification": "Two clients kept separate seeds, episode identifiers and step counts. A guest trap left the previous world and its metadata intact."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Local transport",
+      "verification": "Only the random loopback path admits connections. Browser origins, environment overrides, extra workers and project paths are rejected. The host must choose bounded guests and keep the endpoint private."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "Tested on macOS arm64. Linux x86_64 and arm64 were not measured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler tiers",
+      "verification": "The staged Python layer used the optimized AGT-25a extension. No compiler paths changed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Public API",
+      "verification": "Optional openenv extra for OpenEnv 0.3.0 with the non-container runtime interface. No C or WASIX change."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Warm steps",
+      "verification": "The protocol adds a median 204.959 microseconds per step over a direct call. The two paths use the same world and operator inputs. Warm p50 / p95 / p99 were 7,916 / 10,667 / 18,166 ns, then 212,875 / 354,958 / 722,291 ns. Throughput was 118629.01 and 4042.7 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=4 tests/test_openenv.py tests/test_gymnasium.py",
+      "passed": true,
+      "summary": "15 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "owner and sibling have separate step counts."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/openenv_steps.py",
+      "passed": true,
+      "summary": "All 1,799 observation, reward and done tuples matched on each path. The seven remote sessions each reported 257 steps."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-05",
+  "capability_ids": [
+    "INT-05"
+  ],
+  "timestamp_utc": "2026-12-16T21:54:27Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/openenv_steps.py",
+  "method": "Install the optimized Wasmer SDK and the openenv extra on macOS. Run seven direct WorldEnv episodes and then seven separate EnvClient.from_env sessions over loopback using openenv-core 0.3.0. Setup includes reset and connection where applicable. Include both ends of each WebSocket turn in elapsed time. Validation, shutdown and guest compilation are separate. Both paths share imports. Memory covers the host and server thread together. Peak and compression were not sampled.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 76077.29,
+      "p50": 64750,
+      "p95": 193334,
+      "p99": 193334
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 13059.71,
+      "p50": 10625,
+      "p95": 29125,
+      "p99": 29125
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 8429.64,
+      "p50": 7916,
+      "p95": 10667,
+      "p99": 18166
+    },
+    "verified_steps_per_second": 118629.01,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 176440136,
+        "rss": 215826432
+      },
+      "live": {
+        "ri_phys_footprint": 176440136,
+        "rss": 215826432
+      }
+    },
+    "sha256": "b9c7ed9278a1515a0d7848f8284e26cb12142ecf3e8252757dd5d57633415aba"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 21021928.57,
+      "p50": 10665291,
+      "p95": 82574042,
+      "p99": 82574042
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 738607.14,
+      "p50": 339375,
+      "p95": 3125875,
+      "p99": 3125875
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 247359.35,
+      "p50": 212875,
+      "p95": 354958,
+      "p99": 722291
+    },
+    "verified_steps_per_second": 4042.7,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 178864968,
+        "rss": 218480640
+      },
+      "live": {
+        "ri_phys_footprint": 179176264,
+        "rss": 218791936
+      }
+    },
+    "sha256": "b9c7ed9278a1515a0d7848f8284e26cb12142ecf3e8252757dd5d57633415aba"
+  },
+  "correctness_checks": [
+    {
+      "name": "Per-session step and state parity",
+      "passed": true,
+      "detail": "Checked 1799 ordered observations, rewards and stop flags per path and 7 server step counts."
+    }
+  ],
+  "verdict": "PASS"
+}
