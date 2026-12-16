@@ -52,3 +52,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-046-indexed-function-imports.md](mem-046-indexed-function-imports.md) | **LNG-03a** · Each library records the import position of every imported function once. Library copies share those positions. |
 | [mem-047-guest-analytics.md](mem-047-guest-analytics.md) | **LNG-03** · Use nullable integers before grouping data. A temporary view lets DuckDB query the same frame without a second copy of the input file. |
 | [mem-048-asgi-web-apps.md](mem-048-asgi-web-apps.md) | **LNG-09** · HTTPX can call both frameworks directly inside the WASIX interpreter. Reuse the pinned Pydantic bundle and verify the complete manifest chain. |
+| [mem-049-offline-agent-tools.md](mem-049-offline-agent-tools.md) | **AGT-07** · The explicit agent context shares the private workspace between verified shell tools and Python. SQLite transactions control local writes from the API results. |

@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T20:33:37Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T20:36:48Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -172,7 +172,7 @@
 | `AGT-04` | **Automatic checkpointing** | Save agent progress periodically. | `P0` | `P0-Scale` | **Not Implemented** |
 | `AGT-05` | **Agent recovery** | Restore the last valid checkpoint after failure. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `AGT-06` | **Persistent workspaces** | Preserve code, files and databases. | `P0` | `P0-Scale` | **Partially Implemented** |
-| `AGT-07` | **Tool execution** | Execute Python, shell-compatible operations, SQL and APIs. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `AGT-07` | **Tool execution** | Execute Python, shell-compatible operations, SQL and APIs. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-08` | **External tool connectivity** | Connect agents to approved external services. | `P1` | `P1` | **Not Implemented** |
 | `AGT-09` | **MCP integration** | Provide standardized access to external tools. | `P1` | `P1` | **Not Implemented** |
 | `AGT-10` | **Agent branching** | Explore alternative approaches without losing progress. | `P1` | `P1` | **Validated** |

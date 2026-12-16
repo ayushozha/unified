@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:33:37Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:36:48Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `117` | `42.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `118` | `42.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `40` | `14.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `113` | `40.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -23,7 +23,7 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 2 | 0 | 0 | 5 | 18 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 3 | 0 | 0 | 4 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
@@ -204,7 +204,7 @@
 | `AGT-04` | Automatic checkpointing | `P0-Scale` | **Not Implemented** | — | Auto-checkpoint at every N tool turns or external side-effect boundary. |
 | `AGT-05` | Agent recovery | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory rewind after crash/bankruptcy working` | Automate supervisor crash-restart from disk checkpoint. |
 | `AGT-06` | Persistent workspaces | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-overlay/` | Persist OverlayFs upper layers across restarts. |
-| `AGT-07` | Tool execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/`, `Python + SQLite + HTTP validated` | Add pure-WASIX POSIX shell + CLI bundle (LNG-23). |
+| `AGT-07` | Tool execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_tools.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py` | Ran real WASIX Python, dash, jq, SQLite and a local ASGI API in one shared workspace. Verified rollback and workspace separation. No external network or durable recovery implied. |
 | `AGT-08` | External tool connectivity | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Wire allow-listed egress + host RPC gateway. |
 | `AGT-09` | MCP integration | `P1` | **Not Implemented** | — | Expose MCP client/server transport over WASIX stdio/SSE. |
 | `AGT-10` | Agent branching | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Live Python+SQLite+VFS branching validated` | Expose high-level agent speculative branch API. |

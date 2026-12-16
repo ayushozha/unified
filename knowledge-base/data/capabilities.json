@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:33:37Z",
+  "updated_at_utc": "2026-12-16T20:36:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2184,14 +2184,21 @@
       "description": "Execute Python, shell-compatible operations, SQL and APIs.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/"
+        "benchmarks/omniworld/",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_tools.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_tools_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/tools.md",
+        "benchmarks/wlk/wasix_tools.py"
       ],
       "evidence": [
-        "Python + SQLite + HTTP validated"
+        "Python + SQLite + HTTP validated",
+        "records/AGT-07/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add pure-WASIX POSIX shell + CLI bundle (LNG-23)."
+      "gaps": "Ran real WASIX Python, dash, jq, SQLite and a local ASGI API in one shared workspace. Verified rollback and workspace separation. No external network or durable recovery implied."
     },
     {
       "id": "AGT-08",
