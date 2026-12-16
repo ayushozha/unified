@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:40:46Z",
+  "updated_at_utc": "2026-12-16T19:46:16Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -940,10 +940,19 @@
       "description": "SymPy.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Bundle pure-Python SymPy + mpmath in warm RLVR math grader image."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/images/grade_math.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_math_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/math.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/README.md",
+        "benchmarks/wlk/wasix_math.py"
+      ],
+      "evidence": [
+        "records/LNG-07/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "SymPy 1.14 and mpmath 1.3 verified inside the pinned CPython WebC with exact bounded polynomial equivalence. The interpreter stays warm for one batch only."
     },
     {
       "id": "LNG-08",

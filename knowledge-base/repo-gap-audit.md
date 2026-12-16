@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:40:46Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:46:16Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `110` | `39.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `111` | `40.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `42` | `15.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `117` | `42.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -19,7 +19,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
-| 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
+| 3. Language & Library Compatibility | **25** | 6 | 0 | 0 | 8 | 11 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -104,7 +104,7 @@
 | `LNG-04` | Machine learning | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `scikit-learn 1.8.0 LogisticRegression validated (3,198 ms Cranelift)` | Validate partial_fit Cython model branching & rewind in ChronoLab. |
 | `LNG-05` | Databases | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `SQLite 3.53.3 uncommitted tx branching validated` | Package and verify SQLAlchemy 2.x on WASIX Python. |
 | `LNG-06` | Data validation | `P0-Launch` | **Not Implemented** | — | Cross-compile pydantic-core Rust PyO3 wheel to WASIX. |
-| `LNG-07` | Mathematical verification | `P0-Launch` | **Not Implemented** | — | Bundle pure-Python SymPy + mpmath in warm RLVR math grader image. |
+| `LNG-07` | Mathematical verification | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/grade_math.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/test_math_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py` | SymPy 1.14 and mpmath 1.3 verified inside the pinned CPython WebC with exact bounded polynomial equivalence. The interpreter stays warm for one batch only. |
 | `LNG-08` | Testing | `P0-Launch` | **Not Implemented** | — | Bundle pytest + Hypothesis into standard RLVR coding image. |
 | `LNG-09` | Web applications | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `HTTPServer + SQLite threaded app validated (110.4 ms)` | Verify FastAPI + Starlette + pydantic-core + ASGI bridge (LNG-21). |
 | `LNG-10` | Serialization | `P1` | **Partially Implemented** | `stdlib json/struct validated` | Compile Rust orjson/msgpack WASIX wheels. |
