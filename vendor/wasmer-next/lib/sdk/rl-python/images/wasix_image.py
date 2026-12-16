@@ -26,9 +26,9 @@ def run(guest, source, stdin=b""):
 
 
 @contextmanager
-def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
+def python_image(bundle, fixtures, cache, *, timeout_ms=120_000, loopback=False):
     """Yield a runner for trusted guest code and arbitrary binary stdin."""
-    with _session(bundle, fixtures, cache, timeout_ms, tools=False) as (_, execute):
+    with _session(bundle, fixtures, cache, timeout_ms, tools=False, loopback=loopback) as (_, execute):
         yield execute
 
 
@@ -38,7 +38,9 @@ def agent_image(fixtures, cache, *, timeout_ms=120_000):
 
 
 @contextmanager
-def _session(bundle, fixtures, cache, timeout_ms, *, tools):
+def _session(bundle, fixtures, cache, timeout_ms, *, tools, loopback=False):
+    if not isinstance(loopback, bool):
+        raise TypeError("loopback must be a boolean")
     wheels = assets(bundle)
     runtimes = [name for name in wheels if name.endswith(".webc")]
     dependencies = {}
@@ -73,7 +75,10 @@ def _session(bundle, fixtures, cache, timeout_ms, *, tools):
         archives.extend(packages)
         commands.extend(allowed)
         digests.extend(hashes)
-    manifest = json.dumps({"package_sha256": digests, "commands": commands, "stdin": True, "workspace": True})
+    grants = {"package_sha256": digests, "commands": commands, "stdin": True, "workspace": True}
+    if loopback:
+        grants["network"] = "loopback"
+    manifest = json.dumps(grants)
     config = WorldConfig(timeout_ms=timeout_ms, manifest=manifest)
     with config.sandbox(archives, dependencies=dependencies) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
