@@ -5,76 +5,23 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::ptr::NonNull;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use wasmer_compiler::Tunables;
-use wasmer_engine::sys::NativeEngineExt;
+use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    Engine, ExternType, Function, FunctionEnv, FunctionEnvMut, Global, Imports, Instance, Memory,
-    Module, RuntimeError, Store, Table, Tag, TypedFunction, Value,
+    CowLinearMemory, CowMemoryBuffer, Engine, ExternType, Function, FunctionEnv, FunctionEnvMut,
+    Global, Imports, Instance, Memory, Module, RuntimeError, Store, Table, Tag, TypedFunction,
+    Value, WorldExecutor, WorldSlot,
 };
 use wasmer_types::{
-    MemoryError, MemoryStyle, MemoryType, Pages, TableStyle, TableType, Type, WASM_PAGE_SIZE,
+    MemoryStyle, MemoryType, Pages, TableType, Type, WASM_PAGE_SIZE,
 };
-use wasmer_vm::{
-    ExpectedValue, LinearMemory, NotifyLocation, ThreadConditions, VMConfig, VMMemory,
-    VMMemoryDefinition, VMSharedMemory, VMTable, VMTableDefinition, Waiter, WaiterError,
-};
+use wasmer_vm::{LinearMemory, VMMemoryDefinition};
 
-type MachPort = u32;
-type KernReturn = i32;
-type MachVmAddress = u64;
-type MachVmSize = u64;
-type VmProt = i32;
-type VmInherit = u32;
-
-const KERN_SUCCESS: KernReturn = 0;
-const VM_FLAGS_FIXED: i32 = 0x0000;
-const VM_FLAGS_ANYWHERE: i32 = 0x0001;
-const VM_FLAGS_OVERWRITE: i32 = 0x4000;
-const VM_INHERIT_NONE: VmInherit = 2;
-const VM_PROT_READ: VmProt = 0x01;
-const VM_PROT_WRITE: VmProt = 0x02;
-
-unsafe extern "C" {
-    static mach_task_self_: MachPort;
-    fn mach_vm_allocate(
-        target: MachPort,
-        address: *mut MachVmAddress,
-        size: MachVmSize,
-        flags: i32,
-    ) -> KernReturn;
-    fn mach_vm_deallocate(
-        target: MachPort,
-        address: MachVmAddress,
-        size: MachVmSize,
-    ) -> KernReturn;
-    fn mach_vm_remap(
-        target_task: MachPort,
-        target_address: *mut MachVmAddress,
-        size: MachVmSize,
-        mask: MachVmAddress,
-        flags: i32,
-        src_task: MachPort,
-        src_address: MachVmAddress,
-        copy: i32,
-        cur_protection: *mut VmProt,
-        max_protection: *mut VmProt,
-        inheritance: VmInherit,
-    ) -> KernReturn;
-    fn vm_protect(
-        target_task: MachPort,
-        address: usize,
-        size: usize,
-        set_maximum: i32,
-        new_protection: VmProt,
-    ) -> KernReturn;
-}
+pub type CowMemBuffer = CowMemoryBuffer;
+pub type MachCowSharedMemory = CowLinearMemory;
 
 thread_local! {
-    static NEXT_HOST_COW_MEM: RefCell<Option<MachCowSharedMemory>> = const { RefCell::new(None) };
     static ACTIVE_CTX: RefCell<Option<Arc<GuestCtx>>> = const { RefCell::new(None) };
 }
 
@@ -102,351 +49,9 @@ pub fn mk_pages(n: u32) -> Pages {
 }
 
 /// Virtual reservation per CPython 3.13 + SQLite 3.53 world: 128 MiB (2,048 Wasm pages).
-/// Physical RAM committed at fork time via `mach_vm_remap(copy=TRUE)` = 0 bytes!
+/// Physical RAM committed at fork time via `wasmer_engine::CowMemoryBuffer` (`mach_vm_remap`) = 0 bytes!
 pub const PY_MAX_RESERVATION_BYTES: usize = 128 * 1024 * 1024;
-pub const PY_MAX_PAGES: u32 = (PY_MAX_RESERVATION_BYTES / (WASM_PAGE_SIZE as usize)) as u32;
-
-pub struct CowMemBuffer {
-    pub addr: u64,
-    pub cap_bytes: usize,
-    pub used_pages: u32,
-}
-
-unsafe impl Send for CowMemBuffer {}
-unsafe impl Sync for CowMemBuffer {}
-
-impl CowMemBuffer {
-    pub fn allocate_fresh(initial_pages: u32) -> Self {
-        let mut addr: MachVmAddress = 0;
-        let kr = unsafe {
-            mach_vm_allocate(
-                mach_task_self_,
-                &mut addr,
-                PY_MAX_RESERVATION_BYTES as u64,
-                VM_FLAGS_ANYWHERE,
-            )
-        };
-        assert_eq!(kr, KERN_SUCCESS, "mach_vm_allocate 64 MiB failed: {kr}");
-        Self {
-            addr,
-            cap_bytes: PY_MAX_RESERVATION_BYTES,
-            used_pages: initial_pages,
-        }
-    }
-
-    pub fn fork_cow_from(src_addr: u64, used_pages: u32) -> Self {
-        let out = Self::allocate_fresh(used_pages);
-        let used_bytes = (used_pages as usize) * (WASM_PAGE_SIZE as usize);
-        let mut dst: MachVmAddress = out.addr;
-        let mut cur_prot: VmProt = 0;
-        let mut max_prot: VmProt = 0;
-        let kr = unsafe {
-            mach_vm_remap(
-                mach_task_self_,
-                &mut dst,
-                used_bytes as u64,
-                0,
-                VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
-                mach_task_self_,
-                src_addr,
-                1, // Hardware Copy-on-Write!
-                &mut cur_prot,
-                &mut max_prot,
-                VM_INHERIT_NONE,
-            )
-        };
-        assert_eq!(kr, KERN_SUCCESS, "mach_vm_remap CoW fork failed: {kr}");
-        if (cur_prot & (VM_PROT_READ | VM_PROT_WRITE)) != (VM_PROT_READ | VM_PROT_WRITE) {
-            let kr_p = unsafe {
-                vm_protect(
-                    mach_task_self_,
-                    out.addr as usize,
-                    used_bytes,
-                    0,
-                    VM_PROT_READ | VM_PROT_WRITE,
-                )
-            };
-            assert_eq!(kr_p, KERN_SUCCESS, "vm_protect RW after CoW remap failed: {kr_p}");
-        }
-        out
-    }
-
-    pub fn overwrite_cow_from(&mut self, snap: &CowMemBuffer) {
-        let snap_bytes = (snap.used_pages as usize) * (WASM_PAGE_SIZE as usize);
-        let mut dst: MachVmAddress = self.addr;
-        let mut cur_prot: VmProt = 0;
-        let mut max_prot: VmProt = 0;
-        let kr = unsafe {
-            mach_vm_remap(
-                mach_task_self_,
-                &mut dst,
-                snap_bytes as u64,
-                0,
-                VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
-                mach_task_self_,
-                snap.addr,
-                1, // Hardware Copy-on-Write!
-                &mut cur_prot,
-                &mut max_prot,
-                VM_INHERIT_NONE,
-            )
-        };
-        assert_eq!(kr, KERN_SUCCESS, "mach_vm_remap CoW rewind failed: {kr}");
-        if (cur_prot & (VM_PROT_READ | VM_PROT_WRITE)) != (VM_PROT_READ | VM_PROT_WRITE) {
-            let kr_p = unsafe {
-                vm_protect(
-                    mach_task_self_,
-                    self.addr as usize,
-                    snap_bytes,
-                    0,
-                    VM_PROT_READ | VM_PROT_WRITE,
-                )
-            };
-            assert_eq!(kr_p, KERN_SUCCESS, "vm_protect RW on rewind failed: {kr_p}");
-        }
-        if self.used_pages > snap.used_pages {
-            let tail_off = self.addr + (snap_bytes as u64);
-            let tail_len = ((self.used_pages - snap.used_pages) as u64) * (WASM_PAGE_SIZE as u64);
-            unsafe {
-                let mut t_addr = tail_off;
-                let _ = mach_vm_allocate(
-                    mach_task_self_,
-                    &mut t_addr,
-                    tail_len,
-                    VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
-                );
-            }
-        }
-        self.used_pages = snap.used_pages;
-    }
-}
-
-impl Drop for CowMemBuffer {
-    fn drop(&mut self) {
-        if self.addr != 0 {
-            unsafe {
-                let _ = mach_vm_deallocate(mach_task_self_, self.addr, self.cap_bytes as u64);
-            }
-        }
-    }
-}
-
-pub struct MachCowInner {
-    pub buf: Mutex<CowMemBuffer>,
-    pub vm_def: Box<UnsafeCellWrapper>,
-    pub decl_ty: MemoryType,
-    pub conditions: ThreadConditions,
-}
-
-#[repr(transparent)]
-pub struct UnsafeCellWrapper(pub std::cell::UnsafeCell<VMMemoryDefinition>);
-unsafe impl Send for UnsafeCellWrapper {}
-unsafe impl Sync for UnsafeCellWrapper {}
-
-impl std::fmt::Debug for MachCowInner {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("MachCowInner").finish()
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct MachCowSharedMemory {
-    pub inner: Arc<MachCowInner>,
-}
-
-impl MachCowSharedMemory {
-    pub fn new_fresh(decl_ty: MemoryType) -> Self {
-        let init_pages = decl_ty.minimum().pages().max(320);
-        let buf = CowMemBuffer::allocate_fresh(init_pages);
-        let def = VMMemoryDefinition {
-            base: buf.addr as *mut u8,
-            current_length: (init_pages as usize) * (WASM_PAGE_SIZE as usize),
-        };
-        Self {
-            inner: Arc::new(MachCowInner {
-                buf: Mutex::new(buf),
-                vm_def: Box::new(UnsafeCellWrapper(std::cell::UnsafeCell::new(def))),
-                decl_ty,
-                conditions: ThreadConditions::new(),
-            }),
-        }
-    }
-
-    pub fn new_forked_from(snap: &CowMemBuffer, decl_ty: MemoryType) -> Self {
-        let buf = CowMemBuffer::fork_cow_from(snap.addr, snap.used_pages);
-        let def = VMMemoryDefinition {
-            base: buf.addr as *mut u8,
-            current_length: (buf.used_pages as usize) * (WASM_PAGE_SIZE as usize),
-        };
-        Self {
-            inner: Arc::new(MachCowInner {
-                buf: Mutex::new(buf),
-                vm_def: Box::new(UnsafeCellWrapper(std::cell::UnsafeCell::new(def))),
-                decl_ty,
-                conditions: ThreadConditions::new(),
-            }),
-        }
-    }
-
-    pub fn snapshot_cow(&self) -> Arc<CowMemBuffer> {
-        let g = self.inner.buf.lock().unwrap();
-        Arc::new(CowMemBuffer::fork_cow_from(g.addr, g.used_pages))
-    }
-
-    pub fn rewind_from(&self, snap: &CowMemBuffer) {
-        let mut g = self.inner.buf.lock().unwrap();
-        g.overwrite_cow_from(snap);
-        unsafe {
-            let def = &mut *self.inner.vm_def.0.get();
-            def.base = g.addr as *mut u8;
-            def.current_length = (g.used_pages as usize) * (WASM_PAGE_SIZE as usize);
-        }
-    }
-}
-
-impl LinearMemory for MachCowSharedMemory {
-    fn ty(&self) -> MemoryType {
-        let g = self.inner.buf.lock().unwrap();
-        MemoryType::new(
-            mk_pages(g.used_pages),
-            self.inner.decl_ty.maximum(),
-            self.inner.decl_ty.is_shared(),
-        )
-        .unwrap()
-    }
-    fn size(&self) -> Pages {
-        mk_pages(self.inner.buf.lock().unwrap().used_pages)
-    }
-    fn style(&self) -> MemoryStyle {
-        MemoryStyle::Dynamic {
-            offset_guard_size: 0,
-        }
-    }
-    fn grow(&mut self, delta: Pages) -> Result<Pages, MemoryError> {
-        let mut g = self.inner.buf.lock().unwrap();
-        let prev = g.used_pages;
-        if delta.pages() == 0 {
-            return Ok(mk_pages(prev));
-        }
-        let next = prev
-            .checked_add(delta.pages())
-            .ok_or(MemoryError::CouldNotGrow {
-                current: mk_pages(prev),
-                attempted_delta: delta,
-            })?;
-        if next > PY_MAX_PAGES {
-            return Err(MemoryError::CouldNotGrow {
-                current: mk_pages(prev),
-                attempted_delta: delta,
-            });
-        }
-        g.used_pages = next;
-        unsafe {
-            (*self.inner.vm_def.0.get()).current_length =
-                (next as usize) * (WASM_PAGE_SIZE as usize);
-        }
-        Ok(mk_pages(prev))
-    }
-    fn grow_at_least(&mut self, min_size: u64) -> Result<(), MemoryError> {
-        let needed_pages = ((min_size as usize).div_ceil(WASM_PAGE_SIZE as usize)) as u32;
-        let cur = self.size().pages();
-        if needed_pages > cur {
-            self.grow(mk_pages(needed_pages - cur))?;
-        }
-        Ok(())
-    }
-    fn vmmemory(&self) -> NonNull<VMMemoryDefinition> {
-        unsafe { NonNull::new_unchecked(self.inner.vm_def.0.get()) }
-    }
-    fn try_clone(&self) -> Result<Box<dyn LinearMemory + Send + Sync + 'static>, MemoryError> {
-        Ok(Box::new(self.clone()))
-    }
-    fn copy(&self) -> Result<Box<dyn LinearMemory + Send + Sync + 'static>, MemoryError> {
-        let g = self.inner.buf.lock().unwrap();
-        Ok(Box::new(Self::new_forked_from(&g, self.inner.decl_ty)))
-    }
-    fn as_shared(&self) -> Result<VMSharedMemory, MemoryError> {
-        Err(MemoryError::Generic("custom MachCowSharedMemory".into()))
-    }
-    unsafe fn do_wait(
-        &mut self,
-        dst: u32,
-        expected: ExpectedValue,
-        timeout: Option<Duration>,
-        waiter: &Arc<Waiter>,
-    ) -> Result<u32, WaiterError> {
-        let base = self.inner.buf.lock().unwrap().addr as *mut u8;
-        let loc = NotifyLocation {
-            address: dst,
-            memory_base: base,
-        };
-        unsafe { self.inner.conditions.clone().do_wait(loc, expected, timeout, waiter) }
-    }
-    fn do_notify(&mut self, dst: u32, count: u32) -> u32 {
-        self.inner.conditions.clone().do_notify(dst, count)
-    }
-    fn thread_conditions(&self) -> Option<&ThreadConditions> {
-        Some(&self.inner.conditions)
-    }
-}
-
-pub struct DynamicCowTunables {
-    vm_cfg: VMConfig,
-}
-
-impl DynamicCowTunables {
-    pub fn new() -> Self {
-        Self {
-            vm_cfg: VMConfig {
-                wasm_stack_size: Some(16 * 1024 * 1024),
-            },
-        }
-    }
-}
-
-impl Tunables for DynamicCowTunables {
-    fn memory_style(&self, _memory: &MemoryType) -> MemoryStyle {
-        MemoryStyle::Dynamic {
-            offset_guard_size: 0,
-        }
-    }
-    fn table_style(&self, _table: &TableType) -> TableStyle {
-        TableStyle::CallerChecksSignature
-    }
-    fn create_host_memory(
-        &self,
-        ty: &MemoryType,
-        _style: &MemoryStyle,
-    ) -> Result<VMMemory, MemoryError> {
-        let mem = NEXT_HOST_COW_MEM
-            .with(|slot| slot.borrow_mut().take())
-            .unwrap_or_else(|| MachCowSharedMemory::new_fresh(*ty));
-        let custom: Box<dyn LinearMemory + Send + Sync + 'static> = Box::new(mem);
-        Ok(VMMemory::from_custom(custom))
-    }
-    unsafe fn create_vm_memory(
-        &self,
-        ty: &MemoryType,
-        style: &MemoryStyle,
-        vm_definition_location: NonNull<VMMemoryDefinition>,
-    ) -> Result<VMMemory, MemoryError> {
-        unsafe { VMMemory::from_definition(ty, style, vm_definition_location) }
-    }
-    fn create_host_table(&self, ty: &TableType, style: &TableStyle) -> Result<VMTable, String> {
-        VMTable::new(ty, style)
-    }
-    unsafe fn create_vm_table(
-        &self,
-        ty: &TableType,
-        style: &TableStyle,
-        vm_definition_location: NonNull<VMTableDefinition>,
-    ) -> Result<VMTable, String> {
-        unsafe { VMTable::from_definition(ty, style, vm_definition_location) }
-    }
-    fn vmconfig(&self) -> &VMConfig {
-        &self.vm_cfg
-    }
-}
+pub const PY_MAX_PAGES: u32 = (PY_MAX_RESERVATION_BYTES / WASM_PAGE_SIZE) as u32;
 
 // ============================================================================
 // Shared In-Memory Base Filesystem + Per-World Copy-on-Write Overlay
@@ -877,14 +482,14 @@ impl GuestCtx {
     #[inline]
     pub fn mem_slice_mut(&self) -> &mut [u8] {
         unsafe {
-            let def = &*self.mem.inner.vm_def.0.get();
+            let def = VMMemoryDefinition::load(self.mem.vmmemory());
             std::slice::from_raw_parts_mut(def.base, def.current_length)
         }
     }
     #[inline]
     pub fn mem_slice(&self) -> &[u8] {
         unsafe {
-            let def = &*self.mem.inner.vm_def.0.get();
+            let def = VMMemoryDefinition::load(self.mem.vmmemory());
             std::slice::from_raw_parts(def.base, def.current_length)
         }
     }
@@ -1019,7 +624,13 @@ pub fn build_configurable_engine_and_module(
     features.extended_const = true;
     features.tail_call = true;
     let mut engine = Engine::new(Box::new(compiler), Default::default(), features);
-    engine.set_tunables(DynamicCowTunables::new());
+    engine.set_tunables(
+        BaseTunables::new()
+            .with_memory_style(MemoryStyle::Dynamic {
+                offset_guard_size: 0,
+            })
+            .with_wasm_stack_size(16 * 1024 * 1024),
+    );
 
     if !cache_artifact.exists() {
         let wasm_bytes = fs::read(wasm_path).expect("read python313_unmodified.wasm");
@@ -2445,12 +2056,9 @@ impl ThreadWorldPool {
     fn make_instance_imports(
         &mut self,
         ctx_data: &Arc<GuestCtx>,
-        mem: &MachCowSharedMemory,
+        host_mem: Memory,
     ) -> (Imports, Memory, Table, Global) {
         let mut imports = self.base_imports.clone();
-        NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
-        let host_mem =
-            Memory::new(&mut self.store, mem.ty()).expect("create host MachCowSharedMemory");
         imports.define("env", "memory", host_mem.clone());
 
         let table_ty = TableType::new(Type::FuncRef, 12816, None);
@@ -2474,16 +2082,20 @@ impl ThreadWorldPool {
     }
 
     pub fn boot_golden_master(&mut self, base_fs: Arc<BaseMemFs>, seed: u64) -> PooledPythonWorld {
-        let mem = MachCowSharedMemory::new_fresh(
+        let (host_mem, mem) = Memory::new_cow(
+            &mut self.store,
             MemoryType::new(mk_pages(320), Some(mk_pages(65536)), true).unwrap(),
-        );
+            mk_pages(PY_MAX_PAGES),
+        )
+        .expect("create engine-native CowLinearMemory");
         let ctx_data = Arc::new(GuestCtx {
             mem: mem.clone(),
             table: Mutex::new(None),
             kernel: Mutex::new(KernelState::new(base_fs, seed)),
             dylink_handles: Mutex::new(None),
         });
-        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table, stack_pointer) =
+            self.make_instance_imports(&ctx_data, host_mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance =
@@ -2562,7 +2174,7 @@ impl ThreadWorldPool {
     }
 
     pub fn snapshot(&mut self, world: &PooledPythonWorld) -> PythonWorldSnapshot {
-        let mem_snap = world.mem.snapshot_cow();
+        let mem_snap = world.mem.snapshot_cow().expect("CowLinearMemory::snapshot_cow");
         let kernel_snap = world.ctx_data.kernel.lock().unwrap().clone();
         let globals_snap = world
             .instance
@@ -2582,7 +2194,7 @@ impl ThreadWorldPool {
         &self,
         world: &PooledPythonWorld,
     ) -> MultiInstanceWorldSnapshot {
-        let mem_snap = world.mem.snapshot_cow();
+        let mem_snap = world.mem.snapshot_cow().expect("CowLinearMemory::snapshot_cow");
         let kernel_snap = world.ctx_data.kernel.lock().unwrap().clone();
         assert_eq!(
             kernel_snap.dl_handles.len(),
@@ -2612,14 +2224,13 @@ impl ThreadWorldPool {
         snap: &PythonWorldSnapshot,
         seed_mix: u64,
     ) -> Result<PooledPythonWorld, String> {
-        let mem = MachCowSharedMemory::new_fresh(
-            MemoryType::new(
-                mk_pages(snap.mem_snap.used_pages),
-                Some(mk_pages(65536)),
-                true,
-            )
-            .unwrap(),
-        );
+        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
+        let (wasm_mem, mem) = Memory::new_cow(
+            &mut self.store,
+            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
+            mk_pages(PY_MAX_PAGES),
+        )
+        .map_err(|e| e.to_string())?;
         let mut kclone = snap.kernel_snap.clone();
         if seed_mix != 0 {
             kclone.rng_state ^= seed_mix;
@@ -2632,8 +2243,6 @@ impl ThreadWorldPool {
         });
 
         let mut imports = self.base_imports.clone();
-        NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
-        let wasm_mem = Memory::new(&mut self.store, mem.ty()).map_err(|e| e.to_string())?;
         imports.define("env", "memory", wasm_mem.clone());
 
         let table_ty = TableType::new(Type::FuncRef, 12816, None);
@@ -2663,7 +2272,7 @@ impl ThreadWorldPool {
         let instance =
             Instance::new(&mut self.store, &self.module, &imports).map_err(|e| e.to_string())?;
 
-        mem.rewind_from(&snap.mem_snap);
+        mem.rewind_from(&snap.mem_snap).map_err(|e| e.to_string())?;
         instance
             .restore_mutable_globals(&mut self.store, &snap.globals_snap)
             .map_err(|e| e.to_string())?;
@@ -2696,14 +2305,13 @@ impl ThreadWorldPool {
     /// Duplicates (`forks`) a brand-new, simultaneously resident live CPython 3.13 + SQLite 3.53 world
     /// inside this thread's `Store` in <1 ms via Hardware Copy-on-Write (`mach_vm_remap`) + `CHK-02`!
     pub fn fork_world(&mut self, snap: &PythonWorldSnapshot, seed_mix: u64) -> PooledPythonWorld {
-        let mem = MachCowSharedMemory::new_fresh(
-            MemoryType::new(
-                mk_pages(snap.mem_snap.used_pages),
-                Some(mk_pages(65536)),
-                true,
-            )
-            .unwrap(),
-        );
+        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
+        let (host_mem, mem) = Memory::new_cow(
+            &mut self.store,
+            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
+            mk_pages(PY_MAX_PAGES),
+        )
+        .expect("create engine-native CowLinearMemory");
         let mut kclone = snap.kernel_snap.clone();
         if seed_mix != 0 {
             kclone.rng_state ^= seed_mix;
@@ -2714,14 +2322,15 @@ impl ThreadWorldPool {
             kernel: Mutex::new(kclone),
             dylink_handles: Mutex::new(None),
         });
-        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table, stack_pointer) =
+            self.make_instance_imports(&ctx_data, host_mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance = Instance::new(&mut self.store, &self.module, &imports)
             .expect("instantiate forked python");
 
         // Replace data segments with exact Copy-on-Write live Python+SQLite heap (`0` bytes copied!)
-        mem.rewind_from(&snap.mem_snap);
+        mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
         // Restore ALL mutable Wasm globals (both imported and internal non-exported mimalloc TLS globals) via CHK-02!
         instance
             .restore_mutable_globals(&mut self.store, &snap.globals_snap)
@@ -2760,14 +2369,13 @@ impl ThreadWorldPool {
         snap: &MultiInstanceWorldSnapshot,
         seed_mix: u64,
     ) -> PooledPythonWorld {
-        let mem = MachCowSharedMemory::new_fresh(
-            MemoryType::new(
-                mk_pages(snap.mem_snap.used_pages),
-                Some(mk_pages(65536)),
-                true,
-            )
-            .unwrap(),
-        );
+        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
+        let (host_mem, mem) = Memory::new_cow(
+            &mut self.store,
+            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
+            mk_pages(PY_MAX_PAGES),
+        )
+        .expect("create engine-native CowLinearMemory");
         let mut kclone = snap.kernel_snap.clone();
         if seed_mix != 0 {
             kclone.rng_state ^= seed_mix;
@@ -2778,7 +2386,8 @@ impl ThreadWorldPool {
             kernel: Mutex::new(kclone),
             dylink_handles: Mutex::new(None),
         });
-        let (imports, wasm_mem, table, stack_pointer) = self.make_instance_imports(&ctx_data, &mem);
+        let (imports, wasm_mem, table, stack_pointer) =
+            self.make_instance_imports(&ctx_data, host_mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         if let Some(tbl_snap) = snap.group_snap.tables().first() {
@@ -2908,7 +2517,7 @@ impl ThreadWorldPool {
         }
 
         // 1. Overwrite linear memory with zero-copy Mach CoW snapshot (`0` bytes copied!)
-        mem.rewind_from(&snap.mem_snap);
+        mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
 
         // 2. Atomically restore ALL `1 + k` Instance mutable global sets (GOT.mem, GOT.func,
         //    __tls_base, mimalloc TLS, C/C++ side-module static globals) AND resolve ALL symbolic
@@ -2949,7 +2558,7 @@ impl ThreadWorldPool {
 
     /// Rewinds `world` in-place to `snap` in ~30 microseconds using `CHK-02`!
     pub fn rewind(&mut self, world: &mut PooledPythonWorld, snap: &PythonWorldSnapshot) {
-        world.mem.rewind_from(&snap.mem_snap);
+        world.mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
         *world.ctx_data.kernel.lock().unwrap() = snap.kernel_snap.clone();
         world.cmd_buf_ptr = snap.cmd_buf_ptr;
         world
@@ -2967,7 +2576,7 @@ impl ThreadWorldPool {
         world: &mut PooledPythonWorld,
         snap: &MultiInstanceWorldSnapshot,
     ) -> usize {
-        world.mem.rewind_from(&snap.mem_snap);
+        world.mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
         *world.ctx_data.kernel.lock().unwrap() = snap.kernel_snap.clone();
         world.cmd_buf_ptr = snap.cmd_buf_ptr;
 
@@ -3027,5 +2636,264 @@ impl ThreadWorldPool {
         k.stdout_buf.clear();
         k.stderr_buf.clear();
         Ok((rc, out))
+    }
+
+    /// Converts this single-world pool + initialized [`PooledPythonWorld`] into an engine-native
+    /// [`PyWorldExecutor`] powered directly by [`wasmer_engine::WorldExecutor`] and
+    /// [`wasmer_engine::WorldSlot`] (`ENG-15` / `ENG-02`).
+    pub fn into_world_executor(self, world: PooledPythonWorld) -> PyWorldExecutor {
+        let executor = WorldExecutor::new(
+            self.store,
+            world.wasm_mem,
+            world.instance,
+            world.side_instances,
+            vec![world.table],
+        )
+        .expect("build wasmer_engine::WorldExecutor");
+        PyWorldExecutor {
+            executor,
+            ctx_data: world.ctx_data,
+            stack_pointer: world.stack_pointer,
+            fn_py_run: world.fn_py_run,
+            cmd_buf_ptr: world.cmd_buf_ptr,
+            dylink_cache: self.dylink_cache,
+            tag_longjmp: self.tag_longjmp,
+            tag_cpp: self.tag_cpp,
+            env_host_fns: self.env_host_fns,
+        }
+    }
+}
+
+/// Per-world embedder payload stored inside [`wasmer_engine::WorldSlot<PySlotContext>`].
+#[derive(Clone)]
+pub struct PySlotContext {
+    pub kernel: KernelState,
+    pub cmd_buf_ptr: i32,
+}
+
+/// Engine-native [`wasmer_engine::WorldExecutor`] wrapper multiplexing thousands of single-module
+/// or multi-instance (`CPython 3.13 + NumPy + scikit-learn + SciPy + SQLite`) [`WorldSlot`]s
+/// onto a single warm executor (`ENG-15` / `ENG-02`).
+pub struct PyWorldExecutor {
+    pub executor: WorldExecutor,
+    pub ctx_data: Arc<GuestCtx>,
+    pub stack_pointer: Global,
+    pub fn_py_run: TypedFunction<i32, i32>,
+    pub cmd_buf_ptr: i32,
+    pub dylink_cache: SharedDylinkCache,
+    tag_longjmp: Tag,
+    tag_cpp: Tag,
+    env_host_fns: BTreeMap<String, Function>,
+}
+
+impl PyWorldExecutor {
+    /// Captures the currently mounted world into an engine-native [`WorldSlot<PySlotContext>`].
+    pub fn checkpoint_slot(&self) -> WorldSlot<PySlotContext> {
+        let kernel = self.ctx_data.kernel.lock().unwrap().clone();
+        self.executor
+            .checkpoint_slot(PySlotContext {
+                kernel,
+                cmd_buf_ptr: self.cmd_buf_ptr,
+            })
+            .expect("WorldExecutor::checkpoint_slot")
+    }
+
+    /// Mounts `slot` onto this warm [`WorldExecutor`], automatically unwinding extra `dlopen`ed
+    /// `.so` modules or instantiating missing `.so` modules on demand (`(unwound, loaded)`).
+    pub fn mount_slot(&mut self, slot: &WorldSlot<PySlotContext>) -> (usize, usize) {
+        let dylink_cache = &self.dylink_cache;
+        let stack_pointer = &self.stack_pointer;
+        let tag_longjmp = &self.tag_longjmp;
+        let tag_cpp = &self.tag_cpp;
+        let env_host_fns = &self.env_host_fns;
+        let _guard = ActiveCtxGuard::set(self.ctx_data.clone());
+
+        let (unwound, loaded) = self
+            .executor
+            .mount_slot_with_loader(
+                slot,
+                |store, main_inst, loaded_sides, wasm_mem, tables, py_ctx, side_idx, expected_mod| {
+                    let rec = &py_ctx.kernel.dl_handles[side_idx];
+                    let side_mod = if let Some(m) = expected_mod {
+                        m.clone()
+                    } else {
+                        let wasm_bytes = py_ctx
+                            .kernel
+                            .get_file(&rec.vfs_path)
+                            .ok_or_else(|| format!("missing side module `{}` in VFS", rec.vfs_path))?;
+                        dylink_cache
+                            .get_or_compile(&rec.vfs_path, &wasm_bytes)?
+                            .1
+                    };
+
+                    let mut side_imports = Imports::new();
+                    let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> =
+                        Vec::new();
+                    for imp in side_mod.imports() {
+                        match (imp.module(), imp.name(), imp.ty()) {
+                            ("env", "memory", _) => {
+                                side_imports.define("env", "memory", wasm_mem.clone());
+                            }
+                            ("env", "__indirect_function_table", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__indirect_function_table",
+                                    tables[0].clone(),
+                                );
+                            }
+                            ("env", "__memory_base", _) => {
+                                let g = Global::new(store, Value::I32(rec.mem_base))
+                                    .map_err(|e| e.to_string())?;
+                                side_imports.define("env", "__memory_base", g);
+                            }
+                            ("env", "__table_base", _) => {
+                                let g = Global::new(store, Value::I32(rec.table_base as i32))
+                                    .map_err(|e| e.to_string())?;
+                                side_imports.define("env", "__table_base", g);
+                            }
+                            ("env", "__stack_pointer", _) => {
+                                side_imports.define(
+                                    "env",
+                                    "__stack_pointer",
+                                    stack_pointer.clone(),
+                                );
+                            }
+                            ("env", "__c_longjmp", _) => {
+                                side_imports.define("env", "__c_longjmp", tag_longjmp.clone());
+                            }
+                            ("env", "__cpp_exception", _) => {
+                                side_imports.define("env", "__cpp_exception", tag_cpp.clone());
+                            }
+                            ("env", fname, ExternType::Function(fty)) => {
+                                if let Ok(f) = main_inst.exports.get_function(fname) {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if let Some(f) = loaded_sides
+                                    .iter()
+                                    .rev()
+                                    .find_map(|s| s.exports.get_function(fname).ok())
+                                {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if let Some(f) = env_host_fns.get(fname) {
+                                    side_imports.define("env", fname, f.clone());
+                                } else if side_mod.exports().any(|e| e.name() == fname) {
+                                    let cell: Arc<Mutex<Option<Function>>> =
+                                        Arc::new(Mutex::new(None));
+                                    let cell_fe = FunctionEnv::new(store, cell.clone());
+                                    let late_fn = Function::new_with_env(
+                                        store,
+                                        &cell_fe,
+                                        fty,
+                                        |mut inner_fe: FunctionEnvMut<
+                                            Arc<Mutex<Option<Function>>>,
+                                        >,
+                                         args: &[Value]| {
+                                            let target = inner_fe
+                                                .data()
+                                                .lock()
+                                                .unwrap()
+                                                .clone()
+                                                .expect("self-exported weak symbol bound");
+                                            target.call(&mut inner_fe, args).map(|b| b.to_vec())
+                                        },
+                                    );
+                                    late_self_exports.push((fname.to_string(), cell));
+                                    side_imports.define("env", fname, late_fn);
+                                } else {
+                                    let ret_tys: Vec<Type> = fty.results().to_vec();
+                                    let stub = Function::new(store, fty, move |_args| {
+                                        Ok(ret_tys
+                                            .iter()
+                                            .map(|t| match t {
+                                                Type::I32 => Value::I32(WASI_ENOSYS),
+                                                Type::I64 => Value::I64(WASI_ENOSYS as i64),
+                                                Type::F32 => Value::F32(0.0),
+                                                Type::F64 => Value::F64(0.0),
+                                                _ => Value::I32(0),
+                                            })
+                                            .collect())
+                                    });
+                                    side_imports.define("env", fname, stub);
+                                }
+                            }
+                            ("GOT.mem", sname, _) => {
+                                let gm = Global::new_mut(store, Value::I32(0))
+                                    .map_err(|e| e.to_string())?;
+                                side_imports.define("GOT.mem", sname, gm);
+                            }
+                            ("GOT.func", sname, _) => {
+                                let gf = Global::new_mut(store, Value::I32(0))
+                                    .map_err(|e| e.to_string())?;
+                                side_imports.define("GOT.func", sname, gf);
+                            }
+                            (m, n, _) => {
+                                return Err(format!("unexpected side import `{m}`.`{n}`"));
+                            }
+                        }
+                    }
+
+                    let side_inst = Instance::new(store, &side_mod, &side_imports)
+                        .map_err(|e| format!("instantiate side module `{}`: {e}", rec.vfs_path))?;
+                    for (fname, cell) in late_self_exports {
+                        if let Ok(self_f) = side_inst.exports.get_function(&fname) {
+                            *cell.lock().unwrap() = Some(self_f.clone());
+                        }
+                    }
+                    Ok(side_inst)
+                },
+            )
+            .expect("WorldExecutor::mount_slot_with_loader");
+
+        *self.ctx_data.kernel.lock().unwrap() = slot.context().kernel.clone();
+        self.cmd_buf_ptr = slot.context().cmd_buf_ptr;
+        if let Some(dh) = self.ctx_data.dylink_handles.lock().unwrap().as_mut() {
+            dh.side_instances = self.executor.side_instances().to_vec();
+        }
+        (unwound, loaded)
+    }
+
+    /// Executes guest Python inside the currently mounted world slot, automatically syncing any
+    /// newly `dlopen`ed side-module [`Instance`]s back into `self.executor`.
+    pub fn exec_python(&mut self, code: &str) -> (i32, String) {
+        let bytes = code.as_bytes();
+        assert!(bytes.len() + 1 < CMD_BUF_CAP);
+        {
+            let mut k = self.ctx_data.kernel.lock().unwrap();
+            k.stdout_buf.clear();
+            k.stderr_buf.clear();
+            drop(k);
+            let dst = &mut self.ctx_data.mem_slice_mut()
+                [self.cmd_buf_ptr as usize..self.cmd_buf_ptr as usize + bytes.len() + 1];
+            dst[..bytes.len()].copy_from_slice(bytes);
+            dst[bytes.len()] = 0;
+        }
+        let _guard = ActiveCtxGuard::set(self.ctx_data.clone());
+        let rc = self
+            .fn_py_run
+            .call(self.executor.store_mut(), self.cmd_buf_ptr)
+            .expect("PyRun_SimpleString trap");
+        let new_sides_opt = {
+            let dh = self.ctx_data.dylink_handles.lock().unwrap();
+            if let Some(h) = dh.as_ref()
+                && h.side_instances.len() != self.executor.side_instances().len()
+            {
+                Some(h.side_instances.clone())
+            } else {
+                None
+            }
+        };
+        if let Some(new_sides) = new_sides_opt {
+            self.executor
+                .sync_side_instances(new_sides)
+                .expect("sync dlopen side_instances into WorldExecutor");
+        }
+        let mut k = self.ctx_data.kernel.lock().unwrap();
+        let mut out = String::from_utf8_lossy(&k.stdout_buf).to_string();
+        if rc != 0 && !k.stderr_buf.is_empty() {
+            out.push_str("\nSTDERR: ");
+            out.push_str(&String::from_utf8_lossy(&k.stderr_buf));
+        }
+        k.stdout_buf.clear();
+        k.stderr_buf.clear();
+        (rc, out)
     }
 }
