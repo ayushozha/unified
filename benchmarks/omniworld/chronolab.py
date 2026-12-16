@@ -79,11 +79,21 @@ class RiskStream:
         forecast = float(self.demand.predict([[self.turn % 100, 1000]])[0])
         self.db.execute("INSERT INTO model_registry VALUES(?,?,?)", (self.turn, fitted, forecast))
 
-    def advance(self, clean):
+    def fit_reports(self, batch):
+        if len(batch):
+            values = batch[FEATURES].to_numpy()
+            self.scaler.partial_fit(values)
+            self.classifier.partial_fit(self.scaler.transform(values), batch.reported_fraud.to_numpy())
+
+    def advance(self, clean, *, contaminated=True, defect_shift=0):
         turn, data, disputed = next(self.events)
         if turn != self.turn + 1:
             raise RuntimeError("stream out of sync")
         self.turn = turn
+        if not contaminated:
+            disputed = np.zeros_like(disputed)
+        if defect_shift:
+            data[:, 3] += defect_shift
         indices = np.arange((turn - 1) * BATCH, turn * BATCH) % ROWS
         self.frame.loc[indices, FEATURES] = data
         self.frame.loc[indices, "disputed"] = disputed
@@ -91,10 +101,7 @@ class RiskStream:
         batch = self.frame.loc[indices]
         if clean:
             batch = batch.loc[~batch.disputed]
-        if len(batch):
-            values = batch[FEATURES].to_numpy()
-            self.scaler.partial_fit(values)
-            self.classifier.partial_fit(self.scaler.transform(values), batch.reported_fraud.to_numpy())
+        self.fit_reports(batch)
         self._fit_demand()
         self._record(len(batch))
         return len(batch)

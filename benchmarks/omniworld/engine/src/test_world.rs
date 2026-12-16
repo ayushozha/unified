@@ -17,13 +17,30 @@ pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPytho
         build_engine_and_module(&wasm, &dir.join("python313_unmodified_wasmer8.wasmu"));
     let wheel_path = wheels.map(|name| dir.join(name));
     let mount = wheel_path.as_deref().map(|path| ("/wheels", path));
+    let mut modules = vec![(
+        "/world/omniworld_core.py",
+        include_bytes!("../../omniworld_core.py").to_vec(),
+    )];
+    if wheels == Some("chronolab-wheels") {
+        modules.extend([
+            (
+                "/world/chronolab.py",
+                include_bytes!("../../chronolab.py").to_vec(),
+            ),
+            (
+                "/world/chronolab_ledger.py",
+                include_bytes!("../../chronolab_ledger.py").to_vec(),
+            ),
+            (
+                "/world/chronolab_env.py",
+                include_bytes!("../../chronolab_env.py").to_vec(),
+            ),
+        ]);
+    }
     let fs = BaseMemFs::load_from_host_dir_with_mounts(
         &dir.join("python313-rootfs"),
         mount.as_slice(),
-        &[(
-            "/world/omniworld_core.py",
-            include_bytes!("../../omniworld_core.py").to_vec(),
-        )],
+        &modules,
     );
     let mut pool = if wheels.is_some() {
         let cache =
