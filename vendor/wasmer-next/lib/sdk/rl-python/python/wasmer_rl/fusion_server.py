@@ -41,9 +41,19 @@ def create_app(runner: PythonRunner, *, concurrency: int = 1) -> Starlette:
             try:
                 data = json.loads(body)
                 if not isinstance(data, dict) or not isinstance(data.get("code"), str):
-                    raise ValueError("expected Python source")
-                if any(isinstance(data.get(key), bool) for key in ("compile_timeout", "run_timeout")):
-                    raise ValueError("invalid timeout")
+                    raise TypeError("expected Python source")
+                if data.get("stdin") is not None and not isinstance(data["stdin"], str):
+                    raise TypeError("invalid stdin")
+                if any(
+                    type(data.get(key, 0)) not in (float, int) for key in ("compile_timeout", "run_timeout")
+                ):
+                    raise TypeError("invalid timeout")
+                files = data.get("files", {})
+                fetch = data.get("fetch_files", [])
+                if not isinstance(files, dict) or not all(isinstance(v, str) for v in files.values()):
+                    raise TypeError("invalid uploads")
+                if not isinstance(fetch, list) or not all(isinstance(path, str) for path in fetch):
+                    raise TypeError("invalid downloads")
                 request = _Payload(**data)
                 response = runner.run(request)
             except (ValueError, TypeError, OverflowError, RecursionError):

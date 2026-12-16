@@ -72,6 +72,9 @@ def test_timeout_then_clean_workspace(endpoint):
         ({"language": "python", "code": False}, 422),
         ({"language": "python", "code": "pass", "run_timeout": False}, 422),
         ({"language": "python", "code": "pass", "fetch_files": ["/tmp/a"]}, 422),
+        ({"language": "python", "code": "pass", "files": {"test": 1234}}, 422),
+        ({"language": "python", "code": "pass", "stdin": 1}, 422),
+        ({"language": "python", "code": "pass", "fetch_files": [1]}, 422),
         ([], 422),
     ],
 )
