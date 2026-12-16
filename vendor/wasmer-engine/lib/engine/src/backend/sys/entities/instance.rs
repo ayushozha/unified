@@ -83,6 +83,10 @@ impl Instance {
         &self._handle
     }
 
+    pub(crate) fn is_from_store(&self, store: &impl AsStoreRef) -> bool {
+        self._handle.store_id() == store.as_store_ref().objects().id()
+    }
+
     pub(crate) fn snapshot_mutable_globals(
         &self,
         store: &impl AsStoreRef,

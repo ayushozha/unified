@@ -10,7 +10,8 @@ use std::{
 use tracing::warn;
 use wasmer_types::{MemoryType, Pages};
 use wasmer_vm::{
-    LinearMemory, MemoryError, StoreHandle, ThreadConditionsHandle, VMMemory as SysVMMemory,
+    CowLinearMemory, LinearMemory, MemoryError, StoreHandle, ThreadConditionsHandle,
+    VMMemory as SysVMMemory,
 };
 
 use crate::{
@@ -52,6 +53,39 @@ impl Memory {
     pub(crate) fn new_from_existing(new_store: &mut impl AsStoreMut, memory: SysVMMemory) -> Self {
         let handle = StoreHandle::new(new_store.objects_mut().as_sys_mut(), memory);
         Self::from_vm_extern(new_store, VMExternMemory::Sys(handle.internal_handle()))
+    }
+
+    pub(crate) fn new_cow(
+        store: &mut impl AsStoreMut,
+        ty: MemoryType,
+        reservation_pages: Pages,
+    ) -> Result<(Self, CowLinearMemory), MemoryError> {
+        let mut store_mut = store.as_store_mut();
+        let style = store_mut.engine().tunables().memory_style(&ty);
+        let cow = CowLinearMemory::new_with_style(ty, reservation_pages, style)?;
+        let handle = StoreHandle::new(
+            store_mut.objects_mut().as_sys_mut(),
+            SysVMMemory::from_custom(cow.clone()),
+        );
+        Ok((Self { handle }, cow))
+    }
+
+    pub(crate) fn from_cow(store: &mut impl AsStoreMut, cow: CowLinearMemory) -> Self {
+        let mut store_mut = store.as_store_mut();
+        let handle = StoreHandle::new(
+            store_mut.objects_mut().as_sys_mut(),
+            SysVMMemory::from_custom(cow),
+        );
+        Self { handle }
+    }
+
+    pub(crate) fn as_cow(&self, store: &impl AsStoreRef) -> Option<CowLinearMemory> {
+        if !self.is_from_store(store) {
+            return None;
+        }
+        self.handle
+            .get(store.as_store_ref().objects().as_sys())
+            .as_cow()
     }
 
     pub(crate) fn ty(&self, store: &impl AsStoreRef) -> MemoryType {

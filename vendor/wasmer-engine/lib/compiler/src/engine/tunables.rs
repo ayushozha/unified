@@ -2,9 +2,9 @@ use crate::{DEFAULT_STORE_MAX_TABLE_ELEMENTS, engine::error::LinkError};
 use std::ptr::NonNull;
 use wasmer_types::{
     FunctionType, GlobalType, LocalGlobalIndex, LocalMemoryIndex, LocalTableIndex, MemoryIndex,
-    MemoryType, ModuleInfo, TableIndex, TableType, TagKind, entity::PrimaryMap,
+    MemoryType, ModuleInfo, Pages, TableIndex, TableType, TagKind, entity::PrimaryMap,
 };
-use wasmer_vm::{InternalStoreHandle, MemoryError, StoreObjects, VMTag};
+use wasmer_vm::{CowLinearMemory, InternalStoreHandle, MemoryError, StoreObjects, VMTag};
 use wasmer_vm::{MemoryStyle, TableStyle};
 use wasmer_vm::{VMConfig, VMGlobal, VMGlobalDefinition, VMMemory, VMTable};
 use wasmer_vm::{VMMemoryDefinition, VMTableDefinition};
@@ -204,6 +204,9 @@ pub trait Tunables {
 #[derive(Clone, Debug)]
 pub struct BaseTunables {
     max_table_elements: u32,
+    memory_style: Option<MemoryStyle>,
+    vmconfig: VMConfig,
+    cow_memory_reservation: Option<Pages>,
 }
 
 impl Default for BaseTunables {
@@ -217,6 +220,11 @@ impl BaseTunables {
     pub fn new() -> Self {
         Self {
             max_table_elements: DEFAULT_STORE_MAX_TABLE_ELEMENTS,
+            memory_style: None,
+            vmconfig: VMConfig {
+                wasm_stack_size: None,
+            },
+            cow_memory_reservation: None,
         }
     }
 
@@ -231,6 +239,44 @@ impl BaseTunables {
         self.max_table_elements = max_table_elements;
         self
     }
+
+    /// Builder method overriding the [`MemoryStyle`] used for newly compiled and allocated memories
+    /// (for example `MemoryStyle::Dynamic { offset_guard_size: 0 }` to avoid `8 GiB` static cages).
+    pub fn with_memory_style(mut self, style: MemoryStyle) -> Self {
+        self.memory_style = Some(style);
+        self
+    }
+
+    /// Updates the optional [`MemoryStyle`] override in place (`None` restores `MemoryStyle::Static`).
+    pub fn set_memory_style(&mut self, style: Option<MemoryStyle>) -> &mut Self {
+        self.memory_style = style;
+        self
+    }
+
+    /// Builder method configuring the per-call WebAssembly stack size in bytes.
+    pub fn with_wasm_stack_size(mut self, stack_size_bytes: usize) -> Self {
+        self.vmconfig.wasm_stack_size = Some(stack_size_bytes);
+        self
+    }
+
+    /// Updates the optional per-call WebAssembly stack size override in place.
+    pub fn set_wasm_stack_size(&mut self, stack_size_bytes: Option<usize>) -> &mut Self {
+        self.vmconfig.wasm_stack_size = stack_size_bytes;
+        self
+    }
+
+    /// Builder method backing newly created host and module-defined linear memories with
+    /// [`CowLinearMemory`] reserving at least `reservation_pages`.
+    pub fn with_cow_memory(mut self, reservation_pages: Pages) -> Self {
+        self.cow_memory_reservation = Some(reservation_pages);
+        self
+    }
+
+    /// Updates the optional [`CowLinearMemory`] reservation policy in place.
+    pub fn set_cow_memory(&mut self, reservation_pages: Option<Pages>) -> &mut Self {
+        self.cow_memory_reservation = reservation_pages;
+        self
+    }
 }
 
 impl Tunables for BaseTunables {
@@ -239,9 +285,9 @@ impl Tunables for BaseTunables {
         self.max_table_elements
     }
 
-    /// Always return Static memory style.
+    /// Returns the configured [`MemoryStyle`] (`MemoryStyle::Static` by default).
     fn memory_style(&self, _memory: &MemoryType) -> MemoryStyle {
-        MemoryStyle::Static
+        self.memory_style.unwrap_or(MemoryStyle::Static)
     }
 
     /// Get a [`TableStyle`] for the provided [`TableType`].
@@ -255,7 +301,13 @@ impl Tunables for BaseTunables {
         ty: &MemoryType,
         style: &MemoryStyle,
     ) -> Result<VMMemory, MemoryError> {
-        VMMemory::new(ty, style)
+        if let Some(res_pages) = self.cow_memory_reservation {
+            let effective_res = res_pages.max(ty.minimum());
+            let cow = CowLinearMemory::new_with_style(*ty, effective_res, *style)?;
+            Ok(VMMemory::from_custom(cow))
+        } else {
+            VMMemory::new(ty, style)
+        }
     }
 
     /// Create a memory owned by the VM given a [`MemoryType`] and a [`MemoryStyle`].
@@ -269,7 +321,14 @@ impl Tunables for BaseTunables {
         style: &MemoryStyle,
         vm_definition_location: NonNull<VMMemoryDefinition>,
     ) -> Result<VMMemory, MemoryError> {
-        unsafe { VMMemory::from_definition(ty, style, vm_definition_location) }
+        if let Some(res_pages) = self.cow_memory_reservation {
+            let (_cow, vm_mem) = unsafe {
+                CowLinearMemory::from_definition(ty, style, vm_definition_location, res_pages)?
+            };
+            Ok(vm_mem)
+        } else {
+            unsafe { VMMemory::from_definition(ty, style, vm_definition_location) }
+        }
     }
 
     /// Create a table owned by the host given a [`TableType`] and a [`TableStyle`].
@@ -289,6 +348,10 @@ impl Tunables for BaseTunables {
         vm_definition_location: NonNull<VMTableDefinition>,
     ) -> Result<VMTable, String> {
         unsafe { VMTable::from_definition(ty, style, vm_definition_location) }
+    }
+
+    fn vmconfig(&self) -> &VMConfig {
+        &self.vmconfig
     }
 }
 
@@ -340,6 +403,10 @@ impl Tunables for Box<dyn Tunables + Send + Sync> {
                 .create_vm_table(ty, style, vm_definition_location)
         }
     }
+
+    fn vmconfig(&self) -> &VMConfig {
+        self.as_ref().vmconfig()
+    }
 }
 
 impl Tunables for std::sync::Arc<dyn Tunables + Send + Sync> {
@@ -389,5 +456,9 @@ impl Tunables for std::sync::Arc<dyn Tunables + Send + Sync> {
             self.as_ref()
                 .create_vm_table(ty, style, vm_definition_location)
         }
+    }
+
+    fn vmconfig(&self) -> &VMConfig {
+        self.as_ref().vmconfig()
     }
 }

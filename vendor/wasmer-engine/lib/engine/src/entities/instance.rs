@@ -419,6 +419,19 @@ impl Instance {
         &self.module
     }
 
+    /// Checks whether this [`Instance`] belongs to `store`.
+    pub fn is_from_store(&self, store: &impl AsStoreRef) -> bool {
+        match (&self._inner, &store.as_store_ref().inner.store) {
+            #[cfg(feature = "sys")]
+            (BackendInstance::Sys(inst), crate::BackendStore::Sys(_)) => inst.is_from_store(store),
+            #[cfg(feature = "v8")]
+            (BackendInstance::V8(inst), crate::BackendStore::V8(_)) => inst.is_from_store(store),
+            #[cfg(feature = "js")]
+            (BackendInstance::Js(_), crate::BackendStore::Js(_)) => true,
+            _ => false,
+        }
+    }
+
     /// Captures all mutable value-typed globals (`i32`, `i64`, `f32`, `f64`, `v128`) of this
     /// instance—including non-exported internal Wasm globals such as `mimalloc` TLS heap pointers—
     /// without requiring binary modifications to the guest `.wasm` module.

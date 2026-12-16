@@ -22,6 +22,7 @@ pub enum TrapHandlerFn<'a> {
 }
 
 /// Configuration for the runtime VM
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VMConfig {
     /// Ignored in baremetal mode. Kept for API compatibility.
     pub wasm_stack_size: Option<usize>,

@@ -36,6 +36,7 @@ impl<T: Stack> StackExt for T {}
 
 /// Configuration for the runtime VM
 /// Currently only the stack size is configurable
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VMConfig {
     /// Optional stack size (in byte) of the VM. Value lower than 8K will be rounded to 8K.
     pub wasm_stack_size: Option<usize>,

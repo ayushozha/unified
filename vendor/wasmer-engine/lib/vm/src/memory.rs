@@ -788,6 +788,10 @@ impl LinearMemory for VMMemory {
         self.0.as_shared()
     }
 
+    fn as_cow(&self) -> Option<crate::cow_memory::CowLinearMemory> {
+        self.0.as_cow()
+    }
+
     // Add current thread to waiter list
     unsafe fn do_wait(
         &mut self,
@@ -948,6 +952,11 @@ where
     /// Returns a concrete shared memory handle if this memory is shared.
     fn as_shared(&self) -> Result<VMSharedMemory, MemoryError> {
         Err(MemoryError::MemoryNotShared)
+    }
+
+    /// Returns a concrete [`crate::CowLinearMemory`] handle if this memory is Copy-on-Write backed.
+    fn as_cow(&self) -> Option<crate::cow_memory::CowLinearMemory> {
+        None
     }
 
     /// Add current thread to the waiter hash, and wait until notified or timeout.
