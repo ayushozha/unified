@@ -4,7 +4,7 @@
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt::Write};
 
 /// The only network modes exposed by an offline manifest.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -52,8 +52,11 @@ impl Capabilities {
 
     /// Check every supplied archive before exposing any of them to the loader.
     pub fn permits_package(&self, bytes: &[u8]) -> bool {
-        self.package_sha256
-            .contains(&format!("{:x}", Sha256::digest(bytes)))
+        let mut hex = String::with_capacity(64);
+        for byte in Sha256::digest(bytes) {
+            let _ = write!(hex, "{byte:02x}");
+        }
+        self.package_sha256.contains(&hex)
     }
 
     /// No path lookup, shell expansion or prefix matching is allowed here.
