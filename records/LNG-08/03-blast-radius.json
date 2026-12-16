@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-08",
+  "timestamp_utc": "2026-12-16T19:53:52Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_testing.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_testing_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/testing.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/testing.md"
+  ],
+  "public_symbols_added_or_changed": [
+    "guest_pytest.main",
+    "Results.render"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Keep uploaded test modules within 256 KiB and retain at most four bounded diagnostics in the JSON report.",
+      "verification": "Rejected an oversized module. The runner cleans the temporary test directory after each invocation. No peak memory or compression data. Median final physical footprint and RSS were 351,290,520 and 158,318,592 bytes, then 367,461,552 and 178,044,928 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Each invocation starts a fresh interpreter with a deterministic Hypothesis profile and no persistent example database.",
+      "verification": "Counted 32 unique inputs during one property. Ran a passing suite after a deliberate failure. Guest files persist within one image."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Test modules run inside a private interpreter with explicit plugin loading, no host mounts and disabled networking.",
+      "verification": "An invalid module, an empty suite, a skipped suite and a known counterexample all failed the completeness condition. Do not trust a hostile test to judge itself."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use universal wheels and the pinned offline Python runtime.",
+      "verification": "Verified guest CPython 3.13.15 on macOS arm64, host CPython 3.12. Linux and Windows remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No runtime code or Python package sources are patched.",
+      "verification": "The default compiler ran pytest 9.2.0 and Hypothesis 6.150.0. Other compiler backends were not tested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "New guest tool and package manifest only. No ABI changes.",
+      "verification": "Importlib mode handled the virtual filesystem. Python faulthandler could not use its signal descriptor, so this runner disables that diagnostic plugin."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compare three individual guest suites with one three-property batch.",
+      "verification": "Five warm samples per mode give coarse tail data. The module cache persists between trials. Warm p50 / p95 / p99 were 8,234,761,584 / 17,743,510,875 / 17,743,510,875 ns, then 2,205,119,875 / 3,664,585,500 / 3,664,585,500 ns. Throughput was 0.1 and 0.4 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -m pytest -p no:cacheprovider -vv test_testing_image.py",
+      "passed": true,
+      "summary": "3 installed image tests passed against the local WASIX Python package."
+    },
+    {
+      "command": "ruff check images and benchmark files",
+      "passed": true,
+      "summary": "Ruff passed on the implementation, tests and benchmark."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed for the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_testing.py",
+      "passed": true,
+      "summary": "All 36 generated properties were collected and passed across 24 pytest invocations. The test suite also caught a deliberate counterexample."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

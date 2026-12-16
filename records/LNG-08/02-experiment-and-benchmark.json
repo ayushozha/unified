@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-08",
+  "capability_ids": [
+    "LNG-08"
+  ],
+  "timestamp_utc": "2026-12-16T19:53:46Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_testing.py",
+  "method": "Compare three fresh pytest runs with one batch of three properties. Provisioning took 18700556917 ns. Request 16 generated examples per property. Each mode runs once then 5 repeats. A unit is all three properties. The second path may benefit from cached modules. Tail percentiles are sample maxima. Host memory after each trial excludes short-lived guest peaks. Compression is not measured. Set WASMER_TEST_FILES and WASMER_RL_WHEELS as in the image guide.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 13496602917,
+      "p50": 13496602917,
+      "p95": 13496602917,
+      "p99": 13496602917
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 10380437525,
+      "p50": 8234761584,
+      "p95": 17743510875,
+      "p99": 17743510875
+    },
+    "verified_steps_per_second": 0.1,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 426263656,
+        "rss": 570900480
+      },
+      "live": {
+        "ri_phys_footprint": 351290520,
+        "rss": 158318592
+      }
+    },
+    "sha256": "49be035e592b7f4df656f59aed36b3a1ae0ceef49a1e9e58637e32309bf4dbf9"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 2605059750,
+      "p50": 2605059750,
+      "p95": 2605059750,
+      "p99": 2605059750
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 2492855100,
+      "p50": 2205119875,
+      "p95": 3664585500,
+      "p99": 3664585500
+    },
+    "verified_steps_per_second": 0.4,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 351290520,
+        "rss": 161792000
+      },
+      "live": {
+        "ri_phys_footprint": 367461552,
+        "rss": 178044928
+      }
+    },
+    "sha256": "49be035e592b7f4df656f59aed36b3a1ae0ceef49a1e9e58637e32309bf4dbf9"
+  },
+  "correctness_checks": [
+    {
+      "name": "Nonempty complete runs",
+      "passed": true,
+      "detail": "All 18 properties must pass in each mode."
+    }
+  ],
+  "verdict": "PASS"
+}
