@@ -124,3 +124,22 @@ checkpoint leaves the world unchanged.
 
 Keep these files private. Only restore trusted files. The archive checksum
 detects corruption and provides no encryption or proof of origin.
+
+## Compare recorded runs offline
+
+Use the installed `wasmer-rl verify-parity guest.wasm episodes.jsonl --expect-runs 1000`
+command. Supply trusted guest code, one JSON object per line, at least one
+step per object and no more than 1 MiB per line including the line ending.
+Each line starts a fresh episode. For example, a single recorded episode
+from the test guest looks like this.
+
+```json
+{"seed":4,"initial":4,"steps":[{"action":1,"observation":5,"reward":1.0,"terminated":false,"truncated":false}]}
+```
+
+The optional count rejects incomplete recordings. The output is a JSON
+summary with counts and the first difference, using one-based line and step
+numbers. Step zero means reset. Exit status 0 means all exact comparisons
+passed, 1 means a mismatch or guest failure, and 2 means invalid input.
+The comparison covers visible episode outputs. It cannot prove equality
+of hidden state. No customer recordings are bundled.
