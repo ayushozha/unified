@@ -573,3 +573,136 @@ fn namespace_quoted_errors_and_pending_errno_are_reusable() {
         image.restore(&nets).unwrap();
     }
 }
+
+#[test]
+fn switch_checkpoint_rewinds_direct_tcp_both_ways_and_never_pins_ports() {
+    let sw = switch();
+    let a = sw.backend("192.0.2.10".parse().unwrap()).unwrap();
+    let b = sw.network("192.0.2.11".parse().unwrap(), 24).unwrap();
+    let l = socket(&*b, Domain::Inet, SocketKind::Stream);
+    let addr = addr("192.0.2.11:9010");
+    l.bind(addr, false).unwrap();
+    l.listen(1).unwrap();
+    let direct = a.connect(addr, WaitQueue::new()).unwrap();
+    assert!(matches!(sw.checkpoint(128), Err(Errno::EBUSY)));
+    let client = l.accept().unwrap().socket;
+    assert!(matches!(
+        NamespaceQueues::capture(std::slice::from_ref(&b), 128),
+        Err(Errno::EOPNOTSUPP)
+    ));
+    assert_eq!(direct.write(b"alpha"), Ok(5));
+    assert_eq!(send(&*client, b"beta", None), Ok(4));
+    assert!(matches!(sw.checkpoint(8), Err(Errno::ENOBUFS)));
+    let image = sw.checkpoint(9).unwrap();
+    assert_eq!(image.charged_bytes(), 9);
+    for _ in 0..3 {
+        let mut data = [0; 4];
+        assert_eq!(direct.read(&mut data, false), Ok(4));
+        assert_eq!(&data, b"beta");
+        direct.shutdown(Shutdown::Write).unwrap();
+        assert_eq!(receive(&*client), b"alpha");
+        assert!(receive(&*client).is_empty());
+        sw.restore(&image).unwrap();
+        assert!(!client.poll(None).contains(PollMask::RDHUP));
+    }
+    drop(client);
+    assert_eq!(sw.restore(&image), Err(Errno::ESTALE));
+    drop(direct);
+    drop(a);
+    assert!(sw.backend("192.0.2.10".parse().unwrap()).is_ok());
+    assert_eq!(switch().restore(&image), Err(Errno::ESTALE));
+}
+
+#[test]
+fn switch_checkpoint_bounds_backend_datagrams_and_quotes_together() {
+    let sw = switch();
+    let a = sw.backend("fd00::10".parse().unwrap()).unwrap();
+    let b = sw.backend("fd00::11".parse().unwrap()).unwrap();
+    let src = a.datagram(Domain::Inet6, WaitQueue::new()).unwrap();
+    let (dst, publication) = b.publish_datagram(addr("[fd00::11]:9000")).unwrap();
+    dst.attach(Some(WaitQueue::new())).unwrap();
+    let target = publication.host_addr();
+    src.send_to(&[], target).unwrap();
+    src.send_to(b"payload", target).unwrap();
+    src.set_option(
+        SocketLevel::SOL_IPV6.0,
+        wlk_abi::Ipv6Option::IPV6_RECVERR.0,
+        &1i32.to_le_bytes(),
+    )
+    .unwrap();
+    src.send_to(b"quote", addr("[fd00::11]:9001")).unwrap();
+    let needed = 3 * 768 + 7 + 5;
+    assert!(matches!(sw.checkpoint(needed - 1), Err(Errno::ENOBUFS)));
+    let image = sw.checkpoint(needed).unwrap();
+    assert_eq!(image.charged_bytes(), needed);
+    for _ in 0..3 {
+        assert_eq!(src.take_error(), Some(Errno::ECONNREFUSED));
+        assert_eq!(src.take_queued_error().unwrap().payload, b"quote");
+        assert_eq!(src.take_queued_error(), None);
+        let (n, full, from) = dst.recv_from(&mut [], true).unwrap();
+        assert_eq!((n, full, from.ip()), (0, 0, "fd00::10".parse().unwrap()));
+        dst.recv_from(&mut [], false).unwrap();
+        let mut buf = [0; 2];
+        assert_eq!(dst.recv_from(&mut buf, false), Ok((2, 7, from)));
+        assert_eq!(&buf, b"pa");
+        assert_eq!(dst.recv_from(&mut buf, false), Err(Errno::EAGAIN));
+        sw.restore(&image).unwrap();
+    }
+}
+
+#[test]
+fn switch_checkpoint_invalidated_attachment_cannot_replace_other_queues() {
+    let sw = switch();
+    let a = sw.backend("192.0.2.10".parse().unwrap()).unwrap();
+    let b = sw.backend("192.0.2.11".parse().unwrap()).unwrap();
+    let (left, pub_left) = a.publish_datagram(addr("192.0.2.10:8051")).unwrap();
+    let (right, pub_right) = b.publish_datagram(addr("192.0.2.11:8051")).unwrap();
+    left.attach(Some(WaitQueue::new())).unwrap();
+    right.attach(Some(WaitQueue::new())).unwrap();
+    right.send_to(b"left", pub_left.host_addr()).unwrap();
+    left.send_to(b"right", pub_right.host_addr()).unwrap();
+    let image = sw.checkpoint(2048).unwrap();
+    left.recv_from(&mut [], false).unwrap();
+    right.send_to(b"new", pub_left.host_addr()).unwrap();
+    right.attach(None).unwrap();
+    right.attach(Some(WaitQueue::new())).unwrap();
+    assert_eq!(sw.restore(&image), Err(Errno::ESTALE));
+    let mut buf = [0; 3];
+    assert_eq!(left.recv_from(&mut buf, false).unwrap().1, 3);
+    assert_eq!(&buf, b"new");
+    assert_eq!(right.recv_from(&mut [], false), Err(Errno::EAGAIN));
+}
+
+#[test]
+fn switch_checkpoint_wakes_existing_waiters_and_replaces_both_queues() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Observe(AtomicUsize);
+    impl wlk_wait::WaitEntry for Observe {
+        fn wake(&self, _: PollMask) -> bool {
+            // A waiter may only signal here. Read the sockets after wake returns.
+            self.0.fetch_add(1, Ordering::Release);
+            true
+        }
+    }
+    let sw = switch();
+    let a = sw.backend("192.0.2.10".parse().unwrap()).unwrap();
+    let b = sw.backend("192.0.2.11".parse().unwrap()).unwrap();
+    let (left, pub_left) = a.publish_datagram(addr("192.0.2.10:8053")).unwrap();
+    let (right, pub_right) = b.publish_datagram(addr("192.0.2.11:8053")).unwrap();
+    let queue = WaitQueue::new();
+    left.attach(Some(queue.clone())).unwrap();
+    right.attach(Some(WaitQueue::new())).unwrap();
+    right.send_to(b"left", pub_left.host_addr()).unwrap();
+    left.send_to(b"right", pub_right.host_addr()).unwrap();
+    let image = sw.checkpoint(2048).unwrap();
+    left.recv_from(&mut [], false).unwrap();
+    right.recv_from(&mut [], false).unwrap();
+    let obs = Arc::new(Observe(AtomicUsize::new(0)));
+    let _registration = queue.add(obs.clone());
+    sw.restore(&image).unwrap();
+    assert_eq!(obs.0.load(Ordering::Acquire), 1);
+    assert_eq!((left.input_len(), right.input_len()), (4, 5));
+    right.attach(None).unwrap();
+    assert_eq!(sw.restore(&image), Err(Errno::ESTALE));
+    assert_eq!(obs.0.load(Ordering::Acquire), 1);
+}
