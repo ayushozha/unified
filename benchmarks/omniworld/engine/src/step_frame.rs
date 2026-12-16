@@ -119,4 +119,56 @@ mod tests {
         env_boot(&mut pool, &mut world, &base, 20261215, true, 12);
         assert!(request(&mut pool, &mut world, c"_read_step", 0).is_err());
     }
+    #[test]
+    #[ignore = "run via benchmarks/wlk/omni_steps.py"]
+    fn measure_steps() {
+        use crate::query_process_memory_bytes as memory;
+        use sha2::{Digest, Sha256};
+        use std::time::Instant;
+        let run = match std::env::var("UNIFIED_MODE").as_deref() {
+            Ok("text") => env_step_text,
+            Ok("record") => env_step,
+            _ => panic!("missing measurement mode"),
+        };
+        let (start_phys, start_rss) = memory();
+        let begin = Instant::now();
+        let (mut pool, mut world) = initialized();
+        let base = pool.snapshot(&world);
+        let mut digest = Sha256::new();
+        let mut times = Vec::new();
+        let mut setup = begin.elapsed().as_nanos();
+        for episode in 0..8 {
+            let begin = Instant::now();
+            env_boot(
+                &mut pool,
+                &mut world,
+                &base,
+                20261215 + episode,
+                episode % 2 != 0,
+                32,
+            );
+            setup += begin.elapsed().as_nanos();
+            for i in 0..32 {
+                let action = (i * 3 + episode as usize + 1) % crate::ACT_DIM;
+                let begin = Instant::now();
+                let step = run(&mut pool, &mut world, action);
+                times.push(begin.elapsed().as_nanos());
+                digest.update([step.done as u8, step.bankrupt as u8, step.crisis as u8]);
+                for value in [step.reward, step.equity].into_iter().chain(step.obs) {
+                    digest.update(value.to_le_bytes());
+                }
+                if i == 31 {
+                    assert!(step.done);
+                }
+            }
+            let (fp, transaction) = env_fingerprint(&mut pool, &mut world);
+            digest.update(fp);
+            digest.update([transaction as u8]);
+        }
+        let (live_phys, live_rss) = memory();
+        let sha = format!("{:x}", digest.finalize());
+        println!(
+            "OMNI_RESULT [[{start_phys},{start_rss}],[{live_phys},{live_rss}],{setup},{times:?},\"{sha}\"]"
+        );
+    }
 }
