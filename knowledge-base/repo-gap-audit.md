@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:19:02Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T21:21:12Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `120` | `43.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `121` | `43.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `111` | `40.2%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -28,7 +28,7 @@
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
-| 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 1 | 16 |
+| 12. Ecosystem Integrations | **18** | 2 | 0 | 0 | 0 | 16 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
@@ -319,7 +319,7 @@
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
-| `INT-01` | SandboxFusion | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` | Typed SandboxFusion requests run in the private Python command sandbox. The HTTP server and real client calls remain to verify. |
+| `INT-01` | SandboxFusion | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` | The local POST /run_code server passed with the official synchronous and asynchronous Python clients. Supports Python verification and workspace-relative files. Other languages and Jupyter endpoints are outside this adapter. |
 | `INT-02` | Pydantic Monty | `P0-Launch` | **Not Implemented** | — | Build Monty external_lookup drop-in replacement shim. |
 | `INT-03` | veRL | `P0-Launch` | **Not Implemented** | — | Build veRL reward manager & branchable tool-env backend. |
 | `INT-04` | Hugging Face TRL | `P0-Launch` | **Not Implemented** | — | Build TRL GRPOTrainer Wasmer reward & multi-turn environment integration. |

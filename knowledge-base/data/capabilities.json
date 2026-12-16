@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:19:02Z",
+  "updated_at_utc": "2026-12-16T21:21:12Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3564,18 +3564,23 @@
       "description": "RLVR and code verification.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py",
         "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
         "benchmarks/wlk/fusion_trials.py",
-        "benchmarks/wlk/fusion_runner.py"
+        "benchmarks/wlk/fusion_runner.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion_server.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/fusion_listener.py",
+        "benchmarks/wlk/fusion_http.py"
       ],
       "evidence": [
-        "records/INT-01a/02-experiment-and-benchmark.json"
+        "records/INT-01a/02-experiment-and-benchmark.json",
+        "records/INT-01/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Typed SandboxFusion requests run in the private Python command sandbox. The HTTP server and real client calls remain to verify."
+      "gaps": "The local POST /run_code server passed with the official synchronous and asynchronous Python clients. Supports Python verification and workspace-relative files. Other languages and Jupyter endpoints are outside this adapter."
     },
     {
       "id": "INT-02",

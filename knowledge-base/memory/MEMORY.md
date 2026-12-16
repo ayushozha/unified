@@ -61,3 +61,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-055-native-http-timing.md](mem-055-native-http-timing.md) | **LNG-21** · LNG-21 verified 3,084 real HTTP replies over three comparisons. The latency target remains open. |
 | [mem-056-guarded-linear-memory.md](mem-056-guarded-linear-memory.md) | **CI-04** · CI-04 cleared the shared-to-mutable borrow error without suppressions. Nine engine tests and one fleet test passed. |
 | [mem-057-fusion-python-runner.md](mem-057-fusion-python-runner.md) | **INT-01a** · INT-01a ran Python requests in fresh offline workspaces. All 28 tests passed. |
+| [mem-058-fusion-local-http.md](mem-058-fusion-local-http.md) | **INT-01** · INT-01 verified the official SandboxFusion client against fresh WASIX Python jobs and 15 HTTP checks. |
