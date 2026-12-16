@@ -20,10 +20,15 @@ struct Machine {
     udp: Fd,
 }
 
+fn machine_addr(i: usize) -> SocketAddr {
+    let ip = [10, 42, (i / 254) as u8, (1 + i % 254) as u8].into();
+    SocketAddr::new(ip, SERVICE)
+}
+
 impl Machine {
     fn new(switch: &Arc<Switch>, i: usize) -> Self {
-        let ip = [10, 42, (i / 254) as u8, (1 + i % 254) as u8].into();
-        let address = SocketAddr::new(ip, SERVICE);
+        let address = machine_addr(i);
+        let ip = address.ip();
         let net = switch.network(ip, 16).expect("unique machine");
         let (kernel, task, memory) = super::super::cred::machine_with(|k| k.with_network(net));
         let caller = Caller::new(task, &memory);
@@ -267,4 +272,117 @@ fn measure_ring() {
     );
     drop(nodes);
     assert!(switch.listeners().is_empty());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/socket_replay.py on an idle Mac"]
+fn measure_socket_replay() {
+    use sha2::{Digest, Sha256};
+    use std::{fs, io::Write, time::Instant};
+    use wlk_record::{
+        Limits, Recorder,
+        network::{Channel, SocketReplay},
+    };
+    const N: usize = 8192;
+    const LIMITS: Limits = Limits {
+        bytes: 4 << 20,
+        events: 4 * (N as u32 + 1),
+    };
+    let path = std::env::var_os("WLK_TAPE").expect("temporary tape path");
+    let replay = std::env::var_os("WLK_REPLAY").is_some();
+    let start = process_memory();
+    let begin = Instant::now();
+    let mut log = Recorder::new(LIMITS).expect("log");
+    let tape = replay.then(|| fs::read(&path).expect("previous recording"));
+    let mut cursor = tape
+        .as_deref()
+        .map(|t| SocketReplay::new(t, LIMITS).expect("valid tape"));
+    let machines = (!replay).then(|| ring(&Switch::new(Default::default()).expect("switch"), 2));
+    let sockets = machines.as_ref().map(|(nodes, links)| {
+        let socket = |machine: &Machine, fd| {
+            machine
+                .kernel
+                .file(machine.task, fd)
+                .unwrap()
+                .downcast::<crate::socket::SocketFile>()
+                .unwrap()
+                .socket
+                .clone()
+        };
+        [
+            socket(&nodes[0], links[0].0),
+            socket(&nodes[1], links[0].1),
+            socket(&nodes[0], nodes[0].udp),
+            socket(&nodes[1], nodes[1].udp),
+        ]
+    });
+    let setup_ns = begin.elapsed().as_nanos();
+    let mut calls = 0;
+    let mut sha = Sha256::new();
+    let mut step = |i: usize| {
+        let http = request(i);
+        let tag = (i as u64).to_le_bytes();
+        let mut buffers = [[0; 64]; 2];
+        let now = Instant::now();
+        for (j, data) in [http.as_bytes(), &tag[..]].into_iter().enumerate() {
+            let tx = 2 * j;
+            let rx = tx + 1;
+            let msg = SendMsg {
+                data,
+                to: (j == 1).then(|| machine_addr(1)),
+                flags: MsgFlags(0),
+                net_raw: false,
+                control: &[],
+                now: Duration::from_micros(i as u64),
+            };
+            let buf = &mut buffers[j];
+            let received = if let Some(s) = sockets.as_ref() {
+                assert_eq!(log.send(tx as u64, &*s[tx], msg), Ok(data.len()));
+                calls += 2;
+                log.recv(rx as u64, &*s[rx], buf, MsgFlags(0))
+                    .expect("received")
+            } else {
+                let channel = |id: usize| {
+                    if j == 0 {
+                        Channel::Tcp(id as u64)
+                    } else {
+                        Channel::Udp(id as u64)
+                    }
+                };
+                let player = cursor.as_mut().expect("playback");
+                assert_eq!(player.send(channel(tx), msg), Ok(Ok(data.len())));
+                player
+                    .recv(channel(rx), buf, MsgFlags(0))
+                    .expect("match")
+                    .expect("received")
+            };
+            assert_eq!(received.len, data.len());
+            assert_eq!(received.from, (j == 1).then(|| machine_addr(0)));
+            assert_eq!(&buf[..received.len], data);
+        }
+        let ns = now.elapsed().as_nanos();
+        sha.update(&buffers[0][..http.len()]);
+        sha.update(&buffers[1][..tag.len()]);
+        ns
+    };
+    let cold = step(0);
+    let now = Instant::now();
+    let warm: Vec<_> = (1..=N).map(&mut step).collect();
+    let elapsed_ns = now.elapsed().as_nanos();
+    let live = process_memory();
+    let hash: [u8; 32] = sha.finalize().into();
+    if let Some(cursor) = cursor {
+        assert!(cursor.is_finished());
+        assert_eq!(calls, 0);
+    } else {
+        assert_eq!(calls, 4 * (N + 1));
+        fs::File::create_new(path)
+            .expect("fresh file")
+            .write_all(&log.export().expect("complete"))
+            .expect("save");
+    }
+    println!(
+        r#"WLK_RESULT {{"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?},"calls":{calls}}}"#
+    );
 }

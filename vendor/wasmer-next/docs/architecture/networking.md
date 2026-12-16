@@ -354,6 +354,29 @@ and UDP semantics stay per machine. No host sockets are involved. `listeners()`
 gives a snapshot of reachable TCP listeners for service discovery. Details are in
 the [crate README](../../wlk/crates/vnet-switch/README.md).
 
+## Recording virtual traffic
+
+Enable the optional `network` feature of `wlk-record`. Assign each open
+endpoint a stable ID. Keep it across descriptor duplications and never recycle
+it on close. Serialize calls through `Recorder::send`, `recv` and `shutdown`
+with the actual socket. These operations return the original result even if
+capture fails. Check `export` before treating any run as replayable.
+
+Give the bytes and the same limits to `SocketReplay::new`. Use `Channel::Tcp`
+or `Channel::Udp` with the original ID. A replay must match the original
+requests in order, including timestamps, flags and receive capacities. The
+outer result reports divergence without consuming an event. The inner result
+carries the original return or error. Check `is_finished` after the last
+operation. The playback process needs no live sockets. A cloned cursor
+advances independently.
+
+Tapes contain plaintext data and control messages. The adapter accounts for
+up to 128 KiB of control data per operation, including headers. Use authorized
+test data and restrict access to exported files. This API captures a socket
+conversation after setup. It excludes raw packets, connection setup and DNS.
+It checks the order of socket operations independently of the host callback
+cursor.
+
 ## Browser relay backend
 
 `wlk-vnet-web` implements `Backend` over a worker-local transport: the

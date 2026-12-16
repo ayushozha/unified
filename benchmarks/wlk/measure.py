@@ -1,6 +1,8 @@
 """Run one release test per process and capture its measurements."""
 
 import datetime
+import hashlib
+import tempfile
 import json
 import math
 import os
@@ -72,3 +74,33 @@ def step_summary(runs):
             for stage in ("start", "live")
         },
     }
+
+def compare_replay(test, steps, operations, expected):
+    """Benchmark capture and replay in separate processes with a private tape."""
+    def run(path, replay):
+        result = trial("wlk-kernel", test, WLK_TAPE=path, WLK_REPLAY="1" if replay else None)
+        if (len(result["warm"]) != steps or result["calls"] != (0 if replay else operations)
+                or min(*result["start"], *result["live"], result["elapsed_ns"]) <= 0):
+            raise ValueError("invalid operation counts or measurement")
+        return result
+
+    live, replay = [], []
+    files = set()
+    with tempfile.TemporaryDirectory() as folder:
+        for i in range(5):
+            path = Path(folder) / f"{i}.tape"
+            live.append(run(path, False))
+            files.add((path.stat().st_size, hashlib.sha256(path.read_bytes()).hexdigest()))
+            replay.append(run(path, True))
+    hashes = {bytes(r["sha256"]).hex() for r in live + replay}
+    before = dict(step_summary(live), invocations=sum(r["calls"] for r in live))
+    after = dict(step_summary(replay), invocations=sum(r["calls"] for r in replay))
+    checks = [
+        {"name": "Replayed bytes", "passed": hashes == {expected},
+         "detail": f"The independent digest over the ordered results is {expected}."},
+        {"name": "No reissue", "passed": after["invocations"] == 0 and before["invocations"] == 5 * operations,
+         "detail": "Every replay reached the end of its tape with zero live operations."},
+        {"name": "Deterministic capture", "passed": len(files) == 1,
+         "detail": f"Distinct byte counts and file digests across all five tapes were {sorted(files)}."},
+    ]
+    return before, after, checks
