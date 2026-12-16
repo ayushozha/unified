@@ -463,8 +463,23 @@ pub struct MultiInstanceWorldSnapshot {
     pub cmd_buf_ptr: i32,
 }
 
+const WASI_PREVIEW1: &str = "wasi_snapshot_preview1";
+
+// Extension modules share the current world's virtual RNG and file descriptors.
+// Keep this namespace independent of env and do not forward other host imports.
+fn side_wasi(base: &Imports) -> Imports {
+    let mut allowed = Imports::new();
+    for name in ["random_get", "fd_write"] {
+        if let Some(function) = base.get_export(WASI_PREVIEW1, name) {
+            allowed.define(WASI_PREVIEW1, name, function);
+        }
+    }
+    allowed
+}
+
 #[derive(Clone)]
 struct PoolEnvData {
+    side_wasi: Imports,
     dylink_cache: SharedDylinkCache,
     tag_longjmp: Tag,
     tag_cpp: Tag,
@@ -672,7 +687,7 @@ impl ThreadWorldPool {
         env_host_fns.insert("_ZTH5errno".to_string(), fn_zth);
         env_host_fns.insert("__cxa_thread_atexit_impl".to_string(), fn_cxa);
 
-        let ns_p1 = "wasi_snapshot_preview1";
+        let ns_p1 = WASI_PREVIEW1;
         let ns_wx = "wasix_32v1";
 
         imports.define(
@@ -1586,6 +1601,7 @@ impl ThreadWorldPool {
         let pool_fe = FunctionEnv::new(
             &mut store,
             PoolEnvData {
+                side_wasi: side_wasi(&imports),
                 dylink_cache: dylink_cache.clone(),
                 tag_longjmp: tag_longjmp.clone(),
                 tag_cpp: tag_cpp.clone(),
@@ -1749,11 +1765,13 @@ impl ThreadWorldPool {
                         _ => 0,
                     };
 
-                    let mut side_imports = Imports::new();
+                    let mut side_imports = pdata.side_wasi.clone();
                     let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> =
                         Vec::new();
                     for imp in side_mod.imports() {
                         match (imp.module(), imp.name(), imp.ty()) {
+                            (WASI_PREVIEW1, name, ExternType::Function(_))
+                                if side_imports.exists(WASI_PREVIEW1, name) => {}
                             ("env", "memory", _) => {
                                 side_imports.define("env", "memory", wasm_mem.clone());
                             }
@@ -2532,10 +2550,12 @@ impl ThreadWorldPool {
                 .get_or_compile(&rec.vfs_path, &wasm_bytes)
                 .expect("compile/fetch side module for fork");
 
-            let mut side_imports = Imports::new();
+            let mut side_imports = side_wasi(&self.base_imports);
             let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> = Vec::new();
             for imp in side_mod.imports() {
                 match (imp.module(), imp.name(), imp.ty()) {
+                    (WASI_PREVIEW1, name, ExternType::Function(_))
+                        if side_imports.exists(WASI_PREVIEW1, name) => {}
                     ("env", "memory", _) => {
                         side_imports.define("env", "memory", wasm_mem.clone());
                     }
@@ -2780,6 +2800,7 @@ impl ThreadWorldPool {
         )
         .expect("build wasmer_engine::WorldExecutor");
         PyWorldExecutor {
+            side_wasi: side_wasi(&self.base_imports),
             executor,
             ctx_data: world.ctx_data,
             stack_pointer: world.stack_pointer,
@@ -2833,6 +2854,7 @@ impl ThreadWorldPool {
         )
         .expect("build blank WorldExecutor");
         PyWorldExecutor {
+            side_wasi: side_wasi(&self.base_imports),
             executor,
             ctx_data,
             stack_pointer,
@@ -3024,6 +3046,7 @@ impl PySlotContext {
 /// or multi-instance (`CPython 3.13 + NumPy + scikit-learn + SciPy + SQLite`) [`WorldSlot`]s
 /// onto a single warm executor (`ENG-15` / `ENG-02`).
 pub struct PyWorldExecutor {
+    side_wasi: Imports,
     pub executor: WorldExecutor,
     pub ctx_data: Arc<GuestCtx>,
     pub stack_pointer: Global,
@@ -3055,6 +3078,7 @@ impl PyWorldExecutor {
         let tag_longjmp = &self.tag_longjmp;
         let tag_cpp = &self.tag_cpp;
         let env_host_fns = &self.env_host_fns;
+        let allowed_wasi = &self.side_wasi;
         let _guard = ActiveCtxGuard::set(self.ctx_data.clone());
 
         // Drop external `dylink_handles` clones & weak-symbol self-reference cells for any trailing
@@ -3100,11 +3124,13 @@ impl PyWorldExecutor {
                             .1
                     };
 
-                    let mut side_imports = Imports::new();
+                    let mut side_imports = allowed_wasi.clone();
                     let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> =
                         Vec::new();
                     for imp in side_mod.imports() {
                         match (imp.module(), imp.name(), imp.ty()) {
+                            (WASI_PREVIEW1, name, ExternType::Function(_))
+                                if side_imports.exists(WASI_PREVIEW1, name) => {}
                             ("env", "memory", _) => {
                                 side_imports.define("env", "memory", wasm_mem.clone());
                             }
