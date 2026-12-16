@@ -41,7 +41,8 @@ fn active_horizon() {
     );
 }
 
-const ROUNDS: usize = 3;
+const OFFSETS: [usize; 3] = [0, 3, 6];
+const ROUNDS: usize = OFFSETS.len();
 const LANES: usize = 8;
 type Reference = ([StepOut; ROUNDS], String);
 
@@ -63,7 +64,7 @@ fn measure_density() {
     let reference: [Reference; LANES] = std::array::from_fn(|lane| {
         master.rewind(&mut world, &snap);
         let steps = std::array::from_fn(|round| {
-            let step = env_step(&mut master, &mut world, (lane + 3 * round) % LANES);
+            let step = env_step(&mut master, &mut world, (lane + OFFSETS[round]) % LANES);
             assert!(!step.done);
             assert_eq!((step.obs[15] * 1200.0).round() as usize, 1199 - round);
             step
@@ -103,12 +104,12 @@ fn measure_density() {
                 slots.push(slot);
             }
             park();
-            for round in 0..ROUNDS {
+            for (round, offset) in OFFSETS.into_iter().enumerate() {
                 for (lane, slot) in slots.iter_mut().enumerate() {
                     let start = Instant::now();
                     pool.rewind(&mut world, slot);
                     let restored = Instant::now();
-                    let step = env_step(&mut pool, &mut world, (lane + 3 * round) % LANES);
+                    let step = env_step(&mut pool, &mut world, (lane + offset) % LANES);
                     let stepped = Instant::now();
                     *slot = pool.snapshot(&world);
                     let end = Instant::now();
