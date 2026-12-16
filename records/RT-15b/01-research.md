@@ -1,0 +1,7 @@
+# Record measured task latencies across workers
+
+On main, benchmarks/rl-bench/bench1_batch_stragglers.py lines 47–136 and 223–248 has individual measurements for Python, C and Pyodide workers. bench_pyodide_pool has only the workers' summary values. pyodide_helper.cjs lines 28–49 drops the underlying samples. In bench5_paused_worlds_and_branching.py, measure_wasmer8_paused_and_branching averages 25 independent repetitions per width. bench3_stability_and_cheating.py::part_a_score_consistency calibrates two independent idle distributions. Other scenarios time single tasks or report pass rates, which cannot provide meaningful tail distributions.
+
+Pass unrounded milliseconds through the private worker protocol and consume them in Python before preparing the final reports. Follow RT-15a and the [Histogram API](https://docs.rs/hdrhistogram/latest/hdrhistogram/struct.Histogram.html). Weight by individual task, keep legacy fields, verify counts and separate distinct branch widths. Never multiply samples by projected task count. Avoid new runtime dependencies and preserve the historical result files. The larger worker payload can raise parent wall time even though task timers have stopped. Allow Node to drain stdout before exit.
+
+Check invalid durations, dropped workers, unequal partitions, unit conversions and short runs. Exercise only local Wasmer C fixtures, inspect the Node protocol and evaluate reporting on a shared verified trace of real guest work. No cross-engine speed tests. No changes to the runtime, policy tasks or isolation boundary.
