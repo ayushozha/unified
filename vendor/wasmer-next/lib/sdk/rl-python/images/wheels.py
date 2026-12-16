@@ -6,7 +6,10 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import Request, urlopen
+
+NATIVE_SUFFIX = "-cp313-cp313-wasix_wasm32.whl"
 
 
 def manifest(name):
@@ -29,15 +32,20 @@ def verify(name, record, data):
     return data
 
 
+def wheel_source(name, url):
+    pure = name.endswith("-none-any.whl")
+    if pure and url.startswith("https://files.pythonhosted.org/packages/") and url.endswith("/" + name):
+        return True
+    project = name.split("-", 1)[0].lower().replace("_", "-")
+    expected = f"https://python-registry.wasmer.app/simple/{project}/{quote(name, safe='')}"
+    return (pure or name.endswith(NATIVE_SUFFIX)) and url == expected
+
+
 def prepare(bundle, cache):
     cache.mkdir(exist_ok=True, parents=True)
     for name, record in assets(bundle).items():
         url = record["url"]
-        wheel = (
-            name.endswith("-none-any.whl")
-            and url.startswith("https://files.pythonhosted.org/packages/")
-            and url.endswith("/" + name)
-        )
+        wheel = wheel_source(name, url)
         webc = name.endswith(".webc") and url == f"https://cdn.wasmer.io/webcimages/{record['sha256']}.webc"
         if Path(name).name != name or not (wheel or webc):
             raise ValueError(f"unexpected source for {name}")

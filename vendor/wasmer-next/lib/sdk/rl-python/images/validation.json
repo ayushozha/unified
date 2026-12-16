@@ -1,0 +1,28 @@
+{
+  "runtime": "python313",
+  "pydantic-2.13.4+wasix.2-py3-none-any.whl": {
+    "size": 472347,
+    "sha256": "c34cce91f4a1d7e59d917c669553cc0eb617be435fb72bb67c9d4e1bdc39f9e1",
+    "url": "https://python-registry.wasmer.app/simple/pydantic/pydantic-2.13.4%2Bwasix.2-py3-none-any.whl"
+  },
+  "pydantic_core-2.46.4+wasix.3-cp313-cp313-wasix_wasm32.whl": {
+    "size": 1194906,
+    "sha256": "afca2f08bf29572d455d3e2496537b75ef290c7d9a77a8386dc3d89008056600",
+    "url": "https://python-registry.wasmer.app/simple/pydantic-core/pydantic_core-2.46.4%2Bwasix.3-cp313-cp313-wasix_wasm32.whl"
+  },
+  "annotated_types-0.8.0-py3-none-any.whl": {
+    "size": 13427,
+    "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+    "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+  },
+  "typing_extensions-4.16.0-py3-none-any.whl": {
+    "size": 45571,
+    "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+    "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+  },
+  "typing_inspection-0.4.5-py3-none-any.whl": {
+    "size": 14874,
+    "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+    "url": "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl"
+  }
+}

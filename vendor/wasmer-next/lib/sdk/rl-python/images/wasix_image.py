@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from wasmer_rl import WorldConfig
-from wheels import assets, verify
+from wheels import NATIVE_SUFFIX, assets, verify
 
 PYTHON_SHA256 = "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab"
 PYTHON_FILE = "examples/python--python@3.13.5.webc"
@@ -57,17 +57,34 @@ def python_image(bundle, fixtures, cache, *, timeout_ms=120_000):
     config = WorldConfig(timeout_ms=timeout_ms, manifest=manifest)
     with config.sandbox([package], dependencies=dependencies) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
+        site = "/workspace/site-packages" if any(name.endswith(NATIVE_SUFFIX) for name in wheels) else None
+        # CPython cannot load WebAssembly extension modules via zipimport. Unpack
+        # inside this guest only, from the same bytes verified above.
         setup = f"""import sys
+site = {site!r}
+if site:
+    import io, zipfile
+    from pathlib import PurePosixPath
+
 for path, size in {paths!r}.items():
     data = sys.stdin.buffer.read(size)
     if len(data) != size:
         raise ValueError('incomplete wheel')
-    with open(path, 'xb') as out:
-        out.write(data)
+    if site:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for item in archive.namelist():
+                member = PurePosixPath(item)
+                if member.is_absolute() or '..' in member.parts:
+                    raise ValueError('unsafe wheel member')
+            archive.extractall(site)
+    else:
+        with open(path, 'xb') as out:
+            out.write(data)
 """
         run(guest, setup, bytes(payload))
         del payload
-        prefix = f"import sys\nsys.path[:0] = {list(paths)!r}\n"
+        search = [site] if site else list(paths)
+        prefix = f"import sys\nsys.path[:0] = {search!r}\n"
 
         def execute(source, stdin=b""):
             return run(guest, prefix + source, stdin)
