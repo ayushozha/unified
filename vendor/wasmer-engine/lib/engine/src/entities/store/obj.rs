@@ -198,6 +198,41 @@ impl StoreObjects {
         }
     }
 
+    /// Configures the deterministic fuel budget on this store (`sys` backend).
+    #[inline]
+    pub fn set_fuel(&mut self, fuel: u64) {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.set_fuel(fuel),
+            _ => {
+                let _ = fuel;
+            }
+        }
+    }
+
+    /// Remaining deterministic fuel units on this store (`0` once exhausted).
+    #[inline]
+    pub fn remaining_fuel(&self) -> u64 {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.remaining_fuel(),
+            _ => 0,
+        }
+    }
+
+    /// Deterministic fuel units consumed since the last [`Self::set_fuel`] call.
+    #[inline]
+    pub fn consumed_fuel(&self) -> u64 {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.consumed_fuel(),
+            _ => 0,
+        }
+    }
+
     #[cfg(all(unix, feature = "sys", not(feature = "baremetal")))]
     /// Builds an [`Interrupter`] for this store
     pub fn interrupter(&self) -> Interrupter {

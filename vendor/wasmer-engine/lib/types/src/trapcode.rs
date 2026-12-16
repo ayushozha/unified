@@ -75,6 +75,9 @@ pub enum TrapCode {
 
     /// A table element's type did not match the destination table's element type.
     TableElementTypeMismatch = 16,
+
+    /// Execution consumed the store's deterministic fuel budget.
+    OutOfFuel = 17,
 }
 
 impl TrapCode {
@@ -100,6 +103,7 @@ impl TrapCode {
             Self::HostInterrupt => "interrupted by host",
             Self::ReadonlyTableModified => "read-only table modified",
             Self::TableElementTypeMismatch => "table element type mismatch",
+            Self::OutOfFuel => "all fuel consumed by WebAssembly",
         }
     }
 }
@@ -124,6 +128,7 @@ impl Display for TrapCode {
             Self::HostInterrupt => "host_interrupt",
             Self::ReadonlyTableModified => "readonly_table_modified",
             Self::TableElementTypeMismatch => "table_element_type_mismatch",
+            Self::OutOfFuel => "out_of_fuel",
         };
         f.write_str(identifier)
     }
@@ -151,6 +156,7 @@ impl FromStr for TrapCode {
             "host_interrupt" => Ok(Self::HostInterrupt),
             "readonly_table_modified" => Ok(Self::ReadonlyTableModified),
             "table_element_type_mismatch" => Ok(Self::TableElementTypeMismatch),
+            "out_of_fuel" => Ok(Self::OutOfFuel),
             _ => Err(()),
         }
     }
@@ -175,6 +181,7 @@ mod tests {
         TrapCode::UnalignedAtomic,
         TrapCode::ReadonlyTableModified,
         TrapCode::TableElementTypeMismatch,
+        TrapCode::OutOfFuel,
     ];
 
     #[test]

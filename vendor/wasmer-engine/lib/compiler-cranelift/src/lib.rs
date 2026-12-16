@@ -84,3 +84,5 @@ pub const TRAP_NULL_REFERENCE: TrapCode = TrapCode::unwrap_user(TRAP_USER_OFFSET
 pub const TRAP_NULL_I31_REF: TrapCode = TrapCode::unwrap_user(TRAP_USER_OFFSET + 6);
 /// Trap reported for host interrupts.
 pub const TRAP_INTERRUPT: TrapCode = TrapCode::unwrap_user(TRAP_USER_OFFSET + 7);
+/// Trap reported when a store's deterministic fuel budget is exhausted.
+pub const TRAP_OUT_OF_FUEL: TrapCode = TrapCode::unwrap_user(TRAP_USER_OFFSET + 8);

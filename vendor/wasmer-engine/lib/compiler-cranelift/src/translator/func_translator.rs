@@ -17,7 +17,7 @@ use cranelift_codegen::entity::EntityRef;
 use cranelift_codegen::ir::{self, Block, InstBuilder, ValueLabel};
 use cranelift_codegen::timing;
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
-use wasmer_compiler::wasmparser::RefType;
+use wasmer_compiler::wasmparser::{Operator, RefType};
 use wasmer_compiler::{FunctionBinaryReader, ModuleTranslationState, wptype_to_type};
 use wasmer_compiler::{wasm_unsupported, wasmparser};
 use wasmer_types::{LocalFunctionIndex, WasmResult};
@@ -125,6 +125,7 @@ impl FuncTranslator {
         );
 
         parse_local_decls(reader, &mut builder, num_params, environ)?;
+        environ.init_fuel_metering(&mut builder)?;
         parse_function_body(
             module_translation_state,
             reader,
@@ -257,10 +258,74 @@ fn parse_function_body(
     // The control stack is initialized with a single block representing the whole function.
     debug_assert_eq!(state.control_stack.len(), 1, "State not initialized");
 
+    let fuel_enabled = environ.fuel_metering_enabled();
+    let mut pending_fuel_ops: u32 = 0;
+
     // Keep going until the final `End` operator which pops the outermost block.
     while !state.control_stack.is_empty() {
         builder.set_srcloc(cur_srcloc(reader));
         let op = reader.read_operator()?;
+        if fuel_enabled && state.reachable {
+            match op {
+                Operator::Loop { .. } | Operator::TryTable { .. } => {
+                    if pending_fuel_ops > 0 {
+                        environ.emit_fuel_charge(builder, pending_fuel_ops);
+                    }
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    pending_fuel_ops = if state.reachable { 1 } else { 0 };
+                    continue;
+                }
+                Operator::If { .. }
+                | Operator::Else
+                | Operator::End
+                | Operator::Br { .. }
+                | Operator::BrIf { .. }
+                | Operator::BrTable { .. }
+                | Operator::Return
+                | Operator::Unreachable
+                | Operator::Throw { .. }
+                | Operator::ThrowRef => {
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_charge(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                }
+                Operator::Call { .. }
+                | Operator::CallIndirect { .. }
+                | Operator::ReturnCall { .. }
+                | Operator::ReturnCallIndirect { .. } => {
+                    let is_tail = matches!(
+                        op,
+                        Operator::ReturnCall { .. } | Operator::ReturnCallIndirect { .. }
+                    );
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                    environ.emit_fuel_charge(builder, pending_fuel_ops);
+                    pending_fuel_ops = 0;
+                    environ.emit_fuel_flush(builder);
+                    translate_operator(
+                        module_translation_state,
+                        &op,
+                        builder,
+                        state,
+                        environ,
+                        allow_unaligned_memory_accesses,
+                    )?;
+                    if !is_tail && state.reachable {
+                        environ.emit_fuel_reload(builder);
+                    }
+                    continue;
+                }
+                _ => {
+                    pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                }
+            }
+        }
         translate_operator(
             module_translation_state,
             &op,
@@ -269,6 +334,9 @@ fn parse_function_body(
             environ,
             allow_unaligned_memory_accesses,
         )?;
+        if !state.reachable {
+            pending_fuel_ops = 0;
+        }
     }
 
     // The final `End` operator left us in the exit block where we need to manually add a return
@@ -282,6 +350,8 @@ fn parse_function_body(
             environ.emit_wasm_return(builder, &state.stack);
         }
     }
+
+    environ.finalize_fuel_blocks(builder)?;
 
     // Discard any remaining values on the stack. Either we just returned them,
     // or the end of the function is unreachable.

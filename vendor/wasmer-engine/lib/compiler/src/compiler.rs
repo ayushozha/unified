@@ -104,6 +104,8 @@ pub enum DeterministicIdComponent {
     ExperimentalUnalignedMemoryAccesses,
     #[strum(serialize = "host_interrupts")]
     HostInterrupts,
+    #[strum(serialize = "fuel")]
+    FuelMetering,
     #[strum(serialize = "debug_source")]
     DebugInfoSource,
 }
@@ -192,6 +194,14 @@ pub trait CompilerConfig {
     /// mapping the store's poll page for modules compiled with this setting.
     fn enable_host_interrupts(&mut self, _enable: bool) {}
 
+    /// Control emission of native coalesced basic-block deterministic fuel metering.
+    ///
+    /// Disabled by default (`0.0%` overhead). When enabled on Cranelift, straight-line Wasm
+    /// basic blocks coalesce operator costs into a register-cached `i64` counter backed by
+    /// `VMOffsets::vmctx_fuel_slot()`, trapping with `TrapCode::OutOfFuel` on exhaustion
+    /// without mutating `ModuleInfo` exports or global indices.
+    fn enable_fuel_metering(&mut self, _enable: bool) {}
+
     /// Gets the custom compiler config
     fn compiler(self: Box<Self>) -> Box<dyn Compiler>;
 
@@ -244,6 +254,11 @@ pub trait Compiler: Send + Sync + std::fmt::Debug {
 
     /// Whether this compiler is configured to emit host interrupt polls.
     fn host_interrupts_enabled(&self) -> bool;
+
+    /// Whether this compiler is configured to emit native deterministic basic-block fuel metering.
+    fn fuel_metering_enabled(&self) -> bool {
+        false
+    }
 
     /// Validates a module.
     ///

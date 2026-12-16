@@ -3944,6 +3944,7 @@ fn create_dispatch_block(
     let dispatch_block = builder.create_block();
 
     builder.switch_to_block(catch_block);
+    environ.emit_fuel_reload(builder);
     let catch_all_tag = builder.ins().iconst(I64, 0);
     let matches = builder
         .ins()
