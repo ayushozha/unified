@@ -27,6 +27,8 @@ mod latency_test;
 mod live_load;
 mod py_vm;
 mod rl;
+#[cfg(test)]
+mod snapshot_pool;
 mod step_frame;
 #[cfg(test)]
 mod test_world;

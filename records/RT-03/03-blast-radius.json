@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-03",
+  "timestamp_utc": "2026-12-16T23:57:09Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/SnapshotPool.md",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/snapshot_pool.rs",
+    "benchmarks/wlk/snapshot_pool.py",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+    "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs",
+    "vendor/wasmer-engine/lib/vm/src/lib.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "CowSnapshotPool::new(capacity, pages)",
+    "CowSnapshotPool::try_capture(&memory)",
+    "WorldExecutor::checkpoint_slot_in(&mut pool, context)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The pool reserves virtual mappings and a reference-counted handle per slot. It retains idle contents, so use a separate pool per worker and trust boundary. Holding a snapshot, a clone or a weak observer prevents reuse. Page faults and kernel remapping can still occur. Final physical footprint and RSS were 11,403,648 and 12,976,128 bytes, then 11,403,648 and 11,763,712 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "World capture uses the existing globals, table, module and context logic. Recycled memory has only the current accessible prefix. Tests check growth, shrink, retained readers and the last copy after the pool drops."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "The flag for wiping memory at drop is checked under the same memory lock as capture. Such memory must take the private path. This feature adds no unsafe operations. Pools are inappropriate for crossing trust boundaries."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "macOS arm64 remaps the memory. Five pool tests also passed on emulated Linux x86_64, where the region is copied. Linux arm64 and physical Linux latency were not measured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "This changes the storage of a paused memory, outside generated guest code. The probe tests the native release path. It does not exercise every compiler tier."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The new Rust methods are optional. Busy is distinct from invalid input and memory errors. The world method consumes its context even on busy. Existing snapshot APIs, C ABI and WASIX imports are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Capture includes retiring the oldest image. Verification and page mutation are outside the timer. Reusing mappings does not eliminate platform costs or reserve space for the rest of a world snapshot. This is not a deadline guarantee. Warm p50 / p95 / p99 were 42,083 / 79,334 / 113,792 ns, then 37,333 / 73,666 / 107,417 ns. Throughput was 22471.71 and 24013.04 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-vm --lib -- --test-threads=1",
+      "passed": true,
+      "summary": "83 VM checks passed, including all five new storage tests."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-engine --test world_slot_multiplexer -- --test-threads=1",
+      "passed": true,
+      "summary": "Six passed, including a retained pooled world, remount and 2,048 slots on four workers."
+    },
+    {
+      "command": "Run the wasmer-vm release test binary for x86_64-unknown-linux-gnu under QEMU with cow_memory::pool:: and --test-threads=1",
+      "passed": true,
+      "summary": "Five Linux pool tests passed under emulation."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Eight unit tests and the fleet integration test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --offline --locked --no-deps for the VM and engine slot tests and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics on VM and engine lines."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics on probe lines."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check for the pool and its benchmark",
+      "passed": true,
+      "summary": "Rustfmt passed."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/snapshot_pool.py",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 benchmarks/wlk/snapshot_pool.py",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/snapshot_pool.py",
+      "passed": true,
+      "summary": "All 20,002 full captures and released hashes checked."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

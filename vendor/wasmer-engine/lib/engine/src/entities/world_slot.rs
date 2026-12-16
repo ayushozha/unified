@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use wasmer_types::{MemoryError, Pages, Type};
-pub use wasmer_vm::{CowLinearMemory, CowMemoryBuffer};
+pub use wasmer_vm::{CowLinearMemory, CowMemoryBuffer, CowSnapshotPool};
 
 use crate::{
     CheckpointCompression, CowOverlayVfs, Engine, IncrementalWorldDelta, Instance,
@@ -398,7 +398,32 @@ impl WorldExecutor {
             .cow_memory
             .snapshot_cow()
             .map_err(|e| format!("CowLinearMemory::snapshot_cow failed: {e}"))?;
+        self.capture_slot(mem_snap, context)
+    }
 
+    /// Capture a world using a preallocated linear-memory slot. Returns
+    /// `Ok(None)` if memory is borrowed or all slots are busy. The module and instance metadata
+    /// are captured as in [`Self::checkpoint_slot`] and can still allocate.
+    /// The context is consumed even if the pool is busy.
+    pub fn checkpoint_slot_in<C>(
+        &self,
+        pool: &mut CowSnapshotPool,
+        context: C,
+    ) -> Result<Option<WorldSlot<C>>, String> {
+        let Some(memory) = pool
+            .try_capture(&self.cow_memory)
+            .map_err(|e| e.to_string())?
+        else {
+            return Ok(None);
+        };
+        self.capture_slot(memory, context).map(Some)
+    }
+
+    fn capture_slot<C>(
+        &self,
+        mem_snap: Arc<CowMemoryBuffer>,
+        context: C,
+    ) -> Result<WorldSlot<C>, String> {
         let mut inst_refs: Vec<&Instance> = Vec::with_capacity(1 + self.side_instances.len());
         let mut mods: Vec<Module> = Vec::with_capacity(1 + self.side_instances.len());
         inst_refs.push(&self.main_instance);
