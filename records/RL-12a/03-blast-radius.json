@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12a",
+  "timestamp_utc": "2026-12-16T23:02:34Z",
+  "touched_crates": [
+    "wasmer8-omniworld",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/ChronoLab.md",
+    "benchmarks/omniworld/chronolab.py",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/src/chronolab.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
+    "benchmarks/omniworld/engine/src/test_world.rs",
+    "benchmarks/wlk/chrono_stream.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_chronolab_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_prepare_bridge.py"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "A 25,000-row DataFrame runs under the original memory limit. Verification holds an independent branch and checkpoint. The artifact cache is private to the fixture directory. Final physical footprint and RSS were 487,490,568 and 272,793,600 bytes, then 435,389,472 and 244,367,360 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "After rollback and two full restores, the transaction, rolling window, generator, normalization statistics, model coefficients and demand tree matched their reference state."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Imports",
+      "verification": "The production metadata parser recognizes weak flags only for the requested namespace and symbol. Malformed, ambiguous or missing declarations do not receive an address. No host imports were added."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "Tests ran on macOS arm64 under the pinned WASIX runtime. Linux behavior is unverified."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The existing optimized native engine compiled the pinned modules. Eight dead-code warnings come from the planner-only WASIX dependency. The other compiler tiers were not run."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "The existing bridge remains the default. The optional image argument requires a valid bundle name. No public guest ABI changed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Cost",
+      "verification": "Timing includes rebuilding or restoring the live stream and advancing one training batch. Only twelve warm samples per mode were captured. The separate fidelity test missed both raw checkpoint targets. Warm p50 / p95 / p99 were 101,075,041 / 357,976,375 / 357,976,375 ns, then 67,768,875 / 144,071,834 / 144,071,834 ns. Throughput was 7.64 and 12.22 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 wheels.py chronolab $WASMER_RL_WHEELS",
+      "passed": true,
+      "summary": "Verified the pinned wheel archives and CPython WebC."
+    },
+    {
+      "command": "python3 prepare_bridge.py chronolab",
+      "passed": true,
+      "summary": "Staged a separate full package mount."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider test_chronolab_image.py test_prepare_bridge.py",
+      "passed": true,
+      "summary": "Nine tests passed including transaction rollback, rollover, an empty training batch and package integrity."
+    },
+    {
+      "command": "cargo +nightly test --release --all-targets --locked --offline -- --test-threads=1",
+      "passed": true,
+      "summary": "Seven unit tests and one fleet integration test passed. Two cover weak, strong, missing or ambiguous importer metadata."
+    },
+    {
+      "command": "Run chronolab::native_models in optimized OmniWorld with the verified private mount",
+      "passed": true,
+      "summary": "A parent and child remained independent and two rewinds reproduced both fitted states."
+    },
+    {
+      "command": "cargo +nightly test --bin wasmer8-omniworld --locked --release -- --ignored --skip measure_ --test-threads=1",
+      "passed": true,
+      "summary": "Seven additional fixture tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --all-targets --locked --no-deps and inspect changed lines",
+      "passed": true,
+      "summary": "No Clippy diagnostics on added lines in the OmniWorld crate."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on the five changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/chrono_stream.py",
+      "passed": true,
+      "summary": "All 13 continuation fingerprints matched. The median warm reset and update cost 101.08 ms when rebuilding and 67.77 ms when restoring."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

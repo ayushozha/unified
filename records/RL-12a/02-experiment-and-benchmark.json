@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12a",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-16T22:58:14Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_stream.py",
+  "method": "Prepare the pinned wheel mount as described in benchmarks/omniworld/ChronoLab.md. Use two fresh release processes. Each starts with loaded packages in a live CPython interpreter. Time closing and rebuilding the seeded stream or restoring the existing multi-instance snapshot, then advancing one batch. Alternate filtered and unfiltered training. Hashing and validation run outside the timing window. Report the first sample separately. Capture physical footprint and RSS before initialization and after the final continuation. Cache warmness, compression and unrelated application load can affect the timing. No tail guarantee.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 17491249125,
+      "p50": 17491249125,
+      "p95": 17491249125,
+      "p99": 17491249125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 74464166,
+      "p50": 74464166,
+      "p95": 74464166,
+      "p99": 74464166,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 12,
+      "mean": 130956795.08,
+      "p50": 101075041,
+      "p95": 357976375,
+      "p99": 357976375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 7.64,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472,
+        "rss": 3080192
+      },
+      "live": {
+        "ri_phys_footprint": 487490568,
+        "rss": 272793600
+      }
+    },
+    "sha256": "ec3fa1acd8349a3e83376f2d173f3fa8cd9fb3983a52e0fb1a97b1e1f70b88b2"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 15425313709,
+      "p50": 15425313709,
+      "p95": 15425313709,
+      "p99": 15425313709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 41810250,
+      "p50": 41810250,
+      "p95": 41810250,
+      "p99": 41810250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 12,
+      "mean": 81801413.25,
+      "p50": 67768875,
+      "p95": 144071834,
+      "p99": 144071834,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 12.22,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472,
+        "rss": 3080192
+      },
+      "live": {
+        "ri_phys_footprint": 435389472,
+        "rss": 244367360
+      }
+    },
+    "sha256": "ec3fa1acd8349a3e83376f2d173f3fa8cd9fb3983a52e0fb1a97b1e1f70b88b2"
+  },
+  "correctness_checks": [
+    {
+      "name": "Complete stream and transaction state",
+      "passed": true,
+      "detail": "All 13 continuations reached turn two with the expected batch size and open transaction. Both paths matched the ordered digest of every table, model, forecast, generator and SQL fingerprint."
+    }
+  ],
+  "verdict": "PASS"
+}
