@@ -1352,3 +1352,61 @@ fn measure_shared_growth() -> std::io::Result<()> {
     );
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/write_quota.py on an idle Mac"]
+fn measure_write_quota() {
+    use sha2::{Digest, Sha256};
+    use std::time::Instant;
+    use wlk_abi::{AtFlags, Statx, StatxMask};
+
+    let reject = std::env::var_os("WLK_REJECT").is_some();
+    let start = process_memory();
+    let setup = Instant::now();
+    let (kernel, parent) = shared_machine();
+    let memory = MappedMemory::new(2, true);
+    let caller = Caller::new(parent, &memory);
+    let fd = memfd(&kernel, &caller, MemfdFlags::empty());
+    let setup_ns = setup.elapsed().as_nanos();
+    let mut times = Vec::with_capacity(1025);
+    let mut digest = Sha256::new();
+    let mut rejected = 0;
+    let timer = Instant::now();
+    for i in 0..1025_i64 {
+        let data = i.to_le_bytes();
+        let pos = i * 8192;
+        let op = Instant::now();
+        if reject {
+            memory.put(DATA, &data);
+            let overflow = kernel.pwrite64(&caller, fd, UserSlice::new(DATA, 8), 1_i64 << 32);
+            assert_eq!(block_on(overflow), Err(Errno::EFBIG.into()));
+            rejected += 1;
+        }
+        pwrite(&kernel, &caller, fd, &data, pos);
+        let actual = pread(&kernel, &caller, fd, 8, pos);
+        times.push(op.elapsed().as_nanos());
+        assert_eq!(data.as_slice(), actual);
+        digest.update(actual);
+    }
+    let elapsed_ns = timer.elapsed().as_nanos();
+    let live = process_memory();
+    memory.put(NAME, b"\0");
+    let call = kernel.statx(
+        &caller,
+        fd,
+        Cstr::new(NAME),
+        AtFlags::AT_EMPTY_PATH,
+        StatxMask(0x7ff),
+        GuestPtrMut::new(DATA),
+    );
+    assert_eq!(block_on(call), Ok(0));
+    let stat: Statx = block_on(read_value(&memory, GuestPtr::new(DATA))).expect("statx");
+    let (length, blocks) = (stat.stx_size, stat.stx_blocks);
+    let sha256: [u8; 32] = digest.finalize().into();
+    let cold = times[0];
+    let warm = &times[1..];
+    println!(
+        r#"WLK_RESULT {{"rejected":{rejected},"length":{length},"blocks":{blocks},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
+    );
+}
