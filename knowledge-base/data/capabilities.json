@@ -415,12 +415,17 @@
       "description": "Snapshot Python and all dynamically loaded libraries together.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs"
+        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/engine/tests/multi_instance_snapshot.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs"
       ],
-      "evidence": [],
-      "gaps": "Snapshot main Instance + all dlopen side-module Instances atomically."
+      "evidence": [
+        "records/CHK-04/02-experiment-and-benchmark.json (8-to-10-instance unmodified CPython 3.13 + NumPy 2.5.1 + scikit-learn 1.8.0 + SciPy 1.18.0 + MarkupSafe 3.0.3 .so wheels: 103.46 us group snap p50, 42.54 us group restore p50, 97.58 us post-snapshot SciPy dlopen+unwind p50, 103.17 us full world rewind p50, 118,228.9 worlds/s across 1,024 worlds, 100% SHA-256 parity)"
+      ],
+      "gaps": "Engine-level two-pass atomic InstanceGroupSnapshot (capture, restore, restore_and_unwind_extra) validated across unmodified CPython + real WASIX .so wheels; async Fiber stack + wlk-checkpoint coordinator integration tracked under CHK-01/ENG-09."
     },
     {
       "id": "CHK-05",
@@ -972,15 +977,17 @@
       "description": "Snapshot standard packages without binary patching.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs",
         "benchmarks/omniworld/engine/src/py_vm.rs"
       ],
       "evidence": [
-        "records/CHK-02/02-experiment-and-benchmark.json (100% unmodified python313.wasm sha256=3fc48792... forked & rewound)"
+        "records/CHK-02/02-experiment-and-benchmark.json (100% unmodified python313.wasm sha256=3fc48792... forked & rewound)",
+        "records/CHK-04/02-experiment-and-benchmark.json (10 SHA-256-verified unmodified prebuilt WASIX .cpython-313-wasm32-wasi.so wheels from NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, and MarkupSafe 3.0.3 dynamically loaded via wasix_32v1::dlopen/dlsym, rewound, unwound, and cross-Store forked with zero binary patching)"
       ],
-      "gaps": "Single-module unmodified WASIX packages validated; extend across dlopen .so side-modules in CHK-03/CHK-04."
+      "gaps": ""
     },
     {
       "id": "LNG-18",
