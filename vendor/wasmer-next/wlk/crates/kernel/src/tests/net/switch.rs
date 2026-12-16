@@ -183,3 +183,40 @@ fn routes_both_protocols_across_1024_independent_kernels() {
     assert!(switch.listeners().is_empty());
     assert!(switch.network(address, 16).is_ok());
 }
+
+#[test]
+fn duplicate_binds_and_half_closes_preserve_inflight_bytes() {
+    let switch = Switch::new(Default::default()).expect("switch");
+    let a = Machine::new(&switch, 0);
+    let b = Machine::new(&switch, 1);
+    for kind in [STREAM, DGRAM] {
+        let fd = socket(&a.kernel, &a.caller(), kind);
+        let bind = block_on(a.kernel.bind(&a.caller(), fd, GuestPtr::new(ADDRESS), 16));
+        assert_eq!(errno(bind), Errno::EADDRINUSE);
+    }
+    let (client, server) = a.connect(&b);
+    a.send(client, b"one", b"");
+    a.send(client, b"two", b"last");
+    assert_eq!(
+        block_on(
+            a.kernel
+                .shutdown(&a.caller(), client, wlk_abi::ShutdownHow::SHUT_WR)
+        ),
+        Ok(0)
+    );
+
+    // The empty datagram survives a peek and consumes exactly one message.
+    assert_eq!(b.datagram(1, MsgFlags::MSG_PEEK), Ok(0));
+    assert_eq!(read_sockaddr(&b.memory, PEER), a.address);
+    assert_eq!(b.datagram(1, MsgFlags(0)), Ok(0));
+    assert_eq!(b.datagram(2, MsgFlags::MSG_TRUNC), Ok(4));
+    assert_eq!(get(&b.memory, RX, 2), b"la");
+    assert_eq!(errno(b.datagram(1, MsgFlags(0))), Errno::EAGAIN);
+
+    // A failed stream copy must leave both writes available ahead of EOF.
+    let read = |at| block_on(b.kernel.read(&b.caller(), server, UserSliceMut::new(at, 6)));
+    assert_eq!(errno(read(u32::MAX)), Errno::EFAULT);
+    assert_eq!(read(RX), Ok(6));
+    assert_eq!(get(&b.memory, RX, 6), b"onetwo");
+    assert_eq!(read(RX), Ok(0));
+}
