@@ -27,3 +27,4 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 | 2026-12-16 | Local `feat/ci-03-shared-quota` | `CI-03` | Fixed quota leakage and file-too-large translation. 54 library tests passed on each host and 5,125 interleaved failures preserved exact guest block counts. |
 | 2026-12-16 | Local `feat/sdk-02-world` | `SDK-02` | Created wasmer-world. Eight integration tests and the Rust example passed in both profiles. Both launch modes produced identical output over 2,570 worlds. |
 | 2026-12-16 | Local `feat/sdk-01-python` | `SDK-01` | Built and installed wasmer-rl. The same native wheel passed 10 tests on CPython 3.11, 3.12 and 3.14. Verified 2,570 full snapshot reads. |
+| 2026-12-16 | Local `feat/sdk-04-world-builder` | `SDK-04` | Added Rust and Python world builders. Ten Rust tests and the guide passed. All 13 Python tests passed across three interpreters, and 1,290 creation paths enforced page limits. |

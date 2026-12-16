@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:54:52Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:55:54Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `98` | `35.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `99` | `35.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `50` | `18.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `49` | `17.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `121` | `43.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 6 | 0 | 0 | 7 | 5 |
+| 11. Developer SDKs & APIs | **18** | 7 | 0 | 0 | 6 | 5 |
 | 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -299,7 +299,7 @@
 | `SDK-01` | Python SDK | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml` | An installed local wasmer-rl wheel provides native world calls and shared read-only snapshots on Python 3.11+. No PyPI release or Linux wheel was attempted. |
 | `SDK-02` | Rust SDK | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/`, `benchmarks/omniworld/engine/`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs` | Local native Rust API verified on macOS for bounded, import-free numeric Wasm modules. The sibling SDK handles WASIX packages. |
 | `SDK-03` | JavaScript SDK | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/napi/`, `vendor/wasmer-next/lib/sdk/js/`, `napi and JS bindings crates present` | Expose snapshot/fork/rewind APIs to Node/TS. |
-| `SDK-04` | Environment creation | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `boot_golden_master` | Expose ergonomic Builder API in Rust & Python. |
+| `SDK-04` | Environment creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Rust and Python can create bounded worlds directly or from reusable immutable builder configurations. Resource policies beyond pages and fuel are tracked under SDK-15. |
 | `SDK-05` | Execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `exec_python` | Support code, CLI command, and typed function calls. |
 | `SDK-06` | Environment stepping | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `env_step` | Standardize Gymnasium-compatible step signature. |
 | `SDK-07` | Batch execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `16-thread parallel fleet step` | Expose GIL-free parallel batch call in PyO3. |

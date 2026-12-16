@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:54:52Z",
+  "updated_at_utc": "2026-12-16T18:55:54Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3178,14 +3178,18 @@
       "description": "world.create()",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "benchmarks/wlk/world_builder.py"
       ],
       "evidence": [
-        "boot_golden_master"
+        "boot_golden_master",
+        "records/SDK-04/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Expose ergonomic Builder API in Rust & Python."
+      "gaps": "Rust and Python can create bounded worlds directly or from reusable immutable builder configurations. Resource policies beyond pages and fuel are tracked under SDK-15."
     },
     {
       "id": "SDK-05",
