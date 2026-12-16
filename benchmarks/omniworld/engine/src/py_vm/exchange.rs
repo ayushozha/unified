@@ -225,4 +225,57 @@ def next_value(value):
         pool.rewind(&mut world, &snap);
         invoke(&mut pool, &mut world, 1);
     }
+
+    #[test]
+    #[ignore = "run with benchmarks/wlk/omni_bytes.py"]
+    fn measure_bytes() {
+        use crate::query_process_memory_bytes as memory;
+        use sha2::{Digest, Sha256};
+        use std::fmt::Write;
+        use std::time::Instant;
+        let direct = std::env::var("UNIFIED_MODE").as_deref() == Ok("direct");
+        let (start_phys, start_rss) = memory();
+        let begin = Instant::now();
+        let (mut pool, mut world) = python_world();
+        assert_eq!(
+            pool.exec_python(&mut world, "def transform(data): return data[::-1]")
+                .0,
+            0
+        );
+        let setup = begin.elapsed().as_nanos();
+        let mut digest = Sha256::new();
+        let mut output = [0u8; 512];
+        let mut times = Vec::new();
+        for i in 0..257u16 {
+            let input = std::array::from_fn::<_, 512, _>(|j| (j as u8).wrapping_add(i as u8));
+            let begin = Instant::now();
+            if direct {
+                let n = pool
+                    .call_bytes(&mut world, c"transform", &input, &mut output)
+                    .unwrap();
+                assert_eq!(n, output.len());
+            } else {
+                let mut command = String::from("print(transform(bytes.fromhex('");
+                for b in input {
+                    write!(command, "{b:02x}").unwrap();
+                }
+                command.push_str("')).hex(), flush=True)");
+                let (status, line) = pool.exec_python(&mut world, &command);
+                assert_eq!(status, 0, "{line}");
+                let raw = line.trim();
+                assert_eq!(raw.len(), output.len() * 2);
+                for (j, item) in output.iter_mut().enumerate() {
+                    *item = u8::from_str_radix(&raw[2 * j..2 * j + 2], 16).unwrap();
+                }
+            }
+            times.push(begin.elapsed().as_nanos());
+            assert!(input.iter().rev().eq(output.iter()));
+            digest.update(output);
+        }
+        let (live_phys, live_rss) = memory();
+        let sha = format!("{:x}", digest.finalize());
+        println!(
+            "OMNI_RESULT [[{start_phys},{start_rss}],[{live_phys},{live_rss}],{setup},{times:?},\"{sha}\"]"
+        );
+    }
 }

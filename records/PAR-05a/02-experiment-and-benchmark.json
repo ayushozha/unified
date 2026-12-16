@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-05a",
+  "capability_ids": [
+    "PAR-05"
+  ],
+  "timestamp_utc": "2026-12-16T20:50:21Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/omni_bytes.py",
+  "method": "Prepare the OmniWorld CPython fixtures and set UNIFIED_OMNI_FIXTURES if outside the repository. Each release test starts a new process. The text mode uses hexadecimal input and output through PyRun_SimpleString and stdout. The direct mode creates a Python bytes argument and reads the returned bytes through guest linear memory. Include conversion and parsing costs. Warm timings exclude the first call and verification. Record host physical footprint and RSS at process test entry and at the end. Compression and peak usage were not measured. This benchmarks opaque byte transport only. The numerical rollout needs its own comparison.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 441439375,
+      "p50": 441439375,
+      "p95": 441439375,
+      "p99": 441439375
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 114375,
+      "p50": 114375,
+      "p95": 114375,
+      "p99": 114375
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 44706.4,
+      "p50": 42209,
+      "p95": 51375,
+      "p99": 119833
+    },
+    "verified_steps_per_second": 22368.16,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2932736
+      },
+      "live": {
+        "ri_phys_footprint": 113410648,
+        "rss": 129073152
+      }
+    },
+    "sha256": "06a05f48fd09c39fb43e866077d2e6381d8b1658194a9dab4979c21d80b2a7cb"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 418410000,
+      "p50": 418410000,
+      "p95": 418410000,
+      "p99": 418410000
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 17292,
+      "p50": 17292,
+      "p95": 17292,
+      "p99": 17292
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 1444,
+      "p50": 1417,
+      "p95": 1500,
+      "p99": 1625
+    },
+    "verified_steps_per_second": 692520.78,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1737088,
+        "rss": 2949120
+      },
+      "live": {
+        "ri_phys_footprint": 115229272,
+        "rss": 130777088
+      }
+    },
+    "sha256": "06a05f48fd09c39fb43e866077d2e6381d8b1658194a9dab4979c21d80b2a7cb"
+  },
+  "correctness_checks": [
+    {
+      "name": "Reversed binary frames",
+      "passed": true,
+      "detail": "Each interpreter verified 257 reversed 512-byte outputs and matched an independent digest."
+    }
+  ],
+  "verdict": "PASS"
+}

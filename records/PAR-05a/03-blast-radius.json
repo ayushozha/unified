@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-05a",
+  "timestamp_utc": "2026-12-16T20:50:47Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/py_vm/exchange.rs",
+    "benchmarks/omniworld/engine/src/test_world.rs",
+    "benchmarks/wlk/omni_bytes.md",
+    "benchmarks/wlk/omni_bytes.py",
+    "benchmarks/wlk/omni_trial.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "ThreadWorldPool::call_bytes"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Reference lifetime",
+      "verification": "Hold the result until its checked copy completes and release owned references on ordinary errors. A WebAssembly trap requires discarding the world. The direct process used about 1.82 MB more physical memory in this sample. Compression and peak usage were unmeasured. Final physical footprint and RSS were 113,410,648 and 129,073,152 bytes, then 115,229,272 and 130,777,088 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Branching",
+      "verification": "A fork returned the original counter value after its parent advanced, and rewind restored the same counter. No host pointer is stored with the snapshot."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Input and result bounds",
+      "verification": "Reject oversized input, bad handlers, non-byte replies and insufficient output capacity. The host does not retain a memory slice while CPython can grow the heap. Trap safety follows the existing runtime."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Tested native macOS arm64 with the pinned wasm32 guest. Other systems and 64-bit guest pointer layouts were not tested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler coverage",
+      "verification": "Ran the release Cranelift engine on the repository Python digest. Other engine configurations are untested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Interface",
+      "verification": "A new method on the benchmark host leaves the existing text path intact. It copies into Python bytes and reads the result through the memory view. The public Wasmer SDK is unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Call cost",
+      "verification": "The sample reverses 512 arbitrary bytes. Text includes hexadecimal encoding and decoding. The measurement excludes environment stepping. Warm p50 / p95 / p99 were 42,209 / 51,375 / 119,833 ns, then 1,417 / 1,500 / 1,625 ns. Throughput was 22368.16 and 692520.78 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --release --bin wasmer8-omniworld -- --ignored --exact py_vm::exchange::tests::binary_round_trip",
+      "passed": true,
+      "summary": "Verified the actual Python guest, errors, byte limits, a fork and rewind."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/py_vm/exchange.rs src/test_world.rs",
+      "passed": true,
+      "summary": "The new Rust source files are formatted."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/omni_trial.py benchmarks/wlk/omni_bytes.py",
+      "passed": true,
+      "summary": "Lint passed for both Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/omni_bytes.py",
+      "passed": true,
+      "summary": "Text and direct outputs matched the independent byte oracle."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
