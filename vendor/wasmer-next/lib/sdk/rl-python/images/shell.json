@@ -1,0 +1,51 @@
+{
+  "wasmer--bash@1.0.25.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/059606d132e2e6bc1afe3b432ee64dcb1b1b059815c8bb213cf3b24798ef21e1.webc",
+    "size": 1870786,
+    "sha256": "059606d132e2e6bc1afe3b432ee64dcb1b1b059815c8bb213cf3b24798ef21e1"
+  },
+  "wasmer--coreutils@1.0.27.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/35028c4e6b9fa8cccdffdcab2007d1df3af31b3f2b22fb890d022d7ae723bbd3.webc",
+    "size": 12703522,
+    "sha256": "35028c4e6b9fa8cccdffdcab2007d1df3af31b3f2b22fb890d022d7ae723bbd3"
+  },
+  "wasmer--ripgrep@15.2.1.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/18fcf24a6af0dceaa72601d3c286d179b1338575a9c56bb6a48caa8d6487aea0.webc",
+    "size": 3409081,
+    "sha256": "18fcf24a6af0dceaa72601d3c286d179b1338575a9c56bb6a48caa8d6487aea0"
+  },
+  "wasmer--sed@4.9.0.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/3fc12256be87f6b8b7810d68d642359a6220f63b39a2ea6ef7a2bb6d79ec1393.webc",
+    "size": 262523,
+    "sha256": "3fc12256be87f6b8b7810d68d642359a6220f63b39a2ea6ef7a2bb6d79ec1393"
+  },
+  "wasmer--tar@1.35.0.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/8e53221cd089dfd90e95ed96d2604db01d8d5fba9a9bda1752db27a4b65f5cc7.webc",
+    "size": 771738,
+    "sha256": "8e53221cd089dfd90e95ed96d2604db01d8d5fba9a9bda1752db27a4b65f5cc7"
+  },
+  "icedcoffee--jq@1.8.3.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/912a0dc758d9cab47dfefb6de3f909a3d80a3551b1481eb87805ae7c77f095b2.webc",
+    "size": 2004551,
+    "sha256": "912a0dc758d9cab47dfefb6de3f909a3d80a3551b1481eb87805ae7c77f095b2",
+    "standalone_command": "jq"
+  },
+  "icedcoffee--awk@20260426.0.1.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/4f45d22973cdc6b32bb2bc3e6b44f7a98f1fb8e30e305787a0f6b67583ec9ee7.webc",
+    "size": 1454392,
+    "sha256": "4f45d22973cdc6b32bb2bc3e6b44f7a98f1fb8e30e305787a0f6b67583ec9ee7",
+    "standalone_command": "awk"
+  },
+  "icedcoffee--patch@2.8.0.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/47f219f4e00ff9f225ffa986c150d9ce78c50e72a441bdb3f916b8b04fbcc12a.webc",
+    "size": 1129093,
+    "sha256": "47f219f4e00ff9f225ffa986c150d9ce78c50e72a441bdb3f916b8b04fbcc12a",
+    "standalone_command": "patch"
+  },
+  "icedcoffee--diff@3.12.0.webc": {
+    "url": "https://cdn.wasmer.io/webcimages/1cfb592c977f1302786f927424c7bbb3bd3fd7bb300f9ec622048f1ea3c6beda.webc",
+    "size": 3902240,
+    "sha256": "1cfb592c977f1302786f927424c7bbb3bd3fd7bb300f9ec622048f1ea3c6beda",
+    "standalone_command": "diff"
+  }
+}
