@@ -110,6 +110,8 @@ impl Table {
     ) -> Result<Self, TableError> {
         let item = value_to_table_element(store, ty.ty(), init)?;
         let mut store = store.as_store_mut();
+        // Reclaim any dropped tables before charging the store's table-element budget.
+        store.objects_mut().as_sys_mut().reclaim_pending_if_idle();
         // Reserved before the table is created, as creating it allocates its
         // elements.
         store
@@ -141,10 +143,14 @@ impl Table {
     }
 
     pub(crate) fn get(&self, store: &mut impl AsStoreMut, index: u32) -> Option<Value> {
-        let item = self
-            .handle
-            .get(store.as_store_ref().objects().as_sys())
-            .get(index)?;
+        let item = {
+            let objects = store.as_store_ref().objects().as_sys();
+            let elem = self.handle.get(objects).get(index)?;
+            if matches!(elem, TableElement::FuncRef(Some(_))) {
+                objects.mark_table_funcrefs_read(self.handle.internal_handle());
+            }
+            elem
+        };
         Some(value_from_table_element(store, item))
     }
 
@@ -168,11 +174,10 @@ impl Table {
         val: Value,
     ) -> Result<(), TableError> {
         let item = value_to_table_element(store, self.ty(store).ty(), val)?;
-        set_table_item(
-            self.handle.get_mut(store.objects_mut().as_sys_mut()),
-            index,
-            item,
-        )
+        let objects = store.objects_mut().as_sys_mut();
+        set_table_item(self.handle.get_mut(objects), index, item)?;
+        objects.notify_funcref_table_mutated();
+        Ok(())
     }
 
     pub(crate) fn size(&self, store: &impl AsStoreRef) -> u32 {
@@ -204,11 +209,13 @@ impl Table {
         len: u32,
     ) -> Result<(), TableError> {
         let item = value_to_table_element(store, self.ty(store).ty(), val)?;
-        let table = self.handle.get_mut(store.objects_mut().as_sys_mut());
+        let objects = store.objects_mut().as_sys_mut();
+        let table = self.handle.get_mut(objects);
         let end = range_end(dst_index, len, table.size())?;
         for index in dst_index..end {
             table.set(index, item.clone()).map_err(trap_error)?;
         }
+        objects.notify_funcref_table_mutated();
         Ok(())
     }
 
@@ -240,12 +247,10 @@ impl Table {
 
     pub(crate) fn from_vm_extern(store: &mut impl AsStoreMut, vm_extern: VMExternTable) -> Self {
         Self {
-            handle: unsafe {
-                StoreHandle::from_internal(
-                    store.as_store_ref().objects().id(),
-                    vm_extern.unwrap_sys(),
-                )
-            },
+            handle: StoreHandle::retain_internal(
+                store.as_store_ref().objects().as_sys(),
+                vm_extern.unwrap_sys(),
+            ),
         }
     }
 

@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-16",
+  "capability_ids": ["ENG-16", "ENG-14"],
+  "timestamp_utc": "2026-12-16T04:05:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 48,
+    "os": "macOS Darwin 25.3.0 arm64"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --eng16-bench records/ENG-16/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "description": "Pre-ENG-16 StoreObjects append-only Vec storage (EC-03: 0 slots reclaimed on handle Drop, 0 table elements credited back) and hardcoded 1,000,000 DEFAULT_MAX_TABLE_ELEMENTS per-Store ceiling (EC-02)",
+    "legacy_default_store_max_table_elements": 1000000,
+    "cpython_313_single_store_scaling": {
+      "python313_wasm_bytes": 18086812,
+      "python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+      "table_elements_per_instance": 12816,
+      "max_instances_before_panic": 78,
+      "failed_at_instance": 79,
+      "table_elements_used_at_failure": 999648,
+      "failure_error": "Table elements (12816) exceed the room left in the store (352)"
+    },
+    "transient_sandbox_under_legacy_1m_cap": {
+      "exhausted_budget_at_cycle": 5209,
+      "table_elements_used_at_exhaustion": 999936
+    },
+    "append_only_retention_10000_cycles": {
+      "cycles_measured": 10000,
+      "wall_ms": 43.953,
+      "cycle_latency_p50_us": 3.708,
+      "cycle_latency_p95_us": 7.708,
+      "cycle_latency_p99_us": 10.125,
+      "retained_live_objects_at_10k": 170002,
+      "retained_table_elements_used_at_10k": 1920000,
+      "delta_phys_footprint_mb_at_10k": 187.313,
+      "delta_rss_mb_at_10k": 187.062,
+      "extrapolated_100k_retained_objects": 1700020,
+      "extrapolated_100k_table_elements_used": 19200000,
+      "extrapolated_100k_delta_phys_footprint_mb": 1873.129,
+      "output_sha256_10k": "23cb32f6951c4ff10082f05649371149bce4d554eda8c93e51532643f0c73251"
+    }
+  },
+  "candidate_metrics": {
+    "description": "ENG-16 & ENG-14 generational StoreArena<T> freelist + atomic SlotLease external handle tracking + co-owned VMInstance lifetime unit + table-budget credit + DEFAULT_STORE_MAX_TABLE_ELEMENTS = 8,388,608 + BaseTunables/Store dynamic table budget APIs",
+    "default_store_max_table_elements": 8388608,
+    "python313_MachO_wasmu_load_cold_ms": 23.735,
+    "python313_MachO_wasmu_load_warm_ms": 7.864,
+    "transient_100000_cycles_single_store": {
+      "cycles_executed": 100000,
+      "wall_ms": 486.595,
+      "throughput_cycles_per_sec": 205509.7,
+      "cycle_latency_p50_us": 4.500,
+      "cycle_latency_p95_us": 6.250,
+      "cycle_latency_p99_us": 8.666,
+      "cycle_latency_mean_us": 4.829,
+      "live_instances_after_reclaim": 0,
+      "capacity_instances_high_water": 1,
+      "total_live_objects_before": 2,
+      "total_live_objects_after_100k": 2,
+      "total_capacity_slots_at_10k": 19,
+      "total_capacity_slots_at_100k": 19,
+      "table_elements_used_after_reclaim": 0,
+      "phys_footprint_before_mb": 98.110,
+      "phys_footprint_at_10k_mb": 98.251,
+      "phys_footprint_after_100k_mb": 98.329,
+      "delta_phys_footprint_100k_mb": 0.219,
+      "rss_before_mb": 109.578,
+      "rss_at_10k_mb": 109.719,
+      "rss_after_100k_mb": 109.797,
+      "delta_rss_100k_mb": 0.219,
+      "output_sha256_10k": "23cb32f6951c4ff10082f05649371149bce4d554eda8c93e51532643f0c73251",
+      "output_sha256_100k": "479695ccd592dde92c190da0604a15074e5bf11b2aea3293008b8aaa86a12343"
+    },
+    "cpython_313_160_instances_single_default_store": {
+      "store_max_table_elements_no_override": 8388608,
+      "concurrent_live_instances": 160,
+      "fork_160_worlds_wall_ms": 882.162,
+      "peak_live_instances": 160,
+      "peak_total_live_objects": 3264286,
+      "peak_table_elements_used": 2050560,
+      "phys_footprint_base_mb": 516.782,
+      "phys_footprint_peak_160_mb": 1366.674,
+      "rss_base_mb": 791.234,
+      "rss_peak_160_mb": 1640.656,
+      "reclaim_160_worlds_wall_ms": 367.851,
+      "reclaimed_arena_slots": 3264016,
+      "post_reclaim_live_instances": 0,
+      "post_reclaim_table_elements_used": 0,
+      "phys_footprint_post_reclaim_mb": 944.033,
+      "rss_post_reclaim_mb": 1545.875,
+      "reclaimed_phys_footprint_mb": 422.641,
+      "reclaimed_rss_mb": 94.781,
+      "recycled_32_worlds_live_instances": 32,
+      "recycled_32_worlds_capacity_instances": 160,
+      "sampled_sqlite_digest_160_sha256": "0dba5efc23f72fef768340e973471e1814a8cb0f456dc4818104b6681ce2f344",
+      "sampled_sqlite_digest_recycled_32_sha256": "0dba5efc23f72fef768340e973471e1814a8cb0f456dc4818104b6681ce2f344"
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "100,000 transient sandbox cycles in 1 Store plateau at O(1) capacity_instances == 1 and 0 leaked table elements",
+      "passed": true,
+      "detail": "capacity_instances=1, total_capacity_slots_10k=19 -> 100k=19, table_elements_used_after_reclaim=0"
+    },
+    {
+      "name": "100% SHA-256 output parity across 10,000 transient cycles (freelist reclamation vs append-only retention)",
+      "passed": true,
+      "detail": "candidate_10k_sha256 == baseline_10k_sha256 == 23cb32f6951c4ff10082f05649371149bce4d554eda8c93e51532643f0c73251"
+    },
+    {
+      "name": "Unmodified python313.wasm (sha256=3fc48792...) scales to 160 simultaneous live instances (2,050,560 table elements) in 1 default Store without custom max_table_elements override",
+      "passed": true,
+      "detail": "legacy 1M cap failed at instance #79 (used=999648); default Store (8388608) ran 160 live CPython 3.13 + SQLite 3.53 worlds"
+    },
+    {
+      "name": "100% reclamation of 160 live CPython 3.13 instances + 100% freelist slot reuse & SQLite SHA-256 parity across 32 recycled worlds",
+      "passed": true,
+      "detail": "post_reclaim live_instances=0, reclaimed_phys=422.64 MB, recycled_32 capacity_instances=160 (stayed at 160), sha256=0dba5efc23f72fef768340e973471e1814a8cb0f456dc4818104b6681ce2f344"
+    }
+  ],
+  "verdict": "PASS"
+}

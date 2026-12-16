@@ -39,6 +39,7 @@ impl ExternRef {
 
     /// Create a [`VMExternRef`] from [`Self`].
     pub(crate) fn vm_externref(&self) -> VMExternRef {
+        self.handle.mark_escaped_to_wasm_untyped();
         wasmer_vm::VMExternRef(self.handle.internal_handle())
     }
 
@@ -48,7 +49,10 @@ impl ExternRef {
         vm_externref: VMExternRef,
     ) -> Self {
         Self {
-            handle: unsafe { StoreHandle::from_internal(store.objects_mut().id(), vm_externref.0) },
+            handle: StoreHandle::retain_internal(
+                store.as_store_ref().objects().as_sys(),
+                vm_externref.0,
+            ),
         }
     }
 

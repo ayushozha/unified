@@ -42,8 +42,13 @@ pub const CANONICAL_NAN_F32: u32 = 0x7fc00000;
 /// Canonical NaN value for f64 type
 pub const CANONICAL_NAN_F64: u64 = 0x7ff8000000000000;
 
-/// Default maximum total number of elements allowed across a module's local tables.
+/// Default maximum total number of elements allowed across a single module's fixed local tables.
 pub const DEFAULT_MAX_TABLE_ELEMENTS: u32 = 1_000_000;
+
+/// Default maximum total number of table elements allowed across all tables of a [`wasmer_vm::StoreObjects`]
+/// (`8,388,608` elements = `64 MiB` aggregate `RawTableElement` ceiling, supporting `654+` concurrent
+/// `12,816`-slot CPython 3.13 instances in a default store while still bounding untrusted table bombs).
+pub const DEFAULT_STORE_MAX_TABLE_ELEMENTS: u32 = 8_388_608;
 
 /// Mach-O segment containing Wasmer metadata that is read from the artifact.
 pub const MACHO_WASMER_SEGMENT_NAME: &[u8] = b"__WASMER";

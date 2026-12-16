@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-compiler` (`vendor/wasmer-engine/lib/compiler`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `40` · **Lines:** `10019` · **Functions:** `486` (`219` public)
+- **Source tree:** `wasmer-engine` · **Files:** `40` · **Lines:** `10107` · **Functions:** `490` (`221` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -8,10 +8,10 @@
 | `src/artifact_builders/artifact_builder.rs` | 188 | 14 (5) | `panics` | Define `ArtifactBuild` to allow compiling and instantiating to be |
 | `src/artifact_builders/mod.rs` | 6 | 0 (0) | — | Generic Artifact abstraction for Wasmer Engines. |
 | `src/compiler.rs` | 977 | 49 (6) | `tables`, `locks`, `panics` | This module mainly outputs the `Compiler` trait that custom |
-| `src/constants.rs` | 77 | 0 (0) | — | Least Exact Float (32 bits) greater-than-or-equal-to i32::MIN when rounding towards zero. |
+| `src/constants.rs` | 82 | 0 (0) | — | Least Exact Float (32 bits) greater-than-or-equal-to i32::MIN when rounding towards zero. |
 | `src/dwarf.rs` | 511 | 25 (6) | — | DWARF / `.eh_frame` emission helpers shared by the object-based compiler |
 | `src/elf.rs` | 305 | 8 (8) | — | Helpers shared by the object-based compiler backends (Cranelift and |
-| `src/engine/artifact.rs` | 1112 | 51 (22) | `unsafe`, `mmap-cow`, `locks`, `panics` | Define `Artifact`, based on `ArtifactBuild` |
+| `src/engine/artifact.rs` | 1169 | 51 (22) | `unsafe`, `mmap-cow`, `locks`, `panics` | Define `Artifact`, based on `ArtifactBuild` |
 | `src/engine/builder.rs` | 83 | 8 (8) | — | The Builder contents of `Engine` |
 | `src/engine/error.rs` | 63 | 0 (0) | — | The WebAssembly possible errors |
 | `src/engine/inner.rs` | 793 | 59 (35) | `unsafe`, `locks`, `panics` | — |
@@ -21,7 +21,7 @@
 | `src/engine/trap/frame_info.rs` | 226 | 7 (4) | `locks`, `panics` | Backtrace and trap information for compiled native modules. |
 | `src/engine/trap/mod.rs` | 8 | 0 (0) | — | — |
 | `src/engine/trap/stack.rs` | 92 | 3 (2) | `panics` | Given a `Trap`, this function returns the Wasm trace and the trap code. |
-| `src/engine/tunables.rs` | 368 | 35 (1) | `unsafe`, `globals`, `tables` | An engine delegates the creation of memories, tables, and globals |
+| `src/engine/tunables.rs` | 394 | 39 (3) | `unsafe`, `globals`, `tables` | An engine delegates the creation of memories, tables, and globals |
 | `src/engine/unwind/dummy.rs` | 19 | 2 (2) | — | Module for Dummy unwind registry. |
 | `src/engine/unwind/mod.rs` | 12 | 0 (0) | — | — |
 | `src/engine/unwind/systemv/compact_unwind/mod.rs` | 154 | 7 (7) | `unsafe`, `locks`, `panics` | Holds a description of the object-format-header (if any) and unwind info |

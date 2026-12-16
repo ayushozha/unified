@@ -446,9 +446,6 @@ impl Tunables for DynamicCowTunables {
     fn vmconfig(&self) -> &VMConfig {
         &self.vm_cfg
     }
-    fn max_table_elements(&self) -> u32 {
-        u32::MAX
-    }
 }
 
 // ============================================================================
@@ -2595,6 +2592,94 @@ impl ThreadWorldPool {
             group_snap,
             cmd_buf_ptr: world.cmd_buf_ptr,
         }
+    }
+
+    /// Fallible variant of [`Self::fork_world`] returning `Err(String)` when the store's
+    /// configured `max_table_elements` budget rejects `Table::new` or `Instance::new`.
+    pub fn try_fork_world(
+        &mut self,
+        snap: &PythonWorldSnapshot,
+        seed_mix: u64,
+    ) -> Result<PooledPythonWorld, String> {
+        let mem = MachCowSharedMemory::new_fresh(
+            MemoryType::new(
+                mk_pages(snap.mem_snap.used_pages),
+                Some(mk_pages(65536)),
+                true,
+            )
+            .unwrap(),
+        );
+        let mut kclone = snap.kernel_snap.clone();
+        if seed_mix != 0 {
+            kclone.rng_state ^= seed_mix;
+        }
+        let ctx_data = Arc::new(GuestCtx {
+            mem: mem.clone(),
+            table: Mutex::new(None),
+            kernel: Mutex::new(kclone),
+            dylink_handles: Mutex::new(None),
+        });
+
+        let mut imports = self.base_imports.clone();
+        NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
+        let wasm_mem = Memory::new(&mut self.store, mem.ty()).map_err(|e| e.to_string())?;
+        imports.define("env", "memory", wasm_mem.clone());
+
+        let table_ty = TableType::new(Type::FuncRef, 12816, None);
+        let table = Table::new(&mut self.store, table_ty, Value::FuncRef(None))
+            .map_err(|e| e.to_string())?;
+        *ctx_data.table.lock().unwrap() = Some(table.clone());
+        imports.define("env", "__indirect_function_table", table.clone());
+
+        let stack_pointer =
+            Global::new_mut(&mut self.store, Value::I32(MAIN_STACK_TOP)).map_err(|e| e.to_string())?;
+        let g_stack_high =
+            Global::new_mut(&mut self.store, Value::I32(MAIN_STACK_TOP)).map_err(|e| e.to_string())?;
+        let g_stack_low =
+            Global::new_mut(&mut self.store, Value::I32(65536)).map_err(|e| e.to_string())?;
+        let g_zth_errno =
+            Global::new_mut(&mut self.store, Value::I32(0)).map_err(|e| e.to_string())?;
+        let g_cxa_atexit =
+            Global::new_mut(&mut self.store, Value::I32(0)).map_err(|e| e.to_string())?;
+
+        imports.define("env", "__stack_pointer", stack_pointer.clone());
+        imports.define("GOT.mem", "__stack_high", g_stack_high);
+        imports.define("GOT.mem", "__stack_low", g_stack_low);
+        imports.define("GOT.func", "_ZTH5errno", g_zth_errno);
+        imports.define("GOT.func", "__cxa_thread_atexit_impl", g_cxa_atexit);
+
+        let _guard = ActiveCtxGuard::set(ctx_data.clone());
+        let instance =
+            Instance::new(&mut self.store, &self.module, &imports).map_err(|e| e.to_string())?;
+
+        mem.rewind_from(&snap.mem_snap);
+        instance
+            .restore_mutable_globals(&mut self.store, &snap.globals_snap)
+            .map_err(|e| e.to_string())?;
+
+        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
+            wasm_mem: wasm_mem.clone(),
+            stack_pointer: stack_pointer.clone(),
+            main_instance: instance.clone(),
+            side_instances: Vec::new(),
+        });
+
+        let fn_py_run = instance
+            .exports
+            .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
+            .map_err(|e| e.to_string())?;
+
+        Ok(PooledPythonWorld {
+            ctx_data,
+            mem,
+            wasm_mem,
+            table,
+            stack_pointer,
+            fn_py_run,
+            cmd_buf_ptr: snap.cmd_buf_ptr,
+            instance,
+            side_instances: Vec::new(),
+        })
     }
 
     /// Duplicates (`forks`) a brand-new, simultaneously resident live CPython 3.13 + SQLite 3.53 world

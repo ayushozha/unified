@@ -1,8 +1,12 @@
 use super::*;
 use crate::StoreObjects;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
-/// Does nothing when dropped: unsupported platforms do not track entries.
-pub struct InterruptInstallGuard(());
+/// Tracks active Wasm call entries on platforms without signal-page interrupts.
+pub struct InterruptInstallGuard(Arc<AtomicUsize>);
 
 impl InterruptInstallGuard {
     /// On unsupported platforms interrupts are not tracked.
@@ -11,12 +15,19 @@ impl InterruptInstallGuard {
     }
 }
 
+impl Drop for InterruptInstallGuard {
+    #[inline]
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Release);
+    }
+}
+
 /// Install interrupt state for the given store.
-///
-/// On unsupported platforms this is a no-op.
 #[inline]
-pub fn install(_objects: &StoreObjects) -> Result<InterruptInstallGuard, InstallError> {
-    Ok(InterruptInstallGuard(()))
+pub fn install(objects: &StoreObjects) -> Result<InterruptInstallGuard, InstallError> {
+    let counter = Arc::clone(objects.fallback_active_entries());
+    counter.fetch_add(1, Ordering::Acquire);
+    Ok(InterruptInstallGuard(counter))
 }
 
 /// Returns whether the given store has been interrupted.

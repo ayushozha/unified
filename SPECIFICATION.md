@@ -21,9 +21,9 @@
 | `ENG-11` | **Multithreading** | Support threaded applications and numerical libraries. | `P1` | `P1` | **Implemented** |
 | `ENG-12` | **SIMD optimization** | Accelerate numerical calculations, simulations and data processing. | `P1` | `P1` | **Validated** |
 | `ENG-13` | **Cross-platform execution** | Support Linux x86-64, Linux ARM64 and macOS ARM64. | `P0` | `P0-Launch` | **Implemented** |
-| `ENG-14` | **Memory reclamation** | Efficiently release unused memory and execution resources. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `ENG-14` | **Memory reclamation** | Efficiently release unused memory and execution resources. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-15` | **Decoupled code/table sharing (World-Slot Multiplexing)** | Share immutable VMCallerCheckedAnyfunc & table metadata across worlds. | `P0` | `P0-Launch` | **Partially Implemented** |
-| `ENG-16` | **StoreObjects freelist & dynamic table budgets** | Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling. | `P0` | `P0-Launch` | **Needs Fixing** |
+| `ENG-16` | **StoreObjects freelist & dynamic table budgets** | Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-17` | **Deterministic instruction-fuel metering** | Low-overhead Cranelift basic-block fuel counter (<5% overhead). | `P0` | `P0-Launch` | **Partially Implemented** |
 | `ENG-18` | **Tiered compilation (Cranelift -> LLVM)** | Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM. | `P1` | `P1` | **Not Implemented** |
 | `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Not Implemented** |

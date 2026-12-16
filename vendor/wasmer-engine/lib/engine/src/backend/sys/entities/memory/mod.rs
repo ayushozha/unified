@@ -91,12 +91,10 @@ impl Memory {
 
     pub(crate) fn from_vm_extern(store: &impl AsStoreRef, vm_extern: VMExternMemory) -> Self {
         Self {
-            handle: unsafe {
-                StoreHandle::from_internal(
-                    store.as_store_ref().objects().id(),
-                    vm_extern.unwrap_sys(),
-                )
-            },
+            handle: StoreHandle::retain_internal(
+                store.as_store_ref().objects().as_sys(),
+                vm_extern.unwrap_sys(),
+            ),
         }
     }
 

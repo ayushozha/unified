@@ -644,11 +644,13 @@ impl Function {
     }
 
     pub(crate) fn vm_funcref(&self, store: &impl AsStoreRef) -> VMFuncRef {
-        let vm_function = self.handle.get(store.as_store_ref().objects().as_sys());
+        let objects = store.as_store_ref().objects().as_sys();
+        let vm_function = self.handle.get(objects);
         if vm_function.kind == VMFunctionKind::Dynamic {
             // Callers refuse such a function first: see `is_funcref_usable`.
             panic!("{}", crate::entities::function::DYNAMIC_FUNCREF);
         }
+        objects.mark_function_funcref_escaped(self.handle.internal_handle());
         VMFuncRef(vm_function.anyfunc.as_ptr())
     }
 
@@ -677,9 +679,10 @@ impl Function {
 
     pub(crate) fn from_vm_extern(store: &mut impl AsStoreMut, vm_extern: VMExternFunction) -> Self {
         Self {
-            handle: unsafe {
-                StoreHandle::from_internal(store.objects_mut().id(), vm_extern.unwrap_sys())
-            },
+            handle: StoreHandle::retain_internal(
+                store.as_store_ref().objects().as_sys(),
+                vm_extern.unwrap_sys(),
+            ),
         }
     }
 

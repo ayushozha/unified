@@ -2,6 +2,56 @@ use wasmer_types::StoreId;
 
 use crate::{BackendStore, macros::backend::match_rt};
 
+/// Snapshot of live vs. high-water slot capacity and aggregate table-element usage in a [`crate::Store`].
+#[cfg(feature = "sys")]
+pub use wasmer_vm::StoreObjectStats;
+
+/// Snapshot of live vs. high-water slot capacity and aggregate table-element usage in a [`crate::Store`].
+#[cfg(not(feature = "sys"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StoreObjectStats {
+    /// Number of currently occupied instance slots.
+    pub live_instances: usize,
+    /// Total allocated slot capacity in the instance arena.
+    pub capacity_instances: usize,
+    /// Number of currently occupied memory slots.
+    pub live_memories: usize,
+    /// Total allocated slot capacity in the memory arena.
+    pub capacity_memories: usize,
+    /// Number of currently occupied table slots.
+    pub live_tables: usize,
+    /// Total allocated slot capacity in the table arena.
+    pub capacity_tables: usize,
+    /// Number of currently occupied global slots.
+    pub live_globals: usize,
+    /// Total allocated slot capacity in the global arena.
+    pub capacity_globals: usize,
+    /// Number of currently occupied function slots.
+    pub live_functions: usize,
+    /// Total allocated slot capacity in the function arena.
+    pub capacity_functions: usize,
+    /// Number of currently occupied tag slots.
+    pub live_tags: usize,
+    /// Total allocated slot capacity in the tag arena.
+    pub capacity_tags: usize,
+    /// Number of currently occupied function-environment slots.
+    pub live_function_environments: usize,
+    /// Total allocated slot capacity in the function-environment arena.
+    pub capacity_function_environments: usize,
+    /// Number of currently occupied externref slots.
+    pub live_extern_objs: usize,
+    /// Total allocated slot capacity in the externref arena.
+    pub capacity_extern_objs: usize,
+    /// Number of currently occupied exception slots.
+    pub live_exceptions: usize,
+    /// Total allocated slot capacity in the exception arena.
+    pub capacity_exceptions: usize,
+    /// Aggregate table elements currently charged across all live tables in the store.
+    pub table_elements_used: u32,
+    /// Maximum aggregate table elements allowed across all live tables in the store.
+    pub table_elements_max: u32,
+}
+
 /// Set of objects managed by a context.
 #[derive(Debug)]
 pub enum StoreObjects {
@@ -77,6 +127,75 @@ impl StoreObjects {
         match_rt!(on self => s {
             s.set_global_unchecked(idx, val)
         })
+    }
+
+    /// Sets the maximum total number of table elements allowed across all tables of this store.
+    #[inline]
+    pub fn set_max_table_elements(&mut self, max: u32) {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.set_max_table_elements(max),
+            _ => {
+                let _ = max;
+            }
+        }
+    }
+
+    /// Maximum total number of table elements allowed across all tables of this store.
+    #[inline]
+    pub fn max_table_elements(&self) -> u32 {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.max_table_elements(),
+            _ => u32::MAX,
+        }
+    }
+
+    /// Total number of table elements currently charged across all live tables of this store.
+    #[inline]
+    pub fn table_elements_used(&self) -> u32 {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.table_elements_used(),
+            _ => 0,
+        }
+    }
+
+    /// Remaining room in this store's aggregate table-element budget.
+    #[inline]
+    pub fn table_elements_room(&self) -> u32 {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.table_elements_room(),
+            _ => u32::MAX,
+        }
+    }
+
+    /// Reclaims unreachable object slots onto generational freelists and credits dropped tables
+    /// back to the store's table-element budget. Returns the number of arena slots freed.
+    #[inline]
+    pub fn reclaim_unused(&mut self) -> usize {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.reclaim_unused(),
+            _ => 0,
+        }
+    }
+
+    /// Returns a live vs. capacity telemetry snapshot across all store object arenas.
+    #[inline]
+    pub fn stats(&self) -> StoreObjectStats {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "sys")]
+            Self::Sys(s) => s.stats(),
+            _ => StoreObjectStats::default(),
+        }
     }
 
     #[cfg(all(unix, feature = "sys", not(feature = "baremetal")))]

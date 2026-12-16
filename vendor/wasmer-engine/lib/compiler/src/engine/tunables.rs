@@ -1,4 +1,4 @@
-use crate::{DEFAULT_MAX_TABLE_ELEMENTS, engine::error::LinkError};
+use crate::{DEFAULT_STORE_MAX_TABLE_ELEMENTS, engine::error::LinkError};
 use std::ptr::NonNull;
 use wasmer_types::{
     FunctionType, GlobalType, LocalGlobalIndex, LocalMemoryIndex, LocalTableIndex, MemoryIndex,
@@ -14,9 +14,8 @@ use wasmer_vm::{VMMemoryDefinition, VMTableDefinition};
 pub trait Tunables {
     /// Maximum total number of elements allowed across all the tables of a store: the local
     /// tables of its instances and the tables created by the host, however they are grown.
-    /// Cap the default total local table size at ~32 MiB (each table element occupies 4 x pointers).
     fn max_table_elements(&self) -> u32 {
-        DEFAULT_MAX_TABLE_ELEMENTS
+        DEFAULT_STORE_MAX_TABLE_ELEMENTS
     }
 
     /// Construct a `MemoryStyle` for the provided `MemoryType`
@@ -126,7 +125,7 @@ pub trait Tunables {
         table_styles: &PrimaryMap<TableIndex, TableStyle>,
         table_definition_locations: &[NonNull<VMTableDefinition>],
     ) -> Result<PrimaryMap<LocalTableIndex, InternalStoreHandle<VMTable>>, LinkError> {
-        let max_table_elements = self.max_table_elements();
+        let max_table_elements = context.max_table_elements();
         let total_table_elements = module
             .tables
             .values()
@@ -202,17 +201,44 @@ pub trait Tunables {
 /// implementation or use composition to wrap your Tunables around
 /// this one. The later approach is demonstrated in the
 /// tunables-limit-memory example.
-#[derive(Clone, Default)]
-pub struct BaseTunables {}
+#[derive(Clone, Debug)]
+pub struct BaseTunables {
+    max_table_elements: u32,
+}
+
+impl Default for BaseTunables {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl BaseTunables {
     /// Get the default `BaseTunables`.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            max_table_elements: DEFAULT_STORE_MAX_TABLE_ELEMENTS,
+        }
+    }
+
+    /// Builder method configuring the maximum total table elements allowed per store.
+    pub fn with_max_table_elements(mut self, max_table_elements: u32) -> Self {
+        self.max_table_elements = max_table_elements;
+        self
+    }
+
+    /// Updates the maximum total table elements allowed per store in place.
+    pub fn set_max_table_elements(&mut self, max_table_elements: u32) -> &mut Self {
+        self.max_table_elements = max_table_elements;
+        self
     }
 }
 
 impl Tunables for BaseTunables {
+    /// Maximum total number of table elements allowed per store.
+    fn max_table_elements(&self) -> u32 {
+        self.max_table_elements
+    }
+
     /// Always return Static memory style.
     fn memory_style(&self, _memory: &MemoryType) -> MemoryStyle {
         MemoryStyle::Static
