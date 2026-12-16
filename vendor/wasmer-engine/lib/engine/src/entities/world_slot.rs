@@ -189,6 +189,31 @@ impl<C> WorldSlot<C> {
         (self.memory, self.group, self.context)
     }
 
+    /// Returns `true` if `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode is enabled on this
+    /// slot's linear-memory snapshot.
+    pub fn zero_on_drop(&self) -> bool {
+        self.memory.zero_on_drop()
+    }
+
+    /// Enables or disables `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode on this slot's
+    /// linear-memory snapshot (`CowMemoryBuffer`), cloning a private CoW mapping if shared.
+    pub fn set_zero_on_drop(&mut self, enabled: bool) -> Result<(), String> {
+        if self.memory.zero_on_drop() == enabled {
+            return Ok(());
+        }
+        if let Some(buf_mut) = Arc::get_mut(&mut self.memory) {
+            buf_mut.set_zero_on_drop(enabled);
+        } else {
+            let mut forked = self
+                .memory
+                .fork_cow()
+                .map_err(|e| format!("fork_cow for set_zero_on_drop failed: {e}"))?;
+            forked.set_zero_on_drop(enabled);
+            self.memory = Arc::new(forked);
+        }
+        Ok(())
+    }
+
     /// Serializes this [`WorldSlot`] into a versioned, `BLAKE3`-authenticated, sparse compressed
     /// [`WorldCheckpointArchive`] (`ENG-08`, `CHK-13`, `CHK-15`, `CHK-19`).
     pub fn save_checkpoint(

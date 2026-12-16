@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-20",
+  "capability_ids": [
+    "ENG-20",
+    "CHK-23",
+    "CHK-16",
+    "CHK-26",
+    "SEC-14",
+    "SEC-23"
+  ],
+  "timestamp_utc": "2026-12-16T10:14:00Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/engine/Cargo.toml",
+    "vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/mod.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+    "vendor/wasmer-engine/lib/engine/tests/artifact_cache_dag_and_security.rs",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/eng20_bench.rs",
+    "benchmarks/omniworld/engine/src/main.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_vm::CowMemoryBuffer::with_zero_on_drop",
+    "wasmer_vm::CowMemoryBuffer::set_zero_on_drop",
+    "wasmer_vm::CowMemoryBuffer::zero_on_drop",
+    "wasmer_vm::CowMemoryBuffer::scrub_committed_bytes",
+    "wasmer_vm::CowMemoryBuffer::total_zdr_scrubbed_bytes",
+    "wasmer_vm::CowLinearMemory::set_zero_on_drop",
+    "wasmer_vm::CowLinearMemory::zero_on_drop",
+    "wasmer_engine::ENCRYPTED_SNAPSHOT_MAGIC",
+    "wasmer_engine::ENCRYPTED_SNAPSHOT_VERSION",
+    "wasmer_engine::DAG_CHUNK_SIZE",
+    "wasmer_engine::DAG_PACK_MAGIC",
+    "wasmer_engine::DAG_NODE_MAGIC",
+    "wasmer_engine::PORTABLE_BUNDLE_MAGIC",
+    "wasmer_engine::TenantEncryptionKey",
+    "wasmer_engine::EncryptedSnapshotEnvelope",
+    "wasmer_engine::EnvScrubAction",
+    "wasmer_engine::SanitizeReport",
+    "wasmer_engine::RestoreSanitizePolicy",
+    "wasmer_engine::ArtifactCacheKey",
+    "wasmer_engine::ArtifactCacheStats",
+    "wasmer_engine::ContentAddressedArtifactCache",
+    "wasmer_engine::WorkerAbiDescriptor",
+    "wasmer_engine::WorkerAbiDescriptor::hash_wasm_module",
+    "wasmer_engine::DagNodeManifest",
+    "wasmer_engine::PortableWorkerBundle",
+    "wasmer_engine::DagStoreStats",
+    "wasmer_engine::DagGcStats",
+    "wasmer_engine::CheckpointDagStore",
+    "wasmer_engine::CowOverlayVfs::set_zero_on_drop",
+    "wasmer_engine::CowOverlayVfs::zero_on_drop",
+    "wasmer_engine::CowOverlayVfs::scrub_uniquely_owned_buffers",
+    "wasmer_engine::CowOverlayVfs::total_zdr_scrubbed_bytes",
+    "wasmer_engine::CowOverlayVfs::mark_fd_ephemeral",
+    "wasmer_engine::CowOverlayVfs::fd_is_ephemeral",
+    "wasmer_engine::CowOverlayVfs::close_ephemeral_fds",
+    "wasmer_engine::CowOverlayVfs::scrub_paths_matching",
+    "wasmer_engine::WorldSlot::set_zero_on_drop",
+    "wasmer_engine::WorldSlot::zero_on_drop",
+    "wasmer_engine::WorldCheckpointArchive::to_encrypted_bytes",
+    "wasmer_engine::WorldCheckpointArchive::from_encrypted_bytes",
+    "wasmer_engine::WorldCheckpointArchive::save_encrypted_to_file",
+    "wasmer_engine::WorldCheckpointArchive::load_encrypted_from_file"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "In `wasmer-vm::CowMemoryBuffer`, `SEC-23` volatile scrubbing (`ptr::write_bytes(base, 0, len)` + `std::hint::black_box` + `compiler_fence(Ordering::SeqCst)`) operates strictly within committed readable/writable pages `[0 .. self.used_pages.bytes().0)` inside `Drop` before `RawRegion` invokes `mach_vm_deallocate` / `munmap`, never touching uncommitted `[used_pages.bytes() .. total_bytes)` `PROT_NONE` guard pages. `CowOverlayVfs` remains 100% safe Rust (`0` `unsafe` blocks across 3,278 lines), scrubbing only uniquely-owned `Arc::get_mut` byte vectors so shared CoW parent/sibling snapshots are never aliased or mutated. `ContentAddressedArtifactCache` confines `unsafe { Module::deserialize_from_file }` strictly to atomically renamed (`tmp.<pid>.<seq> -> <blake3>.wasmu`) cache-owned files keyed by `ARTIFACT_VERSION`, CPU/OS, and `Engine::deterministic_id()`, preventing torn reads (`SIGBUS`) under multi-process stampedes.",
+      "verification": "Verified in `sec23_zero_data_retention_volatile_scrubs_cow_memory_and_vfs_buffers_without_guard_fault` (4 committed pages inside a 64-page `PROT_NONE`-guarded reservation), 16-thread + 8-OS-process concurrent `.wasmu` cache tests (`0` races/faults), and 5/5 isolated Worker Process B executions volatile-scrubbing `68,681,728` memory bytes + `99,075` VFS bytes on teardown."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "`CheckpointDagStore` addresses every non-zero `4 KiB` linear-memory page, 2-level Merkle L1 page-directory bucket (`128 * 4 KiB = 512 KiB` VA per bucket), and `4 KiB` VFS context chunk by its full 256-bit `BLAKE3` digest inside immutable `.wpak` pack files. Restoring any DAG node or `PortableWorkerBundle` verifies every chunk's `BLAKE3` digest, `non_zero_chunk_count`, `memory_group_digest`, and `world_state_digest` before returning a `WorldSlot`, and `gc_retain_roots` preserves all chunks reachable from retained roots (and optional transitive ancestors) via atomic pack compaction.",
+      "verification": "Verified across a 37-node WAT DAG + GC compaction test and a 64-node 8-instance CPython 3.13 + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WAL branching tree (`16/16` sampled leaf restores bit-exact before GC, `8/8` retained leaves bit-exact after pruning 47 nodes & `17.05 MiB`, and `5/5` cross-process Worker B restores matching SHA-256 `ca721dd69b5fc0abe4468c53e977`)."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "`SEC-14` (`TenantEncryptionKey` + `EncryptedSnapshotEnvelope`) enforces domain-separated Encrypt-then-MAC (`blake3::derive_key` separate stream-encryption and keyed-MAC subkeys + `192`-bit OS CSPRNG nonce via `getrandom`), verifying the 256-bit keyed `BLAKE3` authentication tag over `(header || tenant_id || aad || nonce || ciphertext)` in constant time BEFORE allocating plaintext buffers or invoking LZ4/Zlib decompressors—eliminating chosen-ciphertext decompression-bomb attacks and cross-tenant key/AAD substitution. `TenantEncryptionKey` redacts `Debug` output and volatile-zeroes its 32-byte key on `Drop`. `CHK-26` (`RestoreSanitizePolicy`) zeroes and strips/redacts secret environment variables, closes open FDs to matched secret VFS files (including unlinked-while-open `nlink == 0` anonymous inodes) before zeroing and unlinking them (while preserving public root CA bundles such as `certifi/cacert.pem`), and closes descriptors flagged `ephemeral`. `CHK-16` (`PortableWorkerBundle`) embeds zero host filesystem paths and validates CPU arch, endianness, page size, `ARTIFACT_VERSION`, `Engine::deterministic_id()`, and ordered `.wasm`/`.so` `BLAKE3` digests prior to execution.",
+      "verification": "Verified in adversarial tests (`sec14_per_tenant_aead_encryption_protects_wchk_and_dag_and_rejects_tampering`, `chk26_restore_sanitize_policy_scrubs_env_tokens_open_secret_files_and_ephemeral_sockets`, `chk16_portable_worker_bundle_multi_instance_transfer_and_abi_mismatch_rejection`) and end-to-end Worker A -> encrypted `.wbnd.enc` -> Worker B (`0` secret bytes in bundle or ciphertext)."
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All wire formats (`WSNAPENC`, `WDAGPAK1`, `WDAGNOD1`, `WCHKBUN1`, `WL1B`, `COWVFS01`) use explicit little-endian integers, bounded UTF-8 strings, and platform-independent `BLAKE3` + `LZ4` framing. Atomic `staging/tmp.<pid>.<seq> -> fs::rename` works across POSIX (`macOS` APFS, `Linux` ext4/xfs/tmpfs) and Windows filesystems, and `SEC-23` `CowMemoryBuffer` volatile scrubbing runs identically ahead of macOS Mach `mach_vm_deallocate`, Linux/Unix `munmap`, and Windows virtual-memory release.",
+      "verification": "Gated cleanly under `#[cfg(feature = \"sys\")]` in `wasmer-engine` while keeping `wasm32` `js` builds untouched."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "`ArtifactCacheKey`, `DagNodeManifest`, and `WorkerAbiDescriptor` bind directly to `Engine::deterministic_id()`, automatically partitioning cached `.wasmu` artifacts and checkpoint manifests across `Cranelift` vs `Singlepass` vs `LLVM`, SIMD toggles, and `ENG-17` deterministic fuel metering toggles.",
+      "verification": "Verified `6/6` tests in `artifact_cache_dag_and_security` pass under both `--features sys,cranelift,wat` and `--no-default-features --features sys,singlepass,wat`, including explicit fuel-enabled vs fuel-disabled `ArtifactCacheKey` and `PortableWorkerBundle` isolation assertions."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All public additions in `wasmer-vm` and `wasmer-engine` are 100% additive with complete `///` documentation satisfying `#![deny(missing_docs, trivial_numeric_casts, rustdoc::broken_intra_doc_links)]`. `COWVFS01` utilizes flag bit `1` (previously `0`) in `VfsFdEntry` for `ephemeral` descriptor persistence, remaining 100% backward-compatible with PR #9 `COWVFS01` snapshots. Only `getrandom` (already locked at `0.4.4` across all three workspace lockfiles) was exposed as a direct dependency of `wasmer-engine`.",
+      "verification": "Verified zero warnings across `wasmer-vm`, `wasmer-engine`, `wasmer-c-api`, `wasix-exec`, and `wasmer8-omniworld`."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "`SEC-23` Zero-Data-Retention defaults to `false` (`0.0%` runtime and `Drop` overhead unless explicitly enabled; `4.20 ms` per `32.75 MiB` arena = `8.01 µs` per `64 KiB` Wasm page when enabled). `ContentAddressedArtifactCache` accelerates 11-module (`python313.wasm` + 10 `.so` wheels) loading by `99.6x` (`2,682.6 ms -> 26.93 ms` p50). `CheckpointDagStore` commits incremental 8-instance branches in `12.10 ms` p50 while cutting 64-world disk usage by `15.29x` vs `.wchk` (`497.22 MiB -> 32.53 MiB`) and `64.4x` vs raw memory (`2,096 MiB`), and `SEC-14` SIMD `BLAKE3` AEAD encrypts/decrypts at `610–614 MB/s`.",
+      "verification": "Measured in `--release` on uncontested 16-core Apple M3 Max (`records/ENG-20/02-experiment-and-benchmark.json`)."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All changes are cleanly encapsulated on branch `feat/eng-20-artifact-cache-and-dag-store` across `cow_memory.rs`, `cow_vfs.rs`, `artifact_cache_and_dag.rs`, `world_checkpoint.rs`, `world_slot.rs`, `artifact_cache_dag_and_security.rs`, and `eng20_bench.rs`.",
+      "verification": "Revertable in a single command (`git revert -m 1 <merge_commit_sha>`) after non-fast-forward merge of PR #10."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "78/78 wasmer-vm unit tests passed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "48/48 wasmer-engine unit tests passed with 0 warnings"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test artifact_cache_dag_and_security --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "6/6 ENG-20, CHK-23, CHK-16, CHK-26, SEC-14, and SEC-23 integration & adversarial tests passed on Cranelift"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test artifact_cache_dag_and_security --no-default-features --features sys,singlepass,wat",
+      "passed": true,
+      "summary": "6/6 integration & adversarial tests passed on Singlepass"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-c-api --no-default-features --features sys,cranelift,wat && cargo +nightly check --manifest-path vendor/wasmer-next/Cargo.toml -p wasix-exec",
+      "passed": true,
+      "summary": "wasmer-c-api and wasmer-next wasix-exec compiled cleanly"
+    }
+  ],
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

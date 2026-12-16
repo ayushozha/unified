@@ -4,6 +4,7 @@ mod eng08_bench;
 mod eng15_bench;
 mod eng16_bench;
 mod eng17_bench;
+mod eng20_bench;
 mod py_vm;
 mod rl;
 
@@ -3653,6 +3654,30 @@ fn main() {
         return;
     }
 
+    if let Some(pos) = early_args.iter().position(|a| a == "--eng20-cache-worker") {
+        let cdir_arg = early_args
+            .get(pos + 1)
+            .expect("missing cache_dir for --eng20-cache-worker");
+        eng20_bench::run_eng20_cache_worker(&fixtures_dir, &wasm_path, Path::new(cdir_arg));
+        return;
+    }
+
+    if let Some(pos) = early_args.iter().position(|a| a == "--eng20-bundle-worker") {
+        let bpath_arg = early_args
+            .get(pos + 1)
+            .expect("missing bundle_path for --eng20-bundle-worker");
+        let cdir_arg = early_args
+            .get(pos + 2)
+            .expect("missing artifact_cache_dir for --eng20-bundle-worker");
+        eng20_bench::run_eng20_bundle_worker(
+            &fixtures_dir,
+            &wasm_path,
+            Path::new(bpath_arg),
+            Path::new(cdir_arg),
+        );
+        return;
+    }
+
     let (wasm_len_bytes, wasm_sha256) = verify_unmodified_python_wasm(&wasm_path);
 
     let omniworld_bytes = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
@@ -3846,6 +3871,28 @@ fn main() {
             &engine,
             &module,
             &base_fs,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--eng20-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/ENG-20/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        eng20_bench::run_eng20_benchmark(
+            Path::new(out_arg),
+            &fixtures_dir,
+            &wasm_path,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
             deser_cold_ms,
             deser_warm_ms,
         );

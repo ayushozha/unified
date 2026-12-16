@@ -67,3 +67,8 @@ pub use world_checkpoint::*;
 pub(crate) mod cow_vfs;
 #[cfg(feature = "sys")]
 pub use cow_vfs::*;
+
+#[cfg(feature = "sys")]
+pub(crate) mod artifact_cache_and_dag;
+#[cfg(feature = "sys")]
+pub use artifact_cache_and_dag::*;

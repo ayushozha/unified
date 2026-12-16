@@ -9,11 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    CowLinearMemory, CowMemoryBuffer, CowOverlayVfs, Engine, ExternType, Function, FunctionEnv,
-    FunctionEnvMut, Global, Imports, Instance, Memory, Module, RuntimeError, Store, Table, Tag,
-    TypedFunction, Value, VfsBaseLayer, VfsResourceQuota, VfsStat, WASI_EBADF, WASI_EINVAL,
-    WASI_ENOENT, WASI_ENOEXEC, WASI_ENOSYS, WASI_EOVERFLOW, WASI_ERANGE, WASI_ESUCCESS,
-    WorldExecutor, WorldSlot,
+    ContentAddressedArtifactCache, CowLinearMemory, CowMemoryBuffer, CowOverlayVfs, Engine,
+    ExternType, Function, FunctionEnv, FunctionEnvMut, Global, Imports, Instance, Memory, Module,
+    RuntimeError, Store, Table, Tag, TypedFunction, Value, VfsBaseLayer, VfsResourceQuota, VfsStat,
+    WASI_EBADF, WASI_EINVAL, WASI_ENOENT, WASI_ENOEXEC, WASI_ENOSYS, WASI_EOVERFLOW, WASI_ERANGE,
+    WASI_ESUCCESS, WorldExecutor, WorldSlot,
 };
 use wasmer_types::{
     MemoryStyle, MemoryType, Pages, TableType, Type, WASM_PAGE_SIZE,
@@ -176,12 +176,19 @@ pub struct SharedDylinkCache {
     pub engine: Engine,
     pub main_tls_exports: Arc<BTreeSet<String>>,
     pub cache_dir: Option<PathBuf>,
+    pub artifact_cache: Option<ContentAddressedArtifactCache>,
     pub modules: Arc<Mutex<BTreeMap<String, (DylinkMeta, Module)>>>,
 }
 
 impl SharedDylinkCache {
     pub fn new(engine: &Engine) -> Self {
         Self::with_cache_dir(engine, None)
+    }
+
+    pub fn with_artifact_cache(engine: &Engine, artifact_cache: ContentAddressedArtifactCache) -> Self {
+        let mut s = Self::with_cache_dir(engine, None);
+        s.artifact_cache = Some(artifact_cache);
+        s
     }
 
     pub fn with_cache_dir(engine: &Engine, cache_dir: Option<PathBuf>) -> Self {
@@ -205,6 +212,7 @@ impl SharedDylinkCache {
             engine: engine.clone(),
             main_tls_exports: Arc::new(tls),
             cache_dir,
+            artifact_cache: None,
             modules: Arc::new(Mutex::new(BTreeMap::new())),
         }
     }
@@ -248,7 +256,11 @@ impl SharedDylinkCache {
         }
         let meta = parse_dylink0(wasm_bytes);
         let tmp_store = Store::new(self.engine.clone());
-        let compiled = if let Some(ref cdir) = self.cache_dir {
+        let compiled = if let Some(ref ac) = self.artifact_cache {
+            ac.get_or_compile(&tmp_store, wasm_bytes)
+                .map_err(|e| format!("artifact cache get_or_compile `{vfs_path}`: {e}"))?
+                .0
+        } else if let Some(ref cdir) = self.cache_dir {
             let safe_name = vfs_path
                 .trim_start_matches('/')
                 .replace(['/', '\\', ':'], "__")

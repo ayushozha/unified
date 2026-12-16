@@ -5,7 +5,7 @@
 - `vendor/wasmer-engine/lib/vm/src/instance/mod.rs` & `allocator.rs` (`VMInstance`, `InstanceAllocator`, `VMOffsets`)
 - `vendor/wasmer-engine/lib/vm/src/memory.rs` (`LinearMemory`, `VMMemory`, `MemoryStyle`)
 - `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs` (PR `#196` `17118add9a` Mach-O file-backed deserialization)
-- `vendor/wasmer-engine/lib/engine/src/entities/instance.rs` & `store/mod.rs`
+- `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `store/mod.rs`, & `artifact_cache_and_dag.rs` (`ContentAddressedArtifactCache`)
 - `vendor/wasmer-next/lib/cli/src/` (compiler default selection)
 
 ## 2. Core Invariants & Data Layout
