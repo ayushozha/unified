@@ -257,6 +257,22 @@ export. Wait until pending calls finish or are dropped before exporting.
 Treat the tape as private. The versioned format checks SHA-256 for corruption.
 It does not authenticate a sender. Apply byte and event limits on both sides.
 
+For an authorized external tool, pass the task, tool name, canonical request
+bytes and a lazy provider to `Recorder::external_lookup`. The recorder hashes
+the request and stores the reply bytes. The provider is responsible for
+permission checks and redaction. `BeforeCall` means it did not run. With
+`AfterCall` the caller receives the actual reply even though the tape is full.
+Never retry a side effect merely because recording failed.
+
+`CallbackReplay::new` validates the tape. Call `start` with the original
+task, tool and request, then `finish` with that entry index. Separate calls
+allow overlapping work to complete in the original order. An unexpected event
+leaves the cursor unchanged. Branches clone the cursor. Verify `is_finished`
+before accepting a complete replay. This API replays the host subsequence
+only. It has no live fallback. The byte-level interface is independent of a
+language adapter, following the distinction between return, exception and
+pending work in [Monty's suspension API](https://pydantic.dev/docs/monty/api/python/suspend_resume/).
+
 A scalar log cannot replay arbitrary guest memory, restore a running process
 or authorize host lookups. WASIX v2 has no checkpoint import. See
 [Compatibility](compatibility.md#recording-snapshots-and-journals).

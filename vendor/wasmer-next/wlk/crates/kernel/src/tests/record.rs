@@ -175,3 +175,67 @@ fn measure_pipe() {
         r#"WLK_RESULT {{"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?},"export_ns":{export_ns},"length":{length},"tape_hash":{tape_hash:?}}}"#
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/callback.py on an idle Mac"]
+fn measure_callback() {
+    use sha2::{Digest, Sha256};
+    use std::{fs, io::Write, time::Instant};
+    use wlk_record::{CallbackReplay, Reply};
+    const N: u64 = 16_384;
+    const TOOL: &str = "sha256";
+    let path = std::env::var_os("WLK_TAPE").expect("temporary tape path");
+    let replay = std::env::var_os("WLK_REPLAY").is_some();
+    let start = process_memory();
+    let begin = Instant::now();
+    let log = Recorder::new(LIMITS).expect("log");
+    let tape = replay.then(|| fs::read(&path).expect("recorded run"));
+    let mut cursor = tape
+        .as_deref()
+        .map(|data| CallbackReplay::new(data, LIMITS).expect("valid tape"));
+    let setup_ns = begin.elapsed().as_nanos();
+    let task = TaskId(1);
+    let mut calls = 0;
+    let mut sha = Sha256::new();
+    let mut step = |i: u64| {
+        let input = i.to_le_bytes();
+        let now = Instant::now();
+        let value;
+        let result = if let Some(c) = &mut cursor {
+            let id = c.start(task, TOOL, &input).expect("request");
+            c.finish(id).expect("matching completion")
+        } else {
+            value = block_on(log.external_lookup(task, TOOL, &input, || async {
+                calls += 1;
+                Reply::Value(Sha256::digest(input).to_vec())
+            }))
+            .expect("recorded reply");
+            value.as_bytes()
+        };
+        let ns = now.elapsed().as_nanos();
+        let Reply::Value(bytes) = result else {
+            unreachable!("the test provider returns a value")
+        };
+        sha.update(bytes);
+        ns
+    };
+    let cold = step(0);
+    let now = Instant::now();
+    let warm: Vec<_> = (1..=N).map(&mut step).collect();
+    let elapsed_ns = now.elapsed().as_nanos();
+    let live = process_memory();
+    let hash: [u8; 32] = sha.finalize().into();
+    if let Some(cursor) = cursor {
+        assert!(cursor.is_finished());
+        assert_eq!(calls, 0);
+    } else {
+        assert_eq!(calls, N + 1);
+        let mut out = fs::File::create_new(path).expect("fresh file");
+        out.write_all(&log.export().expect("complete"))
+            .expect("save tape");
+    }
+    println!(
+        r#"WLK_RESULT {{"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?},"calls":{calls}}}"#
+    );
+}

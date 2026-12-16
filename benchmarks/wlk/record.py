@@ -1,9 +1,8 @@
 """Measure a real WLK pipe transfer with and without syscall and step recording."""
 
 import hashlib
-import statistics
 
-from measure import distribution, save, trial
+from measure import distribution, save, step_summary, trial
 
 N = 16_384
 
@@ -21,19 +20,7 @@ def measure(enabled):
     digest, length = tapes.pop()
     if enabled != (length > 0):
         raise ValueError("recording mode mismatch")
-    stats = {
-        "recording": enabled,
-        "setup_ns": distribution(r["setup_ns"] for r in runs),
-        "first_step_ns": distribution(r["cold"] for r in runs),
-        "warm_step_ns": distribution(t for r in runs for t in r["warm"]),
-        "verified_steps_per_second": round(len(runs) * N * 1e9 / sum(r["elapsed_ns"] for r in runs), 2),
-        "median_memory_bytes": {
-            stage: {key: statistics.median(r[stage][i] for r in runs)
-                    for i, key in enumerate(("ri_phys_footprint", "rss"))}
-            for stage in ("start", "live")
-        },
-        "sha256_per_run": hashes.pop(),
-    }
+    stats = dict(recording=enabled, **step_summary(runs), sha256_per_run=hashes.pop())
     if enabled:
         stats.update(tape_bytes=length, tape_sha256=digest, events=(N + 1) * 5,
                      export_ns=distribution(r["export_ns"] for r in runs))

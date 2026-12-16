@@ -58,3 +58,17 @@ def save(ident, script, before, after, checks, method):
     print(f"{ident} {record['verdict']} · {path}")
     if not passed:
         raise SystemExit(1)
+
+
+def step_summary(runs):
+    return {
+        "setup_ns": distribution(r["setup_ns"] for r in runs),
+        "first_step_ns": distribution(r["cold"] for r in runs),
+        "warm_step_ns": distribution(t for r in runs for t in r["warm"]),
+        "verified_steps_per_second": round(sum(len(r["warm"]) for r in runs) * 1e9 / sum(r["elapsed_ns"] for r in runs), 2),
+        "median_memory_bytes": {
+            stage: {key: statistics.median(r[stage][i] for r in runs)
+                    for i, key in enumerate(("ri_phys_footprint", "rss"))}
+            for stage in ("start", "live")
+        },
+    }
