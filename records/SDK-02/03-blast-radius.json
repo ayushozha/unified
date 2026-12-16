@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-02",
+  "timestamp_utc": "2026-12-16T18:53:41Z",
+  "touched_crates": [
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/world.py",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/fixtures/counter.wat",
+    "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/world.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Program::{compile,create}",
+    "World::{call,snapshot,fork,rewind,reset,pages}",
+    "Snapshot::memory",
+    "Limits",
+    "Value",
+    "Error"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Immutable shared images contain guest memory and mutable globals. A thread owns at most one warm store. An idle peer can retain its last store until replacement or thread exit.",
+      "verification": "Two workers alternated programs and retained a readable checkpoint beyond world drop. Median final physical footprint and RSS were 7,700,984 and 17,203,200 bytes, then 4,178,400 and 13,680,640 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Every call mounts the committed image and only publishes a new checkpoint on success.",
+      "verification": "Four workers ran 128 independent calls. Growth, traps, cross-thread restore, limits and private globals passed."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No host imports. Reject unsupported state and meter each guest call. The instruction budget does not cover compilation.",
+      "verification": "Endless loops exhausted fuel. Trapping writes did not commit, and a foreign image was rejected."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "This uses the native engine and its existing copy-on-write support.",
+      "verification": "macOS arm64 ran the tests. No Linux x86-64 or arm64 SDK run is claimed."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The compiler uses a new metering middleware instance per module.",
+      "verification": "Cranelift was exercised with real WAT. This SDK does not advertise other compiler tiers."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A new local crate leaves package-based Sandbox and its CLI consumer unchanged.",
+      "verification": "Rustdoc passed with warnings denied and the README example ran in both profiles."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compare compile and call on each iteration with a single initial compile and one fresh world per call. The latter paid a median 3.88 ms initial compilation cost.",
+      "verification": "All runs returned the same digest. Warm p50 / p95 / p99 were 1,889,166 / 4,160,042 / 7,195,958 ns, then 6,708 / 11,042 / 25,792 ns. Throughput was 437.04 and 117,108.86 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world -- --test-threads=4",
+      "passed": true,
+      "summary": "All eight Rust integration cases passed."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world --release -- --test-threads=4",
+      "passed": true,
+      "summary": "All eight release cases passed."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world --release --doc",
+      "passed": true,
+      "summary": "The user guide ran against the release build."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wasmer-world --all-targets",
+      "passed": true,
+      "summary": "All targets compiled."
+    },
+    {
+      "command": "cargo +nightly clippy --locked -p wasmer-world --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "The SDK passed Clippy with warnings denied."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +nightly doc --locked -p wasmer-world --no-deps",
+      "passed": true,
+      "summary": "The Rust API documentation built with warnings denied."
+    },
+    {
+      "command": "python3 benchmarks/wlk/world.py",
+      "passed": true,
+      "summary": "2,570 independently created worlds matched the expected outputs, including mutable global and memory state."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

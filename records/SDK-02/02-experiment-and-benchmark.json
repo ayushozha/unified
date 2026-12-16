@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-02",
+  "capability_ids": [
+    "SDK-02"
+  ],
+  "timestamp_utc": "2026-12-16T18:53:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world.py",
+  "method": "Five fresh processes per mode. For each of 257 calls compile and instantiate anew or reuse one compiled program and create an independent branch. Both paths call the same metered Wasm export and commit a snapshot. Reusable setup includes the initial compile. The first call is reported separately. Throughput includes output checks and hashing. Measure process footprint and RSS before setup and after all calls. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 33.4,
+      "p50": 42,
+      "p95": 42,
+      "p99": 42
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 5974308.4,
+      "p50": 4940250,
+      "p95": 9885666,
+      "p99": 9885666
+    },
+    "warm_step_ns": {
+      "n": 1280,
+      "mean": 2241512.0,
+      "p50": 1889166,
+      "p95": 4160042,
+      "p99": 7195958
+    },
+    "verified_steps_per_second": 437.04,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2916352
+      },
+      "live": {
+        "ri_phys_footprint": 7700984,
+        "rss": 17203200
+      }
+    },
+    "sha256": [
+      "0d3b33354ba8a4aa88efc17acc54ecb4c3d91228ef3d0928b6ca472100dee60e"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 4043308.6,
+      "p50": 3875209,
+      "p95": 5007042,
+      "p99": 5007042
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 24950,
+      "p50": 25208,
+      "p95": 26250,
+      "p99": 26250
+    },
+    "warm_step_ns": {
+      "n": 1280,
+      "mean": 7713.93,
+      "p50": 6708,
+      "p95": 11042,
+      "p99": 25792
+    },
+    "verified_steps_per_second": 117108.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2916352
+      },
+      "live": {
+        "ri_phys_footprint": 4178400,
+        "rss": 13680640
+      }
+    },
+    "sha256": [
+      "0d3b33354ba8a4aa88efc17acc54ecb4c3d91228ef3d0928b6ca472100dee60e"
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Independent guest state",
+      "passed": true,
+      "detail": "All cold and reused worlds matched the ordered output digest 0d3b33354ba8a4aa88efc17acc54ecb4c3d91228ef3d0928b6ca472100dee60e."
+    }
+  ],
+  "verdict": "PASS"
+}
