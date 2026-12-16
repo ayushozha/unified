@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:52:22Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T23:01:21Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -318,7 +318,7 @@
 | `INF-06` | **Worker supervisor** | Manage execution workers and recovery. | `P1` | `P1` | **Not Implemented** |
 | `INF-07` | **Managed Execution Cloud** | Fully hosted execution infrastructure. | `P1` | `P1` | **Not Implemented** |
 | `INF-08` | **Persistent storage** | Store snapshots, logs and artifacts. | `P1` | `P1` | **Not Implemented** |
-| `INF-09` | **Monitoring** | CPU, memory, latency and failure metrics. | `P0` | `P0-Scale` | **Partially Implemented** |
+| `INF-09` | **Monitoring** | CPU, memory, latency and failure metrics. | `P0` | `P0-Scale` | **Validated** |
 | `INF-10` | **Distributed tracing** | Trace requests across environments and workers. | `P1` | `P1` | **Partially Implemented** |
 | `INF-11` | **Usage metering** | Measure execution, storage and resource consumption. | `P1` | `P1` | **Not Implemented** |
 | `INF-12` | **Billing** | Support usage-based and enterprise pricing. | `P1` | `P1` | **Not Implemented** |
