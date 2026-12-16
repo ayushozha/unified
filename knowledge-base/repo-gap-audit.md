@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:36:48Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:39:01Z`
 
 ## 1. Executive Summary by Status
 
@@ -117,7 +117,7 @@
 | `LNG-17` | Unmodified package branching | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
 | `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
-| `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `urllib.request over loopback validated` | Verify httpx/aiohttp + TLS over virtual and egress sockets. |
+| `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/clients.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py` | Five clients passed authenticated HTTPS and WSS loopback tests. Host egress verification remains open. |
 | `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Not Implemented** | — | Build direct Python ASGI host-call harness skipping TCP stack. |
 | `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
 | `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Validated dash and Git with ripgrep, jq, sed, awk, patch, diff and tar in one offline WASIX toolset. Covered edits, archive recovery, binary input, indexing, commits, branches, diff, restore and fsck on macOS arm64. External remotes and optional scripting helpers are out of scope. |

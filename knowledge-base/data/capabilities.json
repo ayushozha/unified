@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:36:48Z",
+  "updated_at_utc": "2026-12-16T20:39:01Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1174,12 +1174,20 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+        "benchmarks/rl-bench/bench2_real_python_cliff.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/clients.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/tls_fixture.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_clients_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/clients.md",
+        "benchmarks/wlk/wasix_clients.py"
       ],
       "evidence": [
-        "urllib.request over loopback validated"
+        "urllib.request over loopback validated",
+        "records/LNG-20a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verify httpx/aiohttp + TLS over virtual and egress sockets."
+      "gaps": "Five clients passed authenticated HTTPS and WSS loopback tests. Host egress verification remains open."
     },
     {
       "id": "LNG-21",

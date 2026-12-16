@@ -53,3 +53,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-047-guest-analytics.md](mem-047-guest-analytics.md) | **LNG-03** · Use nullable integers before grouping data. A temporary view lets DuckDB query the same frame without a second copy of the input file. |
 | [mem-048-asgi-web-apps.md](mem-048-asgi-web-apps.md) | **LNG-09** · HTTPX can call both frameworks directly inside the WASIX interpreter. Reuse the pinned Pydantic bundle and verify the complete manifest chain. |
 | [mem-049-offline-agent-tools.md](mem-049-offline-agent-tools.md) | **AGT-07** · The explicit agent context shares the private workspace between verified shell tools and Python. SQLite transactions control local writes from the API results. |
+| [mem-050-guest-tls.md](mem-050-guest-tls.md) | **LNG-20a** · Pass loopback=True only when a guest needs private sockets. Use a disposable server identity for TLS checks. |
