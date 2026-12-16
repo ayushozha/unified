@@ -473,6 +473,7 @@ pub fn run_main(runtime_label: &str) {
     }
 
     let num_threads: usize = 16;
+    assert!(total_agents > 0, "need at least one fleet");
     assert_eq!(total_agents % num_threads, 0);
     let per_thread = total_agents / num_threads;
 
@@ -564,6 +565,7 @@ pub fn run_main(runtime_label: &str) {
 
             let base_id = (tid * per_thread) as u32;
             let mut sandboxes: Vec<LiveSandbox> = Vec::with_capacity(per_thread);
+            let mut first_sweep_ns = Vec::with_capacity(per_thread);
 
             for local_i in 0..per_thread {
                 let id = base_id + (local_i as u32);
@@ -616,7 +618,11 @@ pub fn run_main(runtime_label: &str) {
                                 let io = &mut *(sb.mem_base.add(FORGE_IO_OFFSET) as *mut ForgeIO);
                                 populate_workcell(io, id, seed_salt, ood, mode, &pols[reg]);
                             }
+                            let start = (generation == 0 && !ood).then(Instant::now);
                             let ret = sb.call.call(&mut store).expect("guest episode call");
+                            if let Some(start) = start {
+                                first_sweep_ns.push(start.elapsed().as_nanos() as u64);
+                            }
                             assert_eq!(ret as u32, id);
                             unsafe {
                                 let sent =
@@ -833,6 +839,7 @@ pub fn run_main(runtime_label: &str) {
                     }
                 }
             }
+            first_sweep_ns
         }));
     }
 
@@ -947,9 +954,19 @@ pub fn run_main(runtime_label: &str) {
     *shared_cmd.write().unwrap() = Command::Shutdown;
     step_start_barrier.wait();
     step_done_barrier.wait();
+    let mut first_sweep_ns = Vec::with_capacity(total_agents);
     for h in handles {
-        h.join().unwrap();
+        first_sweep_ns.extend(h.join().expect("fleet worker"));
     }
+    assert_eq!(first_sweep_ns.len(), total_agents);
+    let episode_hdr = benchmark_latency::nanoseconds(&first_sweep_ns).expect("episode times");
+    let compile_hdr = benchmark_latency::Unit::Milliseconds
+        .summarize(&compile_samples)
+        .expect("compile times");
+    let sweep_seconds: Vec<_> = checkpoints.iter().map(|ck| ck.wall_sec).collect();
+    let sweep_hdr = benchmark_latency::Unit::Seconds
+        .summarize(&sweep_seconds)
+        .expect("sweep times");
 
     let final_ck = checkpoints.last().unwrap();
     let rss_delta_inst = rss_after_inst.saturating_sub(rss_before);
@@ -991,7 +1008,7 @@ pub fn run_main(runtime_label: &str) {
         .join(",");
 
     let json = format!(
-        "{{\n  \"runtime\": \"{runtime_label}\",\n  \"compiler\": \"{compiler_name}\",\n  \"run_mode\": \"{run_mode}\",\n  \"eval_mode\": {eval_mode},\n  \"live_concurrent_instances\": {total_agents},\n  \"workers\": {num_threads},\n  \"oob_bounds_trap_verified\": {oob_isolated},\n  \"compile_ms\": {:.3},\n  \"instantiate_1m_sec\": {:.3},\n  \"instantiate_rate_per_sec\": {:.0},\n  \"rss_before_mib\": {:.2},\n  \"rss_after_1m_inst_mib\": {:.2},\n  \"rss_after_1m_exec_mib\": {:.2},\n  \"rss_kib_per_live_inst_idle\": {:.2},\n  \"rss_kib_per_live_inst_active\": {:.2},\n  \"virt_before_gib\": {:.2},\n  \"virt_after_1m_inst_gib\": {:.2},\n  \"gen0_sweep_sec\": {:.3},\n  \"gen0_eps_per_sec\": {:.0},\n  \"gen0_substeps_per_sec\": {:.0},\n  \"gen0_solved\": {},\n  \"gen0_hash\": \"0x{:016x}\",\n  \"final_gen\": {},\n  \"final_solved\": {},\n  \"final_solve_pct\": {:.4},\n  \"final_median_steps\": {},\n  \"final_hash\": \"0x{:016x}\",\n  \"ood_unseen_1m_before\": {},\n  \"ood_unseen_1m_after\": {},\n  \"ood_unseen_1m_before_pct\": {:.4},\n  \"ood_unseen_1m_after_pct\": {:.4},\n  \"total_train_episodes\": {},\n  \"total_train_substeps\": {},\n  \"total_accepted_regime_updates\": {},\n  \"total_wall_sec\": {:.3},\n  \"final_regime_solved_per_10k\": [{}],\n  \"checkpoints\": {}\n}}\n",
+        "{{\n  \"runtime\": \"{runtime_label}\",\n  \"compiler\": \"{compiler_name}\",\n  \"run_mode\": \"{run_mode}\",\n  \"eval_mode\": {eval_mode},\n  \"live_concurrent_instances\": {total_agents},\n  \"workers\": {num_threads},\n  \"oob_bounds_trap_verified\": {oob_isolated},\n  \"compile_ms\": {:.3},\n  \"latency_hdr\": {{\"compile\": {compile_hdr}, \"checkpoint_sweep\": {sweep_hdr}, \"gen0_episode\": {episode_hdr}}},\n  \"instantiate_1m_sec\": {:.3},\n  \"instantiate_rate_per_sec\": {:.0},\n  \"rss_before_mib\": {:.2},\n  \"rss_after_1m_inst_mib\": {:.2},\n  \"rss_after_1m_exec_mib\": {:.2},\n  \"rss_kib_per_live_inst_idle\": {:.2},\n  \"rss_kib_per_live_inst_active\": {:.2},\n  \"virt_before_gib\": {:.2},\n  \"virt_after_1m_inst_gib\": {:.2},\n  \"gen0_sweep_sec\": {:.3},\n  \"gen0_eps_per_sec\": {:.0},\n  \"gen0_substeps_per_sec\": {:.0},\n  \"gen0_solved\": {},\n  \"gen0_hash\": \"0x{:016x}\",\n  \"final_gen\": {},\n  \"final_solved\": {},\n  \"final_solve_pct\": {:.4},\n  \"final_median_steps\": {},\n  \"final_hash\": \"0x{:016x}\",\n  \"ood_unseen_1m_before\": {},\n  \"ood_unseen_1m_after\": {},\n  \"ood_unseen_1m_before_pct\": {:.4},\n  \"ood_unseen_1m_after_pct\": {:.4},\n  \"total_train_episodes\": {},\n  \"total_train_substeps\": {},\n  \"total_accepted_regime_updates\": {},\n  \"total_wall_sec\": {:.3},\n  \"final_regime_solved_per_10k\": [{}],\n  \"checkpoints\": {}\n}}\n",
         compile_ms,
         inst_1m_sec,
         (total_agents as f64) / inst_1m_sec,

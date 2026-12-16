@@ -18,6 +18,7 @@
 #include <mach/mach.h>
 #include "wasmer.h"
 #include "io.h"
+#include "../latency/benchmark_latency.h"
 
 static double now_sec(void) {
     struct timespec ts;
@@ -76,6 +77,7 @@ typedef struct {
     size_t wasm_len;
     uint32_t start_id;
     uint32_t count;
+    double *episode_ms;
     uint64_t solved;
     uint64_t control_steps;
     uint64_t substeps;
@@ -125,7 +127,9 @@ static void *pool_worker(void *arg) {
         wasm_val_vec_t args = WASM_EMPTY_VEC;
         wasm_val_t out[1] = { WASM_INIT_VAL };
         wasm_val_vec_t res = WASM_ARRAY_VEC(out);
+        double start = now_sec();
         int rc = (wasm_func_call(fn[slot], &args, &res) != NULL);
+        w->episode_ms[i] = (now_sec() - start) * 1000.0;
         assert(!rc && out[0].of.i32 == (int32_t)id);
         assert(*(uint32_t *)(base + FORGE_SENTINEL_OFF) == (FORGE_SENTINEL_MAGIC ^ id));
 
@@ -230,17 +234,20 @@ int main(int argc, char **argv) {
     enum { THREADS = 16, TOTAL = 1000000 };
     pthread_t tids[THREADS];
     WorkerArg args[THREADS];
+    double *episode_ms = calloc(TOTAL, sizeof(*episode_ms));
+    if (!episode_ms) return EXIT_FAILURE;
     double t_exec0 = now_sec();
     for (int t = 0; t < THREADS; t++) {
         args[t].wasm_bytes = buf;
         args[t].wasm_len = sz;
         args[t].start_id = (uint32_t)(t * (TOTAL / THREADS));
         args[t].count = TOTAL / THREADS;
-        assert(pthread_create(&tids[t], NULL, pool_worker, &args[t]) == 0);
+        args[t].episode_ms = episode_ms + args[t].start_id;
+        if (pthread_create(&tids[t], NULL, pool_worker, &args[t]) != 0) return EXIT_FAILURE;
     }
     uint64_t total_solved = 0, total_csteps = 0, total_ssteps = 0, combined_hash = 0;
     for (int t = 0; t < THREADS; t++) {
-        pthread_join(tids[t], NULL);
+        if (pthread_join(tids[t], NULL) != 0) return EXIT_FAILURE;
         total_solved += args[t].solved;
         total_csteps += args[t].control_steps;
         total_ssteps += args[t].substeps;
@@ -249,8 +256,13 @@ int main(int argc, char **argv) {
     double exec_1m_sec = now_sec() - t_exec0;
     free(buf);
 
-    printf("{\"runtime\":\"%s\",\"api\":\"c-api-default-static\",\"compile_ms\":%.3f,\"inst_1k_ms\":%.3f,\"phys_kib_per_inst\":%.2f,\"static_single_proc_ceiling\":%d,\"pooled_1m_sec\":%.3f,\"pooled_1m_eps_per_sec\":%.0f,\"pooled_1m_substeps\":%llu,\"pooled_1m_substeps_per_sec\":%.0f,\"pooled_1m_solved\":%llu,\"determinism_hash\":\"0x%016llx\"}\n",
-           wasmer_version(), compile_ms, inst_1k_ms, kib_per_inst_capi, max_static_instances,
+    char compile_hdr[512], episode_hdr[sizeof(compile_hdr)];
+    int ok = benchmark_latency_ms(ctimes, sizeof(ctimes)/sizeof(ctimes[0]), compile_hdr, sizeof(compile_hdr))
+          && benchmark_latency_ms(episode_ms, TOTAL, episode_hdr, sizeof(episode_hdr));
+    free(episode_ms);
+    if (!ok) return EXIT_FAILURE;
+    printf("{\"runtime\":\"%s\",\"latency_hdr\":{\"compile\":%s,\"episode\":%s},\"api\":\"c-api-default-static\",\"compile_ms\":%.3f,\"inst_1k_ms\":%.3f,\"phys_kib_per_inst\":%.2f,\"static_single_proc_ceiling\":%d,\"pooled_1m_sec\":%.3f,\"pooled_1m_eps_per_sec\":%.0f,\"pooled_1m_substeps\":%llu,\"pooled_1m_substeps_per_sec\":%.0f,\"pooled_1m_solved\":%llu,\"determinism_hash\":\"0x%016llx\"}\n",
+           wasmer_version(), compile_hdr, episode_hdr, compile_ms, inst_1k_ms, kib_per_inst_capi, max_static_instances,
            exec_1m_sec, (double)TOTAL / exec_1m_sec,
            (unsigned long long)total_ssteps, (double)total_ssteps / exec_1m_sec,
            (unsigned long long)total_solved, (unsigned long long)combined_hash);

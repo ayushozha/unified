@@ -8,6 +8,7 @@ default = []
 wasmer8 = []
 
 [dependencies]
+benchmark-latency = { path = "../../latency" }
 wasmer = { path = "/Users/ayush/Desktop/01 Wasmer/wasmer/main/lib/api", default-features = false, features = ["sys", "cranelift", "singlepass"] }
 wasmer-compiler = { path = "/Users/ayush/Desktop/01 Wasmer/wasmer/main/lib/compiler", default-features = false, features = ["compiler"] }
 wasmer-compiler-cranelift = { path = "/Users/ayush/Desktop/01 Wasmer/wasmer/main/lib/compiler-cranelift" }

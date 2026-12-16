@@ -2,5 +2,5 @@
 mod forge_runner;
 
 fn main() {
-    forge_runner::run_main("wasmer-7.5.0-current");
+    forge_runner::run_main(&format!("wasmer-{}-current", wasmer_types::VERSION));
 }
