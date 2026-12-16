@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:28:22Z",
+  "updated_at_utc": "2026-12-16T22:34:52Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2693,7 +2693,7 @@
       "description": "Measure p50, p95, p99, p99.9 and p99.99 latency.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/main.rs",
         "benchmarks/latency/Cargo.toml",
@@ -2735,16 +2735,26 @@
         "benchmarks/forge-1m/src_shared/forge_runner.rs",
         "benchmarks/forge-1m/capi_bench.c",
         "benchmarks/forge-1m/test_latency.c",
-        "benchmarks/wlk/forge_latency.py"
+        "benchmarks/wlk/forge_latency.py",
+        "vendor/wasmer-next/Cargo.toml",
+        "vendor/wasmer-next/Cargo.lock",
+        "vendor/wasmer-next/lib/cli/Cargo.toml",
+        "vendor/wasmer-next/lib/cli/src/commands/world.rs",
+        "vendor/wasmer-next/lib/cli/tests/world.rs",
+        "vendor/wasmer-next/lib/sdk/latency/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/latency/src/lib.rs",
+        "benchmarks/wlk/world_cli.py",
+        "benchmarks/wlk/world_latency.py"
       ],
       "evidence": [
         "p50/p95/p99 recorded today",
         "records/RT-15a/02-experiment-and-benchmark.json",
         "records/RT-15b/02-experiment-and-benchmark.json",
         "records/RT-15c/02-experiment-and-benchmark.json",
-        "records/RT-15d/02-experiment-and-benchmark.json"
+        "records/RT-15d/02-experiment-and-benchmark.json",
+        "records/RT-15e/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The standalone Forge C and Rust, RL, OmniWorld and WLK suites use HDR. The native SDK world command still produces only exact order statistics."
+      "gaps": ""
     },
     {
       "id": "FIN-01",

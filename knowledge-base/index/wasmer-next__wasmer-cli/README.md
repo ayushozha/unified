@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-cli` (`vendor/wasmer-next/lib/cli`)
 
-- **Source tree:** `wasmer-next` · **Files:** `121` · **Lines:** `22590` · **Functions:** `647` (`192` public)
+- **Source tree:** `wasmer-next` · **Files:** `121` · **Lines:** `22592` · **Functions:** `647` (`192` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -106,7 +106,7 @@
 | `src/commands/ssh.rs` | 184 | 3 (0) | — | Edge SSH command. |
 | `src/commands/validate.rs` | 40 | 2 (1) | — | The options for the `wasmer validate` subcommand |
 | `src/commands/wast.rs` | 43 | 2 (1) | — | Runs a .wast WebAssembly test suites |
-| `src/commands/world.rs` | 174 | 4 (1) | — | Local, metered environment commands. All guest calls use the host SDK. |
+| `src/commands/world.rs` | 176 | 4 (1) | — | Local, metered environment commands. All guest calls use the host SDK. |
 | `src/common.rs` | 39 | 1 (1) | — | Common module with common used structures across different |
 | `src/config/env.rs` | 428 | 24 (14) | `panics` | Command-line flags for determining the local "Wasmer Environment". |
 | `src/config/mod.rs` | 351 | 20 (14) | `panics` | The default value for `$WASMER_DIR`. |

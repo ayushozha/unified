@@ -486,7 +486,7 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/cli",
       "files": 121,
-      "lines": 22590,
+      "lines": 22592,
       "fns": 647,
       "pub_fns": 192,
       "flag_file_counts": {
@@ -758,6 +758,26 @@
         "asyncify": 0,
         "locks": 3,
         "panics": 15
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-latency",
+      "crate": "wasmer-latency",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/latency",
+      "files": 1,
+      "lines": 110,
+      "fns": 5,
+      "pub_fns": 2,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
       }
     },
     {

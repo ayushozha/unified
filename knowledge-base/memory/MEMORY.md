@@ -77,3 +77,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-071-rl-tail-latency.md](mem-071-rl-tail-latency.md) | **RT-15b** · RL batch histograms pool raw observations. Idle calibration and fork reports keep each workload separate. |
 | [mem-072-omni-tail-latency.md](mem-072-omni-tail-latency.md) | **RT-15c** · Native reports normalize host timing vectors to nanoseconds and keep each workload separate. |
 | [mem-073-forge-episode-latency.md](mem-073-forge-episode-latency.md) | **RT-15d** · Forge C and Rust reports include real per-episode timing distributions with observed counts. |
+| [mem-074-cli-latency.md](mem-074-cli-latency.md) | **RT-15e** · The world command exposes observed counts and guarded tail estimates next to the legacy exact ranks. |

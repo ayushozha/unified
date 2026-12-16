@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:28:22Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T22:34:52Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -210,7 +210,7 @@
 | `RT-12` | **Real-time resource reservation** | Reserve resources for latency-critical workloads. | `P2` | `P2` | **Not Implemented** |
 | `RT-13` | **Lock-free data structures** | Reduce synchronization overhead where appropriate. | `P2` | `P2` | **Not Implemented** |
 | `RT-14` | **Kernel-bypass networking** | Explore specialized ultra-low-latency networking. | `P2` | `P2` | **Not Implemented** |
-| `RT-15` | **Latency observability** | Measure p50, p95, p99, p99.9 and p99.99 latency. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `RT-15` | **Latency observability** | Measure p50, p95, p99, p99.9 and p99.99 latency. | `P0` | `P0-Launch` | **Validated** |
 
 ## 9. Financial, Trading & HFT Infrastructure
 

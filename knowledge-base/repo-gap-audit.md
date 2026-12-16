@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:28:22Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:34:52Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `131` | `47.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `132` | `47.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `37` | `13.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `101` | `36.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -24,7 +24,7 @@
 | 5. Parallel & Distributed Execution | **15** | 5 | 1 | 0 | 1 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 16 | 0 | 0 | 5 | 7 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
-| 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
+| 8. Real-Time Execution Infrastructure | **15** | 3 | 1 | 0 | 1 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
@@ -242,7 +242,7 @@
 | `RT-12` | Real-time resource reservation | `P2` | **Not Implemented** | — | Dedicated pinned-core reservation pools. |
 | `RT-13` | Lock-free data structures | `P2` | **Not Implemented** | — | Remove GuestCtx Mutexes on single-threaded turn hot path. |
 | `RT-14` | Kernel-bypass networking | `P2` | **Not Implemented** | — | Evaluate io_uring / AF_XDP host ingress. |
-| `RT-15` | Latency observability | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/latency/Cargo.toml`, `benchmarks/latency/Cargo.lock` | The standalone Forge C and Rust, RL, OmniWorld and WLK suites use HDR. The native SDK world command still produces only exact order statistics. |
+| `RT-15` | Latency observability | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/latency/Cargo.toml`, `benchmarks/latency/Cargo.lock` |  |
 
 ### 9. Financial, Trading & HFT Infrastructure
 
