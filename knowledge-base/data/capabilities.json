@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:20:43Z",
+  "updated_at_utc": "2026-12-16T23:34:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -285,11 +285,17 @@
         "vendor/wasmer-engine/lib/compiler/src/engine/tunables.rs",
         "vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs",
         "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
-        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs"
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/omniworld/engine/src/py_vm/reclaim.rs",
+        "benchmarks/omniworld/ChronoLab.md",
+        "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
+        "benchmarks/wlk/chrono_reclaim.py"
       ],
       "evidence": [
         "records/ENG-16/02-experiment-and-benchmark.json (100,000 transient sandbox cycles in 1 Store at 4.50 us p50 / 205,510 cycles/s with O(1) capacity_slots=19 and table_elements_used=0; 160 unmodified python313.wasm instances = 2,050,560 table elements in 1 default Store without custom Tunables override, full connected-component reclamation to 0 live instances, and +32 recycled worlds at 100% SQLite SHA-256 parity)",
-        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs (6/6 Cranelift + 6/6 Singlepass unit/adversarial tests)"
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs (6/6 Cranelift + 6/6 Singlepass unit/adversarial tests)",
+        "records/ENG-16a/02-experiment-and-benchmark.json"
       ],
       "gaps": ""
     },
