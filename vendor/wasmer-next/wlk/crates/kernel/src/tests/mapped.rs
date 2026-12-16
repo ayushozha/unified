@@ -1305,3 +1305,50 @@ fn fixed_mmap_range_overflow_precedes_tmpfs_capacity() {
     );
     assert_eq!(memory.get(at, 4), b"kept");
 }
+
+/// Isolate the resize cost from guest scheduling and file-system accounting.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/shared_pages.py on an idle Mac"]
+fn measure_shared_growth() -> std::io::Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::time::Instant;
+
+    const WRITES: usize = 4097;
+    const CHUNK: usize = 1024;
+    let growing = std::env::var_os("WLK_GROW").is_some();
+    let total = (WRITES * CHUNK) as u64;
+    let mut times = Vec::with_capacity(WRITES);
+    let mut digest = Sha256::new();
+    let start = process_memory();
+    let timer = Instant::now();
+    let pages = Memfd::new(if growing { 0 } else { total })?;
+    let setup_ns = timer.elapsed().as_nanos();
+    let timer = Instant::now();
+    for i in 0..WRITES {
+        let offset = (i * CHUNK) as u64;
+        let bytes = [(i % 251) as u8; CHUNK];
+        let mut actual = [0; CHUNK];
+        let op = Instant::now();
+        if growing {
+            pages.resize(offset + CHUNK as u64)?;
+        }
+        pages.write_at(&bytes, offset)?;
+        pages.read_at(&mut actual, offset)?;
+        times.push(op.elapsed().as_nanos());
+        assert_eq!(bytes, actual);
+        digest.update(actual);
+    }
+    let elapsed_ns = timer.elapsed().as_nanos();
+    let live = process_memory();
+    assert_eq!(pages.size(), total);
+    let length = pages.size();
+    let resident = pages.allocated();
+    let sha256: [u8; 32] = digest.finalize().into();
+    let cold = times[0];
+    let warm = &times[1..];
+    println!(
+        r#"WLK_RESULT {{"growing":{growing},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?},"length":{length},"resident":{resident}}}"#
+    );
+    Ok(())
+}
