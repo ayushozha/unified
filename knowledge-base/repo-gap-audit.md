@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:39:01Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:42:29Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `118` | `42.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `119` | `43.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `39` | `14.1%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `113` | `40.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -19,7 +19,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
-| 3. Language & Library Compatibility | **25** | 12 | 0 | 0 | 6 | 7 |
+| 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 5 | 7 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -117,7 +117,7 @@
 | `LNG-17` | Unmodified package branching | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
 | `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
-| `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/clients.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py` | Five clients passed authenticated HTTPS and WSS loopback tests. Host egress verification remains open. |
+| `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/clients.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py` | Verified requests, urllib3, HTTPX, aiohttp and secure WebSockets inside WASIX. HTTPX and aiohttp also passed authenticated outbound requests to one allowed local host port, with a negative control. |
 | `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Not Implemented** | — | Build direct Python ASGI host-call harness skipping TCP stack. |
 | `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
 | `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Validated dash and Git with ripgrep, jq, sed, awk, patch, diff and tar in one offline WASIX toolset. Covered edits, archive recovery, binary input, indexing, commits, branches, diff, restore and fsck on macOS arm64. External remotes and optional scripting helpers are out of scope. |

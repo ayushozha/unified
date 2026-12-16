@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:39:01Z",
+  "updated_at_utc": "2026-12-16T20:42:29Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1172,7 +1172,7 @@
       "description": "httpx, requests, urllib3, aiohttp, websockets + TLS.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/rl-bench/bench2_real_python_cliff.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/clients.json",
@@ -1181,13 +1181,19 @@
         "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/test_clients_image.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/clients.md",
-        "benchmarks/wlk/wasix_clients.py"
+        "benchmarks/wlk/wasix_clients.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_egress.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/host_egress.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_egress_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/egress.md",
+        "benchmarks/wlk/wasix_egress.py"
       ],
       "evidence": [
         "urllib.request over loopback validated",
-        "records/LNG-20a/02-experiment-and-benchmark.json"
+        "records/LNG-20a/02-experiment-and-benchmark.json",
+        "records/LNG-20/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Five clients passed authenticated HTTPS and WSS loopback tests. Host egress verification remains open."
+      "gaps": "Verified requests, urllib3, HTTPX, aiohttp and secure WebSockets inside WASIX. HTTPX and aiohttp also passed authenticated outbound requests to one allowed local host port, with a negative control."
     },
     {
       "id": "LNG-21",
