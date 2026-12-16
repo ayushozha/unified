@@ -175,3 +175,39 @@ input order. Failed batches preserve guest state but still consume work.
 Budgets are host objects outside guest checkpoints, so rewinding or restoring
 cannot replenish them. After a process restart, the host must reattach a
 budget based on its own durable usage records before running the agent.
+
+## Guest commands and Python code
+
+For numeric modules, `world.exec("add", 2)` calls the same typed export as
+`world.call("add", 2)`. For WASIX commands, provide local WebC archives.
+Use a fresh sandbox for each independent workspace.
+
+```python
+from pathlib import Path
+from wasmer_rl import World
+
+python = Path("python--python@3.13.5.webc").read_bytes()
+with World.sandbox([python], timeout_ms=120_000) as guest:
+    result = guest.exec_code("print(input().upper())", stdin=b"hello\n")
+    assert result["code"] == 0 and result["stdout"] == b"HELLO\n"
+
+bash = Path("wasmer--bash@1.0.25.webc").read_bytes()
+utils = Path("wasmer--coreutils@1.0.25.webc").read_bytes()
+with World.sandbox([bash], dependencies={"wasmer/coreutils@1.0.25": utils}) as guest:
+    result = guest.exec("bash", "-c", 'printf "%s" "$1"', "sh", "two words")
+    assert result["stdout"] == b"two words"
+```
+
+The archive names above match the pinned test fixtures. Supply trusted
+bytes for named dependencies when an archive cannot identify itself.
+The loader uses a private directory and resolves dependencies offline.
+Processes share the guest workspace until close. No host directory, host
+environment variable or external network is granted. Only a shell you
+explicitly start interprets shell syntax. Python runs in the guest.
+
+`exec` and `exec_code` return an exit code, reason, binary stdout and stderr,
+and a truncation flag for each stream. Check all of these before consuming
+results. The sandbox defaults to 30 seconds and 1 MiB of retained output
+per stream. A call can shorten its deadline with `timeout_ms`. Allow time
+for first-use compilation. A command timeout does not undo prior writes.
+Numeric module snapshots and fuel budgets do not apply to these processes.

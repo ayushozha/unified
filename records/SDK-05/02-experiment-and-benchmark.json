@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-05",
+  "capability_ids": [
+    "SDK-05"
+  ],
+  "timestamp_utc": "2026-12-16T19:30:25Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_exec.py",
+  "method": "Use one local Python WebC (c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab) for sequential trials. Initial open and warmup 4639190709 ns are separate. Each of 33 calls per path starts a new guest process. Shared caches may favor the second trial. Memory includes both guest and host. Set WASMER_TEST_FILES to the workspace fixtures folder. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1013305625,
+      "p50": 1013305625,
+      "p95": 1013305625,
+      "p99": 1013305625
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 1022464859.31,
+      "p50": 1020701583,
+      "p95": 1045367042,
+      "p99": 1047200208
+    },
+    "verified_steps_per_second": 0.95,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 469615792,
+        "rss": 696942592
+      },
+      "live": {
+        "ri_phys_footprint": 390399224,
+        "rss": 646332416
+      }
+    },
+    "sha256": "c1985ac3fde1482fd1ebc6a36a6e47a2dd0fb32ce9a87766dfd51f50bd0459d0"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1000063500,
+      "p50": 1000063500,
+      "p95": 1000063500,
+      "p99": 1000063500
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 1134592351.75,
+      "p50": 1029712000,
+      "p95": 1551063750,
+      "p99": 1624324208
+    },
+    "verified_steps_per_second": 0.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 390399224,
+        "rss": 646365184
+      },
+      "live": {
+        "ri_phys_footprint": 408306888,
+        "rss": 222838784
+      }
+    },
+    "sha256": "c1985ac3fde1482fd1ebc6a36a6e47a2dd0fb32ce9a87766dfd51f50bd0459d0"
+  },
+  "correctness_checks": [
+    {
+      "name": "Exact stdout bytes",
+      "passed": true,
+      "detail": "Both guest command forms must produce SHA-256 c1985ac3fde1482fd1ebc6a36a6e47a2dd0fb32ce9a87766dfd51f50bd0459d0."
+    }
+  ],
+  "verdict": "PASS"
+}
