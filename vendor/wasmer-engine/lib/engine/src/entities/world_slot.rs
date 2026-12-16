@@ -15,8 +15,9 @@ use wasmer_types::{MemoryError, Pages, Type};
 pub use wasmer_vm::{CowLinearMemory, CowMemoryBuffer};
 
 use crate::{
-    CheckpointCompression, Engine, IncrementalWorldDelta, Instance, InstanceGroupSnapshot, Memory,
-    Module, Store, Table, Value, WorldCheckpointArchive,
+    CheckpointCompression, CowOverlayVfs, Engine, IncrementalWorldDelta, Instance,
+    InstanceGroupSnapshot, Memory, Module, Store, Table, Value, WorldCheckpointArchive,
+    WorldStateDiff, diff_world_slots,
 };
 
 /// Lightweight, `Store`-independent handle representing one live WebAssembly execution world
@@ -254,6 +255,18 @@ impl<C> WorldSlot<C> {
         decode_child_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
     ) -> Result<Self, String> {
         delta.apply_to_parent(self, engine, reservation_override, decode_child_ctx)
+    }
+
+    /// Computes a structured time-travel [`WorldStateDiff`] (`CHK-25`) from `self` (before) to
+    /// `other` (after) across `4 KiB` linear memory pages, multi-instance globals, symbolic
+    /// `funcref` tables, and optional [`CowOverlayVfs`] states.
+    pub fn diff_inspect(
+        &self,
+        other: &Self,
+        vfs_self: Option<&CowOverlayVfs>,
+        vfs_other: Option<&CowOverlayVfs>,
+    ) -> WorldStateDiff {
+        diff_world_slots(self, other, vfs_self, vfs_other)
     }
 }
 

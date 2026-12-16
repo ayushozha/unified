@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    CowLinearMemory, CowMemoryBuffer, Engine, ExternType, Function, FunctionEnv, FunctionEnvMut,
-    Global, Imports, Instance, Memory, Module, RuntimeError, Store, Table, Tag, TypedFunction,
-    Value, WorldExecutor, WorldSlot,
+    CowLinearMemory, CowMemoryBuffer, CowOverlayVfs, Engine, ExternType, Function, FunctionEnv,
+    FunctionEnvMut, Global, Imports, Instance, Memory, Module, RuntimeError, Store, Table, Tag,
+    TypedFunction, Value, VfsBaseLayer, VfsResourceQuota, VfsStat, WASI_EBADF, WASI_EINVAL,
+    WASI_ENOENT, WASI_ENOEXEC, WASI_ENOSYS, WASI_EOVERFLOW, WASI_ERANGE, WASI_ESUCCESS,
+    WorldExecutor, WorldSlot,
 };
 use wasmer_types::{
     MemoryStyle, MemoryType, Pages, TableType, Type, WASM_PAGE_SIZE,
@@ -54,89 +56,10 @@ pub const PY_MAX_RESERVATION_BYTES: usize = 128 * 1024 * 1024;
 pub const PY_MAX_PAGES: u32 = (PY_MAX_RESERVATION_BYTES / WASM_PAGE_SIZE) as u32;
 
 // ============================================================================
-// Shared In-Memory Base Filesystem + Per-World Copy-on-Write Overlay
+// Shared In-Memory Base Filesystem + Engine-Native Per-World CoW Overlay VFS
 // ============================================================================
 
-pub struct BaseMemFs {
-    pub files: BTreeMap<String, Arc<Vec<u8>>>,
-    pub dirs: BTreeSet<String>,
-}
-
-impl BaseMemFs {
-    pub fn load_from_host_dir(host_root: &Path, extra_files: &[(&str, Vec<u8>)]) -> Arc<Self> {
-        Self::load_from_host_dir_with_mounts(host_root, &[], extra_files)
-    }
-
-    pub fn load_from_host_dir_with_mounts(
-        host_root: &Path,
-        extra_mounts: &[(&str, &Path)],
-        extra_files: &[(&str, Vec<u8>)],
-    ) -> Arc<Self> {
-        let mut files = BTreeMap::new();
-        let mut dirs = BTreeSet::new();
-        dirs.insert("/".to_string());
-        dirs.insert("/world".to_string());
-        dirs.insert("/tmp".to_string());
-
-        fn walk(
-            cur: &Path,
-            base: &Path,
-            mount_prefix: &str,
-            files: &mut BTreeMap<String, Arc<Vec<u8>>>,
-            dirs: &mut BTreeSet<String>,
-        ) {
-            let Ok(rd) = fs::read_dir(cur) else { return };
-            for entry in rd.flatten() {
-                let p = entry.path();
-                let rel = p.strip_prefix(base).unwrap();
-                let rel_s = rel.to_string_lossy().replace('\\', "/");
-                let vpath = if mount_prefix == "/" {
-                    format!("/{rel_s}")
-                } else {
-                    format!("{mount_prefix}/{rel_s}")
-                };
-                let mut anc = Path::new(&vpath);
-                while let Some(par) = anc.parent() {
-                    let s = par.to_string_lossy().to_string();
-                    if s.is_empty() {
-                        break;
-                    }
-                    dirs.insert(s);
-                    anc = par;
-                }
-                if let Ok(ft) = entry.file_type() {
-                    if ft.is_dir() {
-                        dirs.insert(vpath);
-                        walk(&p, base, mount_prefix, files, dirs);
-                    } else if ft.is_file()
-                        && let Ok(bytes) = fs::read(&p)
-                    {
-                        files.insert(vpath, Arc::new(bytes));
-                    }
-                }
-            }
-        }
-        walk(host_root, host_root, "/", &mut files, &mut dirs);
-        for &(mp, hdir) in extra_mounts {
-            dirs.insert(mp.to_string());
-            walk(hdir, hdir, mp, &mut files, &mut dirs);
-        }
-        for (vp, data) in extra_files {
-            let vpath = (*vp).to_string();
-            let mut anc = Path::new(&vpath);
-            while let Some(par) = anc.parent() {
-                let s = par.to_string_lossy().to_string();
-                if s.is_empty() {
-                    break;
-                }
-                dirs.insert(s);
-                anc = par;
-            }
-            files.insert(vpath, Arc::new(data.clone()));
-        }
-        Arc::new(Self { files, dirs })
-    }
-}
+pub type BaseMemFs = VfsBaseLayer;
 
 #[derive(Clone, Debug)]
 pub struct DylinkMeta {
@@ -367,47 +290,28 @@ pub struct DylinkModRecord {
 }
 
 #[derive(Clone)]
-pub enum OverlayEntry {
-    File(Arc<Vec<u8>>),
-    Dir,
-    Deleted,
-}
-
-#[derive(Clone)]
-pub struct OpenFd {
-    pub path: String,
-    pub is_dir: bool,
-    pub offset: u64,
-    pub append: bool,
-}
-
-#[derive(Clone)]
 pub struct KernelState {
+    #[allow(dead_code)]
     pub base_fs: Arc<BaseMemFs>,
-    pub overlay: BTreeMap<String, OverlayEntry>,
-    pub fds: BTreeMap<i32, OpenFd>,
-    pub next_fd: i32,
+    pub vfs: CowOverlayVfs,
     pub cwd: String,
     pub virtual_clock_ns: u64,
     pub rng_state: u64,
-    pub stdout_buf: Vec<u8>,
-    pub stderr_buf: Vec<u8>,
     pub env_vars: Vec<Vec<u8>>,
     pub dl_handles: Vec<DylinkModRecord>,
 }
 
 impl KernelState {
     pub fn new(base_fs: Arc<BaseMemFs>, seed: u64) -> Self {
-        let mut fds = BTreeMap::new();
-        fds.insert(
-            3,
-            OpenFd {
-                path: "/".to_string(),
-                is_dir: true,
-                offset: 0,
-                append: false,
-            },
-        );
+        Self::new_with_quota(base_fs, seed, VfsResourceQuota::default())
+    }
+
+    pub fn new_with_quota(
+        base_fs: Arc<BaseMemFs>,
+        seed: u64,
+        quota: VfsResourceQuota,
+    ) -> Self {
+        let vfs = CowOverlayVfs::with_quota(Arc::clone(&base_fs), quota);
         let prefix =
             "/nix/store/wf0002v5izqcb7kg59n8cilx58lcp373-python3-static-wasm32-unknown-wasi-3.13.15";
         let env_vars = vec![
@@ -421,14 +325,10 @@ impl KernelState {
         ];
         Self {
             base_fs,
-            overlay: BTreeMap::new(),
-            fds,
-            next_fd: 4,
+            vfs,
             cwd: "/world".to_string(),
             virtual_clock_ns: 1_765_800_000_000_000_000,
             rng_state: seed ^ 0x9E37_79B9_7F4A_7C15,
-            stdout_buf: Vec::with_capacity(1024),
-            stderr_buf: Vec::with_capacity(256),
             env_vars,
             dl_handles: Vec::new(),
         }
@@ -443,53 +343,15 @@ impl KernelState {
     }
 
     pub fn normalize_path(&self, base_dir: &str, raw: &str) -> String {
-        let joined = if raw.starts_with('/') {
-            raw.to_string()
-        } else if base_dir == "/" {
-            format!("/{raw}")
-        } else {
-            format!("{base_dir}/{raw}")
-        };
-        let mut parts: Vec<&str> = Vec::new();
-        for seg in joined.split('/') {
-            if seg.is_empty() || seg == "." {
-                continue;
-            } else if seg == ".." {
-                parts.pop();
-            } else {
-                parts.push(seg);
-            }
-        }
-        if parts.is_empty() {
-            "/".to_string()
-        } else {
-            format!("/{}", parts.join("/"))
-        }
+        CowOverlayVfs::normalize_path(base_dir, raw)
     }
 
     pub fn is_dir(&self, path: &str) -> bool {
-        match self.overlay.get(path) {
-            Some(OverlayEntry::Dir) => true,
-            Some(OverlayEntry::File(_)) | Some(OverlayEntry::Deleted) => false,
-            None => self.base_fs.dirs.contains(path),
-        }
+        self.vfs.is_dir(path)
     }
 
     pub fn get_file(&self, path: &str) -> Option<Arc<Vec<u8>>> {
-        match self.overlay.get(path) {
-            Some(OverlayEntry::File(b)) => Some(b.clone()),
-            Some(OverlayEntry::Dir) | Some(OverlayEntry::Deleted) => None,
-            None => self.base_fs.files.get(path).cloned(),
-        }
-    }
-
-    pub fn inode_of(path: &str) -> u64 {
-        let mut h: u64 = 14695981039346656037;
-        for &b in path.as_bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(1099511628211);
-        }
-        h | 1
+        self.vfs.get_file(path)
     }
 }
 
@@ -548,31 +410,20 @@ impl GuestCtx {
         let p = ptr as usize;
         String::from_utf8_lossy(&self.mem_slice()[p..p + (len as usize)]).to_string()
     }
-    fn write_filestat(&self, buf: u32, path: &str, is_dir: bool, size: u64, ts: u64) {
+    fn write_filestat(&self, buf: u32, st: &VfsStat) {
         let p = buf as usize;
         self.mem_slice_mut()[p..p + 64].fill(0);
         self.write_u64(buf, 1);
-        self.write_u64(buf + 8, KernelState::inode_of(path));
-        self.mem_slice_mut()[p + 16] = if is_dir { 3 } else { 4 };
-        self.write_u64(buf + 24, 1);
-        self.write_u64(buf + 32, size);
-        self.write_u64(buf + 40, ts);
-        self.write_u64(buf + 48, ts);
-        self.write_u64(buf + 56, ts);
+        self.write_u64(buf + 8, st.ino);
+        self.mem_slice_mut()[p + 16] = st.filetype;
+        self.write_u64(buf + 24, st.nlink);
+        self.write_u64(buf + 32, st.size);
+        self.write_u64(buf + 40, st.mtime_ns);
+        self.write_u64(buf + 48, st.mtime_ns);
+        self.write_u64(buf + 56, st.mtime_ns);
     }
 }
 
-const WASI_ESUCCESS: i32 = 0;
-const WASI_EBADF: i32 = 8;
-const WASI_EEXIST: i32 = 20;
-const WASI_EINVAL: i32 = 28;
-const WASI_EISDIR: i32 = 31;
-const WASI_ENOENT: i32 = 44;
-const WASI_ENOEXEC: i32 = 45;
-const WASI_ENOSYS: i32 = 52;
-const WASI_ENOTDIR: i32 = 54;
-const WASI_EOVERFLOW: i32 = 61;
-const WASI_ERANGE: i32 = 68;
 const WASI_EUNKNOWN: i32 = 79;
 
 pub const CMD_BUF_CAP: usize = 32768;
@@ -694,81 +545,83 @@ pub fn build_configurable_engine_and_module(
     (engine, module, cold_ms, warm_median_ms)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn do_path_open(
     c: &GuestCtx,
     dirfd: i32,
     path_p: i32,
     path_len: i32,
     oflags: i32,
+    rights_base: i64,
+    rights_inheriting: i64,
     fdflags: i32,
+    cloexec: bool,
     out_fd_p: i32,
 ) -> i32 {
     let raw = c.read_str(path_p as u32, path_len as u32);
-    let mut k = c.kernel.lock().unwrap();
-    let base = if dirfd == 3 {
-        "/".to_string()
-    } else if let Some(d) = k.fds.get(&dirfd) {
-        d.path.clone()
-    } else {
-        return WASI_EBADF;
+    let fd_res = {
+        let mut k = c.kernel.lock().unwrap();
+        let ts = k.virtual_clock_ns;
+        k.vfs.path_open(
+            dirfd,
+            &raw,
+            oflags as u16,
+            rights_base as u64,
+            rights_inheriting as u64,
+            fdflags as u16,
+            cloexec,
+            ts,
+        )
     };
-    let vp = k.normalize_path(&base, &raw);
-    let o_creat = (oflags & 1) != 0;
-    let o_dir = (oflags & 2) != 0;
-    let o_excl = (oflags & 4) != 0;
-    let o_trunc = (oflags & 8) != 0;
-    let append = (fdflags & 1) != 0;
+    match fd_res {
+        Ok(fd) => {
+            c.write_u32(out_fd_p as u32, fd as u32);
+            WASI_ESUCCESS
+        }
+        Err(errno) => errno,
+    }
+}
 
-    if k.is_dir(&vp) {
-        if o_creat && o_excl {
-            return WASI_EEXIST;
+fn gather_iovs(c: &GuestCtx, iovs: i32, iovs_len: i32) -> Vec<u8> {
+    let mut total_cap = 0usize;
+    for i in 0..(iovs_len as u32) {
+        total_cap += c.read_u32((iovs as u32) + i * 8 + 4) as usize;
+    }
+    let mut gathered = Vec::with_capacity(total_cap);
+    for i in 0..(iovs_len as u32) {
+        let base = c.read_u32((iovs as u32) + i * 8) as usize;
+        let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
+        if len > 0 {
+            gathered.extend_from_slice(&c.mem_slice()[base..base + len]);
         }
-        let fd = k.next_fd;
-        k.next_fd += 1;
-        k.fds.insert(
-            fd,
-            OpenFd {
-                path: vp,
-                is_dir: true,
-                offset: 0,
-                append: false,
-            },
-        );
-        drop(k);
-        c.write_u32(out_fd_p as u32, fd as u32);
-        return WASI_ESUCCESS;
     }
-    if o_dir {
-        return WASI_ENOTDIR;
+    gathered
+}
+
+fn total_iov_capacity(c: &GuestCtx, iovs: i32, iovs_len: i32) -> usize {
+    let mut cap = 0usize;
+    for i in 0..(iovs_len as u32) {
+        cap += c.read_u32((iovs as u32) + i * 8 + 4) as usize;
     }
-    let exists = k.get_file(&vp).is_some();
-    if exists && o_creat && o_excl {
-        return WASI_EEXIST;
-    }
-    if !exists {
-        if !o_creat {
-            return WASI_ENOENT;
+    cap
+}
+
+fn scatter_iovs(c: &GuestCtx, iovs: i32, iovs_len: i32, data: &[u8]) -> usize {
+    let mut off = 0usize;
+    for i in 0..(iovs_len as u32) {
+        let base = c.read_u32((iovs as u32) + i * 8) as usize;
+        let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
+        if off >= data.len() || len == 0 {
+            continue;
         }
-        k.overlay
-            .insert(vp.clone(), OverlayEntry::File(Arc::new(Vec::new())));
-    } else if o_trunc {
-        k.overlay
-            .insert(vp.clone(), OverlayEntry::File(Arc::new(Vec::new())));
+        let take = len.min(data.len() - off);
+        c.mem_slice_mut()[base..base + take].copy_from_slice(&data[off..off + take]);
+        off += take;
+        if off >= data.len() {
+            break;
+        }
     }
-    let fd = k.next_fd;
-    k.next_fd += 1;
-    k.fds.insert(
-        fd,
-        OpenFd {
-            path: vp,
-            is_dir: false,
-            offset: 0,
-            append,
-        },
-    );
-    drop(k);
-    c.write_u32(out_fd_p as u32, fd as u32);
-    WASI_ESUCCESS
+    off
 }
 
 impl ThreadWorldPool {
@@ -930,93 +783,236 @@ impl ThreadWorldPool {
             "fd_fdstat_get",
             Function::new_typed(&mut store, |fd: i32, buf: i32| -> i32 {
                 let c = cur_ctx();
-                let ftype: u8 = if (0..=2).contains(&fd) {
-                    2
-                } else {
-                    let k = c.kernel.lock().unwrap();
-                    match k.fds.get(&fd) {
-                        Some(f) => if f.is_dir { 3 } else { 4 },
-                        None => return WASI_EBADF,
+                let res = c.kernel.lock().unwrap().vfs.fd_fdstat_get(fd);
+                match res {
+                    Ok((ftype, fdflags, rb, ri)) => {
+                        let p = buf as usize;
+                        c.mem_slice_mut()[p..p + 24].fill(0);
+                        c.mem_slice_mut()[p] = ftype;
+                        c.write_u16((buf + 2) as u32, fdflags);
+                        c.write_u64((buf + 8) as u32, rb);
+                        c.write_u64((buf + 16) as u32, ri);
+                        WASI_ESUCCESS
                     }
-                };
-                let p = buf as usize;
-                c.mem_slice_mut()[p..p + 24].fill(0);
-                c.mem_slice_mut()[p] = ftype;
-                c.write_u16((buf + 2) as u32, 0);
-                c.write_u64((buf + 8) as u32, u64::MAX);
-                c.write_u64((buf + 16) as u32, u64::MAX);
-                WASI_ESUCCESS
+                    Err(e) => e,
+                }
             }),
         );
         imports.define(
             ns_p1,
             "fd_fdstat_set_flags",
-            Function::new_typed(&mut store, |_fd: i32, _fl: i32| -> i32 { WASI_ESUCCESS }),
+            Function::new_typed(&mut store, |fd: i32, fl: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_fdstat_set_flags(fd, fl as u16) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_fdstat_set_rights",
+            Function::new_typed(&mut store, |fd: i32, rb: i64, ri: i64| -> i32 {
+                let c = cur_ctx();
+                match c
+                    .kernel
+                    .lock()
+                    .unwrap()
+                    .vfs
+                    .fd_fdstat_set_rights(fd, rb as u64, ri as u64)
+                {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
         );
         imports.define(
             ns_wx,
             "fd_fdflags_get",
-            Function::new_typed(&mut store, |_fd: i32, out_p: i32| -> i32 {
-                cur_ctx().write_u16(out_p as u32, 0);
-                WASI_ESUCCESS
+            Function::new_typed(&mut store, |fd: i32, out_p: i32| -> i32 {
+                let c = cur_ctx();
+                let res = c.kernel.lock().unwrap().vfs.fd_cloexec_get(fd);
+                match res {
+                    Ok(ce) => {
+                        c.write_u16(out_p as u32, u16::from(ce));
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
             }),
         );
         imports.define(
             ns_wx,
             "fd_fdflags_set",
-            Function::new_typed(&mut store, |_fd: i32, _fl: i32| -> i32 { WASI_ESUCCESS }),
+            Function::new_typed(&mut store, |fd: i32, fl: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_cloexec_set(fd, (fl & 1) != 0) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_wx,
+            "fd_dup",
+            Function::new_typed(&mut store, |fd: i32, out_p: i32| -> i32 {
+                let c = cur_ctx();
+                let res = c.kernel.lock().unwrap().vfs.fd_dup(fd);
+                match res {
+                    Ok(new_fd) => {
+                        c.write_u32(out_p as u32, new_fd as u32);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_wx,
+            "fd_dup2",
+            Function::new_typed(&mut store, |fd: i32, min_fd: i32, cloexec: i32, out_p: i32| -> i32 {
+                let c = cur_ctx();
+                let res = c.kernel.lock().unwrap().vfs.fd_dup_min(fd, min_fd, cloexec != 0);
+                match res {
+                    Ok(new_fd) => {
+                        c.write_u32(out_p as u32, new_fd as u32);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_renumber",
+            Function::new_typed(&mut store, |from: i32, to: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_renumber(from, to) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
         );
         imports.define(
             ns_p1,
             "fd_filestat_get",
             Function::new_typed(&mut store, |fd: i32, buf: i32| -> i32 {
                 let c = cur_ctx();
-                if (0..=2).contains(&fd) {
-                    c.write_filestat(buf as u32, "/dev/stdio", false, 0, 0);
-                    return WASI_ESUCCESS;
-                }
-                let (path, is_dir, sz, ts) = {
+                let res = {
                     let k = c.kernel.lock().unwrap();
-                    let Some(ofd) = k.fds.get(&fd) else { return WASI_EBADF };
-                    let sz = if ofd.is_dir {
-                        0
-                    } else {
-                        k.get_file(&ofd.path).map(|v| v.len() as u64).unwrap_or(0)
-                    };
-                    (ofd.path.clone(), ofd.is_dir, sz, k.virtual_clock_ns)
+                    k.vfs.fd_filestat_get(fd, k.virtual_clock_ns)
                 };
-                c.write_filestat(buf as u32, &path, is_dir, sz, ts);
-                WASI_ESUCCESS
+                match res {
+                    Ok(st) => {
+                        c.write_filestat(buf as u32, &st);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
             }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_filestat_set_size",
+            Function::new_typed(&mut store, |fd: i32, size: i64| -> i32 {
+                let Ok(new_sz) = u64::try_from(size) else {
+                    return WASI_EINVAL;
+                };
+                let c = cur_ctx();
+                let mut k = c.kernel.lock().unwrap();
+                let ts = k.virtual_clock_ns;
+                match k.vfs.fd_filestat_set_size(fd, new_sz, ts) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_allocate",
+            Function::new_typed(&mut store, |fd: i32, offset: i64, len: i64| -> i32 {
+                let (Ok(off), Ok(l)) = (u64::try_from(offset), u64::try_from(len)) else {
+                    return WASI_EINVAL;
+                };
+                let c = cur_ctx();
+                let mut k = c.kernel.lock().unwrap();
+                let ts = k.virtual_clock_ns;
+                match k.vfs.fd_allocate(fd, off, l, ts) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_advise",
+            Function::new_typed(&mut store, |fd: i32, _off: i64, _len: i64, _adv: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_fdstat_get(fd) {
+                    Ok(_) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_filestat_set_times",
+            Function::new_typed(
+                &mut store,
+                |fd: i32, _atim: i64, mtim: i64, fst_flags: i32| -> i32 {
+                    let c = cur_ctx();
+                    let mut k = c.kernel.lock().unwrap();
+                    let ts = if (fst_flags & 8) != 0 {
+                        k.virtual_clock_ns
+                    } else {
+                        mtim.max(0) as u64
+                    };
+                    match k.vfs.fd_filestat_set_times(fd, ts) {
+                        Ok(()) => WASI_ESUCCESS,
+                        Err(e) => e,
+                    }
+                },
+            ),
         );
         imports.define(
             ns_p1,
             "path_filestat_get",
             Function::new_typed(
                 &mut store,
-                |dirfd: i32, _fl: i32, path_p: i32, path_len: i32, buf: i32| -> i32 {
+                |dirfd: i32, fl: i32, path_p: i32, path_len: i32, buf: i32| -> i32 {
                     let c = cur_ctx();
                     let raw = c.read_str(path_p as u32, path_len as u32);
-                    let (vpath, is_dir, sz, ts) = {
+                    let res = {
                         let k = c.kernel.lock().unwrap();
-                        let base = if dirfd == 3 {
-                            "/".to_string()
-                        } else if let Some(d) = k.fds.get(&dirfd) {
-                            d.path.clone()
-                        } else {
-                            return WASI_EBADF;
-                        };
-                        let vp = k.normalize_path(&base, &raw);
-                        if k.is_dir(&vp) {
-                            (vp, true, 0, k.virtual_clock_ns)
-                        } else if let Some(f) = k.get_file(&vp) {
-                            (vp, false, f.len() as u64, k.virtual_clock_ns)
-                        } else {
-                            return WASI_ENOENT;
-                        }
+                        k.vfs
+                            .path_filestat_get(dirfd, &raw, (fl & 1) != 0, k.virtual_clock_ns)
                     };
-                    c.write_filestat(buf as u32, &vpath, is_dir, sz, ts);
-                    WASI_ESUCCESS
+                    match res {
+                        Ok((_vp, st)) => {
+                            c.write_filestat(buf as u32, &st);
+                            WASI_ESUCCESS
+                        }
+                        Err(e) => e,
+                    }
+                },
+            ),
+        );
+        imports.define(
+            ns_p1,
+            "path_filestat_set_times",
+            Function::new_typed(
+                &mut store,
+                |dirfd: i32, fl: i32, path_p: i32, path_len: i32, _atim: i64, _mtim: i64, _fst: i32| -> i32 {
+                    let c = cur_ctx();
+                    let raw = c.read_str(path_p as u32, path_len as u32);
+                    let k = c.kernel.lock().unwrap();
+                    match k
+                        .vfs
+                        .path_filestat_get(dirfd, &raw, (fl & 1) != 0, k.virtual_clock_ns)
+                    {
+                        Ok(_) => WASI_ESUCCESS,
+                        Err(e) => e,
+                    }
                 },
             ),
         );
@@ -1025,8 +1021,19 @@ impl ThreadWorldPool {
             "path_open",
             Function::new_typed(
                 &mut store,
-                |dirfd: i32, _dfl: i32, path_p: i32, path_len: i32, oflags: i32, _rb: i64, _ri: i64, fdflags: i32, out_fd: i32| -> i32 {
-                    do_path_open(&cur_ctx(), dirfd, path_p, path_len, oflags, fdflags, out_fd)
+                |dirfd: i32, _dfl: i32, path_p: i32, path_len: i32, oflags: i32, rb: i64, ri: i64, fdflags: i32, out_fd: i32| -> i32 {
+                    do_path_open(
+                        &cur_ctx(),
+                        dirfd,
+                        path_p,
+                        path_len,
+                        oflags,
+                        rb,
+                        ri,
+                        fdflags,
+                        false,
+                        out_fd,
+                    )
                 },
             ),
         );
@@ -1035,8 +1042,19 @@ impl ThreadWorldPool {
             "path_open2",
             Function::new_typed(
                 &mut store,
-                |dirfd: i32, _dfl: i32, path_p: i32, path_len: i32, oflags: i32, _rb: i64, _ri: i64, fdflags: i32, _ext: i32, out_fd: i32| -> i32 {
-                    do_path_open(&cur_ctx(), dirfd, path_p, path_len, oflags, fdflags, out_fd)
+                |dirfd: i32, _dfl: i32, path_p: i32, path_len: i32, oflags: i32, rb: i64, ri: i64, fdflags: i32, ext: i32, out_fd: i32| -> i32 {
+                    do_path_open(
+                        &cur_ctx(),
+                        dirfd,
+                        path_p,
+                        path_len,
+                        oflags,
+                        rb,
+                        ri,
+                        fdflags,
+                        (ext & 1) != 0,
+                        out_fd,
+                    )
                 },
             ),
         );
@@ -1045,114 +1063,103 @@ impl ThreadWorldPool {
             "fd_read",
             Function::new_typed(&mut store, |fd: i32, iovs: i32, iovs_len: i32, nread_p: i32| -> i32 {
                 let c = cur_ctx();
-                if fd == 0 {
-                    c.write_u32(nread_p as u32, 0);
-                    return WASI_ESUCCESS;
+                let cap = total_iov_capacity(&c, iovs, iovs_len);
+                let res = c.kernel.lock().unwrap().vfs.fd_read_bytes(fd, cap);
+                match res {
+                    Ok(bytes) => {
+                        let written = scatter_iovs(&c, iovs, iovs_len, &bytes);
+                        c.write_u32(nread_p as u32, written as u32);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
                 }
-                let (data, mut off) = {
-                    let k = c.kernel.lock().unwrap();
-                    let Some(ofd) = k.fds.get(&fd) else { return WASI_EBADF };
-                    if ofd.is_dir {
-                        return WASI_EISDIR;
-                    }
-                    let Some(bytes) = k.get_file(&ofd.path) else {
-                        return WASI_ENOENT;
-                    };
-                    (bytes, ofd.offset as usize)
-                };
-                let mut total = 0usize;
-                for i in 0..(iovs_len as u32) {
-                    let base = c.read_u32((iovs as u32) + i * 8) as usize;
-                    let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-                    if off >= data.len() || len == 0 {
-                        continue;
-                    }
-                    let take = len.min(data.len() - off);
-                    c.mem_slice_mut()[base..base + take].copy_from_slice(&data[off..off + take]);
-                    off += take;
-                    total += take;
-                    if take < len {
-                        break;
-                    }
-                }
-                c.kernel.lock().unwrap().fds.get_mut(&fd).unwrap().offset = off as u64;
-                c.write_u32(nread_p as u32, total as u32);
-                WASI_ESUCCESS
             }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_pread",
+            Function::new_typed(
+                &mut store,
+                |fd: i32, iovs: i32, iovs_len: i32, offset: i64, nread_p: i32| -> i32 {
+                    let Ok(off_u64) = u64::try_from(offset) else {
+                        return WASI_EINVAL;
+                    };
+                    let c = cur_ctx();
+                    let cap = total_iov_capacity(&c, iovs, iovs_len);
+                    let res = c.kernel.lock().unwrap().vfs.fd_pread_bytes(fd, off_u64, cap);
+                    match res {
+                        Ok(bytes) => {
+                            let written = scatter_iovs(&c, iovs, iovs_len, &bytes);
+                            c.write_u32(nread_p as u32, written as u32);
+                            WASI_ESUCCESS
+                        }
+                        Err(e) => e,
+                    }
+                },
+            ),
         );
         imports.define(
             ns_p1,
             "fd_write",
             Function::new_typed(&mut store, |fd: i32, iovs: i32, iovs_len: i32, nwritten_p: i32| -> i32 {
                 let c = cur_ctx();
-                let mut gathered = Vec::new();
-                for i in 0..(iovs_len as u32) {
-                    let base = c.read_u32((iovs as u32) + i * 8) as usize;
-                    let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-                    if len > 0 {
-                        gathered.extend_from_slice(&c.mem_slice()[base..base + len]);
-                    }
-                }
-                let n = gathered.len();
-                {
+                let gathered = gather_iovs(&c, iovs, iovs_len);
+                let res = {
                     let mut k = c.kernel.lock().unwrap();
-                    if fd == 1 {
-                        k.stdout_buf.extend_from_slice(&gathered);
-                    } else if fd == 2 {
-                        k.stderr_buf.extend_from_slice(&gathered);
-                    } else {
-                        let Some(ofd_clone) = k.fds.get(&fd).cloned() else {
-                            return WASI_EBADF;
-                        };
-                        if ofd_clone.is_dir {
-                            return WASI_EISDIR;
-                        }
-                        let mut file_vec = k
-                            .get_file(&ofd_clone.path)
-                            .map(|a| (*a).clone())
-                            .unwrap_or_default();
-                        let pos = if ofd_clone.append {
-                            file_vec.len()
-                        } else {
-                            ofd_clone.offset as usize
-                        };
-                        if pos + n > file_vec.len() {
-                            file_vec.resize(pos + n, 0);
-                        }
-                        file_vec[pos..pos + n].copy_from_slice(&gathered);
-                        k.overlay
-                            .insert(ofd_clone.path, OverlayEntry::File(Arc::new(file_vec)));
-                        k.fds.get_mut(&fd).unwrap().offset = (pos + n) as u64;
+                    let ts = k.virtual_clock_ns;
+                    k.vfs.fd_write_bytes(fd, &gathered, ts)
+                };
+                match res {
+                    Ok(n) => {
+                        c.write_u32(nwritten_p as u32, n as u32);
+                        WASI_ESUCCESS
                     }
+                    Err(e) => e,
                 }
-                c.write_u32(nwritten_p as u32, n as u32);
-                WASI_ESUCCESS
             }),
+        );
+        imports.define(
+            ns_p1,
+            "fd_pwrite",
+            Function::new_typed(
+                &mut store,
+                |fd: i32, iovs: i32, iovs_len: i32, offset: i64, nwritten_p: i32| -> i32 {
+                    let Ok(off_u64) = u64::try_from(offset) else {
+                        return WASI_EINVAL;
+                    };
+                    let c = cur_ctx();
+                    let gathered = gather_iovs(&c, iovs, iovs_len);
+                    let res = {
+                        let mut k = c.kernel.lock().unwrap();
+                        let ts = k.virtual_clock_ns;
+                        k.vfs.fd_pwrite_bytes(fd, off_u64, &gathered, ts)
+                    };
+                    match res {
+                        Ok(n) => {
+                            c.write_u32(nwritten_p as u32, n as u32);
+                            WASI_ESUCCESS
+                        }
+                        Err(e) => e,
+                    }
+                },
+            ),
         );
         imports.define(
             ns_p1,
             "fd_seek",
             Function::new_typed(&mut store, |fd: i32, offset: i64, whence: i32, newoff_p: i32| -> i32 {
-                let c = cur_ctx();
-                let new_off = {
-                    let mut k = c.kernel.lock().unwrap();
-                    let Some(ofd) = k.fds.get(&fd).cloned() else { return WASI_EBADF };
-                    let sz = k.get_file(&ofd.path).map(|v| v.len() as i64).unwrap_or(0);
-                    let base = match whence {
-                        0 => 0i64,
-                        1 => ofd.offset as i64,
-                        2 => sz,
-                        _ => return WASI_EINVAL,
-                    };
-                    let next = base + offset;
-                    if next < 0 {
-                        return WASI_EINVAL;
-                    }
-                    k.fds.get_mut(&fd).unwrap().offset = next as u64;
-                    next as u64
+                let Ok(w) = u8::try_from(whence) else {
+                    return WASI_EINVAL;
                 };
-                c.write_u64(newoff_p as u32, new_off);
-                WASI_ESUCCESS
+                let c = cur_ctx();
+                let res = c.kernel.lock().unwrap().vfs.fd_seek(fd, offset, w);
+                match res {
+                    Ok(new_off) => {
+                        c.write_u64(newoff_p as u32, new_off);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
             }),
         );
         imports.define(
@@ -1160,28 +1167,24 @@ impl ThreadWorldPool {
             "fd_tell",
             Function::new_typed(&mut store, |fd: i32, out_p: i32| -> i32 {
                 let c = cur_ctx();
-                let off = {
-                    let k = c.kernel.lock().unwrap();
-                    let Some(ofd) = k.fds.get(&fd) else { return WASI_EBADF };
-                    ofd.offset
-                };
-                c.write_u64(out_p as u32, off);
-                WASI_ESUCCESS
+                let res = c.kernel.lock().unwrap().vfs.fd_tell(fd);
+                match res {
+                    Ok(off) => {
+                        c.write_u64(out_p as u32, off);
+                        WASI_ESUCCESS
+                    }
+                    Err(e) => e,
+                }
             }),
         );
         imports.define(
             ns_p1,
             "fd_close",
             Function::new_typed(&mut store, |fd: i32| -> i32 {
-                if fd <= 3 {
-                    return WASI_ESUCCESS;
-                }
                 let c = cur_ctx();
-                let mut k = c.kernel.lock().unwrap();
-                if k.fds.remove(&fd).is_some() {
-                    WASI_ESUCCESS
-                } else {
-                    WASI_EBADF
+                match c.kernel.lock().unwrap().vfs.fd_close(fd) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
                 }
             }),
         );
@@ -1192,63 +1195,21 @@ impl ThreadWorldPool {
                 &mut store,
                 |fd: i32, buf_p: i32, buf_len: i32, cookie: i64, used_p: i32| -> i32 {
                     let c = cur_ctx();
-                    let entries: Vec<(String, bool)> = {
-                        let k = c.kernel.lock().unwrap();
-                        let Some(ofd) = k.fds.get(&fd) else { return WASI_EBADF };
-                        if !ofd.is_dir {
-                            return WASI_ENOTDIR;
-                        }
-                        let dir = ofd.path.clone();
-                        let prefix = if dir == "/" { "/".to_string() } else { format!("{dir}/") };
-                        let mut names: BTreeMap<String, bool> = BTreeMap::new();
-                        for d in &k.base_fs.dirs {
-                            if let Some(rest) = d.strip_prefix(&prefix)
-                                && !rest.is_empty()
-                                && !rest.contains('/')
-                            {
-                                names.insert(rest.to_string(), true);
-                            }
-                        }
-                        for f in k.base_fs.files.keys() {
-                            if let Some(rest) = f.strip_prefix(&prefix)
-                                && !rest.is_empty()
-                                && !rest.contains('/')
-                            {
-                                names.insert(rest.to_string(), false);
-                            }
-                        }
-                        for (op, oe) in &k.overlay {
-                            if let Some(rest) = op.strip_prefix(&prefix)
-                                && !rest.is_empty()
-                                && !rest.contains('/')
-                            {
-                                match oe {
-                                    OverlayEntry::Dir => {
-                                        names.insert(rest.to_string(), true);
-                                    }
-                                    OverlayEntry::File(_) => {
-                                        names.insert(rest.to_string(), false);
-                                    }
-                                    OverlayEntry::Deleted => {
-                                        names.remove(rest);
-                                    }
-                                }
-                            }
-                        }
-                        let mut list = vec![(".".to_string(), true), ("..".to_string(), true)];
-                        list.extend(names);
-                        list
+                    let entries = match c.kernel.lock().unwrap().vfs.fd_readdir(fd) {
+                        Ok(list) => list,
+                        Err(e) => return e,
                     };
-
                     let mut written = 0usize;
                     let cap = buf_len as usize;
-                    for (idx, (name, is_d)) in entries.iter().enumerate().skip(cookie as usize) {
+                    for (idx, (name, ino, ftype)) in
+                        entries.iter().enumerate().skip(cookie.max(0) as usize)
+                    {
                         let nb = name.as_bytes();
                         let mut hdr = [0u8; 24];
                         hdr[0..8].copy_from_slice(&((idx + 1) as u64).to_le_bytes());
-                        hdr[8..16].copy_from_slice(&KernelState::inode_of(name).to_le_bytes());
+                        hdr[8..16].copy_from_slice(&ino.to_le_bytes());
                         hdr[16..20].copy_from_slice(&(nb.len() as u32).to_le_bytes());
-                        hdr[20] = if *is_d { 3 } else { 4 };
+                        hdr[20] = *ftype;
                         let rem = cap - written;
                         let take_h = rem.min(24);
                         let dst = (buf_p as usize) + written;
@@ -1278,16 +1239,24 @@ impl ThreadWorldPool {
                 let c = cur_ctx();
                 let raw = c.read_str(path_p as u32, path_len as u32);
                 let mut k = c.kernel.lock().unwrap();
-                let base = if dirfd == 3 {
-                    "/".to_string()
-                } else if let Some(d) = k.fds.get(&dirfd) {
-                    d.path.clone()
-                } else {
-                    return WASI_EBADF;
-                };
-                let vp = k.normalize_path(&base, &raw);
-                k.overlay.insert(vp, OverlayEntry::Dir);
-                WASI_ESUCCESS
+                let ts = k.virtual_clock_ns;
+                match k.vfs.path_create_directory(dirfd, &raw, ts) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
+        );
+        imports.define(
+            ns_p1,
+            "path_remove_directory",
+            Function::new_typed(&mut store, |dirfd: i32, path_p: i32, path_len: i32| -> i32 {
+                let c = cur_ctx();
+                let raw = c.read_str(path_p as u32, path_len as u32);
+                let mut k = c.kernel.lock().unwrap();
+                match k.vfs.path_remove_directory(dirfd, &raw) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
             }),
         );
         imports.define(
@@ -1297,17 +1266,91 @@ impl ThreadWorldPool {
                 let c = cur_ctx();
                 let raw = c.read_str(path_p as u32, path_len as u32);
                 let mut k = c.kernel.lock().unwrap();
-                let base = if dirfd == 3 {
-                    "/".to_string()
-                } else if let Some(d) = k.fds.get(&dirfd) {
-                    d.path.clone()
-                } else {
-                    return WASI_EBADF;
-                };
-                let vp = k.normalize_path(&base, &raw);
-                k.overlay.insert(vp, OverlayEntry::Deleted);
-                WASI_ESUCCESS
+                match k.vfs.path_unlink_file(dirfd, &raw) {
+                    Ok(()) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
             }),
+        );
+        imports.define(
+            ns_p1,
+            "path_rename",
+            Function::new_typed(
+                &mut store,
+                |old_dirfd: i32, old_p: i32, old_l: i32, new_dirfd: i32, new_p: i32, new_l: i32| -> i32 {
+                    let c = cur_ctx();
+                    let old_raw = c.read_str(old_p as u32, old_l as u32);
+                    let new_raw = c.read_str(new_p as u32, new_l as u32);
+                    let mut k = c.kernel.lock().unwrap();
+                    let ts = k.virtual_clock_ns;
+                    match k.vfs.path_rename(old_dirfd, &old_raw, new_dirfd, &new_raw, ts) {
+                        Ok(()) => WASI_ESUCCESS,
+                        Err(e) => e,
+                    }
+                },
+            ),
+        );
+        imports.define(
+            ns_p1,
+            "path_link",
+            Function::new_typed(
+                &mut store,
+                |old_dirfd: i32, _old_fl: i32, old_p: i32, old_l: i32, new_dirfd: i32, new_p: i32, new_l: i32| -> i32 {
+                    let c = cur_ctx();
+                    let old_raw = c.read_str(old_p as u32, old_l as u32);
+                    let new_raw = c.read_str(new_p as u32, new_l as u32);
+                    let mut k = c.kernel.lock().unwrap();
+                    let ts = k.virtual_clock_ns;
+                    match k.vfs.path_link(old_dirfd, &old_raw, new_dirfd, &new_raw, ts) {
+                        Ok(()) => WASI_ESUCCESS,
+                        Err(e) => e,
+                    }
+                },
+            ),
+        );
+        imports.define(
+            ns_p1,
+            "path_symlink",
+            Function::new_typed(
+                &mut store,
+                |old_p: i32, old_l: i32, dirfd: i32, new_p: i32, new_l: i32| -> i32 {
+                    let c = cur_ctx();
+                    let target = c.read_str(old_p as u32, old_l as u32);
+                    let link = c.read_str(new_p as u32, new_l as u32);
+                    let mut k = c.kernel.lock().unwrap();
+                    let ts = k.virtual_clock_ns;
+                    match k.vfs.path_symlink(&target, dirfd, &link, ts) {
+                        Ok(()) => WASI_ESUCCESS,
+                        Err(e) => e,
+                    }
+                },
+            ),
+        );
+        imports.define(
+            ns_p1,
+            "path_readlink",
+            Function::new_typed(
+                &mut store,
+                |dirfd: i32, path_p: i32, path_len: i32, buf_p: i32, buf_len: i32, used_p: i32| -> i32 {
+                    let c = cur_ctx();
+                    let raw = c.read_str(path_p as u32, path_len as u32);
+                    let res = c.kernel.lock().unwrap().vfs.path_readlink(dirfd, &raw);
+                    match res {
+                        Ok(target) => {
+                            let tb = target.as_bytes();
+                            let cap = buf_len.max(0) as usize;
+                            let take = tb.len().min(cap);
+                            if take > 0 {
+                                c.mem_slice_mut()[buf_p as usize..buf_p as usize + take]
+                                    .copy_from_slice(&tb[..take]);
+                            }
+                            c.write_u32(used_p as u32, take as u32);
+                            WASI_ESUCCESS
+                        }
+                        Err(e) => e,
+                    }
+                },
+            ),
         );
         imports.define(
             ns_wx,
@@ -1351,12 +1394,24 @@ impl ThreadWorldPool {
         imports.define(
             ns_p1,
             "fd_sync",
-            Function::new_typed(&mut store, |_fd: i32| -> i32 { WASI_ESUCCESS }),
+            Function::new_typed(&mut store, |fd: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_fdstat_get(fd) {
+                    Ok(_) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
         );
         imports.define(
             ns_p1,
             "fd_datasync",
-            Function::new_typed(&mut store, |_fd: i32| -> i32 { WASI_ESUCCESS }),
+            Function::new_typed(&mut store, |fd: i32| -> i32 {
+                let c = cur_ctx();
+                match c.kernel.lock().unwrap().vfs.fd_fdstat_get(fd) {
+                    Ok(_) => WASI_ESUCCESS,
+                    Err(e) => e,
+                }
+            }),
         );
         imports.define(
             ns_wx,
@@ -2113,6 +2168,15 @@ impl ThreadWorldPool {
     }
 
     pub fn boot_golden_master(&mut self, base_fs: Arc<BaseMemFs>, seed: u64) -> PooledPythonWorld {
+        self.boot_golden_master_with_quota(base_fs, seed, VfsResourceQuota::default())
+    }
+
+    pub fn boot_golden_master_with_quota(
+        &mut self,
+        base_fs: Arc<BaseMemFs>,
+        seed: u64,
+        quota: VfsResourceQuota,
+    ) -> PooledPythonWorld {
         let (host_mem, mem) = Memory::new_cow(
             &mut self.store,
             MemoryType::new(mk_pages(320), Some(mk_pages(65536)), true).unwrap(),
@@ -2122,7 +2186,7 @@ impl ThreadWorldPool {
         let ctx_data = Arc::new(GuestCtx {
             mem: mem.clone(),
             table: Mutex::new(None),
-            kernel: Mutex::new(KernelState::new(base_fs, seed)),
+            kernel: Mutex::new(KernelState::new_with_quota(base_fs, seed, quota)),
             dylink_handles: Mutex::new(None),
         });
         let (imports, wasm_mem, table, stack_pointer) =
@@ -2663,8 +2727,8 @@ impl ThreadWorldPool {
         assert!(bytes.len() + 1 < CMD_BUF_CAP);
         {
             let mut k = world.ctx_data.kernel.lock().unwrap();
-            k.stdout_buf.clear();
-            k.stderr_buf.clear();
+            k.vfs.stdout_buf.clear();
+            k.vfs.stderr_buf.clear();
             drop(k);
             let dst = &mut world.ctx_data.mem_slice_mut()
                 [world.cmd_buf_ptr as usize..world.cmd_buf_ptr as usize + bytes.len() + 1];
@@ -2679,13 +2743,13 @@ impl ThreadWorldPool {
             world.side_instances = dh.side_instances.clone();
         }
         let mut k = world.ctx_data.kernel.lock().unwrap();
-        let mut out = String::from_utf8_lossy(&k.stdout_buf).to_string();
-        if rc != 0 && !k.stderr_buf.is_empty() {
+        let mut out = String::from_utf8_lossy(&k.vfs.stdout_buf).to_string();
+        if rc != 0 && !k.vfs.stderr_buf.is_empty() {
             out.push_str("\nSTDERR: ");
-            out.push_str(&String::from_utf8_lossy(&k.stderr_buf));
+            out.push_str(&String::from_utf8_lossy(&k.vfs.stderr_buf));
         }
-        k.stdout_buf.clear();
-        k.stderr_buf.clear();
+        k.vfs.stdout_buf.clear();
+        k.vfs.stderr_buf.clear();
         Ok((rc, out))
     }
 
@@ -2802,15 +2866,13 @@ impl PySlotContext {
         }
 
         let k = &self.kernel;
-        let mut out = Vec::with_capacity(1024);
-        out.extend_from_slice(b"PYKCTX01");
+        let vfs_bytes = k.vfs.encode()?;
+        let mut out = Vec::with_capacity(512 + vfs_bytes.len());
+        out.extend_from_slice(b"PYKCTX02");
         put_i32(&mut out, self.cmd_buf_ptr);
-        put_i32(&mut out, k.next_fd);
         put_str(&mut out, &k.cwd)?;
         put_u64(&mut out, k.virtual_clock_ns);
         put_u64(&mut out, k.rng_state);
-        put_bytes(&mut out, &k.stdout_buf)?;
-        put_bytes(&mut out, &k.stderr_buf)?;
 
         let env_len = u32::try_from(k.env_vars.len()).map_err(|_| "env_vars overflow")?;
         put_u32(&mut out, env_len);
@@ -2818,29 +2880,7 @@ impl PySlotContext {
             put_bytes(&mut out, ev)?;
         }
 
-        let ov_len = u32::try_from(k.overlay.len()).map_err(|_| "overlay overflow")?;
-        put_u32(&mut out, ov_len);
-        for (path, entry) in &k.overlay {
-            put_str(&mut out, path)?;
-            match entry {
-                OverlayEntry::File(data) => {
-                    out.push(1);
-                    put_bytes(&mut out, data)?;
-                }
-                OverlayEntry::Dir => out.push(2),
-                OverlayEntry::Deleted => out.push(3),
-            }
-        }
-
-        let fd_len = u32::try_from(k.fds.len()).map_err(|_| "fds overflow")?;
-        put_u32(&mut out, fd_len);
-        for (&fd, ofd) in &k.fds {
-            put_i32(&mut out, fd);
-            put_str(&mut out, &ofd.path)?;
-            out.push(u8::from(ofd.is_dir));
-            put_u64(&mut out, ofd.offset);
-            out.push(u8::from(ofd.append));
-        }
+        put_bytes(&mut out, &vfs_bytes)?;
 
         let dl_len = u32::try_from(k.dl_handles.len()).map_err(|_| "dl_handles overflow")?;
         put_u32(&mut out, dl_len);
@@ -2873,7 +2913,6 @@ impl PySlotContext {
             *pos += n;
             Ok(s)
         };
-        let get_u8 = |pos: &mut usize| -> Result<u8, String> { Ok(take(pos, 1)?[0]) };
         let get_u32 = |pos: &mut usize| -> Result<u32, String> {
             Ok(u32::from_le_bytes(take(pos, 4)?.try_into().unwrap()))
         };
@@ -2894,16 +2933,13 @@ impl PySlotContext {
                 .map_err(|e| format!("invalid UTF-8 in PySlotContext: {e}"))
         };
 
-        if take(&mut pos, 8)? != b"PYKCTX01" {
+        if take(&mut pos, 8)? != b"PYKCTX02" {
             return Err("invalid PySlotContext magic".to_string());
         }
         let cmd_buf_ptr = get_i32(&mut pos)?;
-        let next_fd = get_i32(&mut pos)?;
         let cwd = get_str(&mut pos)?;
         let virtual_clock_ns = get_u64(&mut pos)?;
         let rng_state = get_u64(&mut pos)?;
-        let stdout_buf = get_bytes(&mut pos)?;
-        let stderr_buf = get_bytes(&mut pos)?;
 
         let env_len = get_u32(&mut pos)? as usize;
         if env_len > 16_384 {
@@ -2914,43 +2950,8 @@ impl PySlotContext {
             env_vars.push(get_bytes(&mut pos)?);
         }
 
-        let ov_len = get_u32(&mut pos)? as usize;
-        if ov_len > 262_144 {
-            return Err("PySlotContext overlay count exceeds cap".to_string());
-        }
-        let mut overlay = BTreeMap::new();
-        for _ in 0..ov_len {
-            let path = get_str(&mut pos)?;
-            let entry = match get_u8(&mut pos)? {
-                1 => OverlayEntry::File(Arc::new(get_bytes(&mut pos)?)),
-                2 => OverlayEntry::Dir,
-                3 => OverlayEntry::Deleted,
-                t => return Err(format!("invalid OverlayEntry tag {t}")),
-            };
-            overlay.insert(path, entry);
-        }
-
-        let fd_len = get_u32(&mut pos)? as usize;
-        if fd_len > 65_536 {
-            return Err("PySlotContext fds count exceeds cap".to_string());
-        }
-        let mut fds = BTreeMap::new();
-        for _ in 0..fd_len {
-            let fd = get_i32(&mut pos)?;
-            let path = get_str(&mut pos)?;
-            let is_dir = get_u8(&mut pos)? != 0;
-            let offset = get_u64(&mut pos)?;
-            let append = get_u8(&mut pos)? != 0;
-            fds.insert(
-                fd,
-                OpenFd {
-                    path,
-                    is_dir,
-                    offset,
-                    append,
-                },
-            );
-        }
+        let vfs_bytes = get_bytes(&mut pos)?;
+        let vfs = CowOverlayVfs::decode(Arc::clone(&base_fs), &vfs_bytes)?;
 
         let dl_len = get_u32(&mut pos)? as usize;
         if dl_len > 4_096 {
@@ -2993,14 +2994,10 @@ impl PySlotContext {
         Ok(Self {
             kernel: KernelState {
                 base_fs,
-                overlay,
-                fds,
-                next_fd,
+                vfs,
                 cwd,
                 virtual_clock_ns,
                 rng_state,
-                stdout_buf,
-                stderr_buf,
                 env_vars,
                 dl_handles,
             },
@@ -3237,8 +3234,8 @@ impl PyWorldExecutor {
         assert!(bytes.len() + 1 < CMD_BUF_CAP);
         {
             let mut k = self.ctx_data.kernel.lock().unwrap();
-            k.stdout_buf.clear();
-            k.stderr_buf.clear();
+            k.vfs.stdout_buf.clear();
+            k.vfs.stderr_buf.clear();
             drop(k);
             let dst = &mut self.ctx_data.mem_slice_mut()
                 [self.cmd_buf_ptr as usize..self.cmd_buf_ptr as usize + bytes.len() + 1];
@@ -3266,13 +3263,13 @@ impl PyWorldExecutor {
                 .expect("sync dlopen side_instances into WorldExecutor");
         }
         let mut k = self.ctx_data.kernel.lock().unwrap();
-        let mut out = String::from_utf8_lossy(&k.stdout_buf).to_string();
-        if rc != 0 && !k.stderr_buf.is_empty() {
+        let mut out = String::from_utf8_lossy(&k.vfs.stdout_buf).to_string();
+        if rc != 0 && !k.vfs.stderr_buf.is_empty() {
             out.push_str("\nSTDERR: ");
-            out.push_str(&String::from_utf8_lossy(&k.stderr_buf));
+            out.push_str(&String::from_utf8_lossy(&k.vfs.stderr_buf));
         }
-        k.stdout_buf.clear();
-        k.stderr_buf.clear();
+        k.vfs.stdout_buf.clear();
+        k.vfs.stderr_buf.clear();
         (rc, out)
     }
 }

@@ -1,6 +1,7 @@
 # Domain 04 — Deterministic Execution, Virtual FS & Virtual Network (`DET-01..12`)
 
 ## 1. Read First
+- `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs` (`CowOverlayVfs`, `VfsBaseLayer`, `VfsResourceQuota`, `WorldStateDiff`)
 - `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `vfs-mem/`, `vfs/`
 - `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vnet/`
 - `vendor/wasmer-next/wlk/crates/record/` & `trace/`
