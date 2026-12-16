@@ -1,10 +1,13 @@
 //! Native Wasmer environments with isolated branches and transactional calls.
 //!
-//! One compiled program owns a warm executor. Worlds keep independent saved
-//! states and serialize calls on that executor. For parallel execution compile
-//! one program per worker. Only numeric, import-free modules are supported.
+//! Threads share compiled code and committed images. Each worker thread
+//! holds at most one warm executor and never transfers its Store to a peer.
+//! Only numeric calls on import-free modules are supported.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    cell::RefCell,
+    sync::{Arc, Weak},
+};
 use wasmer::{
     Engine, Instance, MemoryStyle, Module, Pages, Store, WorldExecutor, WorldSlot, imports,
     sys::{BaseTunables, CompilerConfig, Cranelift, EngineBuilder, NativeEngineExt},
@@ -56,12 +59,43 @@ impl Default for Limits {
 }
 
 struct Runtime {
-    executor: Mutex<WorldExecutor>,
+    engine: Engine,
+    module: Module,
     start: Arc<WorldSlot>,
     limits: Limits,
 }
 
-/// A compiled program. Clones share the executor, never a world's changes.
+struct Worker {
+    owner: Weak<Runtime>,
+    exec: WorldExecutor,
+}
+
+thread_local! {
+    static WORKER: RefCell<Option<Worker>> = const { RefCell::new(None) };
+}
+
+fn instantiate(engine: &Engine, module: &Module) -> Result<WorldExecutor, Error> {
+    let mut store = Store::new(engine.clone());
+    let instance = Instance::new(&mut store, module, &imports! {})
+        .map_err(|e| Error::Module(e.to_string()))?;
+    WorldExecutor::from_single_instance(store, instance).map_err(Error::State)
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        let _ = WORKER.try_with(|cache| {
+            if let Ok(mut worker) = cache.try_borrow_mut()
+                && worker
+                    .as_ref()
+                    .is_some_and(|w| std::ptr::eq(w.owner.as_ptr(), self))
+            {
+                worker.take();
+            }
+        });
+    }
+}
+
+/// A compiled program. Clones share code, never a world's changes.
 #[derive(Clone)]
 pub struct Program(Arc<Runtime>);
 
@@ -83,9 +117,8 @@ impl Program {
                 })
                 .with_cow_memory(pages),
         );
-        let mut store = Store::new(engine);
         let module =
-            Module::new(&store, source.as_ref()).map_err(|e| Error::Module(e.to_string()))?;
+            Module::new(&engine, source.as_ref()).map_err(|e| Error::Module(e.to_string()))?;
         let info = module.info();
         if !info.imports.is_empty() || info.start_function.is_some() {
             return Err(Error::Unsupported("host imports and start functions"));
@@ -105,16 +138,21 @@ impl Program {
                 "expected one private memory within the page limit",
             ));
         }
-        let instance = Instance::new(&mut store, &module, &imports! {})
-            .map_err(|e| Error::Module(e.to_string()))?;
-        let executor =
-            WorldExecutor::from_single_instance(store, instance).map_err(Error::State)?;
-        let start = Arc::new(executor.checkpoint_slot(()).map_err(Error::State)?);
-        Ok(Self(Arc::new(Runtime {
-            executor: Mutex::new(executor),
+        let exec = instantiate(&engine, &module)?;
+        let start = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
+        let program = Self(Arc::new(Runtime {
+            engine,
+            module,
             start,
             limits,
-        })))
+        }));
+        WORKER.with(|cache| {
+            cache.replace(Some(Worker {
+                owner: Arc::downgrade(&program.0),
+                exec,
+            }))
+        });
+        Ok(program)
     }
 
     /// Start at the original, untouched module image.
@@ -133,6 +171,13 @@ pub struct Snapshot {
     image: Arc<WorldSlot>,
 }
 
+impl Snapshot {
+    /// Borrow only the initialized memory of this immutable checkpoint.
+    pub fn memory(&self) -> &[u8] {
+        self.image.memory().as_slice()
+    }
+}
+
 /// A branch with its own committed memory and mutable globals.
 pub struct World {
     program: Program,
@@ -142,11 +187,28 @@ pub struct World {
 impl World {
     /// Run a numeric export. A trap or fuel failure discards all guest changes.
     pub fn call(&mut self, name: &str, args: &[Value]) -> Result<Box<[Value]>, Error> {
-        let runtime = &self.program.0;
-        let mut exec = runtime
-            .executor
-            .lock()
-            .map_err(|_| Error::State("worker poisoned".into()))?;
+        WORKER.with(|cache| {
+            let mut worker = cache
+                .try_borrow_mut()
+                .map_err(|_| Error::State("reentrant call".into()))?;
+            let runtime = &self.program.0;
+            let active = match worker.as_mut() {
+                Some(w) if std::ptr::eq(w.owner.as_ptr(), Arc::as_ptr(runtime)) => w,
+                _ => worker.insert(Worker {
+                    owner: Arc::downgrade(runtime),
+                    exec: instantiate(&runtime.engine, &runtime.module)?,
+                }),
+            };
+            self.invoke(&mut active.exec, name, args)
+        })
+    }
+
+    fn invoke(
+        &mut self,
+        exec: &mut WorldExecutor,
+        name: &str,
+        args: &[Value],
+    ) -> Result<Box<[Value]>, Error> {
         exec.mount_slot(&self.image).map_err(Error::State)?;
         let (store, instance, _, _, _) = exec.parts_mut();
         let function = instance
@@ -159,7 +221,7 @@ impl World {
         {
             return Err(Error::Signature);
         }
-        set_remaining_points(store, instance, runtime.limits.fuel);
+        set_remaining_points(store, instance, self.program.0.limits.fuel);
         let result = function.call(store, args).map_err(|trap| {
             match get_remaining_points(store, instance) {
                 MeteringPoints::Exhausted => Error::Exhausted,

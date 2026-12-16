@@ -26,3 +26,10 @@ Compare new instances with reusing a saved image for identical guest
 outputs. Report Darwin process footprint and RSS with checksums. No change
 to the engine's layout, ABI or upstream package distribution. SDK-01 and
 SDK-04 onward have their own acceptance criteria.
+
+The first compile rejected moving a mutex containing StoreBox across workers.
+That is the engine's intended thread-affinity contract. Follow its
+world_slot_multiplexer test and share only the compiled module, engine and
+immutable slots. Each thread caches at most one execution store, identified by
+a weak program reference and replaced on program switches. Drop the cached
+executor on the current thread when the program dies. No unsafe Send or Sync.
