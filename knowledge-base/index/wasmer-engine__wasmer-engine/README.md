@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37358` · **Functions:** `2136` (`1237` public)
+- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `37395` · **Functions:** `2139` (`1237` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -42,7 +42,7 @@
 | `src/backend/js/vm/mod.rs` | 50 | 2 (2) | `unsafe`, `globals`, `tables`, `panics` | The type of instances in the `js` VM. |
 | `src/backend/js/vm/table.rs` | 24 | 2 (2) | `unsafe`, `tables` | The VM Table type |
 | `src/backend/js/vm/tag.rs` | 19 | 1 (1) | `unsafe` | The VM Tag type |
-| `src/backend/mod.rs` | 107 | 1 (0) | `panics` | This submodule has the concrete definitions for all the available implenters of the WebAssembly |
+| `src/backend/mod.rs` | 144 | 4 (0) | `panics` | This submodule has the concrete definitions for all the available implenters of the WebAssembly |
 | `src/backend/sys/async_runtime.rs` | 1080 | 54 (8) | `unsafe`, `panics` | Native async calls: `Function::call_async` runs its guest on a Wasm stack |
 | `src/backend/sys/entities/engine.rs` | 299 | 30 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Engine` implementation. |
 | `src/backend/sys/entities/exception.rs` | 108 | 7 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Exception` implementation. |

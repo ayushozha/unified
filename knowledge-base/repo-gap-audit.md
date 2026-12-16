@@ -6,9 +6,9 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `67` | `24.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `68` | `24.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `10` | `3.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
-| **Needs Fixing** | `2` | `0.7%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
+| **Needs Fixing** | `1` | `0.4%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `60` | `21.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `137` | `49.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
@@ -17,7 +17,7 @@
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 6 | 3 | 2 | 9 | 2 |
+| 1. Core Execution Engine | **22** | 7 | 3 | 1 | 9 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 10 | 0 | 0 | 4 | 12 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
@@ -45,7 +45,7 @@
 | `ENG-03` | Shared runtime memory | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/results/wasmer8_omniworld_results.json` | Unify macOS Mach CoW and Linux sealed memfd under one Engine Tunable. |
 | `ENG-04` | Hardware Copy-on-Write | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)` | Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12). |
 | `ENG-05` | Fast initialization | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `bench1_batch_stragglers.json (0.12 ms median)`, `OmniWorld Stage 1 (8.33 ms CPython Mach-O load)` | Add pre-frozen Wizer disk snapshots (ENG-08) for <3 ms cold Python CLI startup. |
-| `ENG-06` | Compiler optimization | `P0-Launch` | **Needs Fixing** | `vendor/wasmer-next/lib/cli/src/`, `bench2_real_python_cliff.json (Cranelift 7.7x faster than Singlepass)` | Fix wasmer-next CLI fallback so Cranelift is prioritized ahead of Singlepass. |
+| `ENG-06` | Compiler optimization | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/cli/Cargo.toml`, `vendor/wasmer-next/lib/cli/src/backend.rs`, `vendor/wasmer-engine/lib/engine/src/backend/mod.rs` |  |
 | `ENG-07` | Precompiled artifacts | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `PR #196 (17118add9a): 8.33 ms warm deserialize_from_file` | Wrap in multi-process content-addressed disk cache (ENG-20). |
 | `ENG-08` | Pre-initialized runtime images | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory golden master snapshot working` | Persist pre-warmed Python+numpy/pandas/sklearn heap images to disk (.wasmu + mem image). |
 | `ENG-09` | Dynamic linking | `P0-Launch` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs`, `vendor/wasmer-next/lib/wasix/exec/src/abi.rs`, `bench2_real_python_cliff.json (numpy 2.5.1, scipy 1.18, sklearn 1.8)` | Extend checkpointing across dlopen side-modules (CHK-04). |

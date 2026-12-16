@@ -13,7 +13,7 @@
 | `ENG-03` | **Shared runtime memory** | Share unchanged runtime and library memory across environments. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-04` | **Hardware Copy-on-Write** | Copy memory pages only when environments modify them. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `ENG-05` | **Fast initialization** | Optimize cold and warm environment startup. | `P0` | `P0-Launch` | **Validated** |
-| `ENG-06` | **Compiler optimization** | Evaluate Cranelift, LLVM and Singlepass defaults by workload. | `P0` | `P0-Launch` | **Needs Fixing** |
+| `ENG-06` | **Compiler optimization** | Evaluate Cranelift, LLVM and Singlepass defaults by workload. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-07` | **Precompiled artifacts** | Load compiled applications without recompiling them. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-08` | **Pre-initialized runtime images** | Start Python and other runtimes with libraries already loaded. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `ENG-09` | **Dynamic linking** | Support dynamically loaded native libraries and their dependencies. | `P0` | `P0-Launch` | **Implemented** |

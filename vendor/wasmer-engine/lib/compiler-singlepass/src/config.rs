@@ -171,12 +171,29 @@ impl CompilerConfig for Singlepass {
 
     /// Gets the supported features for this compiler in the given target
     fn supported_features_for_target(&self, _target: &Target) -> Features {
-        Features::default()
+        let mut feats = Features::default();
+        // Singlepass does not implement WebAssembly SIMD128 (`v128`) instructions or call ABI.
+        feats.simd(false);
+        feats
     }
 
     /// Pushes a middleware onto the back of the middleware chain.
     fn push_middleware(&mut self, middleware: Arc<dyn ModuleMiddleware>) {
         self.middlewares.push(middleware);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn singlepass_does_not_claim_simd128_support() {
+        let sp = Singlepass::default();
+        let feats = sp.supported_features_for_target(&Target::default());
+        assert!(!feats.simd);
+        assert!(feats.bulk_memory);
+        assert!(feats.reference_types);
     }
 }
 

@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-compiler-singlepass` (`vendor/wasmer-engine/lib/compiler-singlepass`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `20` · **Lines:** `41647` · **Functions:** `1974` (`45` public)
+- **Source tree:** `wasmer-engine` · **Files:** `20` · **Lines:** `41664` · **Functions:** `1975` (`45` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -9,7 +9,7 @@
 | `src/codegen.rs` | 6224 | 40 (5) | `panics` | — |
 | `src/common_decl.rs` | 23 | 2 (2) | — | — |
 | `src/compiler.rs` | 488 | 13 (1) | `tables`, `panics` | Support for compiling with Singlepass. |
-| `src/config.rs` | 194 | 21 (10) | `tables`, `panics` | Callbacks to the different Cranelift compilation phases. |
+| `src/config.rs` | 211 | 22 (10) | `tables`, `panics` | Callbacks to the different Cranelift compilation phases. |
 | `src/elf.rs` | 141 | 3 (3) | — | — |
 | `src/emitter_arm64.rs` | 3086 | 210 (2) | `panics` | — |
 | `src/emitter_riscv.rs` | 2064 | 114 (2) | `panics` | RISC-V emitter scaffolding. |

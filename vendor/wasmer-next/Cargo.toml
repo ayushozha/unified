@@ -264,7 +264,7 @@ wasmer-c-api-imports = { path = "../wasmer-engine/lib/c-api-imports" }
 [target.'cfg(not(target_os = "windows"))'.dev-dependencies]
 wasmer = { workspace = true, default-features = false, features = [
   "compiler",
-  "singlepass",
+  "cranelift",
   "sys",
 ] }
 

@@ -803,3 +803,73 @@ impl std::fmt::Display for BackendType {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[cfg(feature = "cranelift")]
+    fn default_runtime_options_prioritize_cranelift_first() {
+        let opts = RuntimeOptions::default();
+        let backends = opts.get_available_backends().expect("available backends");
+        assert!(
+            !backends.is_empty(),
+            "at least one compiler backend must be enabled"
+        );
+        assert_eq!(
+            backends[0],
+            BackendType::Cranelift,
+            "Cranelift must be the highest-priority default compiler backend"
+        );
+    }
+
+    #[test]
+    #[cfg(all(feature = "cranelift", feature = "singlepass"))]
+    fn explicit_singlepass_flag_overrides_cranelift_default_for_scalar_modules() {
+        let opts = RuntimeOptions {
+            singlepass: true,
+            ..RuntimeOptions::default()
+        };
+        let backends = opts.get_available_backends().expect("available backends");
+        assert_eq!(backends, vec![BackendType::Singlepass]);
+
+        let target = Target::default();
+        let mut scalar_features = Features::none();
+        scalar_features.bulk_memory(true);
+        scalar_features.reference_types(true);
+        let chosen = opts
+            .get_backend_for_features(&scalar_features, &target)
+            .expect("Singlepass supports scalar modules");
+        assert_eq!(chosen, BackendType::Singlepass);
+    }
+
+    #[test]
+    #[cfg(all(feature = "cranelift", feature = "singlepass"))]
+    fn simd_and_exceptions_select_cranelift_and_reject_forced_singlepass_cleanly() {
+        let target = Target::default();
+        let mut simd_features = Features::none();
+        simd_features.simd(true);
+
+        let default_opts = RuntimeOptions::default();
+        assert_eq!(
+            default_opts
+                .get_backend_for_features(&simd_features, &target)
+                .expect("default backend for SIMD128"),
+            BackendType::Cranelift
+        );
+
+        let forced_sp = RuntimeOptions {
+            singlepass: true,
+            ..RuntimeOptions::default()
+        };
+        let err = forced_sp
+            .get_backend_for_features(&simd_features, &target)
+            .expect_err("forced Singlepass must reject SIMD128 cleanly");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("singlepass") && msg.contains("--cranelift"),
+            "expected actionable --cranelift hint, got: {msg}"
+        );
+    }
+}

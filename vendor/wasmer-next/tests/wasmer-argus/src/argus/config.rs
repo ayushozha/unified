@@ -38,7 +38,7 @@ pub struct ArgusConfig {
     pub registry_url: String,
 
     /// The backend to test the compilation against
-    #[arg(short = 'b', long = "backend", value_enum, default_value_t = Backend::Singlepass)]
+    #[arg(short = 'b', long = "backend", value_enum, default_value_t = Backend::Cranelift)]
     pub compiler_backend: Backend,
 
     /// The output directory
