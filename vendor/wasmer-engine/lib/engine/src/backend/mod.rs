@@ -14,7 +14,7 @@ pub mod v8;
 pub mod js;
 
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// An enumeration over all the supported runtimes.
 pub enum BackendKind {
     #[cfg(feature = "cranelift")]
@@ -43,8 +43,8 @@ pub enum BackendKind {
 }
 
 impl Default for BackendKind {
-    // The first backend enabled is returned; the code after it is
-    // unreachable.
+    // Canonical compiler priority order across `wasmer-engine`, `wasmer-c-api`, and `wasmer-cli`
+    // (`ENG-06`): Cranelift > LLVM > Singlepass > Headless (matching `get_default_compiler_config`).
     #[allow(unreachable_code)]
     fn default() -> Self {
         #[cfg(feature = "sys-default")]
@@ -53,13 +53,13 @@ impl Default for BackendKind {
             {
                 return Self::Cranelift;
             }
-            #[cfg(feature = "singlepass")]
-            {
-                return Self::Singlepass;
-            }
             #[cfg(feature = "llvm")]
             {
                 return Self::LLVM;
+            }
+            #[cfg(feature = "singlepass")]
+            {
+                return Self::Singlepass;
             }
             return Self::Headless;
         }
@@ -80,13 +80,13 @@ impl Default for BackendKind {
             {
                 return Self::Cranelift;
             }
-            #[cfg(feature = "singlepass")]
-            {
-                return Self::Singlepass;
-            }
             #[cfg(feature = "llvm")]
             {
                 return Self::LLVM;
+            }
+            #[cfg(feature = "singlepass")]
+            {
+                return Self::Singlepass;
             }
             return Self::Headless;
         }
@@ -102,5 +102,42 @@ impl Default for BackendKind {
         }
 
         panic!("No runtime enabled!")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BackendKind;
+
+    #[test]
+    #[cfg(feature = "cranelift")]
+    fn default_backend_prefers_cranelift() {
+        assert_eq!(BackendKind::default(), BackendKind::Cranelift);
+    }
+
+    #[test]
+    #[cfg(all(
+        feature = "sys",
+        feature = "singlepass",
+        not(feature = "cranelift"),
+        not(feature = "llvm"),
+        not(feature = "v8-default"),
+        not(feature = "js-default")
+    ))]
+    fn default_backend_falls_back_to_singlepass_when_only_singlepass_enabled() {
+        assert_eq!(BackendKind::default(), BackendKind::Singlepass);
+    }
+
+    #[test]
+    #[cfg(all(feature = "cranelift", feature = "singlepass"))]
+    fn cranelift_supports_simd_while_singlepass_reports_scalar_only() {
+        let target = wasmer_types::target::Target::default();
+        let cl = crate::Engine::supported_features_for_backend(&BackendKind::Cranelift, &target);
+        let sp = crate::Engine::supported_features_for_backend(&BackendKind::Singlepass, &target);
+        assert!(cl.simd, "Cranelift must advertise SIMD128 support");
+        assert!(
+            !sp.simd,
+            "Singlepass does not implement SIMD128 operators and must not advertise simd=true"
+        );
     }
 }
