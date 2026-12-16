@@ -149,3 +149,56 @@ The small result measures a host allocation in isolation and is sensitive
 to timer resolution. Complete child cleanup still took 24.87–29.11 ms.
 The separate processes can experience different cache and compression
 conditions. Use their live object counts to check reclamation.
+
+## Numeric actions
+
+`ChronoLab(seed, horizon=100)` returns one stateful environment.
+`observe()` returns 32 finite floating point values for operating balances,
+inventory, incidents, time, telemetry quantiles, classifier state and demand.
+`step(action)` returns the next observation, change in equity in currency
+units, termination and truncation flags, and a record of the action.
+The record includes the integer equity in cents, the turn number and
+whether the requested operation could be applied.
+
+The twelve actions in `chronolab_env.ACTIONS` cover observation,
+reconciliation, settlement, filtering, accepting all reports, retraining,
+hedging, borrowing, repayment, restocking and two risk thresholds.
+The stream advances even when a valid request cannot be applied.
+Malformed actions leave the turn unchanged. Lost equity ends an episode.
+Reaching its horizon truncates it. Both prevent further operations.
+
+The classifier decides which arrivals to accept. Chargebacks reach cash
+four turns later but reduce equity as soon as they are due. Borrowed
+money raises both cash and debt. The observation and reward are public
+operating data and must stay separate from independent task grading.
+
+`step_bytes` takes one action byte and returns a little-endian
+`<BBqd32f` record of 146 bytes. The first byte uses bits 0, 1 and 2
+for termination, truncation and action applied. The next fields contain
+the turn, equity in cents, reward and observation.
+
+```sh
+cargo +nightly test --release --locked \
+  --manifest-path benchmarks/omniworld/engine/Cargo.toml \
+  --bin wasmer8-omniworld -- --exact chronolab::actions::active_trajectory --ignored
+python3 -B benchmarks/wlk/chrono_actions.py
+```
+
+In the [native comparison](../../records/RL-12c/02-experiment-and-benchmark.json),
+four pairs of processes each ran two rounds of all twelve actions,
+alternating which transport went first. The 192 measured transitions
+agreed across both paths, including final model and accounting state.
+
+| Transport | Warm median | p95 | p99 | Active turns/s | Median footprint / RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Text and JSON | 21.73 ms | 96.81 ms | 188.00 ms | 30.09 | 462.06 / 315.20 MiB |
+| Byte record | 34.81 ms | 57.93 ms | 86.92 ms | 25.85 | 462.44 / 506.64 MiB |
+
+Each path contains 92 warm whole guest actions, including the 500-row
+update and observation. The p99 is the maximum in this sample. The byte
+path had a higher median and lower p95. The host compressed pages during
+seven of the eight processes. It reported zero swap-outs during the
+measurement windows. Background load varied enough to reverse the median
+ordering in one of four pairs. These data do not establish a preferred
+transport or a latency bound. Training and external policy inference
+are outside the timers.
