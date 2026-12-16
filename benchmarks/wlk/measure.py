@@ -1,0 +1,60 @@
+"""Run one release test per process and capture its measurements."""
+
+import datetime
+import json
+import math
+import os
+import platform
+import statistics
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WLK = ROOT / "vendor/wasmer-next/wlk"
+
+
+def trial(package, test, **variables):
+    command = ["cargo", "+nightly", "test", "--release", "--locked", "-p", package,
+               "--lib", "--", "--exact", test, "--ignored", "--nocapture", "--test-threads=1"]
+    env = os.environ.copy()
+    for key, value in variables.items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = str(value)
+    run = subprocess.run(command, cwd=WLK, env=env, capture_output=True, text=True, timeout=900)
+    if run.returncode or run.stdout.count("WLK_RESULT ") != 1:
+        raise RuntimeError(run.stderr[-3000:] + run.stdout[-1500:])
+    return json.loads(run.stdout.split("WLK_RESULT ", 1)[1].splitlines()[0])
+
+
+def distribution(values):
+    samples = sorted(values)
+    return {"n": len(samples), "mean": round(statistics.mean(samples), 2),
+            **{f"p{p}": samples[math.ceil(len(samples) * p / 100) - 1] for p in (50, 95, 99)}}
+
+
+def save(ident, script, before, after, checks, method):
+    def sysctl(name):
+        return subprocess.check_output(["sysctl", "-n", name], text=True).strip()
+
+    passed = bool(checks) and all(check["passed"] is True for check in checks)
+    record = {
+        "schema_version": "1.0.0", "subfeature_id": ident, "capability_ids": [ident],
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "hardware": {
+            "cpu": sysctl("machdep.cpu.brand_string"), "cores": int(sysctl("hw.ncpu")),
+            "ram_gb": int(sysctl("hw.memsize")) / (1024 ** 3),
+            "os": f"macOS {platform.mac_ver()[0]} {platform.machine()}",
+            "compiler": subprocess.check_output(["rustc", "+nightly", "-V"], text=True).strip(),
+        },
+        "reproduce_command": f"python3 {Path(script).resolve().relative_to(ROOT)}",
+        "method": method,
+        "baseline_metrics": before, "candidate_metrics": after,
+        "correctness_checks": checks, "verdict": "PASS" if passed else "FAIL",
+    }
+    path = ROOT / "records" / ident / "02-experiment-and-benchmark.json"
+    path.write_text(json.dumps(record, indent=2) + "\n")
+    print(f"{ident} {record['verdict']} · {path}")
+    if not passed:
+        raise SystemExit(1)

@@ -220,3 +220,67 @@ fn duplicate_binds_and_half_closes_preserve_inflight_bytes() {
     assert_eq!(get(&b.memory, RX, 6), b"onetwo");
     assert_eq!(read(RX), Ok(0));
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/switch.py on an idle Mac"]
+fn measure_ring() {
+    use sha2::{Digest, Sha256};
+    use std::{mem::MaybeUninit, time::Instant};
+
+    fn memory() -> [u64; 2] {
+        let mut out = MaybeUninit::<libc::rusage_info_v2>::zeroed();
+        // SAFETY: Darwin writes one aligned v2 struct, exclusively owned here.
+        // Read it only after proc_pid_rusage reports success.
+        let usage = unsafe {
+            let rc = libc::proc_pid_rusage(
+                libc::getpid(),
+                libc::RUSAGE_INFO_V2,
+                out.as_mut_ptr().cast(),
+            );
+            assert_eq!(rc, 0, "{}", std::io::Error::last_os_error());
+            out.assume_init()
+        };
+        [usage.ri_phys_footprint, usage.ri_resident_size]
+    }
+
+    let size = if std::env::var_os("WLK_FLEET").is_some() {
+        FLEET
+    } else {
+        2
+    };
+    let start = memory();
+    let now = Instant::now();
+    let switch = Switch::new(Default::default()).expect("switch");
+    let (nodes, links) = ring(&switch, size);
+    let setup_ns = now.elapsed().as_nanos();
+    let mut sha = Sha256::new();
+    let mut transfer = |i: usize, warm: bool| {
+        let from = i % size;
+        let node = &nodes[from];
+        let next = &nodes[(from + 1) % size];
+        let (client, server) = links[from];
+        let http = request(i);
+        let tag = i.to_le_bytes();
+        let t = Instant::now();
+        node.send(client, http.as_bytes(), &tag);
+        let (tcp, udp) = next.receive(server, node.address, http.as_bytes(), &tag);
+        let nanos = t.elapsed().as_nanos();
+        if warm {
+            sha.update(tcp);
+            sha.update(udp);
+        }
+        nanos
+    };
+    let cold: Vec<_> = (0..size).map(|i| transfer(i, false)).collect();
+    let now = Instant::now();
+    let warm: Vec<_> = (0..16384).map(|i| transfer(i, true)).collect();
+    let elapsed_ns = now.elapsed().as_nanos();
+    let live = memory();
+    let hash: [u8; 32] = sha.finalize().into();
+    println!(
+        r#"WLK_RESULT {{"machines":{size},"setup_ns":{setup_ns},"cold":{cold:?},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?}}}"#
+    );
+    drop(nodes);
+    assert!(switch.listeners().is_empty());
+}

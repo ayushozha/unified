@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-07",
+  "capability_ids": [
+    "DET-07"
+  ],
+  "timestamp_utc": "2026-12-16T17:47:28Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/switch.py",
+  "method": "Five fresh processes per size, sequential. Each WLK kernel has one task, MemFs and 64 KiB of synthetic guest memory. Setup includes all connections. One pair is one TCP request and one UDP datagram sent and read by the next kernel. Latency includes guest copies and checks. Throughput also includes formatting and hashing. Percentiles use nearest rank. Memory is sampled before setup and after warm traffic with all kernels resident. Compression is not tracked. No host ports or Wasm execution.",
+  "baseline_metrics": {
+    "machines": 2,
+    "setup_ns": {
+      "n": 5,
+      "mean": 737866.6,
+      "p50": 341167,
+      "p95": 2223375,
+      "p99": 2223375
+    },
+    "first_pair_ns": {
+      "n": 10,
+      "mean": 60654.1,
+      "p50": 6041,
+      "p95": 374458,
+      "p99": 374458
+    },
+    "warm_pair_ns": {
+      "n": 81920,
+      "mean": 2267.94,
+      "p50": 2125,
+      "p95": 3000,
+      "p99": 3958
+    },
+    "verified_pairs_per_second": 417987.7,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 3326336,
+        "rss": 8142848
+      }
+    },
+    "sha256_per_run": "6bfd70daeb8a4dbe3eb782a1e7887d2ceb77239d017e00a92f5ae44f3a8fcf01"
+  },
+  "candidate_metrics": {
+    "machines": 1024,
+    "setup_ns": {
+      "n": 5,
+      "mean": 37636016.8,
+      "p50": 37515875,
+      "p95": 38559125,
+      "p99": 38559125
+    },
+    "first_pair_ns": {
+      "n": 5120,
+      "mean": 4867.15,
+      "p50": 4125,
+      "p95": 9708,
+      "p99": 11750
+    },
+    "warm_pair_ns": {
+      "n": 81920,
+      "mean": 4100.21,
+      "p50": 3458,
+      "p95": 9958,
+      "p99": 11709
+    },
+    "verified_pairs_per_second": 237090.95,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 257983088,
+        "rss": 262635520
+      }
+    },
+    "sha256_per_run": "6bfd70daeb8a4dbe3eb782a1e7887d2ceb77239d017e00a92f5ae44f3a8fcf01"
+  },
+  "correctness_checks": [
+    {
+      "name": "Wire bytes",
+      "passed": true,
+      "detail": "Every run matches an independent hash of the ordered HTTP request and UDP tag bytes."
+    },
+    {
+      "name": "Peer routing",
+      "passed": true,
+      "detail": "Each receiver checks the TCP source at accept, UDP sender and both payloads. Teardown leaves no listener."
+    }
+  ],
+  "verdict": "PASS"
+}
