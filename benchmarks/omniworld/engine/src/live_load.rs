@@ -68,3 +68,6 @@ pub(super) fn replay(
         benchmark_latency::nanoseconds(&samples).expect("turn samples"),
     )
 }
+
+#[cfg(test)]
+mod tests;
