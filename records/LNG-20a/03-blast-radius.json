@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-20a",
+  "timestamp_utc": "2026-12-16T20:39:01Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_clients.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/clients.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/clients.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_clients_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/tls_fixture.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasix_image.python_image",
+    "guest_clients.server",
+    "guest_clients.check",
+    "tls_fixture.identity"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Socket and certificate lifetime",
+      "verification": "Clients, server and temporary certificate directory close at the end of each run. Retaining SSL objects to count the connections during the timing can increase memory. Host samples include cached modules. No compression or peak measurement. Final physical footprint and RSS were 495,273,136 and 265,273,344 bytes, then 498,451,632 and 276,971,520 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Private network",
+      "verification": "Each client returned the exact empty body and all 16,640 binary bytes after failures. The port is chosen inside each sandbox. Certificates and port numbers vary between runs."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Explicit network access",
+      "verification": "Socket access remains disabled unless loopback is explicitly requested. Each client rejected the untrusted peer. An independent handshake also rejected the wrong name. Disposable test identities carry no real credentials."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Tested on macOS arm64 with the local OpenSSL command and pinned WASIX packages. Linux execution is pending."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler coverage",
+      "verification": "The guest loaded OpenSSL, native aiohttp and the remaining clients under CPython 3.13. No multi-compiler comparison."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "The image runner adds an optional boolean. The sandbox command manifest already supported private loopback. No change to the host network default or ABI."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "TLS latency",
+      "verification": "Compare reconnecting against reuse on the same private network. A warm step covers one 260-byte POST response inside HTTPX. Warm p50 / p95 / p99 were 42,937,042 / 174,972,500 / 234,288,417 ns, then 5,517,667 / 12,993,292 / 16,267,625 ns. Throughput was 17.72 and 147.67 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_clients_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_clients.py",
+      "passed": true,
+      "summary": "Both modes returned all 33 distinct bodies. Holding the TLS objects verified 33 connections versus one."
+    },
+    {
+      "command": "Run the Python example in images/clients.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python wheels.py clients \"$WASMER_RL_WHEELS\"",
+      "passed": true,
+      "summary": "All 27 pinned wheels and the runtime matched."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

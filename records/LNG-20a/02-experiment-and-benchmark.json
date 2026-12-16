@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-20a",
+  "capability_ids": [
+    "LNG-20"
+  ],
+  "timestamp_utc": "2026-12-16T20:38:47Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_clients.py",
+  "method": "Time 33 HTTPX POST requests of 260 bytes over authenticated guest loopback in each mode. The server uses a fresh test certificate. Retain SSL objects to count connections. Exclude setup and the first request from warm timings. The host keeps caches after guest exit. Compression and peak memory were not measured. This does not time host egress.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 3604985499,
+      "p50": 3604985499,
+      "p95": 3604985499,
+      "p99": 3604985499
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 399707750,
+      "p50": 399707750,
+      "p95": 399707750,
+      "p99": 399707750
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 56429385.47,
+      "p50": 42937042,
+      "p95": 174972500,
+      "p99": 234288417
+    },
+    "verified_steps_per_second": 17.72,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 458065048,
+        "rss": 527482880
+      },
+      "live": {
+        "ri_phys_footprint": 495273136,
+        "rss": 265273344
+      }
+    },
+    "sha256": "36c13b8d7796da5d4c9ea5b2cc7725f39d3cde8304d0ee806c1dfa79f47abcdd"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 4593196748,
+      "p50": 4593196748,
+      "p95": 4593196748,
+      "p99": 4593196748
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 716990333,
+      "p50": 716990333,
+      "p95": 716990333,
+      "p99": 716990333
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 6772074.28,
+      "p50": 5517667,
+      "p95": 12993292,
+      "p99": 16267625
+    },
+    "verified_steps_per_second": 147.67,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 495273136,
+        "rss": 266190848
+      },
+      "live": {
+        "ri_phys_footprint": 498451632,
+        "rss": 276971520
+      }
+    },
+    "sha256": "36c13b8d7796da5d4c9ea5b2cc7725f39d3cde8304d0ee806c1dfa79f47abcdd"
+  },
+  "correctness_checks": [
+    {
+      "name": "TLS connection count and payload verification",
+      "passed": true,
+      "detail": "Verified 33 connections and one reused connection, each mode echoing 33 distinct bodies."
+    }
+  ],
+  "verdict": "PASS"
+}
