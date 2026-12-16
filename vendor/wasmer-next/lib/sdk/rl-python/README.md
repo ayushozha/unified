@@ -239,6 +239,13 @@ Every grant is off by default in a supplied manifest. Set `stdin` or
 workspace. The optional network value is `disabled` or `loopback`. Loopback
 is confined to the sandbox. Neither mode provides access to the host.
 
+For [Python host calls](rpc.md) list exact tool names under `host_tools` as
+well as granting `python` and stdin. For example, `"host_tools": ["ledger.read"]`
+allows that name with no prefix match or wildcard expansion. Each name has a
+128-byte UTF-8 limit. Supplying a manifest without `host_tools` denies every
+host tool, including replies from earlier recordings. A tool must also be
+provided by the host for live execution. This grant cannot open a socket.
+
 The command list controls the top-level launches through this interface.
 Trust the complete contents of each permitted package, including guest
 commands it starts internally. Disabling the workspace removes that mount.

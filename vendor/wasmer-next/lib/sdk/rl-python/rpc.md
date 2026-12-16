@@ -28,7 +28,7 @@ with WorldConfig(timeout_ms=45000).sandbox([package]) as world:
     assert replay == live and calls == [b"hello"]
 ```
 
-A manifest must allow the Python archive, the `python` command and stdin. Every function in `tools` is a capability granted to the entire guest. Validate arguments and limit work in each function. Never include credentials in a tool result. Provide a deadline for any external service inside the function. A blocking host function cannot be interrupted by the guest timeout. No host network call is required by this example.
+A manifest must allow the Python archive, the `python` command, stdin and the exact `host_tools` names. If you used an earlier restricted manifest for tool calls, add this list before upgrading. All live bindings are checked before launch. A guest requesting an ungranted name receives no reply, even on replay. Every function in `tools` is a capability granted to the entire guest. Validate arguments and limit work in each function. Never include credentials in a tool result. Provide a deadline for any external service inside the function. A blocking host function cannot be interrupted by the guest timeout. No host network call is required by this example.
 
 The protocol reserves stdin and stdout. Ordinary guest prints go to the captured `stderr` stream. Check `stderr_truncated`, the exit `code` and `reason`. An unsuccessful command has `result=None`. A missing tool raises `NameError` inside the guest. A host error, a non-byte return or a reply over budget raises a generic `RuntimeError` there. Host exception details stay on the host.
 
