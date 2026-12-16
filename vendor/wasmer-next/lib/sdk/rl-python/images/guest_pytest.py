@@ -27,8 +27,15 @@ class Results:
         if len(self.details) < MAX_DETAILS:
             self.details.append(report.longreprtext[-MAX_MESSAGE:])
 
+    def pytest_internalerror(self, excrepr):
+        self.counts["errors"] += 1
+        if len(self.details) < MAX_DETAILS:
+            self.details.append(str(excrepr)[-MAX_MESSAGE:])
+
     def pytest_collectreport(self, report):
-        if report.failed:
+        if report.skipped:
+            self.counts["skipped"] += 1
+        elif report.failed:
             self.counts["errors"] += 1
             self.problem(report)
 
@@ -69,11 +76,15 @@ def main():
             [
                 "-p",
                 "no:cacheprovider",
+                # WASIX has no native signal descriptor for faulthandler.enable().
+                "-p",
+                "no:faulthandler",
                 "-p",
                 "no:terminal",
                 "-p",
                 "_hypothesis_pytestplugin",
                 "--capture=sys",
+                "--import-mode=importlib",
                 "--rootdir",
                 work,
                 str(path),
