@@ -1,0 +1,792 @@
+#[cfg(feature = "compiler")]
+use std::sync::MutexGuard;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+
+use crate::engine::builder::EngineBuilder;
+#[cfg(feature = "compiler")]
+use crate::{Compiler, CompilerConfig, Debugger};
+
+#[cfg(not(target_arch = "wasm32"))]
+use wasmer_types::CompilationProgressCallback;
+#[cfg(any(feature = "compiler", not(target_arch = "wasm32")))]
+use wasmer_types::CompileError;
+#[cfg(feature = "compiler")]
+use wasmer_types::Features;
+use wasmer_types::target::Target;
+
+#[cfg(not(target_arch = "wasm32"))]
+use shared_buffer::OwnedBuffer;
+#[cfg(all(not(target_arch = "wasm32"), unix, feature = "compiler"))]
+use std::ffi::c_void;
+#[cfg(all(not(target_arch = "wasm32"), feature = "compiler"))]
+use std::io::Write;
+#[cfg(not(target_arch = "wasm32"))]
+use std::io::{Read, Seek};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
+use wasmer_types::{DeserializeError, FunctionType, SignatureHash};
+#[cfg(all(not(target_arch = "wasm32"), feature = "compiler"))]
+use wasmer_types::{LocalFunctionIndex, ModuleInfo, entity::PrimaryMap};
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "compiler"))]
+use crate::FunctionExtent;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{Artifact, BaseTunables, Tunables};
+
+#[cfg(not(target_arch = "wasm32"))]
+use wasmer_vm::{SignatureRegistry, VMSignatureHash};
+
+/// A WebAssembly Engine.
+#[derive(Clone)]
+pub struct Engine {
+    inner: Arc<Mutex<EngineInner>>,
+    /// The target for the compiler
+    target: Arc<Target>,
+    engine_id: EngineId,
+    #[cfg(not(target_arch = "wasm32"))]
+    tunables: Arc<dyn Tunables + Send + Sync>,
+    name: String,
+}
+
+impl Engine {
+    /// Create a new `Engine` with the given config
+    #[cfg(feature = "compiler")]
+    pub fn new(
+        compiler_config: Box<dyn CompilerConfig>,
+        target: Target,
+        features: Features,
+    ) -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        let tunables = BaseTunables::new();
+        let compiler = compiler_config.compiler();
+        let name = format!("engine-{}", compiler.name());
+        Self {
+            inner: Arc::new(Mutex::new(EngineInner {
+                compiler: Arc::new(EngineCompiler::new(Some(compiler), features)),
+                #[cfg(not(target_arch = "wasm32"))]
+                signatures: SignatureRegistry::new(),
+            })),
+            target: Arc::new(target),
+            engine_id: EngineId::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            tunables: Arc::new(tunables),
+            name,
+        }
+    }
+
+    /// Returns the name of this engine
+    pub fn name(&self) -> &str {
+        self.name.as_str()
+    }
+
+    /// Returns the deterministic id of this engine.
+    ///
+    /// Engines that can compile the same module to different code have
+    /// different ids. The id is the deterministic id of the compiler, which
+    /// covers its configuration, followed by `-` and a hash of the compiler's
+    /// middlewares if it has any. It does not cover the engine's WebAssembly
+    /// features, which do not change the code of a module they accept, nor
+    /// the target.
+    ///
+    /// The id is short enough for a file name whatever the middlewares are,
+    /// and only has ASCII letters, digits, `_` and `-`. An engine has the
+    /// same id on every architecture, operating system and pointer width.
+    pub fn deterministic_id(&self) -> String {
+        #[cfg(feature = "compiler")]
+        {
+            let i = self.inner();
+            if let Ok(c) = i.compiler() {
+                let mut id = c.deterministic_id();
+                let middlewares: Vec<_> = c
+                    .get_middlewares()
+                    .iter()
+                    .map(|middleware| middleware.deterministic_id())
+                    .collect();
+                if !middlewares.is_empty() {
+                    id.push('-');
+                    id.push_str(&hash(&middlewares));
+                }
+                return id;
+            } else {
+                return self.name.clone();
+            }
+        }
+
+        #[allow(unreachable_code)]
+        {
+            self.name.to_string()
+        }
+    }
+
+    /// Create a headless `Engine`
+    ///
+    /// A headless engine is an engine without any compiler attached.
+    /// This is useful for assuring a minimal runtime for running
+    /// WebAssembly modules.
+    ///
+    /// For example, for running in IoT devices where compilers are very
+    /// expensive, or also to optimize startup speed.
+    ///
+    /// # Important
+    ///
+    /// Headless engines can't compile or validate any modules,
+    /// they just take already processed Modules (via `Module::serialize`).
+    pub fn headless() -> Self {
+        let target = Target::default();
+        #[cfg(not(target_arch = "wasm32"))]
+        let tunables = BaseTunables::new();
+        Self {
+            inner: Arc::new(Mutex::new(EngineInner {
+                #[cfg(feature = "compiler")]
+                compiler: Arc::new(EngineCompiler::new(None, Features::default())),
+                #[cfg(not(target_arch = "wasm32"))]
+                signatures: SignatureRegistry::new(),
+            })),
+            target: Arc::new(target),
+            engine_id: EngineId::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            tunables: Arc::new(tunables),
+            name: "engine-headless".to_string(),
+        }
+    }
+
+    /// Get reference to `EngineInner`.
+    pub fn inner(&self) -> std::sync::MutexGuard<'_, EngineInner> {
+        self.inner.lock().unwrap()
+    }
+
+    /// Get mutable reference to `EngineInner`.
+    pub fn inner_mut(&self) -> std::sync::MutexGuard<'_, EngineInner> {
+        self.inner.lock().unwrap()
+    }
+
+    /// What this engine compiles with, to use without the lock of the engine.
+    #[cfg(feature = "compiler")]
+    pub(crate) fn compiler(&self) -> Arc<EngineCompiler> {
+        self.inner().compiler.clone()
+    }
+
+    /// Gets the target
+    pub fn target(&self) -> &Target {
+        &self.target
+    }
+
+    /// Register a signature
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn register_signature(&self, func_type: &FunctionType) -> VMSignatureHash {
+        let compiler = self.inner();
+        compiler
+            .signatures()
+            .register(func_type, SignatureHash(func_type.signature_hash()))
+    }
+
+    /// Look up a registered signature by its hash.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn lookup_signature(&self, sig_hash: VMSignatureHash) -> Option<FunctionType> {
+        let compiler = self.inner();
+        compiler.signatures().lookup_signature(sig_hash)
+    }
+
+    /// Validates a WebAssembly module
+    #[cfg(feature = "compiler")]
+    pub fn validate(&self, binary: &[u8]) -> Result<(), CompileError> {
+        self.compiler().validate(binary)
+    }
+
+    /// Compile a WebAssembly binary
+    #[cfg(feature = "compiler")]
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn compile(&self, binary: &[u8]) -> Result<Arc<Artifact>, CompileError> {
+        Ok(Arc::new(Artifact::new(
+            self,
+            binary,
+            self.tunables.as_ref(),
+            None,
+        )?))
+    }
+
+    /// Compile a WebAssembly binary with a progress callback.
+    #[cfg(feature = "compiler")]
+    pub fn compile_with_progress(
+        &self,
+        binary: &[u8],
+        progress_callback: Option<CompilationProgressCallback>,
+    ) -> Result<Arc<Artifact>, CompileError> {
+        Ok(Arc::new(Artifact::new(
+            self,
+            binary,
+            self.tunables.as_ref(),
+            progress_callback,
+        )?))
+    }
+
+    /// Compile a WebAssembly binary (the progress_callback argument is unused).
+    #[cfg(not(feature = "compiler"))]
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn compile_with_progress(
+        &self,
+        binary: &[u8],
+        _progress_callback: Option<CompilationProgressCallback>,
+    ) -> Result<Arc<Artifact>, CompileError> {
+        self.compile(binary, self.tunables.as_ref())
+    }
+
+    /// Compile a WebAssembly binary
+    #[cfg(not(feature = "compiler"))]
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn compile(
+        &self,
+        _binary: &[u8],
+        _tunables: &dyn Tunables,
+    ) -> Result<Arc<Artifact>, CompileError> {
+        Err(CompileError::Codegen(
+            "The Engine is operating in headless mode, so it can not compile Modules.".to_string(),
+        ))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    /// Deserializes a WebAssembly module which was previously serialized with
+    /// [`wasmer_engine::Module::serialize`].
+    ///
+    /// # Safety
+    ///
+    /// See [`Artifact::deserialize_unchecked`].
+    pub unsafe fn deserialize_unchecked(
+        &self,
+        bytes: OwnedBuffer,
+    ) -> Result<Arc<Artifact>, DeserializeError> {
+        unsafe { Ok(Arc::new(Artifact::deserialize_unchecked(self, bytes)?)) }
+    }
+
+    /// Deserializes a WebAssembly module which was previously serialized with
+    /// [`wasmer_engine::Module::serialize`].
+    ///
+    /// # Safety
+    ///
+    /// See [`Artifact::deserialize`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub unsafe fn deserialize(
+        &self,
+        bytes: OwnedBuffer,
+    ) -> Result<Arc<Artifact>, DeserializeError> {
+        unsafe { Ok(Arc::new(Artifact::deserialize(self, bytes)?)) }
+    }
+
+    /// Deserializes a WebAssembly module from a path.
+    ///
+    /// # Safety
+    /// See [`Artifact::deserialize`]. A native artifact is mapped from the
+    /// file ([`Artifact::deserialize_file`]): the file must not be modified
+    /// while the artifact, or any store that instantiated it, is alive.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub unsafe fn deserialize_from_file(
+        &self,
+        file_ref: &Path,
+    ) -> Result<Arc<Artifact>, DeserializeError> {
+        unsafe {
+            let mut file = std::fs::File::open(file_ref)?;
+            let mut magic = [0; 4];
+            let is_native = file.read_exact(&mut magic).is_ok()
+                && crate::ArtifactBuild::is_deserializable(&magic);
+            if is_native {
+                return Ok(Arc::new(Artifact::deserialize_file(self, file_ref)?));
+            }
+            file.rewind()?;
+            self.deserialize(
+                OwnedBuffer::from_file(&file)
+                    .map_err(|e| DeserializeError::Generic(e.to_string()))?,
+            )
+        }
+    }
+
+    /// Deserialize from a file path.
+    ///
+    /// # Safety
+    ///
+    /// See [`Artifact::deserialize_unchecked`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub unsafe fn deserialize_from_file_unchecked(
+        &self,
+        file_ref: &Path,
+    ) -> Result<Arc<Artifact>, DeserializeError> {
+        unsafe {
+            let file = std::fs::File::open(file_ref)?;
+            self.deserialize_unchecked(
+                OwnedBuffer::from_file(&file)
+                    .map_err(|e| DeserializeError::Generic(e.to_string()))?,
+            )
+        }
+    }
+
+    /// A unique identifier for this object.
+    ///
+    /// This exists to allow us to compare two Engines for equality. Otherwise,
+    /// comparing two trait objects unsafely relies on implementation details
+    /// of trait representation.
+    pub fn id(&self) -> &EngineId {
+        &self.engine_id
+    }
+
+    /// Clone the engine
+    pub fn cloned(&self) -> Self {
+        self.clone()
+    }
+
+    /// Attach a Tunable to this engine
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_tunables(&mut self, tunables: impl Tunables + Send + Sync + 'static) {
+        self.tunables = Arc::new(tunables);
+    }
+
+    /// Get a reference to attached Tunable of this engine
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn tunables(&self) -> &dyn Tunables {
+        self.tunables.as_ref()
+    }
+}
+
+impl std::fmt::Debug for Engine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.deterministic_id())?;
+        // The id only has a hash of the middlewares, so they are spelled out.
+        #[cfg(feature = "compiler")]
+        {
+            let i = self.inner();
+            let middlewares: Vec<_> = i
+                .compiler()
+                .iter()
+                .flat_map(|c| c.get_middlewares())
+                .map(|middleware| middleware.deterministic_id())
+                .collect();
+            if !middlewares.is_empty() {
+                write!(f, " (middlewares: {middlewares:?})")?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The hash of a list of strings in an engine's deterministic id: the first
+/// 8 bytes, in hex, of the SHA-256 of the list. The order of the list is part
+/// of the hash.
+///
+/// Only bytes that are the same on every host go into the hash, so that it is
+/// the same on every architecture, operating system and pointer width: the
+/// list has its length in front and each string its length in bytes, both as
+/// a little-endian `u64`, which also keeps two different lists from giving
+/// the same bytes.
+#[cfg(any(test, feature = "compiler"))]
+fn hash(items: &[impl AsRef<str>]) -> String {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(&(items.len() as u64).to_le_bytes());
+    for item in items {
+        let item = item.as_ref();
+        bytes.extend_from_slice(&(item.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(item.as_bytes());
+    }
+
+    wasmer_types::ModuleHash::sha256(bytes).as_bytes()[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// What an engine validates and compiles modules with.
+///
+/// It does not change once the engine is built, so it is shared rather than
+/// only reachable under the lock of the engine: the engine can be used for
+/// anything else while it compiles a module.
+#[cfg(feature = "compiler")]
+pub(crate) struct EngineCompiler {
+    compiler: Option<Box<dyn Compiler>>,
+    features: Features,
+    middlewares_lock: Mutex<()>,
+}
+
+#[cfg(feature = "compiler")]
+impl EngineCompiler {
+    fn new(compiler: Option<Box<dyn Compiler>>, features: Features) -> Self {
+        Self {
+            compiler,
+            features,
+            middlewares_lock: Mutex::new(()),
+        }
+    }
+
+    pub(crate) fn compiler(&self) -> Result<&dyn Compiler, CompileError> {
+        self.compiler.as_deref().ok_or_else(|| {
+            CompileError::Codegen("No compiler compiled into executable".to_string())
+        })
+    }
+
+    pub(crate) fn features(&self) -> &Features {
+        &self.features
+    }
+
+    fn validate(&self, data: &[u8]) -> Result<(), CompileError> {
+        self.compiler()?.validate_module(&self.features, data)
+    }
+
+    /// Waits until no other module goes through the middlewares of the
+    /// compiler, if it has any. To be held for a whole compile.
+    ///
+    /// A middleware sees a module in several calls, and can keep state from
+    /// one to the next: `Metering` adds globals to the module, and then uses
+    /// their indexes in each function. Another module in between would
+    /// replace that state.
+    pub(crate) fn lock_middlewares(&self) -> Option<MutexGuard<'_, ()>> {
+        let compiler = self.compiler.as_ref()?;
+        (!compiler.get_middlewares().is_empty()).then(|| self.middlewares_lock.lock().unwrap())
+    }
+}
+
+/// The inner contents of `Engine`
+pub struct EngineInner {
+    #[cfg(feature = "compiler")]
+    compiler: Arc<EngineCompiler>,
+    /// The signature registry is used mainly to operate with trampolines
+    /// performantly.
+    #[cfg(not(target_arch = "wasm32"))]
+    signatures: SignatureRegistry,
+}
+
+impl std::fmt::Debug for EngineInner {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let mut formatter = f.debug_struct("EngineInner");
+        #[cfg(feature = "compiler")]
+        {
+            formatter.field("compiler", &self.compiler.compiler);
+            formatter.field("features", &self.compiler.features);
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            formatter.field("signatures", &self.signatures);
+        }
+
+        formatter.finish()
+    }
+}
+
+impl EngineInner {
+    /// Gets the compiler associated to this engine.
+    #[cfg(feature = "compiler")]
+    pub fn compiler(&self) -> Result<&dyn Compiler, CompileError> {
+        self.compiler.compiler()
+    }
+
+    /// Validate the module
+    #[cfg(feature = "compiler")]
+    pub fn validate(&self, data: &[u8]) -> Result<(), CompileError> {
+        self.compiler.validate(data)
+    }
+
+    /// The Wasm features
+    #[cfg(feature = "compiler")]
+    pub fn features(&self) -> &Features {
+        self.compiler.features()
+    }
+
+    /// What the engine compiles with, to use without its lock.
+    #[cfg(feature = "compiler")]
+    pub(crate) fn engine_compiler(&self) -> &EngineCompiler {
+        &self.compiler
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), unix, feature = "compiler"))]
+    pub(crate) fn debugger(&self) -> Option<Debugger> {
+        self.compiler()
+            .ok()
+            .and_then(|compiler| compiler.get_debugger())
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), unix, feature = "compiler"))]
+    pub(crate) fn register_debugger(
+        &self,
+        path: &Path,
+        base: *mut c_void,
+        debugger: Debugger,
+    ) -> Result<(), CompileError> {
+        use std::io::Write as _;
+
+        let path = path
+            .canonicalize()
+            .unwrap_or_else(|_| path.to_path_buf())
+            .to_string_lossy()
+            .to_string();
+        let (command, source_command) = match debugger {
+            Debugger::Gdb => (
+                format!("add-symbol-file \"{path}\" -o 0x{:x}", base as usize),
+                "source",
+            ),
+            Debugger::Lldb => (
+                format!(
+                    "target modules add \"{path}\"\ntarget modules load --file \"{path}\" --slide 0x{:x}",
+                    base as usize
+                ),
+                "command source",
+            ),
+        };
+        let filename = format!(
+            "/tmp/wasmer-{}.{}",
+            debugger.to_string().to_lowercase(),
+            std::process::id()
+        );
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&filename)
+            .map_err(|error| CompileError::Resource(format!("Cannot open {filename}: {error}")))?;
+        writeln!(file, "{command}")
+            .map_err(|error| CompileError::Resource(format!("Cannot write {filename}: {error}")))?;
+
+        eprintln!("**************************");
+        eprintln!("For debugging under {debugger}, use: {source_command} {filename}");
+        eprintln!("**************************");
+        Ok(())
+    }
+
+    /// Shared signature registry.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn signatures(&self) -> &SignatureRegistry {
+        &self.signatures
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "compiler"))]
+    pub(crate) fn register_perfmap(
+        &self,
+        finished_functions: &PrimaryMap<LocalFunctionIndex, FunctionExtent>,
+        module_info: &ModuleInfo,
+    ) -> Result<(), CompileError> {
+        if self
+            .compiler()
+            .is_ok_and(|compiler| compiler.get_perfmap_enabled())
+        {
+            use std::fs::OpenOptions;
+
+            let filename = format!("/tmp/perf-{}.map", std::process::id());
+            // We might be loading shared libraries and so we must append to the file.
+            let file = OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&filename)
+                .map_err(|e| {
+                    CompileError::Codegen(format!("failed to open perf map file {filename}: {e}"))
+                })?;
+            let mut file = std::io::BufWriter::new(file);
+
+            for (func_index, code) in finished_functions.iter() {
+                let func_index = module_info.func_index(func_index);
+                if let Some(func_name) = module_info.function_names.get(&func_index) {
+                    let sanitized_name = func_name.replace(['\n', '\r'], "_");
+                    let line = format!(
+                        "{:p} {:x} {sanitized_name}\n",
+                        code.ptr.0 as *const _, code.length
+                    );
+                    write!(file, "{line}").map_err(|e| CompileError::Codegen(e.to_string()))?;
+                }
+            }
+
+            file.flush()
+                .map_err(|e| CompileError::Codegen(e.to_string()))?;
+        }
+
+        Ok(())
+    }
+}
+
+#[cfg(feature = "compiler")]
+impl From<Box<dyn CompilerConfig>> for Engine {
+    fn from(config: Box<dyn CompilerConfig>) -> Self {
+        EngineBuilder::new(config).engine()
+    }
+}
+
+impl From<EngineBuilder> for Engine {
+    fn from(engine_builder: EngineBuilder) -> Self {
+        engine_builder.engine()
+    }
+}
+
+impl From<&Self> for Engine {
+    fn from(engine_ref: &Self) -> Self {
+        engine_ref.cloned()
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(transparent)]
+/// A unique identifier for an Engine.
+pub struct EngineId {
+    id: usize,
+}
+
+impl EngineId {
+    /// Format this identifier as a string.
+    pub fn id(&self) -> String {
+        format!("{}", self.id)
+    }
+}
+
+impl Clone for EngineId {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl Default for EngineId {
+    fn default() -> Self {
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+        Self {
+            id: NEXT_ID.fetch_add(1, SeqCst),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hash;
+
+    /// These were computed outside this crate, from the layout that `hash`
+    /// documents. A host that gets another value would give its engines other
+    /// ids than the rest.
+    #[test]
+    fn the_hash_is_the_same_on_every_host() {
+        assert_eq!(hash(&["middleware"]), "f010533e6de502ee");
+        assert_eq!(
+            hash(&["metering-100-fn(&Operator) -> u64"]),
+            "d0cdb8ff7dc5b047"
+        );
+        // A length is in bytes.
+        assert_eq!(hash(&["é"]), "07399cc60a669f6a");
+    }
+
+    #[test]
+    fn the_hash_tells_lists_apart() {
+        assert_eq!(hash(&["ab"]), "27b0096ed742a9b6");
+        assert_eq!(hash(&["a", "b"]), "3f5ca3a8d1e9bec8");
+    }
+
+    /// The order of a middleware chain changes what it does to a module.
+    #[test]
+    fn the_hash_keeps_the_order_of_its_list() {
+        assert_eq!(hash(&["a", "b"]), "3f5ca3a8d1e9bec8");
+        assert_eq!(hash(&["b", "a"]), "6842fb8f290819be");
+        assert_eq!(hash(&["a", "b", "a"]), "ef209ecfc4d401bb");
+    }
+
+    #[test]
+    fn the_hash_has_one_length() {
+        let long = "m".repeat(10_000);
+        assert_eq!(hash(&[&long, &long]).len(), 16);
+    }
+
+    #[cfg(feature = "compiler")]
+    mod validation {
+        use std::sync::{Arc, Mutex, mpsc};
+        use std::time::Duration;
+
+        use wasmer_types::{
+            CompilationProgressCallback, CompileError, Features, FunctionType, LocalFunctionIndex,
+            entity::PrimaryMap, target::Target,
+        };
+
+        use crate::types::{function::Compilation, module::CompileModuleInfo};
+        use crate::{
+            Compiler, CompilerConfig, Engine, FunctionBodyData, ModuleMiddleware,
+            ModuleTranslationState,
+        };
+
+        /// How long the test waits for another thread before it fails.
+        const TIMEOUT: Duration = Duration::from_secs(30);
+
+        /// A compiler that says when it validates a module, and then waits.
+        #[derive(Debug)]
+        struct PausedValidation {
+            started: mpsc::Sender<()>,
+            resume: Mutex<mpsc::Receiver<()>>,
+        }
+
+        impl CompilerConfig for PausedValidation {
+            fn compiler(self: Box<Self>) -> Box<dyn Compiler> {
+                self
+            }
+
+            fn push_middleware(&mut self, _: Arc<dyn ModuleMiddleware>) {}
+        }
+
+        impl Compiler for PausedValidation {
+            fn name(&self) -> &str {
+                "paused-validation"
+            }
+
+            fn kind(&self) -> wasmer_types::CompilerKind {
+                wasmer_types::CompilerKind::Cranelift
+            }
+
+            fn deterministic_id(&self) -> String {
+                self.name().to_string()
+            }
+
+            fn host_interrupts_enabled(&self) -> bool {
+                false
+            }
+
+            fn validate_module(&self, _: &Features, _: &[u8]) -> Result<(), CompileError> {
+                self.started.send(()).unwrap();
+                // A test that fails drops the sender, which ends this too.
+                let _ = self.resume.lock().unwrap().recv();
+                Ok(())
+            }
+
+            fn compile_module(
+                &self,
+                _: &Target,
+                _: &mut CompileModuleInfo,
+                _: &ModuleTranslationState,
+                _: PrimaryMap<LocalFunctionIndex, FunctionBodyData<'_>>,
+                _: Option<&CompilationProgressCallback>,
+            ) -> Result<Compilation, CompileError> {
+                unreachable!("the test only validates")
+            }
+
+            fn get_middlewares(&self) -> &[Arc<dyn ModuleMiddleware>] {
+                &[]
+            }
+        }
+
+        #[test]
+        fn the_engine_is_not_locked_during_a_validation() {
+            let (started, wait_for_start) = mpsc::channel();
+            let (resume, wait_for_resume) = mpsc::channel();
+            let engine = Engine::new(
+                Box::new(PausedValidation {
+                    started,
+                    resume: Mutex::new(wait_for_resume),
+                }),
+                Target::default(),
+                Features::default(),
+            );
+
+            let validation = std::thread::spawn({
+                let engine = engine.clone();
+                move || engine.validate(&[])
+            });
+            wait_for_start.recv_timeout(TIMEOUT).unwrap();
+
+            let (registered, wait_for_registration) = mpsc::channel();
+            std::thread::spawn(move || {
+                engine.register_signature(&FunctionType::new([], []));
+                let _ = registered.send(());
+            });
+            wait_for_registration
+                .recv_timeout(TIMEOUT)
+                .expect("the validation blocks the engine");
+
+            resume.send(()).unwrap();
+            validation.join().unwrap().unwrap();
+        }
+    }
+}

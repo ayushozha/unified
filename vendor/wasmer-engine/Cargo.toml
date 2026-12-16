@@ -1,0 +1,487 @@
+[package]
+name = "wasmer-workspace"
+description = "Wasmer workspace"
+publish = false
+autoexamples = false
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer-engine.workspace = true
+wasmer-cache = { workspace = true, optional = true }
+wasmer-compiler = { workspace = true, default-features = true, features = [
+  "compiler",
+], optional = true }
+wasmer-compiler-cranelift = { workspace = true, optional = true }
+wasmer-compiler-llvm = { workspace = true, optional = true }
+wasmer-compiler-singlepass = { workspace = true, optional = true }
+wasmer-middlewares = { workspace = true, optional = true }
+wasmer-types = { workspace = true, default-features = true }
+wasmer-wast = { workspace = true, optional = true }
+
+# Third party dependencies
+crossbeam-queue.workspace = true
+
+[workspace]
+members = [
+  "fuzz",
+  "lib/engine",
+  "lib/engine/macro-wasmer-engine-test",
+  "lib/c-api",
+  "lib/c-api-imports",
+  "lib/c-api/examples/wasmer-capi-examples-runner",
+  "lib/c-api/tests/wasmer-c-api-test-runner",
+  "lib/cache",
+  "lib/compiler-cranelift",
+  "lib/compiler-llvm",
+  "lib/compiler-singlepass",
+  "lib/compiler",
+  "lib/derive",
+  "lib/middlewares",
+  "lib/types",
+  "lib/vm",
+  "tests/lib/compiler-test-derive",
+  "tests/lib/test-generator",
+  "tests/lib/wast",
+]
+
+[workspace.package]
+authors = ["Wasmer Engineering Team <engineering@wasmer.io>"]
+edition = "2024"
+homepage = "https://wasmer.io/"
+license = "MIT"
+repository = "https://github.com/wasmerio/wasmer-runtime"
+rust-version = "1.99"
+# x-release-please-start-version
+version = "8.0.0-alpha.4"
+# x-release-please-end
+
+[workspace.dependencies]
+# Workspace crates. Their versions are bumped by release-please (see
+# `release-please-config.json`); keep them between the markers.
+
+# x-release-please-start-version
+wasmer-engine = { path = "lib/engine", version = "=8.0.0-alpha.4", default-features = false }
+# Alias of `wasmer-engine` from when that crate was named `wasmer`.
+wasmer-api = { path = "lib/engine", version = "=8.0.0-alpha.4", default-features = false, package = "wasmer-engine" }
+wasmer-cache = { path = "lib/cache", version = "=8.0.0-alpha.4" }
+wasmer-c-api-imports = { path = "lib/c-api-imports", version = "=8.0.0-alpha.4", default-features = false }
+wasmer-compiler = { path = "lib/compiler", version = "=8.0.0-alpha.4", default-features = false }
+wasmer-compiler-cranelift = { path = "lib/compiler-cranelift", version = "=8.0.0-alpha.4" }
+wasmer-compiler-llvm = { path = "lib/compiler-llvm", version = "=8.0.0-alpha.4" }
+wasmer-compiler-singlepass = { path = "lib/compiler-singlepass", version = "=8.0.0-alpha.4" }
+wasmer-derive = { path = "lib/derive", version = "=8.0.0-alpha.4" }
+wasmer-middlewares = { path = "lib/middlewares", version = "=8.0.0-alpha.4" }
+wasmer-types = { path = "lib/types", version = "=8.0.0-alpha.4", default-features = false }
+wasmer-vm = { path = "lib/vm", version = "=8.0.0-alpha.4" }
+wasmer-wast = { path = "tests/lib/wast", version = "=8.0.0-alpha.4" }
+macro-wasmer-engine-test = { path = "lib/engine/macro-wasmer-engine-test", version = "8.0.0-alpha.4" }
+# x-release-please-end
+
+# Wasmer-owned crates
+shared-buffer = "0.2.0"
+loupe = "0.2.0"
+
+# Third-party crates
+addr2line = "0.27.1"
+anyhow = "1.0"
+backtrace = "0.3"
+bindgen = { version = "0.73.2", default-features = false }
+blake3 = { version = "1.0", default-features = false }
+build-deps = "0.1.4"
+bytecheck = { version = "0.8.2" }
+byteorder = "1.3"
+bytes = "1.11.1"
+bytesize = "2.3.1"
+cbindgen = { version = "0.29", default-features = false }
+cc = "1.2.47"
+compiletest_rs = "0.11.2"
+corosensei = "0.3.0"
+cranelift-codegen = { version = "=0.139.0-rc.1", default-features = false }
+cranelift-entity = { version = "=0.139.0-rc.1", default-features = false }
+cranelift-frontend = { version = "=0.139.0-rc.1", default-features = false }
+criterion = { version = "0.8.1", default-features = false }
+crossbeam-channel = "0.5.15"
+crossbeam-queue = "0.3.8"
+crossbeam-skiplist = "0.1.3"
+dashmap = "6.1.0"
+derive_more = { version = "2.0.1", features = ["debug", "display"] }
+dynasm = "5.0.0"
+dynasmrt = "5.0.0"
+enum-iterator = "2.3.0"
+enumset = "1.1.0"
+field-offset = "0.3.3"
+fixedbitset = "0.5.7"
+fnv = "1.0.3"
+futures = "0.3.30"
+getrandom = "0.4.1"
+gimli = "0.34.1"
+glob = "0.3"
+hashbrown = "0.17.0"
+hex = "0.4"
+indexmap = "2"
+inkwell = { version = "0.11.0", default-features = false }
+inline-c = "0.1.8"
+itertools = "0.16.0"
+js-sys = "0.3.77"
+leb128 = "0.2"
+libc = { version = "0.2.178", default-features = false }
+libfuzzer-sys = "0.4.0"
+libunwind = "1.3.3"
+mach2 = "0.8.1"
+macho-unwind-info = "0.5.0"
+memmap2 = { version = "0.9.9" }
+more-asserts = "0.3.1"
+num_enum = "0.7.3"
+object = { version = "0.41.1", features = ["read", "write"] }
+parking_lot = "0.13.0"
+paste = "1.0.15"
+phf = "0.14.0"
+pretty_assertions = "1.4.0"
+proc-macro-error2 = "2.0.1"
+proc-macro2 = "1"
+quote = "1.0.20"
+rand = "0.10.1"
+rangemap = "1.7.1"
+rayon = "1.7.0"
+regex = "1.11"
+region = "4.0"
+reqwest = { version = "0.13.0", default-features = false }
+rkyv = { version = "0.8.13", features = ["indexmap-2", "bytes-1"] }
+symbolic-demangle = { version = "13", default-features = false, features = [
+  "rust",
+  "cpp",
+  "msvc",
+] }
+scopeguard = "1.1.0"
+self_cell = "1.0"
+serde = { version = "1", default-features = false }
+serde-wasm-bindgen = "0.6.5"
+serde_bytes = { version = "0.11" }
+serde_derive = "1"
+serial_test = { version = "4.0.1", default-features = false }
+sha2 = "0.11.0"
+smallvec = "1.6"
+strum = { version = "0.28", features = ["derive"] }
+syn = { version = "3", default-features = false }
+tar = "0.4.40"
+target-lexicon = { version = "0.13.3", default-features = false }
+tempfile = "3.6.0"
+test-log = { version = "0.2", default-features = false }
+thiserror = "2.0.17"
+# MIO 1.0 starts at tokio version 1.39, hence the minimum requirement.
+tokio = { version = "1.39.0", default-features = false }
+tracing = { version = "0.1", default-features = false }
+tracing-subscriber = { version = "0.3", default-features = false }
+trybuild = "1.0.11"
+typetag = "0.2.21"
+ureq = "3.5.2"
+wasm-bindgen = "0.2.120"
+wasm-bindgen-futures = "0.4.70"
+wasm-bindgen-test = "0.3.70"
+wasm-smith = "0.264.0"
+wasmparser = { version = "0.264.0", default-features = false, features = [
+  "validate",
+  "features",
+  "simd",
+] }
+wasmprinter = "0.264.0"
+wasmtime = { version = "51.0.1", default-features = false, features = [
+  "cranelift",
+  "runtime",
+  "std",
+] }
+wast = "264.0.0"
+wat = "1.264.0"
+which = "8.0.0"
+windows-sys = { version = "0.101.0", default-features = false }
+xz = "0.1.0"
+libwild = { version = "0.11.0", default-features = false, features = ["macho"] }
+
+[build-dependencies]
+test-generator = { path = "tests/lib/test-generator" }
+build-deps.workspace = true
+anyhow.workspace = true
+glob.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+bytesize.workspace = true
+criterion = { workspace = true, features = ["csv_output"] }
+serial_test = { workspace = true, default-features = false }
+compiler-test-derive = { path = "tests/lib/compiler-test-derive" }
+tempfile.workspace = true
+ureq.workspace = true
+# For logging tests using the `RUST_LOG=debug` when testing
+test-log = { workspace = true, default-features = false, features = ["trace"] }
+tracing = { workspace = true, default-features = false, features = ["log"] }
+tracing-subscriber = { workspace = true, default-features = false, features = [
+  "env-filter",
+  "fmt",
+] }
+reqwest = { workspace = true, features = ["blocking", "rustls"] }
+itertools.workspace = true
+wasmtime.workspace = true
+
+[target.'cfg(not(target_os = "windows"))'.dev-dependencies]
+wasmer-engine = { workspace = true, features = [
+  "compiler",
+  "singlepass",
+  "sys",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer-engine = { workspace = true, features = ["compiler", "sys", "v8"] }
+
+[features]
+# Select compiler features explicitly for examples and integration tests.
+default = ["wat", "wast", "cache", "middlewares", "async"]
+# backend means that the `wasmer-engine` crate will be compiled with the `wasmer-compiler`.
+# That means: that is able to execute modules
+backend = []
+
+# Enable the V8 backend (using it as default only if it is the only backend enabled)
+v8 = ["wasmer-engine/v8"]
+# Enable V8 and explicitly select it as the default backend.
+v8-default = ["v8", "wasmer-engine/v8-default"]
+
+engine = []
+cache = ["wasmer-cache"]
+wast = ["wasmer-wast"]
+wat = ["wasmer-engine/wat"]
+compiler = ["wasmer-engine/compiler", "backend", "wasmer-compiler/translator"]
+singlepass = [
+  "compiler",
+  "wasmer-compiler-singlepass",
+  "wasmer-engine/singlepass",
+]
+cranelift = ["compiler", "wasmer-compiler-cranelift", "wasmer-engine/cranelift"]
+llvm = ["compiler", "wasmer-compiler-llvm", "wasmer-engine/llvm"]
+middlewares = ["wasmer-middlewares"]
+wasmer-artifact-load = ["wasmer-compiler/wasmer-artifact-load"]
+wasmer-artifact-create = ["wasmer-compiler/wasmer-artifact-create"]
+static-artifact-load = ["wasmer-compiler/static-artifact-load"]
+static-artifact-create = ["wasmer-compiler/static-artifact-create"]
+async = ["wasmer-engine/async"]
+
+# Testing features
+test-singlepass = ["singlepass"]
+test-cranelift = ["cranelift"]
+test-llvm = ["llvm"]
+
+test-engine = ["test-generator/test-engine"]
+
+# Specifies that we're running in coverage testing mode. This disables tests
+# that raise signals because that interferes with tarpaulin.
+coverage = []
+
+[profile.release-debug]
+inherits = "release"
+debug = true
+
+# Enable optimizations for a few crates, even for debug builds.
+# This greatly speeds up using debug builds, because these crates are extremely
+# slow without optimizations.
+[profile.dev.package.cranelift-codegen]
+opt-level = 3
+[profile.dev.package.regalloc2]
+opt-level = 3
+[profile.dev.package.wasmparser]
+opt-level = 3
+[profile.dev.package.rkyv]
+opt-level = 3
+[profile.dev.package.wasmer-types]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3
+
+[[bench]]
+name = "run"
+harness = false
+
+[[bench]]
+name = "compile"
+harness = false
+
+[[bench]]
+name = "deserialize_modules"
+harness = false
+
+[[bench]]
+name = "static_and_dynamic_functions"
+harness = false
+
+[[bench]]
+name = "host_guest"
+harness = false
+required-features = ["wat", "llvm"]
+
+[[bench]]
+name = "import_functions"
+harness = false
+
+[[bench]]
+name = "typed_call"
+harness = false
+required-features = ["wat"]
+
+[[bench]]
+name = "call_paths"
+harness = false
+required-features = ["wat", "cranelift"]
+
+[[bench]]
+name = "memory_view"
+harness = false
+
+[[bench]]
+name = "async_import"
+harness = false
+required-features = ["wat", "async"]
+
+[[example]]
+name = "early-exit"
+path = "examples/early_exit.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "engine"
+path = "examples/engine.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "engine-headless"
+path = "examples/engine_headless.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "platform-headless-ios"
+path = "examples/platform_ios_headless.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "cross-compilation"
+path = "examples/engine_cross_compilation.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "compiler-singlepass"
+path = "examples/compiler_singlepass.rs"
+required-features = ["singlepass"]
+
+[[example]]
+name = "compiler-cranelift"
+path = "examples/compiler_cranelift.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "compiler-llvm"
+path = "examples/compiler_llvm.rs"
+required-features = ["llvm"]
+
+[[example]]
+name = "exported-function"
+path = "examples/exports_function.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "exported-global"
+path = "examples/exports_global.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "exported-memory"
+path = "examples/exports_memory.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "funcref"
+path = "examples/funcref.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "imported-function"
+path = "examples/imports_function.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "imported-global"
+path = "examples/imports_global.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "tunables-limit-memory"
+path = "examples/tunables_limit_memory.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "table"
+path = "examples/table.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "memory"
+path = "examples/memory.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "memory-grow"
+path = "examples/memory_grow.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "instance"
+path = "examples/instance.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "errors"
+path = "examples/errors.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "imported-function-env"
+path = "examples/imports_function_env.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "imported-function-env-global"
+path = "examples/imports_function_env_global.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "hello-world"
+path = "examples/hello_world.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "metering"
+path = "examples/metering.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "imports-exports"
+path = "examples/imports_exports.rs"
+required-features = ["backend"]
+
+[[example]]
+name = "features"
+path = "examples/features.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "http-dynamic-size"
+path = "examples/http_dynamic_size.rs"
+required-features = ["cranelift"]
+
+[[example]]
+name = "throw-exception"
+path = "examples/throw_exception.rs"
+required-features = ["llvm"]

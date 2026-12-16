@@ -1,0 +1,17 @@
+{
+    "rust-analyzer.cargo.features": [
+        "wasmer-workspace/llvm",
+        "wasmer-workspace/cranelift",
+        "wasmer-workspace/singlepass",
+        "wasmer-workspace/v8",
+        "wasmer-workspace/wasmer-artifact-create",
+        "wasmer-workspace/wasmer-artifact-load",
+        "wasmer-engine/llvm",
+        "wasmer-engine/cranelift",
+        "wasmer-engine/singlepass",
+        "wasmer-engine/async",
+        "wasmer-bin-fuzz/llvm",
+        "wasmer-bin-fuzz/cranelift",
+        "wasmer-bin-fuzz/singlepass"
+    ],
+}

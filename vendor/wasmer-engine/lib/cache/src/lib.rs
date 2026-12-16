@@ -1,0 +1,28 @@
+//! The `wasmer-cache` crate provides the necessary abstractions
+//! to cache WebAssembly Modules easily.
+
+#![deny(missing_docs, trivial_numeric_casts, unused_extern_crates)]
+#![warn(unused_import_braces)]
+#![warn(
+    clippy::float_arithmetic,
+    clippy::mut_mut,
+    clippy::nonminimal_bool,
+    clippy::map_unwrap_or,
+    clippy::print_stdout,
+    clippy::unicode_not_nfc,
+    clippy::use_self
+)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
+mod cache;
+#[cfg(feature = "filesystem")]
+mod filesystem;
+mod hash;
+
+pub use crate::cache::Cache;
+#[cfg(feature = "filesystem")]
+pub use crate::filesystem::FileSystemCache;
+pub use crate::hash::Hash;
+
+// We re-export those for convenience of users
+pub use wasmer_engine::{DeserializeError, SerializeError};

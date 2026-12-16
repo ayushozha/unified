@@ -1,0 +1,50 @@
+[package]
+name = "wasmer-cache"
+description = "Cache system for Wasmer WebAssembly runtime"
+categories = ["wasm", "caching"]
+keywords = ["wasm", "webassembly", "cache"]
+readme = "README.md"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+wasmer-engine = { workspace = true, default-features = false }
+hex.workspace = true
+thiserror.workspace = true
+blake3.workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true, default-features = false }
+tempfile.workspace = true
+rand.workspace = true
+
+[target.'cfg(not(target_os = "windows"))'.dev-dependencies]
+wasmer-compiler-singlepass.workspace = true
+wasmer-engine = { workspace = true, default-features = false, features = [
+  "sys",
+  "cranelift",
+] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+wasmer-engine = { workspace = true, default-features = false, features = [
+  "sys",
+  "v8",
+] }
+
+[features]
+default = ["filesystem"]
+filesystem = []
+blake3-pure = ["blake3/pure"]
+
+[package.metadata.docs.rs]
+features = [
+  "wasmer-engine/sys",
+  "wasmer-engine/compiler",
+  "wasmer-engine/cranelift",
+]
+rustc-args = ["--cfg", "docsrs"]

@@ -1,0 +1,147 @@
+[package]
+name = "wasmer-c-api"
+description = "Wasmer C API library"
+categories = ["wasm", "api-bindings"]
+keywords = ["wasm", "webassembly", "runtime"]
+documentation = "https://wasmerio.github.io/wasmer/c-api/"
+readme = "README.md"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+exclude = ["examples/assets/**"]
+
+[lib]
+# The library name is `wasmer` so that we generate dylib like
+# `libwasmer.so`, `libwasmer.dylib`, `wasmer.dll` etc.
+name = "wasmer" # ##lib.name##
+# ^ DO NOT REMOVE, it's used the `Makefile`, see `build-docs-capi`.
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+# `wasmer-api` is the alias of `wasmer-engine` from when that crate was named
+# `wasmer`, like this library (see `[lib]`).
+wasmer-api = { workspace = true, default-features = false }
+wasmer-c-api-imports = { workspace = true, default-features = false }
+wasmer-compiler = { workspace = true, default-features = true, optional = true }
+wasmer-compiler-cranelift = { workspace = true, optional = true }
+wasmer-compiler-llvm = { workspace = true, optional = true }
+wasmer-compiler-singlepass = { workspace = true, optional = true }
+wasmer-middlewares = { workspace = true, optional = true }
+wasmer-types = { workspace = true, default-features = true }
+anyhow.workspace = true
+enumset.workspace = true
+libc.workspace = true
+thiserror.workspace = true
+typetag = { workspace = true, optional = true }
+paste.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter", "fmt"] }
+
+[dev-dependencies]
+field-offset.workspace = true
+inline-c.workspace = true
+wat.workspace = true
+
+[features]
+default = ["wat", "sys-default", "cranelift", "compiler", "middlewares"]
+wat = ["wasmer-api/wat", "wasmer-c-api-imports/wat"]
+middlewares = ["compiler", "wasmer-middlewares", "wasmer-api/wasmparser"]
+engine = ["compiler"]
+# Rust-only hooks for crates that extend this C API, such as a WASI
+# implementation. Not covered by semver.
+extensions = []
+# The `extensions` hooks that are built on the async API: a store shared with
+# the extension, which can take over `wasm_func_call`. Not covered by semver.
+extensions-async = ["extensions", "wasmer-api/async"]
+
+# Enable the `sys` backend.
+sys = ["wasmer-api/sys", "wasmer-compiler", "wasmer-c-api-imports/sys"]
+
+# Enable the `singlepass` compiler.
+singlepass = [
+  "dep:wasmer-compiler-singlepass",
+  "wasmer-api/singlepass",
+  "wasmer-c-api-imports/singlepass",
+  "compiler",
+]
+# Enable the `cranelift` compiler.
+cranelift = [
+  "dep:wasmer-compiler-cranelift",
+  "wasmer-api/cranelift",
+  "wasmer-c-api-imports/cranelift",
+  "compiler",
+]
+# Enable the `llvm` compiler.
+llvm = [
+  "dep:wasmer-compiler-llvm",
+  "wasmer-api/llvm",
+  "wasmer-c-api-imports/llvm",
+  "compiler",
+]
+
+# Enable the use of compiler. Implies enabling the `sys` feature.
+compiler = [
+  "sys",
+  "wasmer-compiler",
+  "wasmer-api/compiler",
+  "wasmer-c-api-imports/compiler",
+  "wasmer-compiler/translator",
+  "wasmer-compiler/compiler",
+]
+
+# Enable the use of the headless compiler. Implies enabling the `sys` feature.
+compiler-headless = [
+  "sys",
+  "wasmer-artifact-load",
+  "static-artifact-load",
+  "wasmer-api/compiler",
+  "wasmer-api/headless",
+  "wasmer-c-api-imports/compiler",
+  "wasmer-compiler/translator",
+  "wasmer-compiler/compiler",
+]
+
+# Enable the `v8` backend.
+v8 = ["wasmer-api/v8", "wasmer-c-api-imports/v8"]
+
+# Enable the `sys` backend and use it as default. Notice that this does not
+# enable a default compiler, and users should therefore add one (or more) of
+# the `singlepass`, `cranelift` and `llvm` features.
+sys-default = [
+  "sys",
+  "wasmer-api/sys-default",
+  "wasmer-c-api-imports/sys-default",
+]
+
+# Enable the `v8` backend and use it as default.
+v8-default = ["v8", "wasmer-api/v8-default", "wasmer-c-api-imports/v8-default"]
+
+wasmer-artifact-load = [
+  "wasmer-compiler/wasmer-artifact-load",
+  "wasmer-c-api-imports/wasmer-artifact-load",
+]
+wasmer-artifact-create = [
+  "wasmer-compiler/wasmer-artifact-create",
+  "wasmer-c-api-imports/wasmer-artifact-create",
+]
+static-artifact-load = [
+  "wasmer-compiler/static-artifact-load",
+  "wasmer-c-api-imports/static-artifact-load",
+]
+static-artifact-create = [
+  "wasmer-compiler/static-artifact-create",
+  "wasmer-c-api-imports/static-artifact-create",
+]
+# Deprecated features.
+jit = ["compiler"]
+webc_runner = []
+
+[build-dependencies]
+cbindgen = { workspace = true, default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage_nightly)'] }
