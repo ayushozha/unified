@@ -1189,6 +1189,10 @@ version = "0.0.2"
 [[package]]
 name = "wlk-checkpoint"
 version = "0.0.2"
+dependencies = [
+ "wlk-abi",
+ "wlk-vnet-switch",
+]
 
 [[package]]
 name = "wlk-host"
@@ -1218,6 +1222,7 @@ dependencies = [
  "tempfile",
  "tracing",
  "wlk-abi",
+ "wlk-checkpoint",
  "wlk-host",
  "wlk-pages",
  "wlk-record",

@@ -109,6 +109,16 @@ impl Switch {
     /// Rewind a paused switch. All identities are checked before writing any
     /// queues. Waiters are notified only after the last queue is restored.
     pub fn restore(self: &Arc<Self>, image: &SwitchCheckpoint) -> NetResult<()> {
+        self.restore_with(image, || {})
+    }
+
+    /// Commit previously staged environment state after network preflight and
+    /// before notifying any waiters. The closure must not fail or perform I/O.
+    pub fn restore_with(
+        self: &Arc<Self>,
+        image: &SwitchCheckpoint,
+        commit: impl FnOnce(),
+    ) -> NetResult<()> {
         if !image.owner.ptr_eq(&Arc::downgrade(self)) {
             return Err(Errno::ESTALE);
         }
@@ -130,6 +140,7 @@ impl Switch {
             for (s, ep) in image.datagrams.iter().zip(&live.datagrams) {
                 wake.extend(s.rewind(ep));
             }
+            commit();
         })?;
         for queue in wake {
             queue.wake(PollMask::empty());

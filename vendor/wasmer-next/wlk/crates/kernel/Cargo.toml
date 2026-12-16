@@ -23,6 +23,7 @@ tracing.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
+wlk-checkpoint = { path = "../checkpoint" }
 futures.workspace = true
 wlk-record = { path = "../record", features = ["network"] }
 wlk-vfs-mem = { path = "../vfs-mem" }
