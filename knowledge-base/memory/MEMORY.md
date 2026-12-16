@@ -75,3 +75,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-069-verl-rewards.md](mem-069-verl-rewards.md) | **INT-03** · veRL can fork private tool instances and replay a decoded action list to score the last valid token. |
 | [mem-070-hdr-reporting.md](mem-070-hdr-reporting.md) | **RT-15a** · WLK reports HDR p99.9 and p99.99 in nanoseconds when enough observations are available. |
 | [mem-071-rl-tail-latency.md](mem-071-rl-tail-latency.md) | **RT-15b** · RL batch histograms pool raw observations. Idle calibration and fork reports keep each workload separate. |
+| [mem-072-omni-tail-latency.md](mem-072-omni-tail-latency.md) | **RT-15c** · Native reports normalize host timing vectors to nanoseconds and keep each workload separate. |

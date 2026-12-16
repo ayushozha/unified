@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:16:23Z",
+  "updated_at_utc": "2026-12-16T22:22:14Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2711,14 +2711,27 @@
         "benchmarks/rl-bench/bench5_paused_worlds_and_branching.py",
         "benchmarks/rl-bench/task_latency.py",
         "benchmarks/rl-bench/test_task_latency.py",
-        "benchmarks/wlk/latency_batches.py"
+        "benchmarks/wlk/latency_batches.py",
+        "benchmarks/latency/tests/units.rs",
+        "benchmarks/omniworld/engine/Cargo.toml",
+        "benchmarks/omniworld/engine/Cargo.lock",
+        "benchmarks/omniworld/engine/src/chk21_bench.rs",
+        "benchmarks/omniworld/engine/src/eng06_bench.rs",
+        "benchmarks/omniworld/engine/src/eng08_bench.rs",
+        "benchmarks/omniworld/engine/src/eng15_bench.rs",
+        "benchmarks/omniworld/engine/src/eng16_bench.rs",
+        "benchmarks/omniworld/engine/src/eng17_bench.rs",
+        "benchmarks/omniworld/engine/src/eng20_bench.rs",
+        "benchmarks/omniworld/engine/src/latency_test.rs",
+        "benchmarks/wlk/omni_latency.py"
       ],
       "evidence": [
         "p50/p95/p99 recorded today",
         "records/RT-15a/02-experiment-and-benchmark.json",
-        "records/RT-15b/02-experiment-and-benchmark.json"
+        "records/RT-15b/02-experiment-and-benchmark.json",
+        "records/RT-15c/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The WLK and RL runners now report both rare percentiles where sample counts allow. Standalone OmniWorld and Forge remain."
+      "gaps": "WLK, RL and native OmniWorld runners report the requested tails. The Forge Rust and C runners remain."
     },
     {
       "id": "FIN-01",
