@@ -10,3 +10,4 @@ wasmer-compiler-cranelift = { path = "../../../vendor/wasmer-engine/lib/compiler
 wasmer-types = { path = "../../../vendor/wasmer-engine/lib/types", default-features = false, features = ["std"] }
 wasmer-vm = { path = "../../../vendor/wasmer-engine/lib/vm" }
 libc = "0.2"
+sha2 = "0.10.9"
