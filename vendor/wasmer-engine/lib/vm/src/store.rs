@@ -1362,28 +1362,21 @@ impl StoreObjects {
 
             let mut made_progress = false;
 
-            let mut next_deferred_instances = Vec::new();
-            while let Some(inst_handle) = candidate_instances.pop() {
-                match self.try_reclaim_instance_unit(
-                    inst_handle,
+            if !candidate_instances.is_empty() {
+                let batch = std::mem::take(&mut candidate_instances);
+                let (freed_count, deferred_batch) = self.reclaim_unreachable_instance_components(
+                    batch,
                     &mut candidate_instances,
                     &mut candidate_functions,
-                ) {
-                    InstanceReclaimOutcome::Reclaimed(count) => {
-                        reclaimed += count;
-                        made_progress = true;
-                    }
-                    InstanceReclaimOutcome::DeferredByFuncref => {
-                        if !next_deferred_instances.contains(&inst_handle) {
-                            next_deferred_instances.push(inst_handle);
-                        }
-                    }
-                    InstanceReclaimOutcome::StillLive => {}
+                );
+                if freed_count > 0 {
+                    reclaimed += freed_count;
+                    made_progress = true;
                 }
-            }
-            for d in next_deferred_instances {
-                if !self.deferred_instances.contains(&d) {
-                    self.deferred_instances.push(d);
+                for d in deferred_batch {
+                    if !self.deferred_instances.contains(&d) {
+                        self.deferred_instances.push(d);
+                    }
                 }
             }
 
@@ -1456,8 +1449,10 @@ impl StoreObjects {
         };
 
         if escaped
-            && self.any_table_or_global_holds_funcref_range(
-                None,
+            && self.any_live_table_or_global_holds_funcref_range(
+                &[],
+                &std::collections::HashMap::new(),
+                &std::collections::HashMap::new(),
                 anyfunc_addr,
                 anyfunc_addr + std::mem::size_of::<crate::VMCallerCheckedAnyfunc>(),
             )
@@ -1483,17 +1478,282 @@ impl StoreObjects {
         }
     }
 
-    fn try_reclaim_instance_unit(
+    /// Computes the maximal subset `S_dead` of `batch` that has zero external host handles,
+    /// zero importers outside `S_dead`, and zero escaped `VMFuncRef`s in any table or global
+    /// reachable from outside `S_dead`, and atomically reclaims all `U(inst)` in `S_dead`
+    /// along with any standalone host memories/tables/globals/tags exclusively imported by `S_dead`.
+    fn reclaim_unreachable_instance_components(
+        &mut self,
+        batch: Vec<InternalStoreHandle<VMInstance>>,
+        cascade_instances: &mut Vec<InternalStoreHandle<VMInstance>>,
+        candidate_functions: &mut Vec<InternalStoreHandle<VMFunction>>,
+    ) -> (usize, Vec<InternalStoreHandle<VMInstance>>) {
+        if batch.len() == 1 {
+            let inst_handle = batch[0];
+            if let Some(fast_outcome) = self.try_fast_single_unescaped_instance(
+                inst_handle,
+                cascade_instances,
+                candidate_functions,
+            ) {
+                return match fast_outcome {
+                    InstanceReclaimOutcome::Reclaimed(n) => (n, Vec::new()),
+                    InstanceReclaimOutcome::DeferredByFuncref => (0, vec![inst_handle]),
+                    InstanceReclaimOutcome::StillLive => (0, Vec::new()),
+                };
+            }
+        }
+
+        let mut s_dead: Vec<InternalStoreHandle<VMInstance>> = Vec::with_capacity(batch.len());
+        for inst_handle in batch {
+            if s_dead.contains(&inst_handle) {
+                continue;
+            }
+            if self.instance_unit_has_zero_external_handles(inst_handle) {
+                s_dead.push(inst_handle);
+            }
+        }
+        if s_dead.is_empty() {
+            return (0, Vec::new());
+        }
+
+        let mut internally_pinned_deferred: Vec<InternalStoreHandle<VMInstance>> = Vec::new();
+
+        loop {
+            let mut dead_mem_imps: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+            let mut dead_tbl_imps: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+            let mut dead_glob_imps: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+            let mut dead_fn_imps: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+            let mut dead_tag_imps: std::collections::HashMap<usize, u32> =
+                std::collections::HashMap::new();
+
+            for &inst_h in &s_dead {
+                let Some(vm_inst) = self.instances.get_occupied(inst_h) else {
+                    continue;
+                };
+                for m in vm_inst.imported_memories_vec() {
+                    *dead_mem_imps.entry(m.index()).or_insert(0) += 1;
+                }
+                for t in vm_inst.imported_tables_vec() {
+                    *dead_tbl_imps.entry(t.index()).or_insert(0) += 1;
+                }
+                for g in vm_inst.imported_globals_vec() {
+                    *dead_glob_imps.entry(g.index()).or_insert(0) += 1;
+                }
+                for f in vm_inst.imported_functions_vec() {
+                    *dead_fn_imps.entry(f.index()).or_insert(0) += 1;
+                }
+                for &tag in vm_inst.imported_tags_slice() {
+                    *dead_tag_imps.entry(tag.index()).or_insert(0) += 1;
+                }
+            }
+
+            let mut pruned_any = false;
+            let mut next_s_dead = Vec::with_capacity(s_dead.len());
+
+            for &inst_h in &s_dead {
+                let Some(vm_inst) = self.instances.get_occupied(inst_h) else {
+                    pruned_any = true;
+                    continue;
+                };
+                let ext_importer = vm_inst.local_memories_slice().iter().any(|m| {
+                    self.memories.slot(*m).is_some_and(|s| {
+                        s.importer_count > dead_mem_imps.get(&m.index()).copied().unwrap_or(0)
+                    })
+                }) || vm_inst.local_tables_slice().iter().any(|t| {
+                    self.tables.slot(*t).is_some_and(|s| {
+                        s.importer_count > dead_tbl_imps.get(&t.index()).copied().unwrap_or(0)
+                    })
+                }) || vm_inst.local_globals_slice().iter().any(|g| {
+                    self.globals.slot(*g).is_some_and(|s| {
+                        s.importer_count > dead_glob_imps.get(&g.index()).copied().unwrap_or(0)
+                    })
+                }) || vm_inst.local_tags_slice().iter().any(|tag| {
+                    self.tags.slot(*tag).is_some_and(|s| {
+                        s.importer_count > dead_tag_imps.get(&tag.index()).copied().unwrap_or(0)
+                    })
+                }) || vm_inst.owned_functions_vec().iter().any(|f| {
+                    self.functions.slot(*f).is_some_and(|s| {
+                        s.importer_count > dead_fn_imps.get(&f.index()).copied().unwrap_or(0)
+                    })
+                });
+
+                if ext_importer {
+                    pruned_any = true;
+                    if !internally_pinned_deferred.contains(&inst_h) {
+                        internally_pinned_deferred.push(inst_h);
+                    }
+                    continue;
+                }
+
+                if vm_inst.funcrefs_may_escape() {
+                    let local_funcrefs = vm_inst.local_funcrefs_slice();
+                    if !local_funcrefs.is_empty() {
+                        let base = local_funcrefs.as_ptr() as usize;
+                        let end = base + std::mem::size_of_val(local_funcrefs);
+                        if self.any_live_table_or_global_holds_funcref_range(
+                            &s_dead,
+                            &dead_tbl_imps,
+                            &dead_glob_imps,
+                            base,
+                            end,
+                        ) {
+                            pruned_any = true;
+                            if !internally_pinned_deferred.contains(&inst_h) {
+                                internally_pinned_deferred.push(inst_h);
+                            }
+                            continue;
+                        }
+                    }
+                }
+
+                next_s_dead.push(inst_h);
+            }
+
+            s_dead = next_s_dead;
+            if !pruned_any || s_dead.is_empty() {
+                break;
+            }
+        }
+
+        if s_dead.is_empty() {
+            return (0, internally_pinned_deferred);
+        }
+
+        let mut all_imp_mems = Vec::new();
+        let mut all_imp_tbls = Vec::new();
+        let mut all_imp_globs = Vec::new();
+        let mut all_imp_fns = Vec::new();
+        let mut all_imp_tags = Vec::new();
+        let mut units_to_free = Vec::with_capacity(s_dead.len());
+
+        for &inst_h in &s_dead {
+            if let Some(vm_inst) = self.instances.get_occupied(inst_h) {
+                all_imp_mems.extend(vm_inst.imported_memories_vec());
+                all_imp_tbls.extend(vm_inst.imported_tables_vec());
+                all_imp_globs.extend(vm_inst.imported_globals_vec());
+                all_imp_fns.extend(vm_inst.imported_functions_vec());
+                all_imp_tags.extend_from_slice(vm_inst.imported_tags_slice());
+                units_to_free.push((
+                    inst_h,
+                    vm_inst.local_memories_slice().to_vec(),
+                    vm_inst.local_tables_slice().to_vec(),
+                    vm_inst.local_globals_slice().to_vec(),
+                    vm_inst.local_tags_slice().to_vec(),
+                    vm_inst.owned_functions_vec(),
+                ));
+            }
+        }
+
+        let mut freed = 0usize;
+        for (inst_h, local_mems, local_tbls, local_globs, local_tags, owned_fns) in units_to_free {
+            for f in owned_fns {
+                if self.functions.remove_slot(f.index() - 1).is_some() {
+                    freed += 1;
+                }
+            }
+            for m in local_mems {
+                if self.memories.remove_slot(m.index() - 1).is_some() {
+                    freed += 1;
+                }
+            }
+            for t in local_tbls {
+                if let Some(vm_tbl) = self.tables.remove_slot(t.index() - 1) {
+                    self.unreserve_table_elements(vm_tbl.size());
+                    freed += 1;
+                }
+            }
+            for g in local_globs {
+                if self.globals.remove_slot(g.index() - 1).is_some() {
+                    freed += 1;
+                }
+            }
+            for tag in local_tags {
+                if self.tags.remove_slot(tag.index() - 1).is_some() {
+                    freed += 1;
+                }
+            }
+            if self.instances.remove_slot(inst_h.index() - 1).is_some() {
+                freed += 1;
+            }
+        }
+
+        freed += self.release_imported_dependencies(
+            &s_dead,
+            all_imp_mems,
+            all_imp_tbls,
+            all_imp_globs,
+            all_imp_fns,
+            all_imp_tags,
+            cascade_instances,
+            candidate_functions,
+        );
+
+        (freed, internally_pinned_deferred)
+    }
+
+    fn instance_unit_has_zero_external_handles(
+        &self,
+        inst_handle: InternalStoreHandle<VMInstance>,
+    ) -> bool {
+        let Some(inst_slot) = self.instances.slots.get(inst_handle.index() - 1) else {
+            return false;
+        };
+        if !inst_slot.is_occupied() || inst_slot.has_external_handles() {
+            return false;
+        }
+        let SlotState::Occupied(ref vm_inst) = inst_slot.state else {
+            return false;
+        };
+        if vm_inst
+            .local_memories_slice()
+            .iter()
+            .any(|m| self.memories.slot(*m).is_some_and(|s| s.has_external_handles()))
+        {
+            return false;
+        }
+        if vm_inst
+            .local_tables_slice()
+            .iter()
+            .any(|t| self.tables.slot(*t).is_some_and(|s| s.has_external_handles()))
+        {
+            return false;
+        }
+        if vm_inst
+            .local_globals_slice()
+            .iter()
+            .any(|g| self.globals.slot(*g).is_some_and(|s| s.has_external_handles()))
+        {
+            return false;
+        }
+        if vm_inst
+            .local_tags_slice()
+            .iter()
+            .any(|tag| self.tags.slot(*tag).is_some_and(|s| s.has_external_handles()))
+        {
+            return false;
+        }
+        if vm_inst
+            .owned_functions_vec()
+            .iter()
+            .any(|f| self.functions.slot(*f).is_some_and(|s| s.has_external_handles()))
+        {
+            return false;
+        }
+        true
+    }
+
+    fn try_fast_single_unescaped_instance(
         &mut self,
         inst_handle: InternalStoreHandle<VMInstance>,
-        candidate_instances: &mut Vec<InternalStoreHandle<VMInstance>>,
+        cascade_instances: &mut Vec<InternalStoreHandle<VMInstance>>,
         candidate_functions: &mut Vec<InternalStoreHandle<VMFunction>>,
-    ) -> InstanceReclaimOutcome {
+    ) -> Option<InstanceReclaimOutcome> {
         let inst_idx = inst_handle.index() - 1;
         let (
-            inst_gen,
-            escapes,
-            funcref_range,
             local_mems,
             local_tbls,
             local_globs,
@@ -1506,64 +1766,69 @@ impl StoreObjects {
             imp_tags,
         ) = {
             let Some(inst_slot) = self.instances.slots.get(inst_idx) else {
-                return InstanceReclaimOutcome::StillLive;
+                return Some(InstanceReclaimOutcome::StillLive);
             };
             if !inst_slot.is_occupied() || inst_slot.has_external_handles() {
-                return InstanceReclaimOutcome::StillLive;
-            }
-            let SlotState::Occupied(ref vm_inst) = inst_slot.state else {
-                return InstanceReclaimOutcome::StillLive;
+                return Some(InstanceReclaimOutcome::StillLive);
             };
-
+            let SlotState::Occupied(ref vm_inst) = inst_slot.state else {
+                return Some(InstanceReclaimOutcome::StillLive);
+            };
+            if vm_inst.funcrefs_may_escape() {
+                return None;
+            }
             for &m in vm_inst.local_memories_slice() {
-                if let Some(s) = self.memories.slot(m)
-                    && (s.has_external_handles() || s.importer_count > 0)
-                {
-                    return InstanceReclaimOutcome::StillLive;
+                if let Some(s) = self.memories.slot(m) {
+                    if s.has_external_handles() {
+                        return Some(InstanceReclaimOutcome::StillLive);
+                    }
+                    if s.importer_count > 0 {
+                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
+                    }
                 }
             }
             for &t in vm_inst.local_tables_slice() {
-                if let Some(s) = self.tables.slot(t)
-                    && (s.has_external_handles() || s.importer_count > 0)
-                {
-                    return InstanceReclaimOutcome::StillLive;
+                if let Some(s) = self.tables.slot(t) {
+                    if s.has_external_handles() {
+                        return Some(InstanceReclaimOutcome::StillLive);
+                    }
+                    if s.importer_count > 0 {
+                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
+                    }
                 }
             }
             for &g in vm_inst.local_globals_slice() {
-                if let Some(s) = self.globals.slot(g)
-                    && (s.has_external_handles() || s.importer_count > 0)
-                {
-                    return InstanceReclaimOutcome::StillLive;
+                if let Some(s) = self.globals.slot(g) {
+                    if s.has_external_handles() {
+                        return Some(InstanceReclaimOutcome::StillLive);
+                    }
+                    if s.importer_count > 0 {
+                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
+                    }
                 }
             }
             for &tag in vm_inst.local_tags_slice() {
-                if let Some(s) = self.tags.slot(tag)
-                    && (s.has_external_handles() || s.importer_count > 0)
-                {
-                    return InstanceReclaimOutcome::StillLive;
+                if let Some(s) = self.tags.slot(tag) {
+                    if s.has_external_handles() {
+                        return Some(InstanceReclaimOutcome::StillLive);
+                    }
+                    if s.importer_count > 0 {
+                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
+                    }
                 }
             }
             let owned_fns = vm_inst.owned_functions_vec();
             for &f in &owned_fns {
-                if let Some(s) = self.functions.slot(f)
-                    && (s.has_external_handles() || s.importer_count > 0)
-                {
-                    return InstanceReclaimOutcome::StillLive;
+                if let Some(s) = self.functions.slot(f) {
+                    if s.has_external_handles() {
+                        return Some(InstanceReclaimOutcome::StillLive);
+                    }
+                    if s.importer_count > 0 {
+                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
+                    }
                 }
             }
-
-            let local_funcrefs = vm_inst.local_funcrefs_slice();
-            let range = if local_funcrefs.is_empty() {
-                None
-            } else {
-                let base = local_funcrefs.as_ptr() as usize;
-                Some((base, base + std::mem::size_of_val(local_funcrefs)))
-            };
-
             (
-                inst_slot.generation,
-                vm_inst.funcrefs_may_escape(),
-                range,
                 vm_inst.local_memories_slice().to_vec(),
                 vm_inst.local_tables_slice().to_vec(),
                 vm_inst.local_globals_slice().to_vec(),
@@ -1576,13 +1841,6 @@ impl StoreObjects {
                 vm_inst.imported_tags_slice().to_vec(),
             )
         };
-
-        if escapes
-            && let Some((base, end)) = funcref_range
-            && self.any_table_or_global_holds_funcref_range(Some((inst_handle, inst_gen)), base, end)
-        {
-            return InstanceReclaimOutcome::DeferredByFuncref;
-        }
 
         let mut freed = 0usize;
         for f in owned_fns {
@@ -1615,6 +1873,33 @@ impl StoreObjects {
             freed += 1;
         }
 
+        freed += self.release_imported_dependencies(
+            &[inst_handle],
+            imp_mems,
+            imp_tbls,
+            imp_globs,
+            imp_fns,
+            imp_tags,
+            cascade_instances,
+            candidate_functions,
+        );
+
+        Some(InstanceReclaimOutcome::Reclaimed(freed))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn release_imported_dependencies(
+        &mut self,
+        freed_owners: &[InternalStoreHandle<VMInstance>],
+        imp_mems: Vec<InternalStoreHandle<VMMemory>>,
+        imp_tbls: Vec<InternalStoreHandle<VMTable>>,
+        imp_globs: Vec<InternalStoreHandle<VMGlobal>>,
+        imp_fns: Vec<InternalStoreHandle<VMFunction>>,
+        imp_tags: Vec<InternalStoreHandle<VMTag>>,
+        cascade_instances: &mut Vec<InternalStoreHandle<VMInstance>>,
+        candidate_functions: &mut Vec<InternalStoreHandle<VMFunction>>,
+    ) -> usize {
+        let mut freed = 0usize;
         for m in imp_mems {
             let mut freed_standalone = false;
             let mut cascade_owner = None;
@@ -1622,7 +1907,9 @@ impl StoreObjects {
                 s.importer_count = s.importer_count.saturating_sub(1);
                 if s.importer_count == 0 && !s.has_external_handles() {
                     if let Some((owner, _)) = s.owner_instance {
-                        cascade_owner = Some(owner);
+                        if !freed_owners.contains(&owner) {
+                            cascade_owner = Some(owner);
+                        }
                     } else {
                         freed_standalone = true;
                     }
@@ -1632,9 +1919,9 @@ impl StoreObjects {
                 freed += 1;
             }
             if let Some(owner) = cascade_owner
-                && !candidate_instances.contains(&owner)
+                && !cascade_instances.contains(&owner)
             {
-                candidate_instances.push(owner);
+                cascade_instances.push(owner);
             }
         }
         for t in imp_tbls {
@@ -1644,7 +1931,9 @@ impl StoreObjects {
                 s.importer_count = s.importer_count.saturating_sub(1);
                 if s.importer_count == 0 && !s.has_external_handles() {
                     if let Some((owner, _)) = s.owner_instance {
-                        cascade_owner = Some(owner);
+                        if !freed_owners.contains(&owner) {
+                            cascade_owner = Some(owner);
+                        }
                     } else {
                         freed_standalone = true;
                     }
@@ -1655,9 +1944,9 @@ impl StoreObjects {
                 freed += 1;
             }
             if let Some(owner) = cascade_owner
-                && !candidate_instances.contains(&owner)
+                && !cascade_instances.contains(&owner)
             {
-                candidate_instances.push(owner);
+                cascade_instances.push(owner);
             }
         }
         for g in imp_globs {
@@ -1667,7 +1956,9 @@ impl StoreObjects {
                 s.importer_count = s.importer_count.saturating_sub(1);
                 if s.importer_count == 0 && !s.has_external_handles() {
                     if let Some((owner, _)) = s.owner_instance {
-                        cascade_owner = Some(owner);
+                        if !freed_owners.contains(&owner) {
+                            cascade_owner = Some(owner);
+                        }
                     } else {
                         freed_standalone = true;
                     }
@@ -1677,9 +1968,9 @@ impl StoreObjects {
                 freed += 1;
             }
             if let Some(owner) = cascade_owner
-                && !candidate_instances.contains(&owner)
+                && !cascade_instances.contains(&owner)
             {
-                candidate_instances.push(owner);
+                cascade_instances.push(owner);
             }
         }
         for f in imp_fns {
@@ -1689,16 +1980,18 @@ impl StoreObjects {
                 s.importer_count = s.importer_count.saturating_sub(1);
                 if s.importer_count == 0 && !s.has_external_handles() {
                     if let Some((owner, _)) = s.owner_instance {
-                        cascade_owner = Some(owner);
+                        if !freed_owners.contains(&owner) {
+                            cascade_owner = Some(owner);
+                        }
                     } else {
                         cascade_fn = true;
                     }
                 }
             }
             if let Some(owner) = cascade_owner
-                && !candidate_instances.contains(&owner)
+                && !cascade_instances.contains(&owner)
             {
-                candidate_instances.push(owner);
+                cascade_instances.push(owner);
             }
             if cascade_fn && !candidate_functions.contains(&f) {
                 candidate_functions.push(f);
@@ -1711,7 +2004,9 @@ impl StoreObjects {
                 s.importer_count = s.importer_count.saturating_sub(1);
                 if s.importer_count == 0 && !s.has_external_handles() {
                     if let Some((owner, _)) = s.owner_instance {
-                        cascade_owner = Some(owner);
+                        if !freed_owners.contains(&owner) {
+                            cascade_owner = Some(owner);
+                        }
                     } else {
                         freed_standalone = true;
                     }
@@ -1721,28 +2016,39 @@ impl StoreObjects {
                 freed += 1;
             }
             if let Some(owner) = cascade_owner
-                && !candidate_instances.contains(&owner)
+                && !cascade_instances.contains(&owner)
             {
-                candidate_instances.push(owner);
+                cascade_instances.push(owner);
             }
         }
 
-        InstanceReclaimOutcome::Reclaimed(freed)
+        freed
     }
 
-    fn any_table_or_global_holds_funcref_range(
+    /// Checks whether any funcref `VMTable` or `FuncRef` `VMGlobal` that remains **live outside
+    /// `s_dead`** holds a `VMFuncRef` pointing into `[base, end)`.
+    fn any_live_table_or_global_holds_funcref_range(
         &self,
-        excluded_owner: Option<(InternalStoreHandle<VMInstance>, u32)>,
+        s_dead: &[InternalStoreHandle<VMInstance>],
+        dead_tbl_imps: &std::collections::HashMap<usize, u32>,
+        dead_glob_imps: &std::collections::HashMap<usize, u32>,
         base: usize,
         end: usize,
     ) -> bool {
-        for tbl_slot in &self.tables.slots {
-            if excluded_owner.is_some() && tbl_slot.owner_instance == excluded_owner {
-                continue;
-            }
+        for (tbl_idx, tbl_slot) in self.tables.slots.iter().enumerate() {
             let SlotState::Occupied(ref vm_tbl) = tbl_slot.state else {
                 continue;
             };
+            let one_based = tbl_idx + 1;
+            let imps_from_dead = dead_tbl_imps.get(&one_based).copied().unwrap_or(0);
+            let is_live_outside = tbl_slot.has_external_handles()
+                || tbl_slot
+                    .owner_instance
+                    .is_some_and(|(owner, _)| !s_dead.contains(&owner))
+                || tbl_slot.importer_count > imps_from_dead;
+            if !is_live_outside {
+                continue;
+            }
             let Ok(raw_slots) = vm_tbl.raw_funcref_slice() else {
                 continue;
             };
@@ -1757,14 +2063,21 @@ impl StoreObjects {
             }
         }
 
-        for glob_slot in &self.globals.slots {
-            if excluded_owner.is_some() && glob_slot.owner_instance == excluded_owner {
-                continue;
-            }
+        for (glob_idx, glob_slot) in self.globals.slots.iter().enumerate() {
             let SlotState::Occupied(ref vm_glob) = glob_slot.state else {
                 continue;
             };
             if vm_glob.ty().ty != wasmer_types::Type::FuncRef {
+                continue;
+            }
+            let one_based = glob_idx + 1;
+            let imps_from_dead = dead_glob_imps.get(&one_based).copied().unwrap_or(0);
+            let is_live_outside = glob_slot.has_external_handles()
+                || glob_slot
+                    .owner_instance
+                    .is_some_and(|(owner, _)| !s_dead.contains(&owner))
+                || glob_slot.importer_count > imps_from_dead;
+            if !is_live_outside {
                 continue;
             }
             let addr = unsafe { vm_glob.vmglobal().as_ref().val.funcref() };

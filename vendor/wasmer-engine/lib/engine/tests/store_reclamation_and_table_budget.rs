@@ -552,3 +552,87 @@ fn reentrant_host_callback_defers_reclamation_until_wasm_call_exits() {
     store.reclaim();
     assert_eq!(store.object_stats().total_live_objects(), 0);
 }
+
+#[test]
+fn wasix_host_imported_indirect_function_table_and_side_module_component_reclaims_completely() {
+    let mut store = Store::default();
+
+    let main_mod = Module::new(
+        &store,
+        r#"
+        (module
+            (type $u (func (param i32) (result i32)))
+            (import "env" "__indirect_function_table" (table $t 64 128 funcref))
+            (func $main_helper (export "main_helper") (param i32) (result i32)
+                (i32.add (local.get 0) (i32.const 10)))
+            (elem (table $t) (i32.const 1) func $main_helper)
+            (func (export "dispatch") (param i32 i32) (result i32)
+                (call_indirect (type $u) (local.get 1) (local.get 0)))
+        )
+        "#,
+    )
+    .unwrap();
+
+    let side_mod = Module::new(
+        &store,
+        r#"
+        (module
+            (import "env" "__indirect_function_table" (table $t 64 128 funcref))
+            (import "env" "main_helper" (func $main_helper (param i32) (result i32)))
+            (func $side_fn (param i32) (result i32)
+                (i32.mul (call $main_helper (local.get 0)) (i32.const 3)))
+            (elem (table $t) (i32.const 2) func $side_fn)
+        )
+        "#,
+    )
+    .unwrap();
+
+    // Test staged arbitrary drop order: drop `host_tbl` and `main_inst` FIRST (while `side_inst`
+    // remains alive), verify `main_inst` stays pinned until `side_inst` ALSO drops, then verify
+    // the entire connected component (`main_inst`, `side_inst`, `host_tbl`) reclaims to 0!
+    let side_survivor = {
+        let host_tbl = Table::new(
+            &mut store,
+            TableType::new(Type::FuncRef, 64, Some(128)),
+            Value::FuncRef(None),
+        )
+        .unwrap();
+        let main_inst = Instance::new(
+            &mut store,
+            &main_mod,
+            &imports! { "env" => { "__indirect_function_table" => host_tbl.clone() } },
+        )
+        .unwrap();
+        let main_helper = main_inst.exports.get_function("main_helper").unwrap().clone();
+        let side_inst = Instance::new(
+            &mut store,
+            &side_mod,
+            &imports! {
+                "env" => {
+                    "__indirect_function_table" => host_tbl.clone(),
+                    "main_helper" => main_helper,
+                }
+            },
+        )
+        .unwrap();
+        let dispatch = main_inst
+            .exports
+            .get_typed_function::<(i32, i32), i32>(&store, "dispatch")
+            .unwrap();
+        assert_eq!(dispatch.call(&mut store, 2, 5).unwrap(), (5 + 10) * 3);
+        side_inst
+    }; // `host_tbl`, `main_inst`, and `dispatch` dropped here!
+
+    store.reclaim();
+    assert_eq!(
+        store.object_stats().live_instances,
+        2,
+        "main_inst must remain alive while side_survivor imports main_helper"
+    );
+
+    drop(side_survivor);
+    store.reclaim();
+    let final_stats = store.object_stats();
+    assert_eq!(final_stats.total_live_objects(), 0);
+    assert_eq!(store.table_elements_used(), 0);
+}
