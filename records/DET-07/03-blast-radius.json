@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-07",
+  "timestamp_utc": "2026-12-16T17:54:32Z",
+  "touched_crates": [
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/switch.py",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/crates/kernel/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Guest memory and descriptor tables are independent. The only new unsafe code reads a typed Darwin resource record in an opt-in test.",
+      "verification": "Live footprint was 257,983,088 bytes and RSS was 262,635,520 bytes. All listeners disappear and a released address can be claimed again."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "A tagged request and datagram wait on each link before the test drains in reverse.",
+      "verification": "The receiving kernel checks the TCP peer, UDP sender and payload, including empty datagrams. Ten runs matched the independently hashed input sequence."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only a switch-backed network is supplied to the test host. No host socket backend, port or external resolver is opened.",
+      "verification": "The Linux guest had no external network interface. Duplicate addresses and bindings failed."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portable regression tests run independently of Darwin memory sampling.",
+      "verification": "Both switch tests passed on arm64 macOS and in an x86-64 Linux VM. Linux arm64 was not run. The unrelated macOS mapping failures are recorded below."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The fixture exercises WLK directly. It does not compile or execute Wasm through Cranelift, LLVM or Singlepass.",
+      "verification": "The dependency check found no engine dependency in 22 WLK packages."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only test modules, development dependencies and benchmark tooling changed.",
+      "verification": "The locked workspace check passed. There is no production symbol, WASIX layout or C ABI change."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Scaling the active working set reduced throughput from 417,988 to 237,091 verified pairs per second.",
+      "verification": "Warm p99 rose from 3.958 to 11.709 microseconds. This is an observed size comparison, with identical production code in both trials."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-kernel --lib tests::net::",
+      "passed": true,
+      "summary": "The macOS kernel network suite passed 63 tests. The ignored benchmark ran separately."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "The network and switch crates passed 254 and 13 tests respectively."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-kernel --lib tests::net::switch (x86-64 Linux)",
+      "passed": true,
+      "summary": "Both new kernel tests passed in the isolated x86-64 Linux guest."
+    },
+    {
+      "command": "python3 benchmarks/wlk/switch.py",
+      "passed": true,
+      "summary": "Ten independent benchmark processes passed payload, source, digest and listener checks."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-kernel -p wlk-vnet-switch -p wlk-vnet --all-targets",
+      "passed": true,
+      "summary": "The nightly build check passed for all targets in the three crates on macOS."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel -p wlk-vnet-switch -p wlk-vnet --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "The pinned Clippy checks passed."
+    },
+    {
+      "command": "python3 scripts/check-engine-free.py",
+      "passed": true,
+      "summary": "All 22 workspace packages passed the engine boundary check."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
