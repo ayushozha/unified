@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:05:18Z",
+  "updated_at_utc": "2026-12-16T23:17:42Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1638,19 +1638,28 @@
       "description": "Prevent overloaded workers from accepting unlimited work.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
-        "benchmarks/wlk/worker_admission.py"
+        "benchmarks/wlk/worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/world/src/admission.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "benchmarks/wlk/pool_admission.py"
       ],
       "evidence": [
-        "records/PAR-09a/02-experiment-and-benchmark.json"
+        "records/PAR-09a/02-experiment-and-benchmark.json",
+        "records/PAR-09b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Local HTTP queue bounds and memory checks are verified. Add admission before forking and staging native SDK pool batches."
+      "gaps": "The local HTTP service and native Rust batch pools have admission controls. Host-level policies are opt-in. Distributed enforcement is separate."
     },
     {
       "id": "PAR-10",
