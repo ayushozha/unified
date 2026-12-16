@@ -4,6 +4,8 @@
 //! Treat exports as sensitive. SHA-256 detects corruption, not forgery.
 
 mod callback;
+#[cfg(feature = "network")]
+pub mod network;
 mod operation;
 pub use callback::{CallbackError, CallbackReplay, Divergence, Reply};
 pub use operation::{Operation, Outcome};
@@ -61,6 +63,8 @@ pub enum Event<'a> {
         entry: u32,
         reply: Reply<&'a [u8]>,
     },
+    #[cfg(feature = "network")]
+    Socket(network::Frame<'a>),
 }
 
 struct State {
@@ -135,6 +139,8 @@ impl Recorder {
         match event {
             Event::Enter { .. } | Event::HostCall { .. } => state.pending += 1,
             Event::Exit { .. } | Event::HostReply { .. } => state.pending -= 1,
+            #[cfg(feature = "network")]
+            Event::Socket(_) => {}
             Event::Step { .. } => {}
         }
         Ok(index)
@@ -260,6 +266,11 @@ pub fn decode(bytes: &[u8], limits: Limits) -> Result<Vec<Event<'_>>, Error> {
             }
             Event::HostReply { entry, .. } => {
                 close(entry, Kind::Host)?;
+                None
+            }
+            #[cfg(feature = "network")]
+            Event::Socket(ref frame) => {
+                frame.validate()?;
                 None
             }
             Event::Step { .. } => None,

@@ -1268,7 +1268,10 @@ dependencies = [
  "bincode",
  "futures",
  "sha2",
+ "wlk-abi",
  "wlk-syscalls",
+ "wlk-vnet",
+ "wlk-vnet-switch",
 ]
 
 [[package]]
