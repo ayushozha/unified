@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:05:29Z",
+  "updated_at_utc": "2026-12-16T22:09:30Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3649,10 +3649,18 @@
       "description": "Large-scale RL post-training.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build veRL reward manager & branchable tool-env backend."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verl.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_verl.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/verl.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+        "benchmarks/wlk/verl_tool.py"
+      ],
+      "evidence": [
+        "records/INT-03/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "The veRL 0.10.0 loader, native tool, host branches and independent action-list replay were verified on CPU. No distributed or GPU training claim."
     },
     {
       "id": "INT-04",
