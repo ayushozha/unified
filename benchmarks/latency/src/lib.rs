@@ -36,3 +36,43 @@ pub fn nanoseconds(samples: &[u64]) -> Result<Value, &'static str> {
         "max": max
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valid_zero_and_extreme_inputs() {
+        assert!(nanoseconds(&[]).is_err());
+        let data = nanoseconds(&[0; 10_000]).expect("valid zero durations");
+        assert_eq!(data["p99.99"], 0);
+        let mut mixed = vec![0; 9_999];
+        mixed.push(u64::MAX);
+        let stats = nanoseconds(&mixed).expect("wide range");
+        assert_eq!(stats["max"], u64::MAX);
+        assert_eq!(stats["p99.99"], 0);
+        assert_eq!(stats["n"], 10_000);
+    }
+
+    #[test]
+    fn tail_rank_thresholds() {
+        for (name, count) in [
+            ("p50", 2),
+            ("p95", 20),
+            ("p99", 100),
+            ("p99.9", 1_000),
+            ("p99.99", 10_000),
+        ] {
+            let mut values = vec![17; count - 1];
+            assert!(nanoseconds(&values).expect("short run")[name].is_null());
+            values.push(1_000_000);
+            assert_eq!(nanoseconds(&values).expect("full run")[name], 17);
+        }
+    }
+
+    #[test]
+    fn bucket_bound_does_not_exceed_maximum() {
+        let summary = nanoseconds(&[4_567_890; 10_000]).expect("constant durations");
+        assert_eq!(summary["p99.99"], 4_567_890);
+    }
+}
