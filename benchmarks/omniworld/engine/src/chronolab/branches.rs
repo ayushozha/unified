@@ -93,3 +93,96 @@ fn recursive() {
         );
     }
 }
+
+#[test]
+#[ignore = "run with benchmarks/wlk/chrono_density.py"]
+fn measure_fitted() -> Result<(), &'static str> {
+    use std::collections::HashSet;
+
+    let count = std::env::var("UNIFIED_FITTED_BRANCHES")
+        .ok()
+        .and_then(|n| n.parse::<usize>().ok())
+        .filter(|n| (1..=256).contains(n))
+        .ok_or("choose 1 to 256 branches")?;
+    let max_delta = std::env::var("UNIFIED_FITTED_BYTES")
+        .ok()
+        .and_then(|n| n.parse::<u64>().ok())
+        .filter(|n| *n > 0)
+        .ok_or("choose a positive memory allowance")?;
+    let start = memory();
+    let timer = Instant::now();
+    let (mut pool, mut parent) = root();
+    let expected = digest(&mut pool, &mut parent);
+    let snap = pool.snapshot_multi_instance(&parent);
+    let extensions = parent.side_instances.len();
+    let setup = timer.elapsed().as_nanos();
+    let base = memory();
+    let check = || {
+        let (physical, rss) = memory();
+        if physical == 0
+            || rss == 0
+            || physical
+                .saturating_sub(base.0)
+                .max(rss.saturating_sub(base.1))
+                >= max_delta
+        {
+            return Err("incomplete measurement or memory allowance reached");
+        }
+        Ok((physical, rss))
+    };
+    let mut branches = Vec::with_capacity(count);
+    let mut fork = Vec::with_capacity(count);
+    let mut clean = Vec::with_capacity(count);
+    let mut dirty = Vec::with_capacity(count);
+    let mut steps = Vec::with_capacity(count);
+    let mut snapshots = Vec::with_capacity(count);
+    for _ in 0..count {
+        check()?;
+        let timer = Instant::now();
+        let branch = pool.fork_multi_instance_world(&snap, 0);
+        fork.push(timer.elapsed().as_nanos());
+        branches.push(branch);
+    }
+    let standby = check()?;
+    for branch in &mut branches {
+        let timer = Instant::now();
+        pool.rewind_multi_instance(branch, &snap);
+        clean.push(timer.elapsed().as_nanos());
+        assert_eq!(digest(&mut pool, branch), expected);
+        check()?;
+    }
+    let verified = check()?;
+    let mut changed = HashSet::with_capacity(count);
+    for (i, branch) in branches.iter_mut().enumerate() {
+        let timer = Instant::now();
+        update(&mut pool, branch, i + 1);
+        steps.push(timer.elapsed().as_nanos());
+        let live = digest(&mut pool, branch);
+        assert_ne!(live, expected);
+        assert!(changed.insert(live.clone()));
+        snapshots.push(live);
+        check()?;
+    }
+    let active = check()?;
+    for (branch, saved) in branches.iter_mut().zip(snapshots) {
+        assert_eq!(digest(&mut pool, branch), saved);
+        let timer = Instant::now();
+        pool.rewind_multi_instance(branch, &snap);
+        dirty.push(timer.elapsed().as_nanos());
+        assert_eq!(digest(&mut pool, branch), expected);
+    }
+    assert_eq!(digest(&mut pool, &mut parent), expected);
+    let restored = check()?;
+    drop(branches);
+    let released = memory();
+    println!(
+        "FITTED {}",
+        json!({
+            "n":count,"extensions":extensions,"setup_ns":setup,"base_sha256":expected,
+            "distinct":changed.len(),"start":start,"base":base,"standby":standby,
+            "verified":verified,"active":active,"restored":restored,"released":released,
+            "fork_ns":fork,"clean_ns":clean,"dirty_ns":dirty,"step_ns":steps
+        })
+    );
+    Ok(())
+}
