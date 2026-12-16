@@ -22,3 +22,16 @@ Test 1 writes `task_latency_hdr` for each runner. It uses the task times measure
 Test 3 reports idle calibration times separately. Test 5 reports one fork histogram per branch count. Each sample in that histogram measures a whole fork group. Very short copies can read as zero at the host clock resolution. Single total times, pass rates and data percentiles are not treated as latency samples.
 
 Run `(cd benchmarks/rl-bench && python3 -B -m unittest test_task_latency)` and, with the SDK installed, `python3 benchmarks/wlk/latency_batches.py`. The second check verifies the pooling logic using eight successive groups of 512 guest steps.
+
+## OmniWorld
+
+The first stage and the CHK-02, CHK-03, CHK-04, CHK-21, ENG-06, ENG-08, ENG-15, ENG-16, ENG-17 and ENG-20 reports contain `latency_hdr`. Each key identifies a measured series. A suffix such as `_us` in the name describes the original timer. Values inside each histogram are nanoseconds, as marked by `unit`. Samples from different compiler modes, branch widths and stores are separate. Byte counts, training rewards and prior results do not enter a latency distribution.
+
+Run `python3 benchmarks/wlk/omni_latency.py` on macOS with the OmniWorld CPython fixtures in place. It measures 10,000 snapshots of mutable globals, then replays the same observations through both report formats. The test validates the new estimates against the exact ranks. It checks that adding the histogram preserves the original percentiles. This comparison measures reporting cost only.
+
+To inspect the end-to-end checkpoint output, prepare the repository's `fixtures/` directory and use a private output file.
+
+```sh
+cd benchmarks/omniworld/engine
+cargo +nightly run --locked --release -- --chk02-bench "$(mktemp)"
+```

@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15c",
+  "timestamp_utc": "2026-12-16T22:22:14Z",
+  "touched_crates": [
+    "benchmark-latency",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/latency/README.md",
+    "benchmarks/latency/src/lib.rs",
+    "benchmarks/latency/tests/units.rs",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/src/chk21_bench.rs",
+    "benchmarks/omniworld/engine/src/eng06_bench.rs",
+    "benchmarks/omniworld/engine/src/eng08_bench.rs",
+    "benchmarks/omniworld/engine/src/eng15_bench.rs",
+    "benchmarks/omniworld/engine/src/eng16_bench.rs",
+    "benchmarks/omniworld/engine/src/eng17_bench.rs",
+    "benchmarks/omniworld/engine/src/eng20_bench.rs",
+    "benchmarks/omniworld/engine/src/latency_test.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/wlk/omni_latency.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "benchmark_latency::Unit::summarize",
+    "latency_hdr!"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The histogram and unit conversion use temporary host memory after samples are captured. Two cross-store vectors stay live until reporting. Final physical footprint and RSS were 115,311,216 and 121,634,816 bytes, then 111,919,680 and 127,467,520 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "Both paths hashed the same raw trace and 51 sets of original percentiles. Their digests matched."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Input validation",
+      "verification": "The source is an elapsed host time. Reject negative, nonfinite or overflowing values before casting. Exclude byte counts and learning data."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "The installed ARM Mac ran the native fixtures. The Linux paths remain unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The locked native build and library tests passed. Compiler backends and generated guest code are unchanged."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "The reports retain historical fields. Each new histogram declares units in nanoseconds. A source key can retain its original suffix."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Time",
+      "verification": "Postprocessing 10,000 samples cost 79.334 more microseconds at the median. This operation follows collection of guest times. Totals surrounding the report can include that work. Warm p50 / p95 / p99 were 25,166 / 25,583 / 26,333 ns, then 104,500 / 173,792 / 261,500 ns. Throughput was 39756.28 and 9582.14 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly check --locked --offline --release --all-targets",
+      "passed": true,
+      "summary": "All OmniWorld targets compiled."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --manifest-path benchmarks/latency/Cargo.toml",
+      "passed": true,
+      "summary": "Three original tests and two conversion tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --locked --all-targets -- -D warnings for benchmark-latency",
+      "passed": true,
+      "summary": "The shared library passed strict Clippy."
+    },
+    {
+      "command": "cargo +nightly test --locked --release --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Five unit tests and one fleet integration test passed. Nine opt-in cases were excluded here."
+    },
+    {
+      "command": "cargo +nightly test --locked --release --bin wasmer8-omniworld -- --ignored --skip measure_ --test-threads=1",
+      "passed": true,
+      "summary": "Five additional CPython, HTTP, memory and checkpoint tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --no-deps --locked --all-targets on OmniWorld, inspect touched lines",
+      "passed": true,
+      "summary": "No Clippy warning on an added line. There were 28 other warning locations."
+    },
+    {
+      "command": "wasmer8-omniworld --chk02-bench <private-output> and JSON count checks",
+      "passed": true,
+      "summary": "10,000 snapshots, 10,000 restores, 1,000 rewinds and the 4,096-world check passed."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/omni_latency.py",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 benchmarks/wlk/omni_latency.py",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/omni_latency.py",
+      "passed": true,
+      "summary": "All 51 pairs preserved existing summaries and passed both rank checks."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15c",
+  "capability_ids": [
+    "RT-15"
+  ],
+  "timestamp_utc": "2026-12-16T22:21:03Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/omni_latency.py",
+  "method": "Stage the OmniWorld CPython fixtures and set UNIFIED_OMNI_FIXTURES if needed. Run each path in a separate native process. Measure the old sort and percentile computation, then the same computation with HDR. Exclude trace collection, file operations and result checks. Time one full distribution per operation. Memory covers each native process after booting the same guest and before and after reporting. The first process captured the trace before measurement. Compression activity is unknown.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 119375,
+      "p50": 119375,
+      "p95": 119375,
+      "p99": 119375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 33667,
+      "p50": 33667,
+      "p95": 33667,
+      "p99": 33667,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 50,
+      "mean": 25153.26,
+      "p50": 25166,
+      "p95": 25583,
+      "p99": 26333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 39756.28,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 115245680,
+        "rss": 121569280
+      },
+      "live": {
+        "ri_phys_footprint": 115311216,
+        "rss": 121634816
+      }
+    },
+    "sha256": "2995c698b279f5a5b24d5480af397112a77ca9bcbee5b95b2d2f5eb4b1e1d7e0"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 227042,
+      "p50": 227042,
+      "p95": 227042,
+      "p99": 227042,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 121083,
+      "p50": 121083,
+      "p95": 121083,
+      "p99": 121083,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 50,
+      "mean": 104360.78,
+      "p50": 104500,
+      "p95": 173792,
+      "p99": 261500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 9582.14,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 111297088,
+        "rss": 126844928
+      },
+      "live": {
+        "ri_phys_footprint": 111919680,
+        "rss": 127467520
+      }
+    },
+    "sha256": "2995c698b279f5a5b24d5480af397112a77ca9bcbee5b95b2d2f5eb4b1e1d7e0"
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical inputs and old percentiles",
+      "passed": true,
+      "detail": "The digest includes the full trace from 10,000 real CPython globals snapshots and all 51 sets of earlier p50, p95 and p99 reports. Both tails were checked against the exact ranks on every replay."
+    }
+  ],
+  "verdict": "PASS"
+}
