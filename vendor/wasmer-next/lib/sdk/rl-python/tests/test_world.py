@@ -191,3 +191,63 @@ def test_plain_world_reset_is_preserved():
     with pytest.raises(RuntimeError):
         w.step(7)
     assert w.call("step", 1) == 2
+
+
+def test_batch_order_selective_reset_and_template_independence():
+    template = rl.World.create(EPISODE)
+    template.reset(seed=10)
+    template.step(1)
+    pool = rl.Pool(template, 3)
+    assert len(pool) == 3 and 1 <= pool.workers <= 3
+    result = pool.step_batch([1, 2, 3])
+    assert [s[0] for s in result] == [12, 13, 14]
+    assert result[1][2:4] == (True, False)
+    assert result[2][2:4] == (False, True)
+    with pytest.raises(RuntimeError, match="environment 1"):
+        pool.step_batch([1, 1, 1])
+    assert pool.reset_batch([None, 40, 50]) == [None, (40, {}), (50, {})]
+    result = pool.step_batch([1, 1, 1])
+    assert [s[0] for s in result] == [13, 41, 51]
+    assert [s[4]["step"] for s in result] == [3, 1, 1]
+    assert template.step(1)[0] == 12
+
+
+def test_failed_batch_preserves_every_lane():
+    template = rl.World.create(EPISODE)
+    for size, workers in [(0, 1), (1, 0), (2, 3), (2**50, 1)]:
+        with pytest.raises(ValueError):
+            rl.Pool(template, size, workers=workers)
+    pool = rl.Pool(template, 3, workers=1)
+    assert pool.workers == 1
+    for actions in ([], [1], [1] * 4):
+        with pytest.raises(ValueError):
+            pool.step_batch(actions)
+    with pytest.raises(OverflowError):
+        pool.step_batch([1, 1, 2**40])
+    for bad in [-1, -2, -3]:
+        with pytest.raises(RuntimeError, match="environment 1"):
+            pool.step_batch([1, bad, -1])
+    with pytest.raises(RuntimeError, match="environment 2"):
+        pool.reset_batch([12, 13, 99])
+    assert pool.step_batch([1] * 3) == [(1, 1.0, False, False, {"step": 1})] * 3
+
+
+def test_parallel_step_releases_interpreter_and_excludes_reentrant_calls():
+    spin = """(module (memory (export "m") 1 1)
+        (func (export "step") (param i32) (result i32 f64 i32 i32)
+            (loop br 0) unreachable))"""
+    pool = rl.Pool(rl.World.create(spin, fuel=30_000_000), 2)
+    # A Python thread can observe the exclusive Rust borrow only during the native call.
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(pool.step_batch, [0, 0])
+        observed_borrow = False
+        while not future.done():
+            try:
+                len(pool)
+            except RuntimeError as error:
+                assert "borrow" in str(error).lower()
+                observed_borrow = True
+                break
+        with pytest.raises(TimeoutError, match="environment 0"):
+            future.result(timeout=10)
+    assert observed_borrow

@@ -244,3 +244,75 @@ fn invalid_transition_and_failed_reset_are_atomic() {
     assert!(matches!(raw.step(10), Err(Error::Transition(_))));
     assert_eq!(call(&mut raw, "step", 2), 3);
 }
+
+#[test]
+fn batch_rejects_invalid_configuration_and_input_lengths() {
+    let w = World::create(ENV).unwrap();
+    for (size, threads) in [(0, None), (usize::MAX, None), (2, Some(0)), (1, Some(2))] {
+        assert!(matches!(
+            wasmer_world::Pool::new(&w, size, threads),
+            Err(Error::Config(_))
+        ));
+    }
+    let mut pool = wasmer_world::Pool::new(&w, 2, Some(1)).unwrap();
+    assert_eq!((pool.size(), pool.workers()), (2, 1));
+    assert!(matches!(pool.step_batch(&[1]), Err(Error::Config(_))));
+    assert!(matches!(
+        pool.reset_batch(&[Some(1); 3]),
+        Err(Error::Config(_))
+    ));
+    assert_eq!(pool.step_batch(&[1, 1]).unwrap()[0].observation, 1);
+}
+
+#[test]
+fn batch_matches_independent_lanes_across_thread_counts() {
+    let mut template = World::create(ENV).unwrap();
+    template.reset_episode(5).unwrap();
+    template.step(1).unwrap();
+    for threads in [Some(1), None] {
+        let mut pool = wasmer_world::Pool::new(&template, 8, threads).unwrap();
+        let actions = [0, 1, 4, 5, 6, 7, 8, 9];
+        for turn in 1..=64 {
+            let result = pool.step_batch(&actions).unwrap();
+            for (step, action) in result.iter().zip(actions) {
+                assert_eq!(step.observation, 6 + action * turn);
+                assert_eq!(step.number, (turn + 1) as u64);
+                assert_eq!(step.reward, f64::from(action));
+            }
+        }
+    }
+    assert_eq!(template.step(1).unwrap().observation, 7);
+}
+
+#[test]
+fn batch_failures_never_publish_an_earlier_lane() {
+    let mut pool = wasmer_world::Pool::new(&World::create(ENV).unwrap(), 3, None).unwrap();
+    pool.reset_batch(&[Some(2), Some(4), Some(8)]).unwrap();
+    for _ in 0..8 {
+        assert!(matches!(
+            pool.step_batch(&[1, -2, -1]),
+            Err(Error::Batch { lane: 1, .. })
+        ));
+        assert!(matches!(
+            pool.reset_batch(&[Some(7), None, Some(99)]),
+            Err(Error::Batch { lane: 2, .. })
+        ));
+    }
+    let result = pool.step_batch(&[1, 2, 3]).unwrap();
+    assert!(result[1].terminated && result[2].truncated);
+    assert_eq!(
+        result.iter().map(|r| r.observation).collect::<Vec<_>>(),
+        [3, 6, 11]
+    );
+    assert!(matches!(
+        pool.step_batch(&[1; 3]),
+        Err(Error::Batch { lane: 1, .. })
+    ));
+    assert_eq!(
+        pool.reset_batch(&[None, Some(1), Some(2)]).unwrap(),
+        [None, Some(1), Some(2)]
+    );
+    let result = pool.step_batch(&[1; 3]).unwrap();
+    assert_eq!((result[0].number, result[0].observation), (2, 4));
+    assert_eq!((result[1].number, result[1].observation), (1, 2));
+}
