@@ -6,10 +6,10 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `68` | `24.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `70` | `25.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `10` | `3.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
-| **Needs Fixing** | `1` | `0.4%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `60` | `21.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
+| **Partially Implemented** | `59` | `21.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `137` | `49.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -17,7 +17,7 @@
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 7 | 3 | 1 | 9 | 2 |
+| 1. Core Execution Engine | **22** | 9 | 3 | 0 | 8 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 10 | 0 | 0 | 4 | 12 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
@@ -53,9 +53,9 @@
 | `ENG-11` | Multithreading | `P1` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs`, `bench2 live threaded HTTP+SQLite web app (110.4 ms)` | Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22). |
 | `ENG-12` | SIMD optimization | `P1` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `Forge-1M Cranelift 128-bit SIMD (159,908 eps/s, 33.7x over Singlepass)` | Benchmark NumPy/OpenBLAS WASIX SIMD kernels vs native BLAS. |
 | `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `macOS arm64 validated; Linux sys backend present in repo` | Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts. |
-| `ENG-14` | Memory reclamation | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `CowMemBuffer::drop mach_vm_deallocate verified on 32,768 worlds` | Fix StoreObjects append-only Vec retention (ENG-16). |
+| `ENG-14` | Memory reclamation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `ENG-15` | Decoupled code/table sharing (World-Slot Multiplexing) | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Stage 2B 16-executor CoW multiplexer` | Move world-slot multiplexing directly into wasmer-engine / wlk-checkpoint. |
-| `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Needs Fixing** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `EC-02 & EC-03 documented` | Implement generational freelist in StoreObjects and configurable max_table_elements. |
+| `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/compiler/src/constants.rs` |  |
 | `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/middlewares/src/metering.rs`, `bench3 deterministic step-budget grading (0.0% score flips)` | Optimize block-level Cranelift fuel emission without atomic contention. |
 | `ENG-18` | Tiered compilation (Cranelift -> LLVM) | `P1` | **Not Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `vendor/wasmer-engine/lib/compiler-llvm/` | Design background function hot-swap trampoline. |
 | `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Not Implemented** | — | Build pinned host-guest shared-memory view API. |

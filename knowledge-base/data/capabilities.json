@@ -226,14 +226,17 @@
       "description": "Efficiently release unused memory and execution resources.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
         "benchmarks/omniworld/engine/src/py_vm.rs"
       ],
       "evidence": [
-        "CowMemBuffer::drop mach_vm_deallocate verified on 32,768 worlds"
+        "CowMemBuffer::drop mach_vm_deallocate verified on 32,768 worlds",
+        "records/ENG-16/02-experiment-and-benchmark.json (100,000 transient sandbox cycles in 1 Store at 205,510 cycles/s in flat 98.33 MB ri_phys_footprint vs +1,873.13 MB append-only leak; 160 dropped python313.wasm instances reclaimed 3,264,016 slots and 422.64 MB ri_phys_footprint in 367.85 ms)"
       ],
-      "gaps": "Fix StoreObjects append-only Vec retention (ENG-16)."
+      "gaps": ""
     },
     {
       "id": "ENG-15",
@@ -259,14 +262,21 @@
       "description": "Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Needs Fixing",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/src/store.rs"
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+        "vendor/wasmer-engine/lib/compiler/src/constants.rs",
+        "vendor/wasmer-engine/lib/compiler/src/engine/tunables.rs",
+        "vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs"
       ],
       "evidence": [
-        "EC-02 & EC-03 documented"
+        "records/ENG-16/02-experiment-and-benchmark.json (100,000 transient sandbox cycles in 1 Store at 4.50 us p50 / 205,510 cycles/s with O(1) capacity_slots=19 and table_elements_used=0; 160 unmodified python313.wasm instances = 2,050,560 table elements in 1 default Store without custom Tunables override, full connected-component reclamation to 0 live instances, and +32 recycled worlds at 100% SQLite SHA-256 parity)",
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs (6/6 Cranelift + 6/6 Singlepass unit/adversarial tests)"
       ],
-      "gaps": "Implement generational freelist in StoreObjects and configurable max_table_elements."
+      "gaps": ""
     },
     {
       "id": "ENG-17",
