@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T01:15:00Z",
+  "updated_at_utc": "2026-12-16T01:36:00Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -376,15 +376,17 @@
       "description": "Save and restore internal Wasm variables without modifying binaries.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Needs Fixing",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/src/store.rs",
-        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs"
+        "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
+        "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/instance.rs"
       ],
       "evidence": [
-        "EC-05: python313.wasm required exporting #24/#215"
+        "records/CHK-02/02-experiment-and-benchmark.json (1.46 us snap, 41 ns restore, 32.54 us rewind on unmodified python313.wasm)",
+        "vendor/wasmer-engine/lib/engine/tests/mutable_globals_snapshot.rs"
       ],
-      "gaps": "PR #1 target: expose Instance internal mutable global snapshot/restore API."
+      "gaps": "Wire into multi-instance dlopen checkpoint bundle in CHK-04."
     },
     {
       "id": "CHK-03",
@@ -964,14 +966,15 @@
       "description": "Snapshot standard packages without binary patching.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Needs Fixing",
+      "status": "Partially Implemented",
       "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs",
         "benchmarks/omniworld/engine/src/py_vm.rs"
       ],
       "evidence": [
-        "Currently requires 2-global export patch on python313.wasm"
+        "records/CHK-02/02-experiment-and-benchmark.json (100% unmodified python313.wasm sha256=3fc48792... forked & rewound)"
       ],
-      "gaps": "Close via PR #1 (CHK-02) + dlopen checkpointing (CHK-04)."
+      "gaps": "Single-module unmodified WASIX packages validated; extend across dlopen .so side-modules in CHK-03/CHK-04."
     },
     {
       "id": "LNG-18",

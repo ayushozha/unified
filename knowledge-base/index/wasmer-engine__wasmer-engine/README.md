@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `36562` · **Functions:** `2103` (`1204` public)
+- **Source tree:** `wasmer-engine` · **Files:** `147` · **Lines:** `36677` · **Functions:** `2111` (`1212` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -51,7 +51,7 @@
 | `src/backend/sys/entities/function/mod.rs` | 1802 | 53 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 116 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
-| `src/backend/sys/entities/instance.rs` | 95 | 6 (2) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
+| `src/backend/sys/entities/instance.rs` | 127 | 8 (4) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
 | `src/backend/sys/entities/memory/mod.rs` | 431 | 34 (18) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
@@ -112,7 +112,7 @@
 | `src/entities/global/inner.rs` | 168 | 7 (7) | `globals`, `panics` | Create a global with the initial [`Value`] and the provided [`Mutability`]. |
 | `src/entities/global/mod.rs` | 194 | 9 (8) | `globals`, `panics` | A WebAssembly `global` instance. |
 | `src/entities/imports.rs` | 475 | 21 (10) | `globals`, `panics` | The import module contains the implementation data structures and helper functions used to |
-| `src/entities/instance.rs` | 147 | 4 (3) | `globals` | A WebAssembly Instance is a stateful, executable |
+| `src/entities/instance.rs` | 230 | 10 (9) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
 | `src/entities/memory/buffer/inner.rs` | 78 | 6 (6) | `panics` | — |
 | `src/entities/memory/buffer/mod.rs` | 48 | 6 (6) | — | Underlying buffer for a memory. |
 | `src/entities/memory/inner.rs` | 275 | 13 (13) | `panics` | Creates a new host [`BackendMemory`] from the provided [`MemoryType`]. |

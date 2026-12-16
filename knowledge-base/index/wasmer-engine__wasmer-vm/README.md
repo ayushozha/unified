@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `13831` · **Functions:** `652` (`290` public)
+- **Source tree:** `wasmer-engine` · **Files:** `31` · **Lines:** `13938` · **Functions:** `654` (`292` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -11,7 +11,7 @@
 | `src/global.rs` | 65 | 5 (5) | `unsafe`, `globals` | A Global instance |
 | `src/imports.rs` | 50 | 2 (2) | — | Resolved import pointers. |
 | `src/instance/allocator.rs` | 381 | 12 (4) | `unsafe`, `panics` | This is an intermediate type that manages the raw allocation and |
-| `src/instance/mod.rs` | 1793 | 105 (59) | `unsafe`, `globals`, `tables`, `panics` | An `Instance` contains all the runtime state used by execution of |
+| `src/instance/mod.rs` | 1900 | 107 (61) | `unsafe`, `globals`, `tables`, `panics` | An `Instance` contains all the runtime state used by execution of |
 | `src/instance/ref.rs` | 135 | 8 (5) | `unsafe` | Dynamic instance allocation. |
 | `src/interrupt_registry/mod.rs` | 35 | 0 (0) | — | Tracks cooperative host interrupts for running and suspended Wasm calls. |
 | `src/interrupt_registry/unix.rs` | 373 | 25 (10) | `unsafe`, `locks`, `panics` | A stable poll address shared by all the instances in one store. |
