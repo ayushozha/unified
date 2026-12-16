@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:05:18Z",
+  "updated_at_utc": "2026-12-16T23:51:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -285,11 +285,17 @@
         "vendor/wasmer-engine/lib/compiler/src/engine/tunables.rs",
         "vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs",
         "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs",
-        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs"
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/omniworld/engine/src/py_vm/reclaim.rs",
+        "benchmarks/omniworld/ChronoLab.md",
+        "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
+        "benchmarks/wlk/chrono_reclaim.py"
       ],
       "evidence": [
         "records/ENG-16/02-experiment-and-benchmark.json (100,000 transient sandbox cycles in 1 Store at 4.50 us p50 / 205,510 cycles/s with O(1) capacity_slots=19 and table_elements_used=0; 160 unmodified python313.wasm instances = 2,050,560 table elements in 1 default Store without custom Tunables override, full connected-component reclamation to 0 live instances, and +32 recycled worlds at 100% SQLite SHA-256 parity)",
-        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs (6/6 Cranelift + 6/6 Singlepass unit/adversarial tests)"
+        "vendor/wasmer-engine/lib/engine/tests/store_reclamation_and_table_budget.rs (6/6 Cranelift + 6/6 Singlepass unit/adversarial tests)",
+        "records/ENG-16a/02-experiment-and-benchmark.json"
       ],
       "gaps": ""
     },
@@ -554,12 +560,18 @@
       "tier": "P0-Launch",
       "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/chronolab.rs",
+        "benchmarks/omniworld/engine/src/chronolab/branches.rs",
+        "benchmarks/omniworld/branch_probe.py",
+        "benchmarks/omniworld/ModelDensity.md",
+        "benchmarks/wlk/chrono_density.py"
       ],
       "evidence": [
-        "Stage 3B Depth 8 nested live snapshots (6,502 branches/s)"
+        "Stage 3B Depth 8 nested live snapshots (6,502 branches/s)",
+        "records/CHK-10a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Validate Depth 12-16 with pandas + fitted scikit-learn models."
+      "gaps": ""
     },
     {
       "id": "CHK-11",
@@ -1638,19 +1650,28 @@
       "description": "Prevent overloaded workers from accepting unlimited work.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
         "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
-        "benchmarks/wlk/worker_admission.py"
+        "benchmarks/wlk/worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/world/src/admission.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "benchmarks/wlk/pool_admission.py"
       ],
       "evidence": [
-        "records/PAR-09a/02-experiment-and-benchmark.json"
+        "records/PAR-09a/02-experiment-and-benchmark.json",
+        "records/PAR-09b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Local HTTP queue bounds and memory checks are verified. Add admission before forking and staging native SDK pool batches."
+      "gaps": "The local HTTP service and native Rust batch pools have admission controls. Host-level policies are opt-in. Distributed enforcement is separate."
     },
     {
       "id": "PAR-10",
@@ -1923,13 +1944,30 @@
         "benchmarks/omniworld/engine/Cargo.lock",
         "benchmarks/omniworld/engine/src/py_vm.rs",
         "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
-        "benchmarks/wlk/chrono_stream.py"
+        "benchmarks/wlk/chrono_stream.py",
+        "benchmarks/omniworld/chronolab_ledger.py",
+        "benchmarks/omniworld/test_chronolab_ledger.py",
+        "benchmarks/wlk/chrono_book.py",
+        "benchmarks/omniworld/chronolab_env.py",
+        "benchmarks/omniworld/engine/src/chronolab/actions.rs",
+        "benchmarks/omniworld/test_chronolab_env.py",
+        "benchmarks/wlk/omni_trial.py",
+        "benchmarks/wlk/chrono_actions.py",
+        "benchmarks/omniworld/chronolab_scenarios.py",
+        "benchmarks/omniworld/test_chronolab_scenarios.py",
+        "benchmarks/omniworld/engine/src/chronolab/scenarios.rs",
+        "benchmarks/omniworld/Scenarios.md",
+        "benchmarks/omniworld/scenario_probe.py",
+        "benchmarks/wlk/chrono_scenarios.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
-        "records/RL-12a/02-experiment-and-benchmark.json"
+        "records/RL-12a/02-experiment-and-benchmark.json",
+        "records/RL-12b/02-experiment-and-benchmark.json",
+        "records/RL-12c/02-experiment-and-benchmark.json",
+        "records/RL-12d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The full streaming state is checked. Complete the SQL and patch actions, isolated scoring and Qwen2.5-0.5B CPU LoRA training."
+      "gaps": "Verified both numerical case sets. Service repairs, private scoring and multi-turn policy updates are still pending."
     },
     {
       "id": "RL-13",

@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12d",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-16T23:51:12Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_scenarios.py",
+  "method": "Use the pinned guest in ChronoLab.md. Compare constructing and closing each episode in one loaded interpreter against restoring a post-import snapshot before constructing each episode. Both use the same case order and fixed action sequence, including a settlement on turn two. Durations include episode creation, all four to eight actions, digest generation and closing the database. Each sample is a whole episode. The training and evaluation configurations exercise stability only. No policy is trained, and no service source is graded here.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 6970812333,
+      "p50": 6970812333,
+      "p95": 6970812333,
+      "p99": 6970812333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 196890500,
+      "p50": 196890500,
+      "p95": 196890500,
+      "p99": 196890500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 439,
+      "mean": 212406723.41,
+      "p50": 199507542,
+      "p95": 324873000,
+      "p99": 496253834,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.71,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1835392,
+        "rss": 3194880
+      },
+      "live": {
+        "ri_phys_footprint": 484656184,
+        "rss": 129777664
+      }
+    },
+    "sha256": "d8bcb0079e21f4db05b51c694eae7efcb4fa6b48fc4dfb01d94aca8c320c78e9"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 7037679334,
+      "p50": 7037679334,
+      "p95": 7037679334,
+      "p99": 7037679334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 187331209,
+      "p50": 187331209,
+      "p95": 187331209,
+      "p99": 187331209,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 439,
+      "mean": 418524609.16,
+      "p50": 380967167,
+      "p95": 802180167,
+      "p99": 1015827417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 2.39,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1851776,
+        "rss": 3211264
+      },
+      "live": {
+        "ri_phys_footprint": 433538128,
+        "rss": 129089536
+      }
+    },
+    "sha256": "d8bcb0079e21f4db05b51c694eae7efcb4fa6b48fc4dfb01d94aca8c320c78e9"
+  },
+  "correctness_checks": [
+    {
+      "name": "Distinct complete trajectories and matching final states",
+      "passed": true,
+      "detail": "440 unique episodes and 2704 active turns per process. Compared every observation and action outcome, all accounting rows, outstanding claims, fitted estimator state, frame, random state and open transaction."
+    }
+  ],
+  "verdict": "PASS"
+}

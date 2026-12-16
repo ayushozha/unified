@@ -4,6 +4,8 @@
 mod exchange;
 mod memory;
 mod weak_imports;
+#[cfg(test)]
+mod reclaim;
 
 use memory::IoBuffers;
 
@@ -1738,23 +1740,12 @@ impl ThreadWorldPool {
                                 } else if side_mod.exports().any(|e| e.name() == fname) {
                                     let cell: Arc<Mutex<Option<Function>>> =
                                         Arc::new(Mutex::new(None));
-                                    let cell_fe = FunctionEnv::new(&mut fe, cell.clone());
+                                    let cell_fe = FunctionEnv::new(&mut fe, Arc::downgrade(&cell));
                                     let late_fn = Function::new_with_env(
                                         &mut fe,
                                         &cell_fe,
                                         fty,
-                                        |mut inner_fe: FunctionEnvMut<
-                                            Arc<Mutex<Option<Function>>>,
-                                        >,
-                                         args: &[Value]| {
-                                            let target = inner_fe
-                                                .data()
-                                                .lock()
-                                                .unwrap()
-                                                .clone()
-                                                .expect("self-exported weak symbol bound");
-                                            target.call(&mut inner_fe, args).map(|b| b.to_vec())
-                                        },
+                                        weak_imports::call_export,
                                     );
                                     late_self_exports.push((fname.to_string(), cell));
                                     side_imports.define("env", fname, late_fn);
@@ -2510,21 +2501,12 @@ impl ThreadWorldPool {
                             side_imports.define("env", fname, f.clone());
                         } else if side_mod.exports().any(|e| e.name() == fname) {
                             let cell: Arc<Mutex<Option<Function>>> = Arc::new(Mutex::new(None));
-                            let cell_fe = FunctionEnv::new(&mut self.store, cell.clone());
+                            let cell_fe = FunctionEnv::new(&mut self.store, Arc::downgrade(&cell));
                             let late_fn = Function::new_with_env(
                                 &mut self.store,
                                 &cell_fe,
                                 fty,
-                                |mut inner_fe: FunctionEnvMut<Arc<Mutex<Option<Function>>>>,
-                                 args: &[Value]| {
-                                    let target = inner_fe
-                                        .data()
-                                        .lock()
-                                        .unwrap()
-                                        .clone()
-                                        .expect("self-exported weak symbol bound");
-                                    target.call(&mut inner_fe, args).map(|b| b.to_vec())
-                                },
+                                weak_imports::call_export,
                             );
                             late_self_exports.push((fname.to_string(), cell));
                             side_imports.define("env", fname, late_fn);
@@ -2649,13 +2631,7 @@ impl ThreadWorldPool {
         world.side_instances = iter.collect();
         if let Some(dh) = world.ctx_data.dylink_handles.lock().unwrap().as_mut() {
             let keep = world.side_instances.len();
-            if dh.side_weak_cells.len() > keep {
-                for group in dh.side_weak_cells.drain(keep..) {
-                    for cell in group {
-                        *cell.lock().unwrap() = None;
-                    }
-                }
-            }
+            dh.side_weak_cells.truncate(keep);
             dh.side_instances = world.side_instances.clone();
         }
         if unwound > 0 {
@@ -3008,13 +2984,7 @@ impl PyWorldExecutor {
                 if dh.side_instances.len() > target_sides {
                     dh.side_instances.truncate(target_sides);
                 }
-                if dh.side_weak_cells.len() > target_sides {
-                    for group in dh.side_weak_cells.drain(target_sides..) {
-                        for cell in group {
-                            *cell.lock().unwrap() = None;
-                        }
-                    }
-                }
+                dh.side_weak_cells.truncate(target_sides);
             }
         }
         let mut newly_created_weak_cells: Vec<(usize, Vec<Arc<Mutex<Option<Function>>>>)> =
@@ -3096,23 +3066,12 @@ impl PyWorldExecutor {
                                 } else if side_mod.exports().any(|e| e.name() == fname) {
                                     let cell: Arc<Mutex<Option<Function>>> =
                                         Arc::new(Mutex::new(None));
-                                    let cell_fe = FunctionEnv::new(store, cell.clone());
+                                    let cell_fe = FunctionEnv::new(store, Arc::downgrade(&cell));
                                     let late_fn = Function::new_with_env(
                                         store,
                                         &cell_fe,
                                         fty,
-                                        |mut inner_fe: FunctionEnvMut<
-                                            Arc<Mutex<Option<Function>>>,
-                                        >,
-                                         args: &[Value]| {
-                                            let target = inner_fe
-                                                .data()
-                                                .lock()
-                                                .unwrap()
-                                                .clone()
-                                                .expect("self-exported weak symbol bound");
-                                            target.call(&mut inner_fe, args).map(|b| b.to_vec())
-                                        },
+                                        weak_imports::call_export,
                                     );
                                     late_self_exports.push((fname.to_string(), cell));
                                     side_imports.define("env", fname, late_fn);
@@ -3169,13 +3128,7 @@ impl PyWorldExecutor {
         if let Some(dh) = self.ctx_data.dylink_handles.lock().unwrap().as_mut() {
             dh.side_instances = self.executor.side_instances().to_vec();
             for (side_idx, cells) in newly_created_weak_cells {
-                if dh.side_weak_cells.len() > side_idx {
-                    for old in dh.side_weak_cells.drain(side_idx..) {
-                        for c in old {
-                            *c.lock().unwrap() = None;
-                        }
-                    }
-                }
+                dh.side_weak_cells.truncate(side_idx);
                 dh.side_weak_cells.push(cells);
             }
         }

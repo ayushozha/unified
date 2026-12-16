@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-16a",
+  "timestamp_utc": "2026-12-16T23:34:48Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/ChronoLab.md",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/py_vm/reclaim.rs",
+    "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
+    "benchmarks/wlk/chrono_reclaim.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "py_vm::weak_imports::call_export",
+    "ThreadWorldPool::fork_multi_instance_world",
+    "PyWorldExecutor::mount_slot"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "The control holds the old roots through the last import. In five natural drop cycles, 48,832 objects were reclaimed each time. All nine live object counts, table charges and the post-first-cycle slot capacity stayed constant. Freed slots can remain allocated for reuse. Final physical footprint and RSS were 534,545,536 and 407,994,368 bytes, then 506,725,432 and 391,348,224 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "The child advanced the model and SQL state. The parent preserved the initial digest through five forks and then produced the same next state. Releasing the final world left no instances, memories, tables or table elements."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "A store-owned weak handle cannot keep a dropped module alive. A call with an unloaded or unbound target returns a controlled runtime error. The existing VM reachability checks and quota accounting still run."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "Exercised the native macOS arm64 runtime. Linux x86_64 and arm64 received no platform changes and were not measured for this test."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No change to guest bytecode, engine compilation, symbol resolution order or compiler configuration. Only host-side extension binding ownership changed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The existing world handle layout, public guest signatures and ABI remain unchanged. Code retaining an actual owner can still use the callback until the owner is released."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "The unit is a single integer global allocation, read and drop after retiring a loaded child. The control holds extra roots deliberately. Five complete child releases took 24.87 to 29.11 ms. The comparison does not predict guest step latency. Warm p50 / p95 / p99 were 8,986,958 / 13,830,500 / 19,967,958 ns, then 125 / 125 / 209 ns. Throughput was 104.73 and 7968127.49 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --release --locked --offline --bin wasmer8-omniworld -- py_vm::weak_imports --test-threads=1",
+      "passed": true,
+      "summary": "Three tests passed including missing metadata and the unbound, live and unloaded callback states."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --bin wasmer8-omniworld -- --ignored --nocapture --exact py_vm::reclaim::recycle --test-threads=1",
+      "passed": true,
+      "summary": "Five mutated children released all their live counts and never changed the parent."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Eight unit tests and one fleet integration test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics in the modified lines."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/py_vm/reclaim.rs src/py_vm/weak_imports.rs",
+      "passed": true,
+      "summary": "Rustfmt passed on both modules."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/chrono_reclaim.py",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 benchmarks/wlk/chrono_reclaim.py",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/chrono_reclaim.py",
+      "passed": true,
+      "summary": "All import values and final parent state matched."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

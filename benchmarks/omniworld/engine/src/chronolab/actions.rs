@@ -61,7 +61,7 @@ fn json_step(
     buf[10..18].copy_from_slice(&reward.to_le_bytes());
     let obs = step[0].as_array().expect("observation");
     assert_eq!(obs.len(), FEATURES);
-    for (dest, value) in buf[18..].chunks_exact_mut(4).zip(obs) {
+    for (dest, value) in buf[18..].as_chunks_mut::<4>().0.iter_mut().zip(obs) {
         dest.copy_from_slice(&(value.as_f64().expect("float") as f32).to_le_bytes());
     }
     buf
