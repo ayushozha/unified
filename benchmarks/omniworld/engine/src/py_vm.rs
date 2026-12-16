@@ -291,6 +291,7 @@ pub struct DylinkModRecord {
 
 #[derive(Clone)]
 pub struct KernelState {
+    #[allow(dead_code)]
     pub base_fs: Arc<BaseMemFs>,
     pub vfs: CowOverlayVfs,
     pub cwd: String,

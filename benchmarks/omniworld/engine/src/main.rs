@@ -1,3 +1,4 @@
+mod chk21_bench;
 mod eng06_bench;
 mod eng08_bench;
 mod eng15_bench;
@@ -3827,6 +3828,24 @@ fn main() {
             &wasm_sha256,
             &engine,
             &module,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--chk21-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/CHK-21/02-experiment-and-benchmark.json");
+        chk21_bench::run_chk21_benchmark(
+            Path::new(out_arg),
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
+            &base_fs,
             deser_cold_ms,
             deser_warm_ms,
         );

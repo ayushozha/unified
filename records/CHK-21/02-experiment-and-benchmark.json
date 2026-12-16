@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-21",
+  "capability_ids": [
+    "CHK-21",
+    "CHK-06",
+    "SEC-18",
+    "CHK-25"
+  ],
+  "timestamp_utc": "2026-12-16T09:30:22Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin 25.3.0)"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && ./scripts/setup_fixtures.sh && cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --chk21-bench records/CHK-21/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "description": "Host POSIX os.fork() across 16 divergent branches sharing a live file-backed SQLite 3.x PRAGMA journal_mode=WAL connection mid-transaction (BEGIN IMMEDIATE with dirty WAL frames) without a per-world Copy-on-Write VFS overlay (EC-09)",
+    "python313_wasm_bytes": 18086812,
+    "python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "wasmu_deserialize_cold_ms": 30.507,
+    "wasmu_deserialize_warm_ms": 8.202,
+    "host_os_fork_wal_branches_tested": 16,
+    "host_os_fork_isolated_valid_branches": 0,
+    "host_os_fork_failed_or_corrupted_branches": 16,
+    "host_os_fork_failure_rate_pct": 100.00,
+    "host_os_fork_wall_ms": 53.379,
+    "host_os_fork_sample_error": "ChildCrashedWithSignal(11/SIGSEGV in forked libsqlite3 WAL connection)"
+  },
+  "candidate_metrics": {
+    "golden_mid_wal_world": {
+      "cold_boot_and_mid_wal_setup_ms": 70.071,
+      "sqlite_journal_mode": "wal",
+      "canonical_slot_blake3": "ef8adbaea56e71c4fb479ed85c239a45af527833eb3fb667ecbef1164ec4c67b",
+      "corp_db_bytes": 16384,
+      "corp_db_wal_bytes_inflight": 57712,
+      "corp_db_shm_bytes": 0,
+      "open_fds_count": 9,
+      "anonymous_unlinked_open_inodes": 1,
+      "overlay_bytes_accounted": 74117
+    },
+    "multi_branch_sqlite_wal_torture_chk21_chk06": {
+      "concurrent_branches": 1024,
+      "worker_threads": 16,
+      "commit_and_wal_truncate_branches": 512,
+      "rollback_and_divergent_schema_branches": 512,
+      "integrity_check_ok_branches": 1024,
+      "integrity_check_pass_rate_pct": 100.0,
+      "sqlite_corrupt_or_ioerr_count": 0,
+      "even_branches_wal_truncated_to_zero_bytes": 512,
+      "fork_cow_p50_us": 10.333,
+      "fork_cow_p95_us": 13.541,
+      "fork_cow_p99_us": 27.625,
+      "fork_cow_mean_us": 10.755,
+      "fork_cow_1024_wall_ms": 11.051,
+      "fork_cow_throughput_branches_per_s": 92661.3,
+      "phys_footprint_delta_per_forked_wal_branch_kb": 21.078,
+      "rss_delta_per_forked_wal_branch_kb": 21.078,
+      "mount_slot_p50_us": 201.375,
+      "mount_slot_p95_us": 855.375,
+      "mount_slot_p99_us": 1878.917,
+      "branch_divergent_wal_tx_p50_ms": 1.263,
+      "branch_divergent_wal_tx_p95_ms": 3.619,
+      "parallel_1024_branch_execution_wall_ms": 139.443,
+      "parallel_1024_branch_throughput_per_s": 7343.5,
+      "peak_process_phys_footprint_mb": 212.14,
+      "peak_process_rss_mb": 356.12,
+      "deterministic_replay_sha256_matches": "16/16",
+      "aggregate_1024_branch_sha256": "ef8124c06b4bef7d84d97d70ecbae754eeb717a7fae709f9c29add7bd5086441"
+    },
+    "persistent_mid_wal_wchk_roundtrip_chk06_chk13": {
+      "lz4_wchk_bytes": 3760316,
+      "lz4_wchk_mb": 3.586,
+      "save_ms": 34.140,
+      "fresh_store_restore_and_mount_ms": 17.566,
+      "commit_branch_integrity_check": "ok",
+      "rollback_branch_integrity_check": "ok",
+      "dup_shared_offset_and_unlinked_inode_preserved": true
+    },
+    "resource_exhaustion_containment_sec18": {
+      "configured_max_open_fds": 64,
+      "configured_max_single_file_bytes": 2097152,
+      "configured_max_overlay_bytes": 8388608,
+      "fd_bomb_500_opens_contained_with_emfile": true,
+      "guest_fds_opened_before_emfile": 60,
+      "single_file_3mb_write_contained_with_efbig": true,
+      "single_file_4mb_ftruncate_contained_with_efbig": true,
+      "multi_file_plus_unlinked_fd_fill_contained_with_enospc": true,
+      "one_mib_chunks_written_before_enospc": 8,
+      "host_oom_or_leak_count": 0,
+      "post_cleanup_sqlite_wal_integrity_check": "ok",
+      "post_rewind_overlay_bytes_used": 0,
+      "containment_suite_wall_ms": 4.901
+    },
+    "time_travel_state_diff_inspector_chk25": {
+      "diff_samples": 200,
+      "diff_p50_us": 850.875,
+      "diff_p95_us": 968.541,
+      "diff_p99_us": 1192.375,
+      "diff_mean_us": 873.616,
+      "to_json_pretty_us": 17.250,
+      "to_json_pretty_bytes": 2650,
+      "dirty_4k_memory_chunks_detected": 177,
+      "dirty_memory_bytes_detected": 724992,
+      "changed_mutable_globals_detected": 0,
+      "modified_vfs_files_detected": 3,
+      "created_vfs_files_detected": 2,
+      "open_fd_offset_deltas_detected": 3
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "unmodified_cpython313_sqlite353_binary_sha256_verified",
+      "passed": true,
+      "detail": "python313_unmodified.wasm (18086812 B, sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4) executed unmodified in real file-backed PRAGMA journal_mode=WAL"
+    },
+    {
+      "name": "chk21_1024_concurrent_mid_wal_branches_100pct_integrity_check_ok",
+      "passed": true,
+      "detail": "1,024/1,024 concurrent branches forked mid-BEGIN-IMMEDIATE with live /world/corp.db (16384 B) + /world/corp.db-wal (57712 B) passed PRAGMA integrity_check == 'ok' across 512 COMMIT+wal_checkpoint(TRUNCATE) and 512 ROLLBACK+divergent-schema branches (vs 16/16 host os.fork() failures)"
+    },
+    {
+      "name": "chk06_two_level_posix_dup_offsets_and_unlinked_open_inodes_preserved",
+      "passed": true,
+      "detail": "os.dup() shared file-description offsets and nlink==0 unlinked-while-open scratch FD survived across all 1,024 CoW forks, in-place rewinds, and persistent .wchk fresh-Store disk restoration"
+    },
+    {
+      "name": "sec18_fd_bomb_efbig_and_enospc_including_unlinked_fds_contained_and_reclaimed",
+      "passed": true,
+      "detail": "500-FD open() bomb stopped at exact 64-FD EMFILE limit, 3-4 MiB single-file writes/ftruncates stopped with EFBIG, 20x1 MiB disk-fill (including unlinked-while-open FDs) stopped at exact 8 MiB ENOSPC limit, and unlink/close/rewind reclaimed 100% of quota bytes"
+    },
+    {
+      "name": "chk25_time_travel_world_state_diff_detects_wal_files_fds_and_dirty_pages",
+      "passed": true,
+      "detail": "WorldSlot::diff_inspect completed in p50=850.9 us, accurately reporting BLAKE3 digests for modified /world/corp.db and /world/corp.db-wal, created/deleted files, open FD seek deltas, dirty 4 KiB pages, and zero diff after rewind"
+    }
+  ],
+  "verdict": "PASS"
+}
