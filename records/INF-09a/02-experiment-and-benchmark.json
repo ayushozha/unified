@@ -1,0 +1,789 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INF-09a",
+  "capability_ids": [
+    "INF-09"
+  ],
+  "timestamp_utc": "2026-12-16T22:49:01Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/live_density.py",
+  "method": "Use benchmarks/omniworld/LiveLoad.md. Run three fresh release processes for each of five worker counts on the same seeded CPython and SQLite workload. The detailed baseline and candidate show the first one and sixteen worker trials. The sweep includes every trial. CPU pairs are user and system seconds. Each sample includes restore, one live step and saving the resulting state. The warm distribution includes the first switch of every worker. Throughput includes synchronization and checking every output. Initial allocation, final transaction checks and digesting are outside the rounds. Memory pairs are physical footprint and RSS in bytes. Per-world values subtract the warm baseline. Page activity and load averages are machine-wide. CPU time includes all process stages. No isolated-core claim.",
+  "baseline_metrics": {
+    "active": [
+      [
+        220594944,
+        241926144
+      ],
+      [
+        221414144,
+        242745344
+      ],
+      [
+        222855936,
+        244187136
+      ]
+    ],
+    "baseline": [
+      115573384,
+      136986624
+    ],
+    "fork_ns": 53730791,
+    "released": [
+      153338600,
+      228507648
+    ],
+    "restore": {
+      "max": 7993042,
+      "mean": 75932.65804036458,
+      "n": 12288,
+      "p50": 67583,
+      "p95": 116351,
+      "p99": 211711,
+      "p99.9": 1304575,
+      "p99.99": 2893823,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "save": {
+      "max": 5880167,
+      "mean": 81997.6582845052,
+      "n": 12288,
+      "p50": 71423,
+      "p95": 128063,
+      "p99": 204287,
+      "p99.9": 2213887,
+      "p99.99": 5824511,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+    "standby": [
+      213353144,
+      234733568
+    ],
+    "step": {
+      "max": 5321208,
+      "mean": 672739.2018229166,
+      "n": 12288,
+      "p50": 618495,
+      "p95": 1020927,
+      "p99": 1391615,
+      "p99.9": 2109439,
+      "p99.99": 4894719,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "verified": 12288,
+    "wall_ns": [
+      3304675042,
+      3389993542,
+      3514211375
+    ],
+    "workers": 1,
+    "worlds": 4096,
+    "load_average_before": [
+      19.9716796875,
+      29.15966796875,
+      25.701171875
+    ],
+    "system_page_activity": {
+      "Decompressions": 73167,
+      "Compressions": 119656,
+      "Swapins": 642,
+      "Swapouts": 0
+    },
+    "total_process_seconds": 13.56966025,
+    "user_cpu_seconds": 4.520843,
+    "system_cpu_seconds": 8.769067000000001,
+    "verified_steps_per_second": 1203.66,
+    "warm_step_ns": {
+      "max": 8904500,
+      "mean": 830669.5181477865,
+      "n": 12288,
+      "p50": 754687,
+      "p95": 1264639,
+      "p99": 1822719,
+      "p99.9": 3823615,
+      "p99.99": 6979583,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "memory_per_world_bytes": {
+      "standby": {
+        "ri_phys_footprint": 23872.01,
+        "rss": 23864.0
+      },
+      "active": {
+        "ri_phys_footprint": 26192.03,
+        "rss": 26172.0
+      }
+    }
+  },
+  "candidate_metrics": {
+    "active": [
+      [
+        410011064,
+        430866432
+      ],
+      [
+        408241616,
+        429080576
+      ],
+      [
+        408602064,
+        429441024
+      ]
+    ],
+    "baseline": [
+      253428744,
+      274579456
+    ],
+    "fork_ns": 57605208,
+    "released": [
+      129172464,
+      351518720
+    ],
+    "restore": {
+      "max": 39105417,
+      "mean": 327740.8909505208,
+      "n": 12288,
+      "p50": 223743,
+      "p95": 853503,
+      "p99": 1734655,
+      "p99.9": 6283263,
+      "p99.99": 13967359,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "save": {
+      "max": 6590750,
+      "mean": 308063.33902994794,
+      "n": 12288,
+      "p50": 223615,
+      "p95": 800767,
+      "p99": 1672191,
+      "p99.9": 3479551,
+      "p99.99": 5357567,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+    "standby": [
+      349422648,
+      370540544
+    ],
+    "step": {
+      "max": 48242416,
+      "mean": 2605359.153889974,
+      "n": 12288,
+      "p50": 2123775,
+      "p95": 5529599,
+      "p99": 10698751,
+      "p99.9": 20463615,
+      "p99.99": 40075263,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "verified": 12288,
+    "wall_ns": [
+      912829916,
+      833273792,
+      808660417
+    ],
+    "workers": 16,
+    "worlds": 4096,
+    "load_average_before": [
+      18.26513671875,
+      28.49462890625,
+      25.50537109375
+    ],
+    "system_page_activity": {
+      "Decompressions": 26350,
+      "Compressions": 133894,
+      "Swapins": 180,
+      "Swapouts": 0
+    },
+    "total_process_seconds": 4.499618,
+    "user_cpu_seconds": 6.903245999999999,
+    "system_cpu_seconds": 25.116872,
+    "verified_steps_per_second": 4809.84,
+    "warm_step_ns": {
+      "max": 50265791,
+      "mean": 3241163.383870443,
+      "n": 12288,
+      "p50": 2752511,
+      "p95": 6406143,
+      "p99": 11698175,
+      "p99.9": 21118975,
+      "p99.99": 42205183,
+      "significant_digits": 3,
+      "unit": "ns"
+    },
+    "memory_per_world_bytes": {
+      "standby": {
+        "ri_phys_footprint": 23436.01,
+        "rss": 23428.0
+      },
+      "active": {
+        "ri_phys_footprint": 37884.11,
+        "rss": 37808.0
+      }
+    },
+    "sweep": [
+      {
+        "workers": 1,
+        "updates_per_second": 1203.66,
+        "latency_ns": {
+          "p50": 754687,
+          "p95": 1264639,
+          "p99": 1822719,
+          "p99.9": 3823615,
+          "p99.99": 6979583
+        },
+        "baseline_bytes": [
+          115573384,
+          136986624
+        ],
+        "active_bytes": [
+          222855936,
+          244187136
+        ],
+        "standby_bytes": [
+          213353144,
+          234733568
+        ],
+        "load_1min": 19.9716796875,
+        "system_pages": {
+          "Decompressions": 73167,
+          "Compressions": 119656,
+          "Swapins": 642,
+          "Swapouts": 0
+        },
+        "fork_ns": 53730791,
+        "elapsed_s": 13.56966025,
+        "cpu_s": [
+          4.520843,
+          8.769067000000001
+        ]
+      },
+      {
+        "workers": 16,
+        "updates_per_second": 4809.84,
+        "latency_ns": {
+          "p50": 2752511,
+          "p95": 6406143,
+          "p99": 11698175,
+          "p99.9": 21118975,
+          "p99.99": 42205183
+        },
+        "baseline_bytes": [
+          253428744,
+          274579456
+        ],
+        "active_bytes": [
+          408602064,
+          429441024
+        ],
+        "standby_bytes": [
+          349422648,
+          370540544
+        ],
+        "load_1min": 18.26513671875,
+        "system_pages": {
+          "Decompressions": 26350,
+          "Compressions": 133894,
+          "Swapins": 180,
+          "Swapouts": 0
+        },
+        "fork_ns": 57605208,
+        "elapsed_s": 4.499618,
+        "cpu_s": [
+          6.903245999999999,
+          25.116872
+        ]
+      },
+      {
+        "workers": 4,
+        "updates_per_second": 2839.72,
+        "latency_ns": {
+          "p50": 1252351,
+          "p95": 2077695,
+          "p99": 4567039,
+          "p99.9": 8228863,
+          "p99.99": 15622143
+        },
+        "baseline_bytes": [
+          140772048,
+          162136064
+        ],
+        "active_bytes": [
+          257213400,
+          278396928
+        ],
+        "standby_bytes": [
+          237994776,
+          259309568
+        ],
+        "load_1min": 17.30224609375,
+        "system_pages": {
+          "Decompressions": 62352,
+          "Compressions": 279821,
+          "Swapins": 336,
+          "Swapouts": 0
+        },
+        "fork_ns": 50818791,
+        "elapsed_s": 6.625158417,
+        "cpu_s": [
+          6.298515,
+          15.225132
+        ]
+      },
+      {
+        "workers": 8,
+        "updates_per_second": 3660.41,
+        "latency_ns": {
+          "p50": 1967103,
+          "p95": 3340287,
+          "p99": 5894143,
+          "p99.9": 9601023,
+          "p99.99": 13328383
+        },
+        "baseline_bytes": [
+          182911768,
+          204226560
+        ],
+        "active_bytes": [
+          312247472,
+          333283328
+        ],
+        "standby_bytes": [
+          278856520,
+          300138496
+        ],
+        "load_1min": 15.9580078125,
+        "system_pages": {
+          "Decompressions": 49176,
+          "Compressions": 48142,
+          "Swapins": 1497,
+          "Swapouts": 0
+        },
+        "fork_ns": 46778917,
+        "elapsed_s": 5.0336475830000005,
+        "cpu_s": [
+          8.108705999999998,
+          23.003608999999997
+        ]
+      },
+      {
+        "workers": 2,
+        "updates_per_second": 2111.81,
+        "latency_ns": {
+          "p50": 873983,
+          "p95": 1355775,
+          "p99": 1939455,
+          "p99.9": 3883007,
+          "p99.99": 10395647
+        },
+        "baseline_bytes": [
+          126337672,
+          147750912
+        ],
+        "active_bytes": [
+          236159744,
+          257490944
+        ],
+        "standby_bytes": [
+          222036688,
+          243400704
+        ],
+        "load_1min": 16.6015625,
+        "system_pages": {
+          "Decompressions": 77923,
+          "Compressions": 216977,
+          "Swapins": 491,
+          "Swapouts": 0
+        },
+        "fork_ns": 46618542,
+        "elapsed_s": 8.305507417,
+        "cpu_s": [
+          5.011265999999999,
+          10.67528
+        ]
+      },
+      {
+        "workers": 16,
+        "updates_per_second": 4300.03,
+        "latency_ns": {
+          "p50": 2936831,
+          "p95": 7561215,
+          "p99": 15581183,
+          "p99.9": 29048831,
+          "p99.99": 38633471
+        },
+        "baseline_bytes": [
+          247333896,
+          268484608
+        ],
+        "active_bytes": [
+          402769576,
+          344670208
+        ],
+        "standby_bytes": [
+          343409768,
+          364494848
+        ],
+        "load_1min": 15.67236328125,
+        "system_pages": {
+          "Decompressions": 220497,
+          "Compressions": 390843,
+          "Swapins": 56,
+          "Swapouts": 0
+        },
+        "fork_ns": 72340250,
+        "elapsed_s": 4.370747625,
+        "cpu_s": [
+          7.078721999999999,
+          25.415195000000004
+        ]
+      },
+      {
+        "workers": 8,
+        "updates_per_second": 4110.79,
+        "latency_ns": {
+          "p50": 1712127,
+          "p95": 3028991,
+          "p99": 4894719,
+          "p99.9": 14827519,
+          "p99.99": 21512191
+        },
+        "baseline_bytes": [
+          183124784,
+          204423168
+        ],
+        "active_bytes": [
+          312198368,
+          333201408
+        ],
+        "standby_bytes": [
+          279774072,
+          301023232
+        ],
+        "load_1min": 15.6982421875,
+        "system_pages": {
+          "Decompressions": 68327,
+          "Compressions": 93921,
+          "Swapins": 116,
+          "Swapouts": 0
+        },
+        "fork_ns": 56124542,
+        "elapsed_s": 4.342339959,
+        "cpu_s": [
+          6.601965,
+          19.839782
+        ]
+      },
+      {
+        "workers": 4,
+        "updates_per_second": 1991.11,
+        "latency_ns": {
+          "p50": 1181695,
+          "p95": 5025791,
+          "p99": 12984319,
+          "p99.9": 41385983,
+          "p99.99": 63799295
+        },
+        "baseline_bytes": [
+          141116064,
+          162512896
+        ],
+        "active_bytes": [
+          258507664,
+          150552576
+        ],
+        "standby_bytes": [
+          237830864,
+          259194880
+        ],
+        "load_1min": 15.64208984375,
+        "system_pages": {
+          "Decompressions": 1107615,
+          "Compressions": 1764180,
+          "Swapins": 1914,
+          "Swapouts": 0
+        },
+        "fork_ns": 51869875,
+        "elapsed_s": 9.077528542,
+        "cpu_s": [
+          6.407225000000004,
+          19.166401000000008
+        ]
+      },
+      {
+        "workers": 2,
+        "updates_per_second": 2119.27,
+        "latency_ns": {
+          "p50": 868351,
+          "p95": 1350655,
+          "p99": 1880063,
+          "p99.9": 3420159,
+          "p99.99": 6492159
+        },
+        "baseline_bytes": [
+          124240496,
+          145670144
+        ],
+        "active_bytes": [
+          216630016,
+          237961216
+        ],
+        "standby_bytes": [
+          220562080,
+          241958912
+        ],
+        "load_1min": 15.88525390625,
+        "system_pages": {
+          "Decompressions": 179420,
+          "Compressions": 0,
+          "Swapins": 969,
+          "Swapouts": 0
+        },
+        "fork_ns": 53734000,
+        "elapsed_s": 8.362524333000003,
+        "cpu_s": [
+          5.155127999999998,
+          10.738468999999995
+        ]
+      },
+      {
+        "workers": 1,
+        "updates_per_second": 1104.48,
+        "latency_ns": {
+          "p50": 837631,
+          "p95": 1299455,
+          "p99": 1665023,
+          "p99.9": 2908159,
+          "p99.99": 12648447
+        },
+        "baseline_bytes": [
+          115622512,
+          137052160
+        ],
+        "active_bytes": [
+          221152000,
+          242483200
+        ],
+        "standby_bytes": [
+          213418680,
+          234799104
+        ],
+        "load_1min": 15.65380859375,
+        "system_pages": {
+          "Decompressions": 100721,
+          "Compressions": 0,
+          "Swapins": 27340,
+          "Swapouts": 24238
+        },
+        "fork_ns": 63933500,
+        "elapsed_s": 14.644000165999998,
+        "cpu_s": [
+          5.098500000000001,
+          9.385526000000013
+        ]
+      },
+      {
+        "workers": 2,
+        "updates_per_second": 2098.02,
+        "latency_ns": {
+          "p50": 889343,
+          "p95": 1361919,
+          "p99": 1702911,
+          "p99.9": 2504703,
+          "p99.99": 3563519
+        },
+        "baseline_bytes": [
+          126009944,
+          147456000
+        ],
+        "active_bytes": [
+          235062016,
+          256393216
+        ],
+        "standby_bytes": [
+          222331552,
+          243728384
+        ],
+        "load_1min": 15.48388671875,
+        "system_pages": {
+          "Decompressions": 45252,
+          "Compressions": 0,
+          "Swapins": 427,
+          "Swapouts": 0
+        },
+        "fork_ns": 41774416,
+        "elapsed_s": 8.428512083000001,
+        "cpu_s": [
+          5.166991000000003,
+          10.826348000000024
+        ]
+      },
+      {
+        "workers": 4,
+        "updates_per_second": 2300.95,
+        "latency_ns": {
+          "p50": 1392639,
+          "p95": 3172351,
+          "p99": 5615615,
+          "p99.9": 23543807,
+          "p99.99": 48988159
+        },
+        "baseline_bytes": [
+          142361296,
+          163725312
+        ],
+        "active_bytes": [
+          259490728,
+          252772352
+        ],
+        "standby_bytes": [
+          238764824,
+          260079616
+        ],
+        "load_1min": 14.9287109375,
+        "system_pages": {
+          "Decompressions": 196156,
+          "Compressions": 446506,
+          "Swapins": 1782,
+          "Swapouts": 0
+        },
+        "fork_ns": 55635875,
+        "elapsed_s": 7.175223375000002,
+        "cpu_s": [
+          6.885657000000002,
+          15.219965000000002
+        ]
+      },
+      {
+        "workers": 8,
+        "updates_per_second": 4469.47,
+        "latency_ns": {
+          "p50": 1561599,
+          "p95": 3000319,
+          "p99": 4055039,
+          "p99.9": 6533119,
+          "p99.99": 11239423
+        },
+        "baseline_bytes": [
+          179700528,
+          200998912
+        ],
+        "active_bytes": [
+          309724360,
+          330743808
+        ],
+        "standby_bytes": [
+          276235104,
+          297500672
+        ],
+        "load_1min": 16.5693359375,
+        "system_pages": {
+          "Decompressions": 107466,
+          "Compressions": 0,
+          "Swapins": 424,
+          "Swapouts": 0
+        },
+        "fork_ns": 52970375,
+        "elapsed_s": 4.185596916999998,
+        "cpu_s": [
+          6.304071999999991,
+          17.979139000000004
+        ]
+      },
+      {
+        "workers": 16,
+        "updates_per_second": 4367.61,
+        "latency_ns": {
+          "p50": 2193407,
+          "p95": 7655423,
+          "p99": 31866879,
+          "p99.9": 81461247,
+          "p99.99": 101908479
+        },
+        "baseline_bytes": [
+          249922592,
+          271056896
+        ],
+        "active_bytes": [
+          403883568,
+          424656896
+        ],
+        "standby_bytes": [
+          346260560,
+          367362048
+        ],
+        "load_1min": 16.5693359375,
+        "system_pages": {
+          "Decompressions": 7901,
+          "Compressions": 0,
+          "Swapins": 63,
+          "Swapouts": 0
+        },
+        "fork_ns": 47802083,
+        "elapsed_s": 4.0827575840000065,
+        "cpu_s": [
+          6.7975079999999934,
+          21.20864900000001
+        ]
+      },
+      {
+        "workers": 1,
+        "updates_per_second": 871.26,
+        "latency_ns": {
+          "p50": 940031,
+          "p95": 1634303,
+          "p99": 2547711,
+          "p99.9": 10698751,
+          "p99.99": 249823231
+        },
+        "baseline_bytes": [
+          117572160,
+          139034624
+        ],
+        "active_bytes": [
+          223478504,
+          209764352
+        ],
+        "standby_bytes": [
+          214336136,
+          235749376
+        ],
+        "load_1min": 17.64453125,
+        "system_pages": {
+          "Decompressions": 139340,
+          "Compressions": 256907,
+          "Swapins": 332,
+          "Swapouts": 0
+        },
+        "fork_ns": 54219459,
+        "elapsed_s": 18.138357125,
+        "cpu_s": [
+          5.981799999999993,
+          10.634114000000011
+        ]
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "All live transitions and restored states",
+      "passed": true,
+      "detail": "Each run verified 12,288 steps against an independent serial reference, then reopened all 4,096 transactions and hashed their ordered 16-character state fingerprints."
+    }
+  ],
+  "verdict": "PASS"
+}
