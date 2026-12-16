@@ -1,0 +1,17 @@
+[package]
+name = "forge-runner-v8"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = ["wasmer8"]
+wasmer8 = []
+
+[dependencies]
+wasmer-engine = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/engine", default-features = false, features = ["sys", "cranelift", "singlepass"] }
+wasmer-compiler = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/compiler", default-features = false, features = ["compiler"] }
+wasmer-compiler-cranelift = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/compiler-cranelift" }
+wasmer-compiler-singlepass = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/compiler-singlepass" }
+wasmer-types = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/types", default-features = false, features = ["std"] }
+wasmer-vm = { path = "/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch/wasmer-engine/lib/vm" }
+libc = "0.2"

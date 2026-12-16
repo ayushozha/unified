@@ -1,0 +1,130 @@
+{
+  "benchmark": "Test 2 (Wasmer 8) \u2014 Real Python Libraries, 50 MB CSV & Live Web+Database Apps",
+  "csv_size_mib": 50.99,
+  "csv_rows": 1900000,
+  "runs": [
+    {
+      "runner": "Wasmer 8 (wasmer-engine 8.0.0-alpha.4 + Cranelift) WASIX Python 3.13 + Native C-Ext Wheels",
+      "wasmer_cli_version": "wasmer 8.0.0-alpha.1 (linked to wasmer-engine 8.0.0-alpha.4)",
+      "tiers": {
+        "pure_math": {
+          "ok": true,
+          "warm_exec_ms": 6.77,
+          "cold_total_ms": 389.5,
+          "result": "9952474"
+        },
+        "csv_50mb_numpy_sqlite": {
+          "ok": true,
+          "warm_exec_ms": 891.66,
+          "cold_total_ms": 1149.06,
+          "result": "[1900000, 243348922256.89, 346421.66]"
+        },
+        "sklearn_ml_grader": {
+          "ok": true,
+          "warm_exec_ms": 3197.75,
+          "cold_total_ms": 3545.99,
+          "result": "0.9933"
+        },
+        "live_socket_webapp": {
+          "ok": true,
+          "warm_exec_ms": 110.36,
+          "cold_total_ms": 278.95,
+          "result": "{'owner': 'Ayush', 'room': 'Boardroom-A'}"
+        }
+      }
+    },
+    {
+      "runner": "Pydantic Monty 1.7.0",
+      "tiers": {
+        "pure_math": {
+          "ok": true,
+          "ms": 23.05,
+          "result": 9952474
+        },
+        "csv_50mb_numpy_sqlite": {
+          "ok": false,
+          "ms": 4.61,
+          "error": "MontyRuntimeError: ModuleNotFoundError: No module named 'sqlite3'"
+        },
+        "csv_50mb_pure_python_fallback": {
+          "ok": true,
+          "ms": 2023.99,
+          "result": [
+            1900000,
+            243348922256.89,
+            346421.65
+          ]
+        },
+        "sklearn_ml_grader": {
+          "ok": false,
+          "ms": 1.59,
+          "error": "MontyRuntimeError: ModuleNotFoundError: No module named 'numpy'"
+        },
+        "live_socket_webapp": {
+          "ok": false,
+          "ms": 2.93,
+          "error": "MontyRuntimeError: ModuleNotFoundError: No module named 'sqlite3'"
+        }
+      }
+    },
+    {
+      "cold_boot_ms": 1710.390459,
+      "rss_mb": 244.625,
+      "tiers": {
+        "pure_math": {
+          "ok": true,
+          "ms": 5.113417000000027,
+          "result": 9952474
+        },
+        "csv_50mb_numpy_sqlite": {
+          "ok": true,
+          "warm_exec_ms": 1180.94,
+          "incl_pkg_load_ms": 1494.7,
+          "rss_after_mb": 404.8,
+          "result": [
+            1900000,
+            243348922256.89,
+            346421.66
+          ]
+        },
+        "sklearn_ml_grader": {
+          "ok": true,
+          "warm_exec_ms": 3727.91,
+          "incl_pkg_load_ms": 5697,
+          "rss_after_mb": 770.8,
+          "result": 0.9933
+        },
+        "live_socket_webapp": {
+          "ok": false,
+          "error": "                           ^^^^^^^^^^^^^^^^^^^ | RuntimeError: can't start new thread"
+        }
+      },
+      "runner": "Server Pyodide (Node.js Wasm)"
+    },
+    {
+      "runner": "Unsandboxed Local Python 3.12 (Speed Reference \u2014 Unsafe for AI Code)",
+      "tiers": {
+        "pure_math": {
+          "ok": true,
+          "ms": 32.46,
+          "result": "9952474"
+        },
+        "csv_50mb_numpy_sqlite": {
+          "ok": true,
+          "ms": 513.08,
+          "result": "[1900000, 243348922256.89, 346421.66]"
+        },
+        "sklearn_ml_grader": {
+          "ok": true,
+          "ms": 1466.36,
+          "result": "0.9933"
+        },
+        "live_socket_webapp": {
+          "ok": true,
+          "ms": 99.59,
+          "result": "{'owner': 'Ayush', 'room': 'Boardroom-A'}"
+        }
+      }
+    }
+  ]
+}

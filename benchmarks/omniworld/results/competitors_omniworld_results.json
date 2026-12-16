@@ -1,0 +1,1960 @@
+{
+  "experiment": "OmniWorld Competitor Limits & Native Python 2x2 Controlled RL Baselines (Cells A & C)",
+  "hardware": "Apple M3 Max (16 CPU cores, 64 GB RAM, macOS arm64)",
+  "total_suite_wall_sec": 91.14,
+  "competitor_duplication_and_ceiling_tests": {
+    "python_pickle": {
+      "supported": false,
+      "error": "TypeError: cannot pickle 'sqlite3.Connection' object"
+    },
+    "python_deepcopy": {
+      "supported": false,
+      "error": "TypeError: cannot pickle 'sqlite3.Connection' object"
+    },
+    "pydantic_monty": {
+      "version": "1.7.0",
+      "supported": false,
+      "errors": {
+        "sqlite3": "MontyRuntimeError: ModuleNotFoundError: No module named 'sqlite3'",
+        "array": "MontyRuntimeError: ModuleNotFoundError: No module named 'array'",
+        "yield_generator": "MontyRuntimeError: NotImplementedError: The monty syntax parser does not yet support yield expressions"
+      }
+    },
+    "server_pyodide": {
+      "single_worker_rss_mb_measured": 230.0,
+      "projected_ram_for_16384_worlds_gb": 3768.3,
+      "max_worlds_before_64gb_oom": 243,
+      "can_snapshot_live_wasm_sqlite_mid_tx": false,
+      "failure_reason": "Each isolated V8/Node Pyodide runtime requires ~230 MB RSS (~3.77 TB for 16,384 worlds -> OOM at ~243 worlds) and lacks sub-ms CoW Wasm VM fork/rewind."
+    },
+    "native_os_fork": {
+      "macos_kern_maxproc": 16000,
+      "macos_kern_maxprocperuid": 10666,
+      "active_user_processes_before_test": 713,
+      "max_possible_forked_worlds_before_eagain": 9953,
+      "can_reach_16384_concurrent_worlds": false,
+      "raw_fork_corrupts_parent_filesystem_files": true,
+      "has_sandbox_security_isolation": false,
+      "measured_ladder": [
+        {
+          "concurrent_os_processes": 16,
+          "fork_wall_ms": 12.02,
+          "forks_per_sec": 1330.9,
+          "avg_child_rss_mb": 8.01
+        },
+        {
+          "concurrent_os_processes": 64,
+          "fork_wall_ms": 67.09,
+          "forks_per_sec": 953.9,
+          "avg_child_rss_mb": 8.03
+        },
+        {
+          "concurrent_os_processes": 256,
+          "fork_wall_ms": 262.3,
+          "forks_per_sec": 976.0,
+          "avg_child_rss_mb": 8.02
+        }
+      ]
+    }
+  },
+  "stage4_rl_training_native_python": {
+    "cell_a_flat_ppo": {
+      "cell": "A_NativePython_Flat_PPO",
+      "runtime": "Native Host Python 3.12 (16-process pool, UNSANDBOXED)",
+      "method": "Standard Flat RL (PPO)",
+      "neural_network_params": 6345,
+      "num_seeds": 5,
+      "mean_train_wall_sec": 2.549,
+      "ood_500_unseen_60turn_mean_reward": 18.791,
+      "ood_500_unseen_60turn_std_reward": 9.496,
+      "ood_500_unseen_60turn_mean_survival": 0.25,
+      "mean_learning_curve": [
+        {
+          "checkpoint": 0,
+          "env_steps": 0,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.0,
+          "mean_val_reward": -4.708,
+          "mean_val_survival": 0.0063
+        },
+        {
+          "checkpoint": 2,
+          "env_steps": 4000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.172,
+          "mean_val_reward": 0.318,
+          "mean_val_survival": 0.0156
+        },
+        {
+          "checkpoint": 4,
+          "env_steps": 8000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.346,
+          "mean_val_reward": 3.766,
+          "mean_val_survival": 0.1187
+        },
+        {
+          "checkpoint": 6,
+          "env_steps": 12000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.523,
+          "mean_val_reward": 0.061,
+          "mean_val_survival": 0.0
+        },
+        {
+          "checkpoint": 8,
+          "env_steps": 16000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.679,
+          "mean_val_reward": 1.005,
+          "mean_val_survival": 0.0031
+        },
+        {
+          "checkpoint": 10,
+          "env_steps": 20000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.846,
+          "mean_val_reward": 6.9,
+          "mean_val_survival": 0.1406
+        },
+        {
+          "checkpoint": 12,
+          "env_steps": 24000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 1.03,
+          "mean_val_reward": 5.513,
+          "mean_val_survival": 0.0906
+        },
+        {
+          "checkpoint": 14,
+          "env_steps": 28000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 1.185,
+          "mean_val_reward": 4.502,
+          "mean_val_survival": 0.0688
+        },
+        {
+          "checkpoint": 16,
+          "env_steps": 32000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 1.327,
+          "mean_val_reward": 8.318,
+          "mean_val_survival": 0.1656
+        },
+        {
+          "checkpoint": 17,
+          "env_steps": 34000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 1.426,
+          "mean_val_reward": 13.352,
+          "mean_val_survival": 0.2625
+        },
+        {
+          "checkpoint": 18,
+          "env_steps": 36000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 1.492,
+          "mean_val_reward": 16.715,
+          "mean_val_survival": 0.3281
+        },
+        {
+          "checkpoint": 20,
+          "env_steps": 40000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 1.636,
+          "mean_val_reward": 16.408,
+          "mean_val_survival": 0.3375
+        },
+        {
+          "checkpoint": 22,
+          "env_steps": 44000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 1.785,
+          "mean_val_reward": 15.754,
+          "mean_val_survival": 0.3187
+        },
+        {
+          "checkpoint": 24,
+          "env_steps": 48000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 1.946,
+          "mean_val_reward": 14.367,
+          "mean_val_survival": 0.3156
+        },
+        {
+          "checkpoint": 26,
+          "env_steps": 52000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 2.109,
+          "mean_val_reward": 17.468,
+          "mean_val_survival": 0.3781
+        },
+        {
+          "checkpoint": 28,
+          "env_steps": 56000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 2.275,
+          "mean_val_reward": 13.244,
+          "mean_val_survival": 0.2656
+        },
+        {
+          "checkpoint": 30,
+          "env_steps": 60000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 2.42,
+          "mean_val_reward": 17.53,
+          "mean_val_survival": 0.3219
+        },
+        {
+          "checkpoint": 32,
+          "env_steps": 64000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 2.549,
+          "mean_val_reward": 14.148,
+          "mean_val_survival": 0.2437
+        }
+      ],
+      "per_seed": [
+        {
+          "seed": 101,
+          "train_wall_sec": 2.293,
+          "total_env_steps": 71136,
+          "total_episodes": 2648,
+          "total_os_forks": 0,
+          "ood_500_pure_policy": {
+            "mean_reward": 10.527,
+            "survival_rate": 0.074,
+            "mean_equity_k": -92.23
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -5.06,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4192,
+              "regime_shift": false,
+              "train_wall_sec": 0.19,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 8450,
+              "regime_shift": false,
+              "train_wall_sec": 0.335,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 12853,
+              "regime_shift": false,
+              "train_wall_sec": 0.475,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 17330,
+              "regime_shift": false,
+              "train_wall_sec": 0.606,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 21745,
+              "regime_shift": false,
+              "train_wall_sec": 0.725,
+              "val_reward": 2.684,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 26099,
+              "regime_shift": false,
+              "train_wall_sec": 0.847,
+              "val_reward": 1.306,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 30514,
+              "regime_shift": false,
+              "train_wall_sec": 0.975,
+              "val_reward": 0.477,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 35034,
+              "regime_shift": false,
+              "train_wall_sec": 1.123,
+              "val_reward": 0.938,
+              "val_survival": 0.0469
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 37274,
+              "regime_shift": true,
+              "train_wall_sec": 1.353,
+              "val_reward": 8.21,
+              "val_survival": 0.2188
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 39496,
+              "regime_shift": true,
+              "train_wall_sec": 1.416,
+              "val_reward": 18.578,
+              "val_survival": 0.4531
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 43907,
+              "regime_shift": true,
+              "train_wall_sec": 1.556,
+              "val_reward": 18.4,
+              "val_survival": 0.4531
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 48365,
+              "regime_shift": true,
+              "train_wall_sec": 1.681,
+              "val_reward": 10.908,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 52922,
+              "regime_shift": true,
+              "train_wall_sec": 1.81,
+              "val_reward": 8.404,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 57367,
+              "regime_shift": true,
+              "train_wall_sec": 1.935,
+              "val_reward": 9.531,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 61931,
+              "regime_shift": true,
+              "train_wall_sec": 2.054,
+              "val_reward": 15.081,
+              "val_survival": 0.2969
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 66548,
+              "regime_shift": true,
+              "train_wall_sec": 2.174,
+              "val_reward": 15.555,
+              "val_survival": 0.3281
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 71136,
+              "regime_shift": true,
+              "train_wall_sec": 2.293,
+              "val_reward": 9.821,
+              "val_survival": 0.1406
+            }
+          ]
+        },
+        {
+          "seed": 202,
+          "train_wall_sec": 3.346,
+          "total_env_steps": 70813,
+          "total_episodes": 2760,
+          "total_os_forks": 0,
+          "ood_500_pure_policy": {
+            "mean_reward": 12.666,
+            "survival_rate": 0.106,
+            "mean_equity_k": -69.37
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -9.301,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4237,
+              "regime_shift": false,
+              "train_wall_sec": 0.184,
+              "val_reward": -1.447,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 8604,
+              "regime_shift": false,
+              "train_wall_sec": 0.427,
+              "val_reward": 14.0,
+              "val_survival": 0.4688
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 12966,
+              "regime_shift": false,
+              "train_wall_sec": 0.68,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 17402,
+              "regime_shift": false,
+              "train_wall_sec": 0.896,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 21724,
+              "regime_shift": false,
+              "train_wall_sec": 1.105,
+              "val_reward": 0.048,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 26186,
+              "regime_shift": false,
+              "train_wall_sec": 1.33,
+              "val_reward": 0.176,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 30538,
+              "regime_shift": false,
+              "train_wall_sec": 1.568,
+              "val_reward": 0.132,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 34848,
+              "regime_shift": false,
+              "train_wall_sec": 1.746,
+              "val_reward": 10.804,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 37093,
+              "regime_shift": true,
+              "train_wall_sec": 1.822,
+              "val_reward": 14.491,
+              "val_survival": 0.2812
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 39270,
+              "regime_shift": true,
+              "train_wall_sec": 1.898,
+              "val_reward": 17.098,
+              "val_survival": 0.3125
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 43731,
+              "regime_shift": true,
+              "train_wall_sec": 2.065,
+              "val_reward": 13.731,
+              "val_survival": 0.2656
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 48237,
+              "regime_shift": true,
+              "train_wall_sec": 2.294,
+              "val_reward": 15.143,
+              "val_survival": 0.2188
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 52623,
+              "regime_shift": true,
+              "train_wall_sec": 2.567,
+              "val_reward": 12.416,
+              "val_survival": 0.2344
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 57187,
+              "regime_shift": true,
+              "train_wall_sec": 2.851,
+              "val_reward": 9.463,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 61774,
+              "regime_shift": true,
+              "train_wall_sec": 3.017,
+              "val_reward": 8.044,
+              "val_survival": 0.0938
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 66238,
+              "regime_shift": true,
+              "train_wall_sec": 3.205,
+              "val_reward": 9.228,
+              "val_survival": 0.1406
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 70813,
+              "regime_shift": true,
+              "train_wall_sec": 3.346,
+              "val_reward": 9.498,
+              "val_survival": 0.0781
+            }
+          ]
+        },
+        {
+          "seed": 303,
+          "train_wall_sec": 2.737,
+          "total_env_steps": 71250,
+          "total_episodes": 2689,
+          "total_os_forks": 0,
+          "ood_500_pure_policy": {
+            "mean_reward": 22.124,
+            "survival_rate": 0.37,
+            "mean_equity_k": 171.43
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": 0.121,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4286,
+              "regime_shift": false,
+              "train_wall_sec": 0.201,
+              "val_reward": -0.354,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 8502,
+              "regime_shift": false,
+              "train_wall_sec": 0.393,
+              "val_reward": -0.078,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 12930,
+              "regime_shift": false,
+              "train_wall_sec": 0.6,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 17333,
+              "regime_shift": false,
+              "train_wall_sec": 0.762,
+              "val_reward": 0.779,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 21754,
+              "regime_shift": false,
+              "train_wall_sec": 1.013,
+              "val_reward": 21.324,
+              "val_survival": 0.5469
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 26185,
+              "regime_shift": false,
+              "train_wall_sec": 1.31,
+              "val_reward": 13.91,
+              "val_survival": 0.2344
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 30670,
+              "regime_shift": false,
+              "train_wall_sec": 1.442,
+              "val_reward": 14.295,
+              "val_survival": 0.2812
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 35051,
+              "regime_shift": false,
+              "train_wall_sec": 1.569,
+              "val_reward": 18.958,
+              "val_survival": 0.4844
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 37259,
+              "regime_shift": true,
+              "train_wall_sec": 1.633,
+              "val_reward": 18.121,
+              "val_survival": 0.4531
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 39447,
+              "regime_shift": true,
+              "train_wall_sec": 1.696,
+              "val_reward": 18.405,
+              "val_survival": 0.4219
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 43917,
+              "regime_shift": true,
+              "train_wall_sec": 1.835,
+              "val_reward": 18.486,
+              "val_survival": 0.4062
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 48405,
+              "regime_shift": true,
+              "train_wall_sec": 1.958,
+              "val_reward": 18.913,
+              "val_survival": 0.5
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 52862,
+              "regime_shift": true,
+              "train_wall_sec": 2.091,
+              "val_reward": 21.173,
+              "val_survival": 0.5938
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 57445,
+              "regime_shift": true,
+              "train_wall_sec": 2.227,
+              "val_reward": 21.634,
+              "val_survival": 0.625
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 62086,
+              "regime_shift": true,
+              "train_wall_sec": 2.487,
+              "val_reward": 14.694,
+              "val_survival": 0.3125
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 66656,
+              "regime_shift": true,
+              "train_wall_sec": 2.608,
+              "val_reward": 14.916,
+              "val_survival": 0.2969
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 71250,
+              "regime_shift": true,
+              "train_wall_sec": 2.737,
+              "val_reward": 17.33,
+              "val_survival": 0.4062
+            }
+          ]
+        },
+        {
+          "seed": 404,
+          "train_wall_sec": 2.128,
+          "total_env_steps": 71098,
+          "total_episodes": 2689,
+          "total_os_forks": 0,
+          "ood_500_pure_policy": {
+            "mean_reward": 36.0,
+            "survival_rate": 0.694,
+            "mean_equity_k": 647.74
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -5.761,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4209,
+              "regime_shift": false,
+              "train_wall_sec": 0.145,
+              "val_reward": 3.57,
+              "val_survival": 0.0781
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 8519,
+              "regime_shift": false,
+              "train_wall_sec": 0.289,
+              "val_reward": 4.791,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 12898,
+              "regime_shift": false,
+              "train_wall_sec": 0.428,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 17344,
+              "regime_shift": false,
+              "train_wall_sec": 0.569,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 21725,
+              "regime_shift": false,
+              "train_wall_sec": 0.7,
+              "val_reward": 9.474,
+              "val_survival": 0.1562
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 26119,
+              "regime_shift": false,
+              "train_wall_sec": 0.832,
+              "val_reward": 11.197,
+              "val_survival": 0.2188
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 30488,
+              "regime_shift": false,
+              "train_wall_sec": 0.966,
+              "val_reward": 6.768,
+              "val_survival": 0.0625
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 34949,
+              "regime_shift": false,
+              "train_wall_sec": 1.084,
+              "val_reward": 7.397,
+              "val_survival": 0.0938
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 37179,
+              "regime_shift": true,
+              "train_wall_sec": 1.144,
+              "val_reward": 13.121,
+              "val_survival": 0.1719
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 39416,
+              "regime_shift": true,
+              "train_wall_sec": 1.206,
+              "val_reward": 15.42,
+              "val_survival": 0.25
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 43848,
+              "regime_shift": true,
+              "train_wall_sec": 1.343,
+              "val_reward": 16.341,
+              "val_survival": 0.2812
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 48374,
+              "regime_shift": true,
+              "train_wall_sec": 1.476,
+              "val_reward": 21.56,
+              "val_survival": 0.4688
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 52906,
+              "regime_shift": true,
+              "train_wall_sec": 1.606,
+              "val_reward": 19.429,
+              "val_survival": 0.5156
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 57491,
+              "regime_shift": true,
+              "train_wall_sec": 1.732,
+              "val_reward": 17.789,
+              "val_survival": 0.4531
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 62034,
+              "regime_shift": true,
+              "train_wall_sec": 1.857,
+              "val_reward": 22.417,
+              "val_survival": 0.5625
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 66554,
+              "regime_shift": true,
+              "train_wall_sec": 2.006,
+              "val_reward": 24.079,
+              "val_survival": 0.5938
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 71098,
+              "regime_shift": true,
+              "train_wall_sec": 2.128,
+              "val_reward": 25.075,
+              "val_survival": 0.5938
+            }
+          ]
+        },
+        {
+          "seed": 505,
+          "train_wall_sec": 2.242,
+          "total_env_steps": 70824,
+          "total_episodes": 2645,
+          "total_os_forks": 0,
+          "ood_500_pure_policy": {
+            "mean_reward": 12.639,
+            "survival_rate": 0.006,
+            "mean_equity_k": -372.54
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -3.539,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4220,
+              "regime_shift": false,
+              "train_wall_sec": 0.14,
+              "val_reward": -0.238,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 8554,
+              "regime_shift": false,
+              "train_wall_sec": 0.286,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 12856,
+              "regime_shift": false,
+              "train_wall_sec": 0.432,
+              "val_reward": 0.077,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 17251,
+              "regime_shift": false,
+              "train_wall_sec": 0.563,
+              "val_reward": 4.074,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 21673,
+              "regime_shift": false,
+              "train_wall_sec": 0.688,
+              "val_reward": 0.967,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 26059,
+              "regime_shift": false,
+              "train_wall_sec": 0.831,
+              "val_reward": 0.975,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 30498,
+              "regime_shift": false,
+              "train_wall_sec": 0.974,
+              "val_reward": 0.837,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 34990,
+              "regime_shift": false,
+              "train_wall_sec": 1.11,
+              "val_reward": 3.491,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 37189,
+              "regime_shift": true,
+              "train_wall_sec": 1.178,
+              "val_reward": 12.815,
+              "val_survival": 0.1875
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 39469,
+              "regime_shift": true,
+              "train_wall_sec": 1.243,
+              "val_reward": 14.074,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 43940,
+              "regime_shift": true,
+              "train_wall_sec": 1.381,
+              "val_reward": 15.081,
+              "val_survival": 0.2812
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 48365,
+              "regime_shift": true,
+              "train_wall_sec": 1.516,
+              "val_reward": 12.244,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 52807,
+              "regime_shift": true,
+              "train_wall_sec": 1.657,
+              "val_reward": 10.415,
+              "val_survival": 0.1094
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 57404,
+              "regime_shift": true,
+              "train_wall_sec": 1.801,
+              "val_reward": 28.924,
+              "val_survival": 0.5625
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 61900,
+              "regime_shift": true,
+              "train_wall_sec": 1.96,
+              "val_reward": 5.985,
+              "val_survival": 0.0625
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 66380,
+              "regime_shift": true,
+              "train_wall_sec": 2.109,
+              "val_reward": 23.874,
+              "val_survival": 0.25
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 70824,
+              "regime_shift": true,
+              "train_wall_sec": 2.242,
+              "val_reward": 9.014,
+              "val_survival": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    "cell_c_osfork_tree_grpo": {
+      "cell": "C_NativePython_OsFork_TreeGRPO",
+      "runtime": "Native Host Python 3.12 (os.fork + 16 workers, UNSANDBOXED)",
+      "method": "Branched Counterfactual Future-Exploration & Rewind RL (Tree-GRPO + PPO via os.fork)",
+      "neural_network_params": 6345,
+      "num_seeds": 5,
+      "mean_train_wall_sec": 12.597,
+      "ood_500_unseen_60turn_mean_reward": 43.948,
+      "ood_500_unseen_60turn_std_reward": 6.748,
+      "ood_500_unseen_60turn_mean_survival": 0.4892,
+      "mean_learning_curve": [
+        {
+          "checkpoint": 0,
+          "env_steps": 0,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.0,
+          "mean_val_reward": -4.708,
+          "mean_val_survival": 0.0063
+        },
+        {
+          "checkpoint": 2,
+          "env_steps": 4000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 0.7,
+          "mean_val_reward": 9.898,
+          "mean_val_survival": 0.2219
+        },
+        {
+          "checkpoint": 4,
+          "env_steps": 8000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 1.387,
+          "mean_val_reward": 0.679,
+          "mean_val_survival": 0.0
+        },
+        {
+          "checkpoint": 6,
+          "env_steps": 12000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 2.037,
+          "mean_val_reward": 12.947,
+          "mean_val_survival": 0.1437
+        },
+        {
+          "checkpoint": 8,
+          "env_steps": 16000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 3.291,
+          "mean_val_reward": 24.191,
+          "mean_val_survival": 0.5656
+        },
+        {
+          "checkpoint": 10,
+          "env_steps": 20000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 4.014,
+          "mean_val_reward": 21.002,
+          "mean_val_survival": 0.3719
+        },
+        {
+          "checkpoint": 12,
+          "env_steps": 24000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 4.747,
+          "mean_val_reward": 17.765,
+          "mean_val_survival": 0.2437
+        },
+        {
+          "checkpoint": 14,
+          "env_steps": 28000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 5.661,
+          "mean_val_reward": 20.507,
+          "mean_val_survival": 0.3312
+        },
+        {
+          "checkpoint": 16,
+          "env_steps": 32000,
+          "regime_shift": false,
+          "mean_train_wall_sec": 6.349,
+          "mean_val_reward": 18.031,
+          "mean_val_survival": 0.3094
+        },
+        {
+          "checkpoint": 17,
+          "env_steps": 34000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 6.703,
+          "mean_val_reward": 9.918,
+          "mean_val_survival": 0.075
+        },
+        {
+          "checkpoint": 18,
+          "env_steps": 36000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 7.114,
+          "mean_val_reward": 8.84,
+          "mean_val_survival": 0.0625
+        },
+        {
+          "checkpoint": 20,
+          "env_steps": 40000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 7.802,
+          "mean_val_reward": 12.778,
+          "mean_val_survival": 0.1031
+        },
+        {
+          "checkpoint": 22,
+          "env_steps": 44000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 8.536,
+          "mean_val_reward": 20.224,
+          "mean_val_survival": 0.2219
+        },
+        {
+          "checkpoint": 24,
+          "env_steps": 48000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 9.301,
+          "mean_val_reward": 20.297,
+          "mean_val_survival": 0.225
+        },
+        {
+          "checkpoint": 26,
+          "env_steps": 52000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 10.014,
+          "mean_val_reward": 23.957,
+          "mean_val_survival": 0.3344
+        },
+        {
+          "checkpoint": 28,
+          "env_steps": 56000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 10.726,
+          "mean_val_reward": 29.011,
+          "mean_val_survival": 0.3969
+        },
+        {
+          "checkpoint": 30,
+          "env_steps": 60000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 11.863,
+          "mean_val_reward": 31.938,
+          "mean_val_survival": 0.4562
+        },
+        {
+          "checkpoint": 32,
+          "env_steps": 64000,
+          "regime_shift": true,
+          "mean_train_wall_sec": 12.597,
+          "mean_val_reward": 33.385,
+          "mean_val_survival": 0.4969
+        }
+      ],
+      "per_seed": [
+        {
+          "seed": 101,
+          "train_wall_sec": 12.134,
+          "total_env_steps": 75010,
+          "total_episodes": 693,
+          "total_os_forks": 17272,
+          "ood_500_pure_policy": {
+            "mean_reward": 50.132,
+            "survival_rate": 0.632,
+            "mean_equity_k": 500.98
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -5.06,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4557,
+              "regime_shift": false,
+              "train_wall_sec": 0.628,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 9190,
+              "regime_shift": false,
+              "train_wall_sec": 1.215,
+              "val_reward": 1.629,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 13838,
+              "regime_shift": false,
+              "train_wall_sec": 1.77,
+              "val_reward": 18.288,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 18474,
+              "regime_shift": false,
+              "train_wall_sec": 5.305,
+              "val_reward": 25.765,
+              "val_survival": 0.5625
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 23143,
+              "regime_shift": false,
+              "train_wall_sec": 6.095,
+              "val_reward": 20.881,
+              "val_survival": 0.3281
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 27860,
+              "regime_shift": false,
+              "train_wall_sec": 6.59,
+              "val_reward": 27.446,
+              "val_survival": 0.4688
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 32598,
+              "regime_shift": false,
+              "train_wall_sec": 7.069,
+              "val_reward": 31.387,
+              "val_survival": 0.5938
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 37321,
+              "regime_shift": false,
+              "train_wall_sec": 7.579,
+              "val_reward": 29.108,
+              "val_survival": 0.6719
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 39677,
+              "regime_shift": true,
+              "train_wall_sec": 7.842,
+              "val_reward": 8.49,
+              "val_survival": 0.0469
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 42039,
+              "regime_shift": true,
+              "train_wall_sec": 8.403,
+              "val_reward": 16.081,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 46741,
+              "regime_shift": true,
+              "train_wall_sec": 8.926,
+              "val_reward": 14.826,
+              "val_survival": 0.0781
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 51423,
+              "regime_shift": true,
+              "train_wall_sec": 9.43,
+              "val_reward": 22.217,
+              "val_survival": 0.2344
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 56150,
+              "regime_shift": true,
+              "train_wall_sec": 9.957,
+              "val_reward": 21.78,
+              "val_survival": 0.25
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 60898,
+              "regime_shift": true,
+              "train_wall_sec": 10.501,
+              "val_reward": 33.293,
+              "val_survival": 0.6406
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 65600,
+              "regime_shift": true,
+              "train_wall_sec": 11.035,
+              "val_reward": 33.581,
+              "val_survival": 0.5625
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 70300,
+              "regime_shift": true,
+              "train_wall_sec": 11.579,
+              "val_reward": 37.272,
+              "val_survival": 0.5781
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 75010,
+              "regime_shift": true,
+              "train_wall_sec": 12.134,
+              "val_reward": 39.114,
+              "val_survival": 0.6406
+            }
+          ]
+        },
+        {
+          "seed": 202,
+          "train_wall_sec": 12.127,
+          "total_env_steps": 75054,
+          "total_episodes": 720,
+          "total_os_forks": 17400,
+          "ood_500_pure_policy": {
+            "mean_reward": 44.904,
+            "survival_rate": 0.46,
+            "mean_equity_k": 396.07
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -9.301,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4628,
+              "regime_shift": false,
+              "train_wall_sec": 0.613,
+              "val_reward": 11.163,
+              "val_survival": 0.0625
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 9285,
+              "regime_shift": false,
+              "train_wall_sec": 1.212,
+              "val_reward": 0.815,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 14013,
+              "regime_shift": false,
+              "train_wall_sec": 1.795,
+              "val_reward": 6.529,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 18681,
+              "regime_shift": false,
+              "train_wall_sec": 2.359,
+              "val_reward": 20.266,
+              "val_survival": 0.5469
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 23287,
+              "regime_shift": false,
+              "train_wall_sec": 2.949,
+              "val_reward": 20.225,
+              "val_survival": 0.2812
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 27995,
+              "regime_shift": false,
+              "train_wall_sec": 3.863,
+              "val_reward": 17.22,
+              "val_survival": 0.2188
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 32725,
+              "regime_shift": false,
+              "train_wall_sec": 4.445,
+              "val_reward": 20.039,
+              "val_survival": 0.375
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 37456,
+              "regime_shift": false,
+              "train_wall_sec": 5.033,
+              "val_reward": 29.126,
+              "val_survival": 0.5312
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 39795,
+              "regime_shift": true,
+              "train_wall_sec": 5.344,
+              "val_reward": 25.525,
+              "val_survival": 0.2969
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 42145,
+              "regime_shift": true,
+              "train_wall_sec": 5.658,
+              "val_reward": 2.595,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 46838,
+              "regime_shift": true,
+              "train_wall_sec": 6.312,
+              "val_reward": 0.457,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 51543,
+              "regime_shift": true,
+              "train_wall_sec": 7.124,
+              "val_reward": 20.83,
+              "val_survival": 0.2188
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 56196,
+              "regime_shift": true,
+              "train_wall_sec": 7.681,
+              "val_reward": 20.741,
+              "val_survival": 0.1406
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 60860,
+              "regime_shift": true,
+              "train_wall_sec": 8.279,
+              "val_reward": 24.818,
+              "val_survival": 0.4062
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 65595,
+              "regime_shift": true,
+              "train_wall_sec": 8.856,
+              "val_reward": 23.19,
+              "val_survival": 0.2656
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 70316,
+              "regime_shift": true,
+              "train_wall_sec": 11.529,
+              "val_reward": 26.256,
+              "val_survival": 0.3125
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 75054,
+              "regime_shift": true,
+              "train_wall_sec": 12.127,
+              "val_reward": 34.109,
+              "val_survival": 0.5156
+            }
+          ]
+        },
+        {
+          "seed": 303,
+          "train_wall_sec": 11.666,
+          "total_env_steps": 75224,
+          "total_episodes": 700,
+          "total_os_forks": 17384,
+          "ood_500_pure_policy": {
+            "mean_reward": 52.254,
+            "survival_rate": 0.64,
+            "mean_equity_k": 500.19
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": 0.121,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4586,
+              "regime_shift": false,
+              "train_wall_sec": 0.635,
+              "val_reward": 23.562,
+              "val_survival": 0.5
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 9206,
+              "regime_shift": false,
+              "train_wall_sec": 1.291,
+              "val_reward": 0.329,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 13943,
+              "regime_shift": false,
+              "train_wall_sec": 1.906,
+              "val_reward": 20.52,
+              "val_survival": 0.3438
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 18587,
+              "regime_shift": false,
+              "train_wall_sec": 2.522,
+              "val_reward": 32.691,
+              "val_survival": 0.875
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 23211,
+              "regime_shift": false,
+              "train_wall_sec": 3.164,
+              "val_reward": 27.131,
+              "val_survival": 0.5
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 27917,
+              "regime_shift": false,
+              "train_wall_sec": 3.839,
+              "val_reward": 24.931,
+              "val_survival": 0.4062
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 32651,
+              "regime_shift": false,
+              "train_wall_sec": 5.733,
+              "val_reward": 30.493,
+              "val_survival": 0.6094
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 37378,
+              "regime_shift": false,
+              "train_wall_sec": 6.402,
+              "val_reward": 6.674,
+              "val_survival": 0.0781
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 39738,
+              "regime_shift": true,
+              "train_wall_sec": 6.756,
+              "val_reward": 2.17,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 42107,
+              "regime_shift": true,
+              "train_wall_sec": 7.098,
+              "val_reward": 16.981,
+              "val_survival": 0.1875
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 46836,
+              "regime_shift": true,
+              "train_wall_sec": 7.715,
+              "val_reward": 24.514,
+              "val_survival": 0.3438
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 51581,
+              "regime_shift": true,
+              "train_wall_sec": 8.353,
+              "val_reward": 26.498,
+              "val_survival": 0.3281
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 56316,
+              "regime_shift": true,
+              "train_wall_sec": 9.028,
+              "val_reward": 23.851,
+              "val_survival": 0.4062
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 61021,
+              "regime_shift": true,
+              "train_wall_sec": 9.663,
+              "val_reward": 30.998,
+              "val_survival": 0.4219
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 65753,
+              "regime_shift": true,
+              "train_wall_sec": 10.306,
+              "val_reward": 41.091,
+              "val_survival": 0.6719
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 70502,
+              "regime_shift": true,
+              "train_wall_sec": 10.951,
+              "val_reward": 36.397,
+              "val_survival": 0.5781
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 75224,
+              "regime_shift": true,
+              "train_wall_sec": 11.666,
+              "val_reward": 38.133,
+              "val_survival": 0.625
+            }
+          ]
+        },
+        {
+          "seed": 404,
+          "train_wall_sec": 11.892,
+          "total_env_steps": 74966,
+          "total_episodes": 711,
+          "total_os_forks": 17312,
+          "ood_500_pure_policy": {
+            "mean_reward": 35.884,
+            "survival_rate": 0.398,
+            "mean_equity_k": 249.18
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -5.761,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4562,
+              "regime_shift": false,
+              "train_wall_sec": 0.753,
+              "val_reward": 14.653,
+              "val_survival": 0.5469
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 9141,
+              "regime_shift": false,
+              "train_wall_sec": 1.507,
+              "val_reward": 0.081,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 13855,
+              "regime_shift": false,
+              "train_wall_sec": 2.196,
+              "val_reward": 1.469,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 18552,
+              "regime_shift": false,
+              "train_wall_sec": 2.911,
+              "val_reward": 28.671,
+              "val_survival": 0.7188
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 23218,
+              "regime_shift": false,
+              "train_wall_sec": 3.667,
+              "val_reward": 27.275,
+              "val_survival": 0.7344
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 27899,
+              "regime_shift": false,
+              "train_wall_sec": 4.398,
+              "val_reward": 10.057,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 32610,
+              "regime_shift": false,
+              "train_wall_sec": 5.139,
+              "val_reward": 11.766,
+              "val_survival": 0.0625
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 37369,
+              "regime_shift": false,
+              "train_wall_sec": 5.913,
+              "val_reward": 20.111,
+              "val_survival": 0.2656
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 39684,
+              "regime_shift": true,
+              "train_wall_sec": 6.282,
+              "val_reward": 12.031,
+              "val_survival": 0.0312
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 42044,
+              "regime_shift": true,
+              "train_wall_sec": 6.647,
+              "val_reward": 6.981,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 46779,
+              "regime_shift": true,
+              "train_wall_sec": 7.374,
+              "val_reward": 15.122,
+              "val_survival": 0.0781
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 51462,
+              "regime_shift": true,
+              "train_wall_sec": 8.132,
+              "val_reward": 14.438,
+              "val_survival": 0.0938
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 56163,
+              "regime_shift": true,
+              "train_wall_sec": 8.872,
+              "val_reward": 22.5,
+              "val_survival": 0.2969
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 60856,
+              "regime_shift": true,
+              "train_wall_sec": 9.629,
+              "val_reward": 19.437,
+              "val_survival": 0.2031
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 65527,
+              "regime_shift": true,
+              "train_wall_sec": 10.382,
+              "val_reward": 27.664,
+              "val_survival": 0.3906
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 70252,
+              "regime_shift": true,
+              "train_wall_sec": 11.138,
+              "val_reward": 35.238,
+              "val_survival": 0.625
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 74966,
+              "regime_shift": true,
+              "train_wall_sec": 11.892,
+              "val_reward": 28.066,
+              "val_survival": 0.3594
+            }
+          ]
+        },
+        {
+          "seed": 505,
+          "train_wall_sec": 15.165,
+          "total_env_steps": 75357,
+          "total_episodes": 694,
+          "total_os_forks": 17504,
+          "ood_500_pure_policy": {
+            "mean_reward": 36.565,
+            "survival_rate": 0.316,
+            "mean_equity_k": 241.74
+          },
+          "curve": [
+            {
+              "checkpoint": 0,
+              "env_steps": 0,
+              "regime_shift": false,
+              "train_wall_sec": 0.0,
+              "val_reward": -3.539,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 2,
+              "env_steps": 4671,
+              "regime_shift": false,
+              "train_wall_sec": 0.872,
+              "val_reward": 0.057,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 4,
+              "env_steps": 9353,
+              "regime_shift": false,
+              "train_wall_sec": 1.71,
+              "val_reward": 0.543,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 6,
+              "env_steps": 14073,
+              "regime_shift": false,
+              "train_wall_sec": 2.517,
+              "val_reward": 17.93,
+              "val_survival": 0.1562
+            },
+            {
+              "checkpoint": 8,
+              "env_steps": 18693,
+              "regime_shift": false,
+              "train_wall_sec": 3.358,
+              "val_reward": 13.562,
+              "val_survival": 0.125
+            },
+            {
+              "checkpoint": 10,
+              "env_steps": 23396,
+              "regime_shift": false,
+              "train_wall_sec": 4.196,
+              "val_reward": 9.496,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 12,
+              "env_steps": 28153,
+              "regime_shift": false,
+              "train_wall_sec": 5.044,
+              "val_reward": 9.172,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 14,
+              "env_steps": 32876,
+              "regime_shift": false,
+              "train_wall_sec": 5.917,
+              "val_reward": 8.851,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 16,
+              "env_steps": 37616,
+              "regime_shift": false,
+              "train_wall_sec": 6.816,
+              "val_reward": 5.137,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 17,
+              "env_steps": 39962,
+              "regime_shift": true,
+              "train_wall_sec": 7.289,
+              "val_reward": 1.375,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 18,
+              "env_steps": 42307,
+              "regime_shift": true,
+              "train_wall_sec": 7.765,
+              "val_reward": 1.563,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 20,
+              "env_steps": 47007,
+              "regime_shift": true,
+              "train_wall_sec": 8.683,
+              "val_reward": 8.973,
+              "val_survival": 0.0156
+            },
+            {
+              "checkpoint": 22,
+              "env_steps": 51733,
+              "regime_shift": true,
+              "train_wall_sec": 9.64,
+              "val_reward": 17.139,
+              "val_survival": 0.2344
+            },
+            {
+              "checkpoint": 24,
+              "env_steps": 56445,
+              "regime_shift": true,
+              "train_wall_sec": 10.966,
+              "val_reward": 12.613,
+              "val_survival": 0.0312
+            },
+            {
+              "checkpoint": 26,
+              "env_steps": 61142,
+              "regime_shift": true,
+              "train_wall_sec": 12.0,
+              "val_reward": 11.241,
+              "val_survival": 0.0
+            },
+            {
+              "checkpoint": 28,
+              "env_steps": 65891,
+              "regime_shift": true,
+              "train_wall_sec": 13.054,
+              "val_reward": 19.527,
+              "val_survival": 0.0938
+            },
+            {
+              "checkpoint": 30,
+              "env_steps": 70586,
+              "regime_shift": true,
+              "train_wall_sec": 14.118,
+              "val_reward": 24.525,
+              "val_survival": 0.1875
+            },
+            {
+              "checkpoint": 32,
+              "env_steps": 75357,
+              "regime_shift": true,
+              "train_wall_sec": 15.165,
+              "val_reward": 27.503,
+              "val_survival": 0.3438
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

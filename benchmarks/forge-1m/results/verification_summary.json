@@ -1,0 +1,23 @@
+{
+  "kinematics_verification": {
+    "samples_checked": 250,
+    "max_analytic_vs_fd_jacobian_err": 2.5286534810486927e-09,
+    "home_ee_pos_m": [
+      0.462495,
+      -0.206538,
+      0.264992
+    ],
+    "home_tool_z": [
+      2e-06,
+      -1e-06,
+      -1.0
+    ]
+  },
+  "capi_1m_hash_match": true,
+  "capi_1m_hash": "0x32f087e190188251",
+  "rust_1m_live_all_checkpoints_bitwise_identical": true,
+  "rust_1m_gen0_hash": "0x42bdf7fcc3a57748",
+  "rust_1m_final_hash": "0x522f0d8953a293f2",
+  "singlepass_1m_hash_match": true,
+  "singlepass_vs_cranelift_same_hash": true
+}

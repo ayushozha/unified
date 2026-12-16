@@ -1,0 +1,55 @@
+{
+  "benchmark": "Test 5 (Wasmer 8) \u2014 Holding 10,000 Paused Worlds Open & 256-Way Mid-Task Branching",
+  "runs": [
+    {
+      "wasmer_version": "8.0.0-alpha.4",
+      "paused_10k_boot_ms": 165.07,
+      "paused_10k_ram_mb": 189.7,
+      "fork_us": {
+        "2": 0.44,
+        "16": 3.04,
+        "64": 12.32,
+        "256": 63.2
+      },
+      "fork_plus_step_ms": {
+        "2": 0.048,
+        "16": 0.386,
+        "64": 1.517,
+        "256": 5.967
+      },
+      "runner": "Wasmer 8 (8.0.0-alpha.4) Live Sandboxes (10,000 Paused Worlds + In-Memory Fork)",
+      "arena_dynamic_1m_live_worlds_boot_s": 2.127,
+      "arena_dynamic_1m_live_worlds_ram_gib": 9.32,
+      "arena_dynamic_10k_equiv_ram_mb": 95.4,
+      "note_scope": "Compiled Wasm worlds support <0.2 ms in-memory 256-way linear-memory branching today; full WASIX CPython+SQLite live branching awaits wlk-checkpoint."
+    },
+    {
+      "runner": "Pydantic Monty 1.7.0 (`session.dump` + `load_session`)",
+      "snapshot_blob_bytes": 14410,
+      "paused_10k_serialized_blobs_ram_mb": 137.4,
+      "paused_10k_live_processes_ram_mb": 120000.0,
+      "fork_plus_step_ms": {
+        "2": 3.52,
+        "16": 3.57,
+        "64": 19.08,
+        "256": 79.94
+      },
+      "supports_sqlite_crm_world": false,
+      "sqlite_world_error": "MontyRuntimeError: ModuleNotFoundError: No module named 'sqlite3'"
+    },
+    {
+      "runner": "OS Python + SQLite Worker Processes (Container / Process-Pool Baseline)",
+      "measured_mb_per_paused_worker": 16.9,
+      "paused_10k_live_worlds_ram_mb": 168961.0,
+      "paused_10k_docker_containers_est_ram_mb": 1200000,
+      "paused_10k_pyodide_workers_ram_mb": 950000,
+      "fork_plus_step_ms": {
+        "2": 58.3,
+        "16": 479.1,
+        "64": 1962.0,
+        "256": 7848.0
+      },
+      "supports_sqlite_crm_world": true
+    }
+  ]
+}

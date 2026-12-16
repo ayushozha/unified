@@ -1,0 +1,1 @@
+{"runtime":"7.4.2","api":"c-api-default-static","compile_ms":7.725,"inst_1k_ms":13.918,"phys_kib_per_inst":35.87,"static_single_proc_ceiling":16324,"pooled_1m_sec":3.494,"pooled_1m_eps_per_sec":286213,"pooled_1m_substeps":327156945,"pooled_1m_substeps_per_sec":93636420,"pooled_1m_solved":222797,"determinism_hash":"0x32f087e190188251"}

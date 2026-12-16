@@ -1,0 +1,49 @@
+{
+  "benchmark": "Test 1 \u2014 Waiting on the Slowest Task (4,096 Parallel Tasks at Once)",
+  "runs": [
+    {
+      "wasmer_version": "8.0.0-alpha.4",
+      "batch_4096_wall_ms": 305.2,
+      "p50_task_ms": 0.116,
+      "p95_task_ms": 0.87,
+      "p99_task_ms": 1.646,
+      "slowest_straggler_ms": 63.067,
+      "total_pool_ram_mb": 26.1,
+      "runner": "Wasmer 8 (8.0.0-alpha.4) \u2014 4,096 fresh isolated Wasm sandboxes",
+      "tasks_completed": 4096
+    },
+    {
+      "runner": "Pydantic Monty 1.7.0 (16 pre-warmed worker processes, 4,096 tasks)",
+      "tasks_completed": 4096,
+      "pool_boot_ms": 69.3,
+      "batch_4096_wall_ms": 1086.0,
+      "batch_4096_incl_boot_ms": 1155.3,
+      "p50_task_ms": 3.567,
+      "p95_task_ms": 10.562,
+      "p99_task_ms": 15.98,
+      "slowest_straggler_ms": 32.46,
+      "total_pool_ram_mb": 192.0
+    },
+    {
+      "runner": "Server Pyodide Pool (8 Node.js Wasm Workers, 4,096 tasks)",
+      "tasks_completed": 4096,
+      "batch_4096_wall_ms": 5009.9,
+      "worker_cold_boot_ms": 4229.0,
+      "p50_task_ms": 0.578,
+      "p99_task_ms": 13.07,
+      "slowest_straggler_ms": 32.81,
+      "total_pool_ram_mb": 1836.3
+    },
+    {
+      "runner": "OS Process-per-Task (SandboxFusion / dify-sandbox style)",
+      "tasks_sampled": 512,
+      "projected_4096_batch_wall_ms": 16764.8,
+      "measured_512_wall_ms": 2095.6,
+      "p50_task_ms": 51.25,
+      "p95_task_ms": 141.57,
+      "p99_task_ms": 199.19,
+      "slowest_straggler_ms": 246.09,
+      "approx_pool_ram_mb": 296.0
+    }
+  ]
+}

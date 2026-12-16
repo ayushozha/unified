@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wasmer 8 RL Bench — v8.0.0-alpha.4 Scorecard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      padding: 36px 20px 64px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 32px; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 16px; margin: 0 0 28px; max-width: 820px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi .num { font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: -0.02em; }
+    .kpi .lbl { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 22px;
+    }
+    .card h2 { font-size: 20px; margin: 0 0 6px; }
+    .card .why { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f1f5f9; }
+    tr.win td { background: #f8fbff; font-weight: 600; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pass { background: var(--green-soft); color: var(--green); }
+    .fail { background: var(--red-soft); color: var(--red); }
+    .warn { background: var(--amber-soft); color: var(--amber); }
+    .bar-row { margin: 8px 0; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 3px; }
+    .bar-track { background: #e2e8f0; border-radius: 6px; height: 10px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 6px; background: var(--accent); }
+    .bar-fill.bad { background: #94a3b8; }
+    .notes { background: #fffbeb; border-color: #fde68a; }
+    .notes ul { margin: 10px 0 0; padding-left: 20px; font-size: 14px; }
+    .notes li { margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="eyebrow">Measured Live · December 15, 2026 · Apple M3 Max (16 Cores, 64 GB RAM)</span>
+    <h1>Wasmer 8 RL Bench (<code>v8.0.0-alpha.4</code>)</h1>
+    <p class="sub">
+      Five plain-English benchmarks testing real AI training bottlenecks on <strong>Wasmer 8 (<code>wasmer-engine v8.0.0-alpha.4</code> + <code>wasmer-next</code> WLK <code>0.0.2</code>)</strong> head-to-head against Pydantic Monty 1.7.0, Server Pyodide 314.0.8, OS process pools, Docker, Firecracker, and shared-process C/C++.
+    </p>
+
+    <div class="kpis">
+      <div class="kpi">
+        <div class="num">305 ms</div>
+        <div class="lbl">To run <strong>4,096</strong> isolated grading sandboxes (26.1 MB RAM)</div>
+      </div>
+      <div class="kpi">
+        <div class="num">4 / 4 Passed</div>
+        <div class="lbl">51 MB CSV + NumPy + SQLite + scikit-learn + live HTTP app</div>
+      </div>
+      <div class="kpi">
+        <div class="num">0.0% Flips</div>
+        <div class="lbl">Score noise at 95% server load &amp; <strong>25 / 25</strong> AI cheats blocked</div>
+      </div>
+      <div class="kpi">
+        <div class="num">150 / 150</div>
+        <div class="lbl">Fatal AI C-code bugs caught in 27.1 ms with <strong>0</strong> worker crashes</div>
+      </div>
+      <div class="kpi">
+        <div class="num">63.2 µs</div>
+        <div class="lbl">To split 1 live world into <strong>256</strong> branches (9.32 GiB for <strong>1M</strong> worlds)</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Waiting on the Slowest Task (4,096 Parallel Tasks at Once)</h2>
+      <p class="why">GPUs cannot finish a training step until the very last task in the batch finishes. Lower time and lower RAM win.</p>
+      <table>
+        <thead>
+          <tr><th>Runner</th><th>All 4,096 Tasks Done</th><th>Typical Task</th><th>Slowest 1%</th><th>Total RAM</th></tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td>Wasmer 8 (<code>8.0.0-alpha.4</code> — 4,096 fresh sandboxes)</td>
+            <td><span class="pill pass">305.2 ms</span></td>
+            <td>0.12 ms</td>
+            <td>1.65 ms</td>
+            <td>26.1 MB</td>
+          </tr>
+          <tr>
+            <td>Pydantic Monty 1.7.0 (16 pre-warmed worker processes)</td>
+            <td>1,155.3 ms (3.8× slower)</td>
+            <td>3.57 ms</td>
+            <td>15.98 ms</td>
+            <td>192.0 MB</td>
+          </tr>
+          <tr>
+            <td>Server Pyodide (8 Node.js Wasm workers)</td>
+            <td>5,009.9 ms (16.4× slower)</td>
+            <td>0.58 ms</td>
+            <td>13.07 ms</td>
+            <td>1,836.3 MB</td>
+          </tr>
+          <tr>
+            <td>OS Process-per-Task (<code>SandboxFusion</code> / <code>dify-sandbox</code> style)</td>
+            <td>16,764.8 ms (55× slower)</td>
+            <td>51.25 ms</td>
+            <td>199.19 ms</td>
+            <td>296.0 MB</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>2. Real Python Libraries, 51 MB Financial CSV &amp; Live Web App</h2>
+      <p class="why">Toy sandboxes pass simple loops, then break when AI imports C extensions (<code>numpy</code>, <code>scikit-learn</code>, <code>sqlite3</code>) or opens web sockets.</p>
+      <table>
+        <thead>
+          <tr><th>Runner</th><th>Pure Math</th><th>51 MB CSV (1.9M rows) + NumPy + SQLite</th><th>scikit-learn ML Grader</th><th>Live HTTP Server + SQLite + Threads</th></tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td>Wasmer 8 (<code>8.0.0-alpha.4</code> + Cranelift, WASIX Python 3.13)</td>
+            <td><span class="pill pass">PASS</span> 6.8 ms</td>
+            <td><span class="pill pass">PASS</span> 631–892 ms</td>
+            <td><span class="pill pass">PASS</span> 3,198 ms</td>
+            <td><span class="pill pass">PASS</span> 110.4 ms</td>
+          </tr>
+          <tr>
+            <td>Pydantic Monty 1.7.0</td>
+            <td><span class="pill pass">PASS</span> 23.1 ms</td>
+            <td><span class="pill fail">FAIL</span> No <code>numpy</code>/<code>sqlite3</code> (pure-Python fallback: 2,024 ms)</td>
+            <td><span class="pill fail">FAIL</span> No <code>numpy</code></td>
+            <td><span class="pill fail">FAIL</span> No <code>sqlite3</code>/sockets</td>
+          </tr>
+          <tr>
+            <td>Server Pyodide (Node.js Wasm)</td>
+            <td><span class="pill pass">PASS</span> 5.1 ms</td>
+            <td><span class="pill pass">PASS</span> 1,181 ms (405 MB RAM)</td>
+            <td><span class="pill pass">PASS</span> 3,728 ms (771 MB RAM)</td>
+            <td><span class="pill fail">FAIL</span> Cannot start threads/TCP</td>
+          </tr>
+          <tr>
+            <td>Unsandboxed Local Python 3.12 <em>(Unsafe Speed Ref)</em></td>
+            <td>32.5 ms</td>
+            <td>513.1 ms <em>(0% isolation)</em></td>
+            <td>1,466 ms <em>(0% isolation)</em></td>
+            <td>99.6 ms <em>(0% isolation)</em></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>3. Fair Scores on Busy Servers &amp; Stopping 25 AI Cheating Tricks</h2>
+      <p class="why">Wall-clock timers fail good answers when CPUs get busy, and weak sandboxes let RL models steal the answer key.</p>
+      <table>
+        <thead>
+          <tr><th>Runner</th><th>Unfair Score Flips at 95% Server Load</th><th>AI Cheating Attacks Blocked (of 25)</th><th>What Happened</th></tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td>Wasmer 8 (<code>8.0.0-alpha.4</code>) Deterministic Split-Sandbox</td>
+            <td><span class="pill pass">0.0% flips</span> (80/80 quiet &amp; busy)</td>
+            <td><span class="pill pass">25 / 25 blocked</span></td>
+            <td>Exact step budget never jitters; zero host/net/secret leaks</td>
+          </tr>
+          <tr>
+            <td>Pydantic Monty 1.7.0</td>
+            <td><span class="pill fail">38.8% flipped</span> (93.8% → 55.0%)</td>
+            <td><span class="pill warn">24 / 25</span> (1 worker hung)</td>
+            <td>Default <code>Monty()</code> hung indefinitely at 91% CPU on <code>while True:</code></td>
+          </tr>
+          <tr>
+            <td>Shared-Folder OS Subprocess Pool</td>
+            <td><span class="pill fail">27.5% flipped</span> (100% → 72.5%)</td>
+            <td><span class="pill fail">4 / 25 blocked</span> (21 leaked)</td>
+            <td>AI read <code>../answer_key.txt</code>, stole env keys, spoofed exit(0)</td>
+          </tr>
+          <tr>
+            <td>Unsafe Local Python <code>exec()</code> (<code>UVProvider</code> style)</td>
+            <td>N/A</td>
+            <td><span class="pill fail">3 / 25 blocked</span> (22 leaked)</td>
+            <td>AI stole caller stack variables (<code>sys._getframe()</code>) &amp; crashed host</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>4. Locked-Down Servers &amp; Surviving 150 Crashing AI Programs</h2>
+      <p class="why">Enterprise Kubernetes/Slurm pods block root Docker &amp; <code>/dev/kvm</code>, and AI-written physics reward functions crash ~15% of the time.</p>
+      <table>
+        <thead>
+          <tr><th>Test</th><th>Wasmer 8 (<code>8.0.0-alpha.4</code>)</th><th>Competitors</th></tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td><strong>A. Non-Root, No-Daemon, Network-Denied Server</strong></td>
+            <td><span class="pill pass">PASS</span> Ran 4,096 sandboxes in 326.7 ms with zero root, daemon, or VM device</td>
+            <td><span class="pill fail">Docker FAIL</span> (needs root daemon) · <span class="pill fail">Firecracker FAIL</span> (needs <code>/dev/kvm</code>)</td>
+          </tr>
+          <tr class="win">
+            <td><strong>B. 1,000 AI Physics Programs (150 Fatal Bugs)</strong></td>
+            <td><span class="pill pass">850 / 850 completed</span> · <strong>150 / 150 bugs trapped</strong> in 27.1 ms · 0 crashes · 0 bytes corrupted</td>
+            <td><span class="pill fail">Shared-Process C/C++ CRASHED</span> on task #6 (<code>SIGTRAP/SIGSEGV</code>), killing worker &amp; losing 994 tasks</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>5. Holding 10,000 Paused Worlds in RAM &amp; 256-Way "What-If" Splitting</h2>
+      <p class="why">Multi-step RL keeps thousands of worlds paused while GPUs think, and tree-search RL branches 1 world into 256 parallel tries.</p>
+      <table>
+        <thead>
+          <tr><th>Runner</th><th>RAM for 10,000 Live Worlds</th><th>Split + Step 16 Branches</th><th>Split + Step 256 Branches</th><th>SQLite Support?</th></tr>
+        </thead>
+        <tbody>
+          <tr class="win">
+            <td>Wasmer 8 (<code>8.0.0-alpha.4</code> Dynamic Memory — verified at <strong>1,000,000</strong> worlds)</td>
+            <td><span class="pill pass">95.4 MB</span> <em>(9.32 GiB for 1,000,000!)</em></td>
+            <td><strong>0.39 ms</strong> <em>(3.0 µs fork)</em></td>
+            <td><strong>5.97 ms</strong> <em>(63.2 µs fork)</em></td>
+            <td>Yes <em>(compiled Wasm fork today; Python fork via <code>wlk-checkpoint</code>)</em></td>
+          </tr>
+          <tr>
+            <td>Wasmer 8 (<code>8.0.0-alpha.4</code> Default C-API)</td>
+            <td><strong>189.7 MB</strong> <em>(booted in 165 ms)</em></td>
+            <td>0.39 ms</td>
+            <td>5.97 ms</td>
+            <td>Yes</td>
+          </tr>
+          <tr>
+            <td>Pydantic Monty 1.7.0 (<code>dump</code> + <code>load_session</code>)</td>
+            <td>137.4 MB blobs <em>(120 GB live)</em></td>
+            <td>3.57 ms</td>
+            <td>79.94 ms (13.4× slower)</td>
+            <td><span class="pill fail">No</span></td>
+          </tr>
+          <tr>
+            <td>OS Python + SQLite Worker Processes</td>
+            <td><span class="pill fail">169 GB</span></td>
+            <td>479.1 ms</td>
+            <td>7,848.0 ms (1,315× slower)</td>
+            <td>Yes</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card notes">
+      <h2>3 Engineering Takeaways on Wasmer <code>8.0.0-alpha.4</code> (For Syrus)</h2>
+      <ul>
+        <li><strong>1,000,000-sandbox parity confirmed on <code>alpha.4</code>:</strong> <code>wasmer-engine 8.0.0-alpha.4</code> (<code>19af563a6</code>) boots 1,000,000 live 3D robot sandboxes in <code>2.13 s</code> using <code>9.32 GiB</code> RAM (<code>9.75 KiB/sandbox</code>) with identical 64-bit hashes (<code>0x42bdf7fcc3a57748</code>) and verified out-of-bounds traps.</li>
+        <li><strong>Easy 3–8× CLI speedup — pick <code>Cranelift</code> ahead of <code>Singlepass</code>:</strong> When built without LLVM, <code>wasmer-next</code> defaulted to <code>Singlepass</code> on Python C extensions (<code>2,148 ms</code> CSV, <code>24.7 s</code> sklearn). Passing <code>--cranelift</code> cut that to <strong><code>631–892 ms</code> (3.4× faster)</strong> and <strong><code>3.20 s</code> (7.7× faster)</strong>.</li>
+        <li><strong>Next two SDK unlocks:</strong> Auto-select <code>MemoryStyle::Dynamic</code> for small bounded modules (lifting the <code>16,320</code>-instance virtual-cage cap per process) and pair Wizer + <code>wlk-checkpoint</code> for sub-ms full-Python + SQLite branching.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

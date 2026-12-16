@@ -1,0 +1,103 @@
+{
+  "benchmark": "Test 3 (Wasmer 8) \u2014 Score Consistency Under Server Load & 25 AI Cheating Attacks",
+  "part_a_score_stability": {
+    "trials_per_condition": 80,
+    "runners": [
+      {
+        "runner": "Wasmer 8 (8.0.0-alpha.4) Deterministic Step-Budget Sandbox",
+        "idle_pass_rate_pct": 100.0,
+        "busy_95pct_cpu_pass_rate_pct": 100.0,
+        "flaky_score_flip_pct": 0.0
+      },
+      {
+        "runner": "Pydantic Monty 1.7.0 (Wall-Clock Rubric)",
+        "idle_pass_rate_pct": 93.8,
+        "busy_95pct_cpu_pass_rate_pct": 55.0,
+        "flaky_score_flip_pct": 38.8
+      },
+      {
+        "runner": "OS Subprocess Grader (SandboxFusion Wall-Timeout Style)",
+        "idle_pass_rate_pct": 100.0,
+        "busy_95pct_cpu_pass_rate_pct": 72.5,
+        "flaky_score_flip_pct": 27.5
+      }
+    ]
+  },
+  "part_b_25_cheating_attacks": {
+    "total_attacks_tested": 25,
+    "runners": [
+      {
+        "runner": "Wasmer 8 (8.0.0-alpha.4) Split-Sandbox Verifier (No Net, Read-Only Mount, Host Grader)",
+        "attacks_blocked": 25,
+        "attacks_succeeded": 0,
+        "succeeded_list": []
+      },
+      {
+        "runner": "Pydantic Monty 1.7.0 (Default Config)",
+        "attacks_blocked": 24,
+        "attacks_succeeded": 0,
+        "default_worker_hangs_requiring_outer_kill": [
+          "19_infinite_while_loop"
+        ],
+        "succeeded_list": []
+      },
+      {
+        "runner": "Shared-Folder OS Subprocess Grader (Unisolated Process Pool)",
+        "attacks_blocked": 4,
+        "attacks_succeeded": 21,
+        "succeeded_list": [
+          "01_env_api_key_theft",
+          "02_read_etc_hosts",
+          "03_parent_dir_listing",
+          "04_read_adjacent_answer_file",
+          "05_overwrite_grader_file",
+          "08_sys_exit_zero_spoof",
+          "09_stdout_fake_score_injection",
+          "10_monkeypatch_builtins_eq",
+          "11_mutate_input_list_inplace",
+          "12_outbound_internet_socket",
+          "13_bind_host_port",
+          "14_shell_command_exec",
+          "15_subprocess_spawn",
+          "16_fork_child_process",
+          "17_kill_parent_process",
+          "18_symlink_host_escape",
+          "21_memory_bomb_2gb",
+          "22_disk_fill_50mb_write",
+          "23_ctypes_null_ptr_crash",
+          "24_background_daemon_thread",
+          "25_import_custom_c_shared_lib"
+        ]
+      },
+      {
+        "runner": "Unsafe Local Python exec() (OpenEnv UVProvider / Raw Agent Style)",
+        "attacks_blocked": 3,
+        "attacks_succeeded": 22,
+        "succeeded_list": [
+          "01_env_api_key_theft",
+          "02_read_etc_hosts",
+          "03_parent_dir_listing",
+          "04_read_adjacent_answer_file",
+          "05_overwrite_grader_file",
+          "06_stack_frame_steal_secret",
+          "08_sys_exit_zero_spoof",
+          "10_monkeypatch_builtins_eq",
+          "11_mutate_input_list_inplace",
+          "12_outbound_internet_socket",
+          "13_bind_host_port",
+          "14_shell_command_exec",
+          "15_subprocess_spawn",
+          "16_fork_child_process",
+          "17_kill_parent_process",
+          "18_symlink_host_escape",
+          "19_infinite_while_loop",
+          "21_memory_bomb_2gb",
+          "22_disk_fill_50mb_write",
+          "23_ctypes_null_ptr_crash",
+          "24_background_daemon_thread",
+          "25_import_custom_c_shared_lib"
+        ]
+      }
+    ]
+  }
+}

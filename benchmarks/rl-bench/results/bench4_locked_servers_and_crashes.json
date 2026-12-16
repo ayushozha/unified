@@ -1,0 +1,53 @@
+{
+  "benchmark": "Test 4 (Wasmer 8) \u2014 Locked-Down Enterprise Servers & Surviving Crashing AI Code",
+  "part_a_locked_servers": {
+    "environment_checks": [
+      {
+        "runner": "Docker Container",
+        "works_without_root_or_daemon": false,
+        "ms": 126.47,
+        "reason": "FAIL \u2014 Requires privileged root Docker daemon (blocked in locked K8s/Slurm pods)"
+      },
+      {
+        "runner": "Firecracker MicroVM",
+        "works_without_root_or_daemon": false,
+        "ms": 0.1,
+        "reason": "FAIL \u2014 Requires /dev/kvm hardware hypervisor access (disabled in cloud K8s pods & Mac/non-bare-metal nodes)"
+      },
+      {
+        "runner": "Wasmer 8 (Pure Userspace Engine, Zero Daemon, Zero Root, Network Denied)",
+        "works_without_root_or_daemon": true,
+        "ms": 326.73,
+        "reason": "PASS \u2014 Executed 4,096 isolated sandboxes at full speed with zero root, zero daemon, zero network, and zero hypervisor"
+      }
+    ]
+  },
+  "part_b_1000_ai_reward_programs": {
+    "total_programs": 1000,
+    "buggy_programs_injected": 150,
+    "runs": [
+      {
+        "wasmer_version": "8.0.0-alpha.4",
+        "total_programs": 1000,
+        "valid_completed": 850,
+        "bugs_cleanly_trapped": 150,
+        "worker_crashes": 0,
+        "neighbor_memory_intact": true,
+        "total_wall_ms": 27.1,
+        "avg_crash_recovery_ms": 0.0864,
+        "runner": "Wasmer 8 (8.0.0-alpha.4) Isolated Sandboxes (1,000 AI programs, 150 with fatal bugs)"
+      },
+      {
+        "runner": "Shared-Process Native C/C++ Runner (PufferLib / EnvPool style)",
+        "total_programs": 1000,
+        "valid_completed": 6,
+        "bugs_cleanly_trapped": 0,
+        "worker_crashes": 1,
+        "exit_signal": -5,
+        "lost_remaining_tasks": 994,
+        "total_wall_ms": 55.49,
+        "failure_detail": "Entire training worker killed by OS signal -5 (SIGSEGV/SIGTRAP) on first buggy AI reward function (#6)"
+      }
+    ]
+  }
+}
