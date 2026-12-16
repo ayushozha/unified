@@ -14,3 +14,11 @@ cargo +nightly test --locked --release --manifest-path benchmarks/latency/Cargo.
 ```
 
 To measure postprocessing cost on macOS, install the release Wasmer RL wheel and run `python3 benchmarks/wlk/latency_cost.py`. It collects and verifies 20,000 guest transitions before timing either reporting method. The operation measured in the outer distribution is one complete report. The inner `turns_ns` distribution contains the actual guest samples.
+
+## RL runs
+
+Test 1 writes `task_latency_hdr` for each runner. It uses the task times measured in that run. The process sample remains 512 observations even when a separate batch estimate projects to 4,096. For Pyodide the old p99 field still selects the highest worker p99. Use the new histogram to see the pooled task distribution. The outer Node wall clock also includes transfer of the raw samples.
+
+Test 3 reports idle calibration times separately. Test 5 reports one fork histogram per branch count. Each sample in that histogram measures a whole fork group. Very short copies can read as zero at the host clock resolution. Single total times, pass rates and data percentiles are not treated as latency samples.
+
+Run `(cd benchmarks/rl-bench && python3 -B -m unittest test_task_latency)` and, with the SDK installed, `python3 benchmarks/wlk/latency_batches.py`. The second check verifies the pooling logic using eight successive groups of 512 guest steps.

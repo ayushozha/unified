@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15b",
+  "capability_ids": [
+    "RT-15"
+  ],
+  "timestamp_utc": "2026-12-16T22:15:43Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/latency_batches.py",
+  "method": "Use the release SDK on macOS. Generate eight groups of real Wasmer step durations sequentially. Compare the existing worker summary calculation and that calculation plus raw pooling on the same inputs. Each timed operation is a complete report. Exclude helper compilation, original guest work and worker transport. Physical memory and RSS cover only the parent. Compression was not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1708,
+      "p50": 1708,
+      "p95": 1708,
+      "p99": 1708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 4417,
+      "p50": 4417,
+      "p95": 4417,
+      "p99": 4417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 1883.4,
+      "p50": 1750,
+      "p95": 2875,
+      "p99": 2875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 530954.66,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 17810032,
+        "rss": 40452096
+      },
+      "live": {
+        "ri_phys_footprint": 17810032,
+        "rss": 40517632
+      }
+    },
+    "sha256": "2492cecbc19c9fa0faba1e6783e489014c339b919dd12f5bf29db8cd577c317a",
+    "turns_ns": {
+      "p50_task_ms": 0.006,
+      "p99_task_ms": 0.02,
+      "slowest_straggler_ms": 0.08
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 334,
+      "p50": 334,
+      "p95": 334,
+      "p99": 334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 4623750,
+      "p50": 4623750,
+      "p95": 4623750,
+      "p99": 4623750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 5789987.6,
+      "p50": 4780958,
+      "p95": 14195334,
+      "p99": 14195334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 172.71,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 17810032,
+        "rss": 40517632
+      },
+      "live": {
+        "ri_phys_footprint": 17826416,
+        "rss": 40534016
+      }
+    },
+    "sha256": "2492cecbc19c9fa0faba1e6783e489014c339b919dd12f5bf29db8cd577c317a",
+    "turns_ns": {
+      "p50_task_ms": 0.006,
+      "p99_task_ms": 0.02,
+      "slowest_straggler_ms": 0.08,
+      "task_latency_hdr": {
+        "max": 81542,
+        "n": 4096,
+        "p50": 6083,
+        "p95": 9047,
+        "p99": 14503,
+        "p99.9": 39167,
+        "p99.99": null,
+        "significant_digits": 3,
+        "unit": "ns"
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Preserve every original summary",
+      "passed": true,
+      "detail": "All 11 reports had identical historical fields."
+    },
+    {
+      "name": "Pool completed work",
+      "passed": true,
+      "detail": "Measured 4096 verified guest steps in 8 groups. Exact p99.9 was 39167 ns."
+    }
+  ],
+  "verdict": "PASS"
+}

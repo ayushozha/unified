@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15b",
+  "timestamp_utc": "2026-12-16T22:16:22Z",
+  "touched_crates": [
+    "benchmark-latency"
+  ],
+  "touched_files": [
+    "benchmarks/latency/README.md",
+    "benchmarks/rl-bench/bench1_batch_stragglers.py",
+    "benchmarks/rl-bench/bench3_stability_and_cheating.py",
+    "benchmarks/rl-bench/bench5_paused_worlds_and_branching.py",
+    "benchmarks/rl-bench/pyodide_helper.cjs",
+    "benchmarks/rl-bench/task_latency.py",
+    "benchmarks/rl-bench/test_task_latency.py",
+    "benchmarks/wlk/latency_batches.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "task_latency.measured_ms",
+    "task_latency.worker_latencies"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Workers return raw durations to the parent. Samples are removed before publishing. The parent counters exclude subprocesses. Final physical footprint and RSS were 17,810,032 and 40,517,632 bytes, then 17,826,416 and 40,534,016 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "All eleven pairs of summaries had identical legacy fields. The pooled estimate matched the exact p99.9 on this trace."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Inputs",
+      "verification": "Reject extra and missing measurements, negative durations, nonnumbers and values outside the nanosecond range."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "Tested on macOS arm64. The existing native fixtures depend on local paths and Darwin memory APIs. Linux was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The release Rust helper and the two existing clang host fixtures built successfully. Guest compilers are unchanged."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Existing fields remain available. New histogram fields have explicit units and sample counts."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Time",
+      "verification": "Building an entire 4,096-item report added about 4.78 ms at the median. The outer process time can also increase with the larger worker payload. Individual task timing ends first. Warm p50 / p95 / p99 were 1,750 / 2,875 / 2,875 ns, then 4,780,958 / 14,195,334 / 14,195,334 ns. Throughput was 530954.66 and 172.71 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m unittest -v test_task_latency",
+      "passed": true,
+      "summary": "Four tests passed."
+    },
+    {
+      "command": "Run bench_wasmer8_4096() and measure_wasmer8_paused_and_branching() with the local C library",
+      "passed": true,
+      "summary": "All 4,096 task times and 25 samples at each of four branch widths passed."
+    },
+    {
+      "command": "node --check pyodide_helper.cjs and one batch worker through a pipe",
+      "passed": true,
+      "summary": "The Node output contained all 512 measurements and the correct maximum."
+    },
+    {
+      "command": "Compare Ruff diagnostics for Test 1, 3 and 5 against the parent worktree",
+      "passed": true,
+      "summary": "Twelve baseline issues remain. No new diagnostics."
+    },
+    {
+      "command": "ruff check new Python files",
+      "passed": true,
+      "summary": "The new Python files passed Ruff."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "The three new Python files passed formatting."
+    },
+    {
+      "command": "python3 benchmarks/wlk/latency_batches.py",
+      "passed": true,
+      "summary": "The eight-group validation passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
