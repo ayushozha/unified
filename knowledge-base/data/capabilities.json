@@ -395,12 +395,18 @@
       "description": "Preserve function references and dynamically linked calls.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/src/table.rs"
+        "vendor/wasmer-engine/lib/vm/src/table.rs",
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs",
+        "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/table.rs"
       ],
-      "evidence": [],
-      "gaps": "Add VMTable snapshot & restoration for grown indirect function tables."
+      "evidence": [
+        "records/CHK-03/02-experiment-and-benchmark.json (14,864-slot CPython+dylink table: 32.29 us snap p50, 32.25 us restore p50, 50.21 us cross-Store grow+resolve, 75.33 us full world+table rewind p50)",
+        "vendor/wasmer-engine/lib/engine/tests/function_table_snapshot.rs"
+      ],
+      "gaps": "Wire into wasix-dylink multi-instance dlopen checkpoint bundle in CHK-04."
     },
     {
       "id": "CHK-04",
