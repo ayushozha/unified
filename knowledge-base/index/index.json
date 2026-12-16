@@ -801,6 +801,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-world",
+      "crate": "wasmer-world",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/world",
+      "files": 1,
+      "lines": 272,
+      "fns": 13,
+      "pub_fns": 9,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-swift",
       "crate": "wasmer-swift",
       "tree": "wasmer-next",

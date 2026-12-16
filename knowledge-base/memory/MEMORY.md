@@ -28,3 +28,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-022-native-trace.md](mem-022-native-trace.md) | **CI-01** · Host descriptors can bypass typed tracing. Test both pipe variants with and without diagnostics. |
 | [mem-023-darwin-mapped-files.md](mem-023-darwin-mapped-files.md) | **CI-02** · Keep Darwin descriptor and logical length separate. Guest block charges differ from resident host pages. |
 | [mem-024-shared-quota.md](mem-024-shared-quota.md) | **CI-03** · Delay publishing charged ranges until successful I/O. Refund new blocks on failed writes. |
+| [mem-025-rust-world.md](mem-025-rust-world.md) | **SDK-02** · Compile once. Keep Store thread-local and publish immutable guest images only on success. |
