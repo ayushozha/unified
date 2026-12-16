@@ -3,6 +3,7 @@
 
 mod exchange;
 mod memory;
+mod weak_imports;
 
 use memory::IoBuffers;
 
@@ -1676,6 +1677,7 @@ impl ThreadWorldPool {
                     };
 
                     let mut side_imports = pdata.side_wasi.clone();
+                    let weak = weak_imports::resolver(&wasm_bytes);
                     let mut late_self_exports: Vec<(String, Arc<Mutex<Option<Function>>>)> =
                         Vec::new();
                     for imp in side_mod.imports() {
@@ -1814,6 +1816,8 @@ impl ThreadWorldPool {
                                         ));
                                     };
                                     prev_recs[s_idx].mem_base + off
+                                } else if weak("GOT.mem", sname) {
+                                    0
                                 } else {
                                     return Ok(write_dl_err(
                                         &c,
@@ -1837,6 +1841,11 @@ impl ThreadWorldPool {
                                     f.clone()
                                 } else if let Some(f) = pdata.env_host_fns.get(sname) {
                                     f.clone()
+                                } else if weak("GOT.func", sname) {
+                                    let null = Global::new_mut(&mut fe, Value::I32(0))
+                                        .map_err(|e| RuntimeError::new(e.to_string()))?;
+                                    side_imports.define("GOT.func", sname, null);
+                                    continue;
                                 } else {
                                     return Ok(write_dl_err(
                                         &c,

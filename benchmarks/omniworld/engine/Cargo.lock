@@ -2226,6 +2226,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1"
 
 [[package]]
+name = "wasix-dylink"
+version = "0.800.0-alpha.1"
+dependencies = [
+ "thiserror",
+ "wasm-encoder 0.264.0",
+ "wasmparser 0.264.0",
+]
+
+[[package]]
 name = "wasm-bindgen"
 version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2487,6 +2496,7 @@ dependencies = [
  "libc",
  "serde_json",
  "sha2 0.10.9",
+ "wasix-dylink",
  "wasmer-compiler",
  "wasmer-compiler-cranelift",
  "wasmer-compiler-singlepass",

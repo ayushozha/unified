@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+wasix-dylink = { path = "../../../vendor/wasmer-next/lib/wasix/dylink", default-features = false }
 benchmark-latency = { path = "../../latency" }
 serde_json = "1"
 wasmer-engine = { path = "../../../vendor/wasmer-engine/lib/engine", default-features = false, features = ["sys", "cranelift", "singlepass", "wat"] }
