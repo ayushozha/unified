@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:02:34Z",
+  "updated_at_utc": "2026-12-16T23:05:18Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1638,10 +1638,19 @@
       "description": "Prevent overloaded workers from accepting unlimited work.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Enforce RSS watermark & queue depth backpressure."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+        "benchmarks/wlk/worker_admission.py"
+      ],
+      "evidence": [
+        "records/PAR-09a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Local HTTP queue bounds and memory checks are verified. Add admission before forking and staging native SDK pool batches."
     },
     {
       "id": "PAR-10",
