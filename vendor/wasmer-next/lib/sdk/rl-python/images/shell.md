@@ -45,3 +45,31 @@ From the repository root run `python3 benchmarks/wlk/wasix_shell.py`. Each
 mode uses a separate process. The pipeline carried a substantial memory
 cost even after the initial rise stopped. Prefer direct calls when memory is
 scarce. See [the measurements](../../../../../../records/LNG-23a/02-experiment-and-benchmark.json).
+
+## POSIX shell
+
+For dash, install the [WASIX C compiler](https://www.wasix.org/docs/language-guide/c/usage/)
+and put its binaries on PATH. Use wasixcc 0.4.7 with WASIX clang 21.1.2, a
+native C compiler, make and Python 3.12. Run this after preparing the base
+tools. The build downloads the pinned dash 0.5.13.5 release, checks the
+[Debian source hash](https://deb.debian.org/debian/pool/main/d/dash/dash_0.5.13.5-2.dsc),
+builds it without source changes, and copies its copyright notice alongside
+the verified WebC file. Different toolchains may give different bytes and
+will be rejected.
+
+```sh
+python prepare_command.py dash "$WASMER_RL_WHEELS" --wasmer /path/to/wasmer
+python -I -B -m pytest -p no:cacheprovider test_dash_image.py
+```
+
+Opt in using `shell_image(cache, commands=("dash",))`. Scripts that depend
+on pipeline failures should use `guest.exec("dash", "-ec", script)` with
+`set -o pipefail`. On this host dash returned 1 from `false | cat` with that
+setting. Packaged Bash returned 0. When piping text into ripgrep, explicitly
+use `rg pattern -` in either shell. Without the dash, this build can search
+the workspace and include unrelated files even when the pipeline succeeds.
+
+The linked target uses the compiler's Asyncify path for fork. The build
+disables memfd_create so dash uses pipes for here-documents. From the
+repository root run `python3 benchmarks/wlk/wasix_dash.py` to compare the
+same four commands with identical input and separate host processes.

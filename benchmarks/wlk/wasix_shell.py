@@ -36,7 +36,7 @@ def trial(guest, shell, setup):
         data = f"x {i}\ny 5\nx 9\n".encode()
         begin = perf_counter_ns()
         if shell:
-            data = call(guest, "bash", "-ec", PIPE, stdin=data)
+            data = call(guest, shell, "-ec", PIPE, stdin=data)
         else:
             data = call(guest, "rg", "^x ", "-", stdin=data)
             data = call(guest, "sed", "s/^x //", stdin=data)
@@ -66,8 +66,11 @@ def run(mode):
 if __name__ == "__main__":
     if len(sys.argv) == 2:
         opened = perf_counter_ns()
-        with shell_image(os.environ["WASMER_RL_WHEELS"]) as guest:
-            print(json.dumps(trial(guest, sys.argv[1] == "pipe", perf_counter_ns() - opened)))
+        mode = sys.argv[1]
+        commands = ("dash",) if mode in ("bash", "dash") else ()
+        shell = {"direct": None, "pipe": "bash", "bash": "bash", "dash": "dash"}[mode]
+        with shell_image(os.environ["WASMER_RL_WHEELS"], commands=commands) as guest:
+            print(json.dumps(trial(guest, shell, perf_counter_ns() - opened)))
         raise SystemExit()
     before = run("direct")
     after = run("pipe")

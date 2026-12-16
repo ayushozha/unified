@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-23b",
+  "timestamp_utc": "2026-12-16T20:07:45Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_dash.py",
+    "benchmarks/wlk/wasix_shell.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_command.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_dash_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "shell_image",
+    "prepare_command.prepare",
+    "prepare_command.build_dash"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Forking guest commands has significant overhead.",
+      "verification": "The dash process settled near 736 MB after 21 commands. Neither peak memory nor compression was measured. Final physical footprint and RSS were 761,103,968 and 1,063,763,968 bytes, then 736,364,104 and 939,999,232 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Verify the input source and packaged output on every build.",
+      "verification": "Two clean builds produced the same module. Literal positional arguments remained data. A decoy file did not affect explicit pipe input."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Use a closed set of package names. Disable guest networking and host mounts.",
+      "verification": "Rejected duplicate, unknown and path-like names, an ungranted command and a one-byte archive change."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use upstream source with native build tools and the WASIX C compiler.",
+      "verification": "Only macOS arm64 was tested. Other compiler versions can change output bytes and fail verification."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use the Asyncify build for fork and leave WebAssembly optimization enabled for the final link.",
+      "verification": "The default native compiler executed pipes, command substitution and here-documents. No other backends tested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Add one optional keyword to shell_image. Keep the host ABI unchanged.",
+      "verification": "Existing callers still receive the base image and cannot directly launch dash."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Compare the same data and commands in separate processes.",
+      "verification": "Dash improved median time but its slowest sample was about 243 ms versus 201 ms for Bash. Sixty warm trials per shell provide a coarse tail estimate. Warm p50 / p95 / p99 were 121,889,833 / 184,412,584 / 201,321,334 ns, then 102,548,500 / 148,781,250 / 242,832,375 ns. Throughput was 7.72 and 9.34 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_dash_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_dash.py",
+      "passed": true,
+      "summary": "Both shells produced identical expected results across 122 executions. Dash also reported an upstream pipeline failure hidden by this Bash package."
+    },
+    {
+      "command": "python prepare_command.py dash \"$WASMER_RL_WHEELS\" --wasmer /path/to/wasmer",
+      "passed": true,
+      "summary": "The clean source build matched the expected archive digest."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider test_shell_image.py",
+      "passed": true,
+      "summary": "Four existing pipeline and file workflow tests passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

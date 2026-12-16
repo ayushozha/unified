@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-23b",
+  "capability_ids": [
+    "LNG-23"
+  ],
+  "timestamp_utc": "2026-12-16T20:07:13Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_dash.py",
+  "method": "Run the same pipeline in Bash then dash. Each starts in a new host process with both packages. Use the prepared WASMER_RL_WHEELS cache. Sample physical memory and RSS every ten actions. Omit cold launches from warm percentiles. Shared disk caches may influence startup. Compression is unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 76005709,
+      "p50": 76005709,
+      "p95": 76005709,
+      "p99": 76005709
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 8486782833,
+      "p50": 8486782833,
+      "p95": 8486782833,
+      "p99": 8486782833
+    },
+    "warm_step_ns": {
+      "n": 60,
+      "mean": 129502701.43,
+      "p50": 121889833,
+      "p95": 184412584,
+      "p99": 201321334
+    },
+    "verified_steps_per_second": 7.72,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 78774944,
+        "rss": 103497728
+      },
+      "live": {
+        "ri_phys_footprint": 761103968,
+        "rss": 1063763968
+      }
+    },
+    "sha256": "21e65c182e0325e011b6ea3ef1d01762e6a3d383b353ae0304d61a2f3d9728b3",
+    "physical_and_rss_bytes": {
+      "1": [
+        471287152,
+        770342912
+      ],
+      "11": [
+        856393360,
+        1158053888
+      ],
+      "21": [
+        761497208,
+        1063714816
+      ],
+      "31": [
+        761005592,
+        1063714816
+      ],
+      "41": [
+        761054768,
+        1063747584
+      ],
+      "51": [
+        761087584,
+        1063747584
+      ],
+      "61": [
+        761103968,
+        1063763968
+      ]
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 88980250,
+      "p50": 88980250,
+      "p95": 88980250,
+      "p99": 88980250
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 7608347375,
+      "p50": 7608347375,
+      "p95": 7608347375,
+      "p99": 7608347375
+    },
+    "warm_step_ns": {
+      "n": 60,
+      "mean": 107021351.42,
+      "p50": 102548500,
+      "p95": 148781250,
+      "p99": 242832375
+    },
+    "verified_steps_per_second": 9.34,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 78791304,
+        "rss": 103530496
+      },
+      "live": {
+        "ri_phys_footprint": 736364104,
+        "rss": 939999232
+      }
+    },
+    "sha256": "21e65c182e0325e011b6ea3ef1d01762e6a3d383b353ae0304d61a2f3d9728b3",
+    "physical_and_rss_bytes": {
+      "1": [
+        462079320,
+        646496256
+      ],
+      "11": [
+        836814552,
+        1024999424
+      ],
+      "21": [
+        735397400,
+        949665792
+      ],
+      "31": [
+        734971416,
+        949731328
+      ],
+      "41": [
+        736364104,
+        951418880
+      ],
+      "51": [
+        736364104,
+        939950080
+      ],
+      "61": [
+        736364104,
+        939950080
+      ]
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Shell parity",
+      "passed": true,
+      "detail": "Each shell produced 61 independently checked numeric results."
+    }
+  ],
+  "verdict": "PASS"
+}
