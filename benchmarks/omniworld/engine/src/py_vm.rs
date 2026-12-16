@@ -2,6 +2,9 @@
 // Powered by Wasmer 8 (`wasmer-engine` commit `17118add9a` — Syrus's Mach-O file-backed mapping patch).
 
 mod exchange;
+mod memory;
+
+use memory::IoBuffers;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,7 +23,6 @@ use wasmer_engine::{
 use wasmer_types::{
     MemoryStyle, MemoryType, Pages, TableType, Type, WASM_PAGE_SIZE,
 };
-use wasmer_vm::{LinearMemory, VMMemoryDefinition};
 
 pub type CowMemBuffer = CowMemoryBuffer;
 pub type MachCowSharedMemory = CowLinearMemory;
@@ -384,58 +386,16 @@ pub struct GuestCtx {
     pub dylink_handles: Mutex<Option<DylinkWorldHandles>>,
 }
 
-impl GuestCtx {
-    #[inline]
-    pub fn mem_slice_mut(&self) -> &mut [u8] {
-        unsafe {
-            let def = VMMemoryDefinition::load(self.mem.vmmemory());
-            std::slice::from_raw_parts_mut(def.base, def.current_length)
+// Ordinary WASI callbacks return an errno. Dynamic linker callbacks
+// return the same errno inside a Wasmer runtime result.
+macro_rules! guest {
+    ($op:expr) => { guest!($op, WASI_EINVAL) };
+    ($op:expr, $error:expr) => {
+        match $op {
+            Some(value) => value,
+            None => return $error,
         }
-    }
-    #[inline]
-    pub fn mem_slice(&self) -> &[u8] {
-        unsafe {
-            let def = VMMemoryDefinition::load(self.mem.vmmemory());
-            std::slice::from_raw_parts(def.base, def.current_length)
-        }
-    }
-    #[inline]
-    fn write_u16(&self, ptr: u32, val: u16) {
-        let p = ptr as usize;
-        self.mem_slice_mut()[p..p + 2].copy_from_slice(&val.to_le_bytes());
-    }
-    #[inline]
-    fn write_u32(&self, ptr: u32, val: u32) {
-        let p = ptr as usize;
-        self.mem_slice_mut()[p..p + 4].copy_from_slice(&val.to_le_bytes());
-    }
-    #[inline]
-    fn write_u64(&self, ptr: u32, val: u64) {
-        let p = ptr as usize;
-        self.mem_slice_mut()[p..p + 8].copy_from_slice(&val.to_le_bytes());
-    }
-    #[inline]
-    fn read_u32(&self, ptr: u32) -> u32 {
-        let p = ptr as usize;
-        u32::from_le_bytes(self.mem_slice()[p..p + 4].try_into().unwrap())
-    }
-    #[inline]
-    fn read_str(&self, ptr: u32, len: u32) -> String {
-        let p = ptr as usize;
-        String::from_utf8_lossy(&self.mem_slice()[p..p + (len as usize)]).to_string()
-    }
-    fn write_filestat(&self, buf: u32, st: &VfsStat) {
-        let p = buf as usize;
-        self.mem_slice_mut()[p..p + 64].fill(0);
-        self.write_u64(buf, 1);
-        self.write_u64(buf + 8, st.ino);
-        self.mem_slice_mut()[p + 16] = st.filetype;
-        self.write_u64(buf + 24, st.nlink);
-        self.write_u64(buf + 32, st.size);
-        self.write_u64(buf + 40, st.mtime_ns);
-        self.write_u64(buf + 48, st.mtime_ns);
-        self.write_u64(buf + 56, st.mtime_ns);
-    }
+    };
 }
 
 const WASI_EUNKNOWN: i32 = 79;
@@ -587,7 +547,7 @@ fn do_path_open(
     cloexec: bool,
     out_fd_p: i32,
 ) -> i32 {
-    let raw = c.read_str(path_p as u32, path_len as u32);
+    let raw = guest!(c.read_str(path_p as u32, path_len as u32));
     let fd_res = {
         let mut k = c.kernel.lock().unwrap();
         let ts = k.virtual_clock_ns;
@@ -604,53 +564,11 @@ fn do_path_open(
     };
     match fd_res {
         Ok(fd) => {
-            c.write_u32(out_fd_p as u32, fd as u32);
+            guest!(c.write_u32(out_fd_p as u32, fd as u32));
             WASI_ESUCCESS
         }
         Err(errno) => errno,
     }
-}
-
-fn gather_iovs(c: &GuestCtx, iovs: i32, iovs_len: i32) -> Vec<u8> {
-    let mut total_cap = 0usize;
-    for i in 0..(iovs_len as u32) {
-        total_cap += c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-    }
-    let mut gathered = Vec::with_capacity(total_cap);
-    for i in 0..(iovs_len as u32) {
-        let base = c.read_u32((iovs as u32) + i * 8) as usize;
-        let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-        if len > 0 {
-            gathered.extend_from_slice(&c.mem_slice()[base..base + len]);
-        }
-    }
-    gathered
-}
-
-fn total_iov_capacity(c: &GuestCtx, iovs: i32, iovs_len: i32) -> usize {
-    let mut cap = 0usize;
-    for i in 0..(iovs_len as u32) {
-        cap += c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-    }
-    cap
-}
-
-fn scatter_iovs(c: &GuestCtx, iovs: i32, iovs_len: i32, data: &[u8]) -> usize {
-    let mut off = 0usize;
-    for i in 0..(iovs_len as u32) {
-        let base = c.read_u32((iovs as u32) + i * 8) as usize;
-        let len = c.read_u32((iovs as u32) + i * 8 + 4) as usize;
-        if off >= data.len() || len == 0 {
-            continue;
-        }
-        let take = len.min(data.len() - off);
-        c.mem_slice_mut()[base..base + take].copy_from_slice(&data[off..off + take]);
-        off += take;
-        if off >= data.len() {
-            break;
-        }
-    }
-    off
 }
 
 impl ThreadWorldPool {
@@ -695,8 +613,8 @@ impl ThreadWorldPool {
             "args_sizes_get",
             Function::new_typed(&mut store, |cnt_p: i32, sz_p: i32| -> i32 {
                 let c = cur_ctx();
-                c.write_u32(cnt_p as u32, 1);
-                c.write_u32(sz_p as u32, 8);
+                guest!(c.write_u32(cnt_p as u32, 1));
+                guest!(c.write_u32(sz_p as u32, 8));
                 WASI_ESUCCESS
             }),
         );
@@ -705,8 +623,8 @@ impl ThreadWorldPool {
             "args_get",
             Function::new_typed(&mut store, |argv: i32, buf: i32| -> i32 {
                 let c = cur_ctx();
-                c.write_u32(argv as u32, buf as u32);
-                c.mem_slice_mut()[buf as usize..buf as usize + 7].copy_from_slice(b"python\0");
+                guest!(c.write_u32(argv as u32, buf as u32));
+                guest!(c.write_bytes(buf as u32 as usize, b"python\0"));
                 WASI_ESUCCESS
             }),
         );
@@ -720,8 +638,8 @@ impl ThreadWorldPool {
                     let t: usize = k.env_vars.iter().map(|v| v.len() + 1).sum();
                     (k.env_vars.len() as u32, t as u32)
                 };
-                c.write_u32(cnt_p as u32, count);
-                c.write_u32(sz_p as u32, total);
+                guest!(c.write_u32(cnt_p as u32, count));
+                guest!(c.write_u32(sz_p as u32, total));
                 WASI_ESUCCESS
             }),
         );
@@ -733,11 +651,9 @@ impl ThreadWorldPool {
                 let vars = c.kernel.lock().unwrap().env_vars.clone();
                 let mut cur_buf = buf as u32;
                 for (i, v) in vars.iter().enumerate() {
-                    c.write_u32((envp as u32) + (i as u32) * 4, cur_buf);
-                    let dst = &mut c.mem_slice_mut()[cur_buf as usize..cur_buf as usize + v.len() + 1];
-                    dst[..v.len()].copy_from_slice(v);
-                    dst[v.len()] = 0;
-                    cur_buf += (v.len() + 1) as u32;
+                    guest!(c.write_u32(guest!((envp as u32).checked_add((i as u32) * 4)), cur_buf));
+                    guest!(c.write_cstr(cur_buf as usize, v));
+                    cur_buf = guest!(cur_buf.checked_add((v.len() + 1) as u32));
                 }
                 WASI_ESUCCESS
             }),
@@ -746,7 +662,7 @@ impl ThreadWorldPool {
             ns_p1,
             "clock_res_get",
             Function::new_typed(&mut store, |_id: i32, out: i32| -> i32 {
-                cur_ctx().write_u64(out as u32, 1_000);
+                guest!(cur_ctx().write_u64(out as u32, 1_000));
                 WASI_ESUCCESS
             }),
         );
@@ -760,7 +676,7 @@ impl ThreadWorldPool {
                     k.virtual_clock_ns += 10_000;
                     k.virtual_clock_ns
                 };
-                c.write_u64(out as u32, ts);
+                guest!(c.write_u64(out as u32, ts));
                 WASI_ESUCCESS
             }),
         );
@@ -769,16 +685,17 @@ impl ThreadWorldPool {
             "random_get",
             Function::new_typed(&mut store, |buf: i32, len: i32| -> i32 {
                 let c = cur_ctx();
-                let mut tmp = vec![0u8; len as usize];
-                {
-                    let mut k = c.kernel.lock().unwrap();
-                    for chunk in tmp.chunks_mut(8) {
-                        let r = k.next_rand_u64().to_le_bytes();
+                let mut kernel = c.kernel.lock().unwrap();
+                c.mem.with_slice_mut(|mem| {
+                    let bytes = mem.get_mut(buf as u32 as usize..)
+                        .and_then(|dst| dst.get_mut(..len as u32 as usize));
+                    let Some(bytes) = bytes else { return WASI_EINVAL };
+                    for chunk in bytes.chunks_mut(8) {
+                        let r = kernel.next_rand_u64().to_le_bytes();
                         chunk.copy_from_slice(&r[..chunk.len()]);
                     }
-                }
-                c.mem_slice_mut()[buf as usize..buf as usize + (len as usize)].copy_from_slice(&tmp);
-                WASI_ESUCCESS
+                    WASI_ESUCCESS
+                })
             }),
         );
         imports.define(
@@ -787,8 +704,8 @@ impl ThreadWorldPool {
             Function::new_typed(&mut store, |fd: i32, buf: i32| -> i32 {
                 if fd == 3 {
                     let c = cur_ctx();
-                    c.write_u32(buf as u32, 0);
-                    c.write_u32((buf + 4) as u32, 1);
+                    guest!(c.write_u32(buf as u32, 0));
+                    guest!(c.write_u32(guest!((buf as u32).checked_add(4)), 1));
                     WASI_ESUCCESS
                 } else {
                     WASI_EBADF
@@ -800,7 +717,7 @@ impl ThreadWorldPool {
             "fd_prestat_dir_name",
             Function::new_typed(&mut store, |fd: i32, path_p: i32, path_len: i32| -> i32 {
                 if fd == 3 && path_len >= 1 {
-                    cur_ctx().mem_slice_mut()[path_p as usize] = b'/';
+                    guest!(cur_ctx().write_bytes(path_p as u32 as usize, b"/"));
                     WASI_ESUCCESS
                 } else {
                     WASI_EBADF
@@ -815,12 +732,12 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_fdstat_get(fd);
                 match res {
                     Ok((ftype, fdflags, rb, ri)) => {
-                        let p = buf as usize;
-                        c.mem_slice_mut()[p..p + 24].fill(0);
-                        c.mem_slice_mut()[p] = ftype;
-                        c.write_u16((buf + 2) as u32, fdflags);
-                        c.write_u64((buf + 8) as u32, rb);
-                        c.write_u64((buf + 16) as u32, ri);
+                        let mut bytes = [0; 24];
+                        bytes[0] = ftype;
+                        bytes[2..4].copy_from_slice(&fdflags.to_le_bytes());
+                        bytes[8..16].copy_from_slice(&rb.to_le_bytes());
+                        bytes[16..24].copy_from_slice(&ri.to_le_bytes());
+                        guest!(c.write_bytes(buf as u32 as usize, &bytes));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -863,7 +780,7 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_cloexec_get(fd);
                 match res {
                     Ok(ce) => {
-                        c.write_u16(out_p as u32, u16::from(ce));
+                        guest!(c.write_u16(out_p as u32, u16::from(ce)));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -889,7 +806,7 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_dup(fd);
                 match res {
                     Ok(new_fd) => {
-                        c.write_u32(out_p as u32, new_fd as u32);
+                        guest!(c.write_u32(out_p as u32, new_fd as u32));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -904,7 +821,7 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_dup_min(fd, min_fd, cloexec != 0);
                 match res {
                     Ok(new_fd) => {
-                        c.write_u32(out_p as u32, new_fd as u32);
+                        guest!(c.write_u32(out_p as u32, new_fd as u32));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -933,7 +850,7 @@ impl ThreadWorldPool {
                 };
                 match res {
                     Ok(st) => {
-                        c.write_filestat(buf as u32, &st);
+                        guest!(c.write_filestat(buf as u32, &st));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -1010,7 +927,7 @@ impl ThreadWorldPool {
                 &mut store,
                 |dirfd: i32, fl: i32, path_p: i32, path_len: i32, buf: i32| -> i32 {
                     let c = cur_ctx();
-                    let raw = c.read_str(path_p as u32, path_len as u32);
+                    let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                     let res = {
                         let k = c.kernel.lock().unwrap();
                         k.vfs
@@ -1018,7 +935,7 @@ impl ThreadWorldPool {
                     };
                     match res {
                         Ok((_vp, st)) => {
-                            c.write_filestat(buf as u32, &st);
+                            guest!(c.write_filestat(buf as u32, &st));
                             WASI_ESUCCESS
                         }
                         Err(e) => e,
@@ -1033,7 +950,7 @@ impl ThreadWorldPool {
                 &mut store,
                 |dirfd: i32, fl: i32, path_p: i32, path_len: i32, _atim: i64, _mtim: i64, _fst: i32| -> i32 {
                     let c = cur_ctx();
-                    let raw = c.read_str(path_p as u32, path_len as u32);
+                    let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                     let k = c.kernel.lock().unwrap();
                     match k
                         .vfs
@@ -1092,12 +1009,12 @@ impl ThreadWorldPool {
             "fd_read",
             Function::new_typed(&mut store, |fd: i32, iovs: i32, iovs_len: i32, nread_p: i32| -> i32 {
                 let c = cur_ctx();
-                let cap = total_iov_capacity(&c, iovs, iovs_len);
-                let res = c.kernel.lock().unwrap().vfs.fd_read_bytes(fd, cap);
+                let buffers = guest!(IoBuffers::read(&c, iovs, iovs_len, nread_p));
+                let res = c.kernel.lock().unwrap().vfs.fd_read_bytes(fd, buffers.capacity);
                 match res {
                     Ok(bytes) => {
-                        let written = scatter_iovs(&c, iovs, iovs_len, &bytes);
-                        c.write_u32(nread_p as u32, written as u32);
+                        let written = guest!(buffers.scatter(&c, &bytes));
+                        guest!(c.write_u32(nread_p as u32, written as u32));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -1114,12 +1031,12 @@ impl ThreadWorldPool {
                         return WASI_EINVAL;
                     };
                     let c = cur_ctx();
-                    let cap = total_iov_capacity(&c, iovs, iovs_len);
-                    let res = c.kernel.lock().unwrap().vfs.fd_pread_bytes(fd, off_u64, cap);
+                    let buffers = guest!(IoBuffers::read(&c, iovs, iovs_len, nread_p));
+                    let res = c.kernel.lock().unwrap().vfs.fd_pread_bytes(fd, off_u64, buffers.capacity);
                     match res {
                         Ok(bytes) => {
-                            let written = scatter_iovs(&c, iovs, iovs_len, &bytes);
-                            c.write_u32(nread_p as u32, written as u32);
+                            let written = guest!(buffers.scatter(&c, &bytes));
+                            guest!(c.write_u32(nread_p as u32, written as u32));
                             WASI_ESUCCESS
                         }
                         Err(e) => e,
@@ -1132,7 +1049,7 @@ impl ThreadWorldPool {
             "fd_write",
             Function::new_typed(&mut store, |fd: i32, iovs: i32, iovs_len: i32, nwritten_p: i32| -> i32 {
                 let c = cur_ctx();
-                let gathered = gather_iovs(&c, iovs, iovs_len);
+                let gathered = guest!(IoBuffers::read(&c, iovs, iovs_len, nwritten_p).and_then(|it| it.gather(&c)));
                 let res = {
                     let mut k = c.kernel.lock().unwrap();
                     let ts = k.virtual_clock_ns;
@@ -1140,7 +1057,7 @@ impl ThreadWorldPool {
                 };
                 match res {
                     Ok(n) => {
-                        c.write_u32(nwritten_p as u32, n as u32);
+                        guest!(c.write_u32(nwritten_p as u32, n as u32));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -1157,7 +1074,7 @@ impl ThreadWorldPool {
                         return WASI_EINVAL;
                     };
                     let c = cur_ctx();
-                    let gathered = gather_iovs(&c, iovs, iovs_len);
+                    let gathered = guest!(IoBuffers::read(&c, iovs, iovs_len, nwritten_p).and_then(|it| it.gather(&c)));
                     let res = {
                         let mut k = c.kernel.lock().unwrap();
                         let ts = k.virtual_clock_ns;
@@ -1165,7 +1082,7 @@ impl ThreadWorldPool {
                     };
                     match res {
                         Ok(n) => {
-                            c.write_u32(nwritten_p as u32, n as u32);
+                            guest!(c.write_u32(nwritten_p as u32, n as u32));
                             WASI_ESUCCESS
                         }
                         Err(e) => e,
@@ -1184,7 +1101,7 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_seek(fd, offset, w);
                 match res {
                     Ok(new_off) => {
-                        c.write_u64(newoff_p as u32, new_off);
+                        guest!(c.write_u64(newoff_p as u32, new_off));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -1199,7 +1116,7 @@ impl ThreadWorldPool {
                 let res = c.kernel.lock().unwrap().vfs.fd_tell(fd);
                 match res {
                     Ok(off) => {
-                        c.write_u64(out_p as u32, off);
+                        guest!(c.write_u64(out_p as u32, off));
                         WASI_ESUCCESS
                     }
                     Err(e) => e,
@@ -1229,7 +1146,7 @@ impl ThreadWorldPool {
                         Err(e) => return e,
                     };
                     let mut written = 0usize;
-                    let cap = buf_len as usize;
+                    let cap = buf_len as u32 as usize;
                     for (idx, (name, ino, ftype)) in
                         entries.iter().enumerate().skip(cookie.max(0) as usize)
                     {
@@ -1241,22 +1158,22 @@ impl ThreadWorldPool {
                         hdr[20] = *ftype;
                         let rem = cap - written;
                         let take_h = rem.min(24);
-                        let dst = (buf_p as usize) + written;
-                        c.mem_slice_mut()[dst..dst + take_h].copy_from_slice(&hdr[..take_h]);
+                        let dst = buf_p as u32 as usize + written;
+                        guest!(c.write_bytes(dst, &hdr[..take_h]));
                         written += take_h;
                         if written == cap {
                             break;
                         }
                         let rem2 = cap - written;
                         let take_n = rem2.min(nb.len());
-                        let dst2 = (buf_p as usize) + written;
-                        c.mem_slice_mut()[dst2..dst2 + take_n].copy_from_slice(&nb[..take_n]);
+                        let dst2 = buf_p as u32 as usize + written;
+                        guest!(c.write_bytes(dst2, &nb[..take_n]));
                         written += take_n;
                         if written == cap {
                             break;
                         }
                     }
-                    c.write_u32(used_p as u32, written as u32);
+                    guest!(c.write_u32(used_p as u32, written as u32));
                     WASI_ESUCCESS
                 },
             ),
@@ -1266,7 +1183,7 @@ impl ThreadWorldPool {
             "path_create_directory",
             Function::new_typed(&mut store, |dirfd: i32, path_p: i32, path_len: i32| -> i32 {
                 let c = cur_ctx();
-                let raw = c.read_str(path_p as u32, path_len as u32);
+                let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                 let mut k = c.kernel.lock().unwrap();
                 let ts = k.virtual_clock_ns;
                 match k.vfs.path_create_directory(dirfd, &raw, ts) {
@@ -1280,7 +1197,7 @@ impl ThreadWorldPool {
             "path_remove_directory",
             Function::new_typed(&mut store, |dirfd: i32, path_p: i32, path_len: i32| -> i32 {
                 let c = cur_ctx();
-                let raw = c.read_str(path_p as u32, path_len as u32);
+                let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                 let mut k = c.kernel.lock().unwrap();
                 match k.vfs.path_remove_directory(dirfd, &raw) {
                     Ok(()) => WASI_ESUCCESS,
@@ -1293,7 +1210,7 @@ impl ThreadWorldPool {
             "path_unlink_file",
             Function::new_typed(&mut store, |dirfd: i32, path_p: i32, path_len: i32| -> i32 {
                 let c = cur_ctx();
-                let raw = c.read_str(path_p as u32, path_len as u32);
+                let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                 let mut k = c.kernel.lock().unwrap();
                 match k.vfs.path_unlink_file(dirfd, &raw) {
                     Ok(()) => WASI_ESUCCESS,
@@ -1308,8 +1225,8 @@ impl ThreadWorldPool {
                 &mut store,
                 |old_dirfd: i32, old_p: i32, old_l: i32, new_dirfd: i32, new_p: i32, new_l: i32| -> i32 {
                     let c = cur_ctx();
-                    let old_raw = c.read_str(old_p as u32, old_l as u32);
-                    let new_raw = c.read_str(new_p as u32, new_l as u32);
+                    let old_raw = guest!(c.read_str(old_p as u32, old_l as u32));
+                    let new_raw = guest!(c.read_str(new_p as u32, new_l as u32));
                     let mut k = c.kernel.lock().unwrap();
                     let ts = k.virtual_clock_ns;
                     match k.vfs.path_rename(old_dirfd, &old_raw, new_dirfd, &new_raw, ts) {
@@ -1326,8 +1243,8 @@ impl ThreadWorldPool {
                 &mut store,
                 |old_dirfd: i32, _old_fl: i32, old_p: i32, old_l: i32, new_dirfd: i32, new_p: i32, new_l: i32| -> i32 {
                     let c = cur_ctx();
-                    let old_raw = c.read_str(old_p as u32, old_l as u32);
-                    let new_raw = c.read_str(new_p as u32, new_l as u32);
+                    let old_raw = guest!(c.read_str(old_p as u32, old_l as u32));
+                    let new_raw = guest!(c.read_str(new_p as u32, new_l as u32));
                     let mut k = c.kernel.lock().unwrap();
                     let ts = k.virtual_clock_ns;
                     match k.vfs.path_link(old_dirfd, &old_raw, new_dirfd, &new_raw, ts) {
@@ -1344,8 +1261,8 @@ impl ThreadWorldPool {
                 &mut store,
                 |old_p: i32, old_l: i32, dirfd: i32, new_p: i32, new_l: i32| -> i32 {
                     let c = cur_ctx();
-                    let target = c.read_str(old_p as u32, old_l as u32);
-                    let link = c.read_str(new_p as u32, new_l as u32);
+                    let target = guest!(c.read_str(old_p as u32, old_l as u32));
+                    let link = guest!(c.read_str(new_p as u32, new_l as u32));
                     let mut k = c.kernel.lock().unwrap();
                     let ts = k.virtual_clock_ns;
                     match k.vfs.path_symlink(&target, dirfd, &link, ts) {
@@ -1362,7 +1279,7 @@ impl ThreadWorldPool {
                 &mut store,
                 |dirfd: i32, path_p: i32, path_len: i32, buf_p: i32, buf_len: i32, used_p: i32| -> i32 {
                     let c = cur_ctx();
-                    let raw = c.read_str(path_p as u32, path_len as u32);
+                    let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                     let res = c.kernel.lock().unwrap().vfs.path_readlink(dirfd, &raw);
                     match res {
                         Ok(target) => {
@@ -1370,10 +1287,9 @@ impl ThreadWorldPool {
                             let cap = buf_len.max(0) as usize;
                             let take = tb.len().min(cap);
                             if take > 0 {
-                                c.mem_slice_mut()[buf_p as usize..buf_p as usize + take]
-                                    .copy_from_slice(&tb[..take]);
+                                guest!(c.write_bytes(buf_p as u32 as usize, &tb[..take]));
                             }
-                            c.write_u32(used_p as u32, take as u32);
+                            guest!(c.write_u32(used_p as u32, take as u32));
                             WASI_ESUCCESS
                         }
                         Err(e) => e,
@@ -1387,15 +1303,13 @@ impl ThreadWorldPool {
             Function::new_typed(&mut store, |buf: i32, len_p: i32| -> i32 {
                 let c = cur_ctx();
                 let cwd = c.kernel.lock().unwrap().cwd.clone();
-                let cap = c.read_u32(len_p as u32) as usize;
+                let cap = guest!(c.read_u32(len_p as u32)) as usize;
                 let bytes = cwd.as_bytes();
-                c.write_u32(len_p as u32, (bytes.len() + 1) as u32);
+                guest!(c.write_u32(len_p as u32, (bytes.len() + 1) as u32));
                 if cap < bytes.len() + 1 {
                     return WASI_ERANGE;
                 }
-                let dst = &mut c.mem_slice_mut()[buf as usize..buf as usize + bytes.len() + 1];
-                dst[..bytes.len()].copy_from_slice(bytes);
-                dst[bytes.len()] = 0;
+                guest!(c.write_cstr(buf as u32 as usize, bytes));
                 WASI_ESUCCESS
             }),
         );
@@ -1404,7 +1318,7 @@ impl ThreadWorldPool {
             "chdir",
             Function::new_typed(&mut store, |path_p: i32, path_len: i32| -> i32 {
                 let c = cur_ctx();
-                let raw = c.read_str(path_p as u32, path_len as u32);
+                let raw = guest!(c.read_str(path_p as u32, path_len as u32));
                 let mut k = c.kernel.lock().unwrap();
                 let vp = k.normalize_path(&k.cwd, &raw);
                 if k.is_dir(&vp) {
@@ -1469,7 +1383,7 @@ impl ThreadWorldPool {
                     let Some(Value::FuncRef(Some(func))) = tbl.get(&mut fe, fn_id as u32) else {
                         let mut v1 = [0u8; 6];
                         v1[0] = cacheable;
-                        c.mem_slice_mut()[out_p as usize..out_p as usize + 6].copy_from_slice(&v1);
+                        guest!(c.write_bytes(out_p as u32 as usize, &v1));
                         return WASI_EINVAL;
                     };
                     let ty = func.ty(&fe);
@@ -1492,18 +1406,16 @@ impl ThreadWorldPool {
                     v1[0] = cacheable;
                     v1[2..4].copy_from_slice(&(atys.len() as u16).to_le_bytes());
                     v1[4..6].copy_from_slice(&(rtys.len() as u16).to_le_bytes());
-                    c.mem_slice_mut()[out_p as usize..out_p as usize + 6].copy_from_slice(&v1);
+                    guest!(c.write_bytes(out_p as u32 as usize, &v1));
                     if atys.len() > (args_len as u16 as usize) || rtys.len() > (res_len as u16 as usize)
                     {
                         return WASI_EOVERFLOW;
                     }
                     if !atys.is_empty() {
-                        c.mem_slice_mut()[args_p as usize..args_p as usize + atys.len()]
-                            .copy_from_slice(&atys);
+                        guest!(c.write_bytes(args_p as u32 as usize, &atys));
                     }
                     if !rtys.is_empty() {
-                        c.mem_slice_mut()[res_p as usize..res_p as usize + rtys.len()]
-                            .copy_from_slice(&rtys);
+                        guest!(c.write_bytes(res_p as u32 as usize, &rtys));
                     }
                     WASI_ESUCCESS
                 },
@@ -1542,8 +1454,9 @@ impl ThreadWorldPool {
                     if (strict as u8) == 1 && (vals_len as usize) != expected_in {
                         return Ok(WASI_EINVAL);
                     }
-                    let in_bytes =
-                        c.mem_slice()[vals_p as usize..vals_p as usize + (vals_len as usize)].to_vec();
+                    let in_bytes = guest!(c.mem.with_slice(|mem| {
+                        Some(mem.get(vals_p as u32 as usize..)?.get(..vals_len as u32 as usize)?.to_vec())
+                    }), Ok(WASI_EINVAL));
                     let mut off = 0usize;
                     let mut args = Vec::with_capacity(ty.params().len());
                     for t in ty.params() {
@@ -1590,8 +1503,7 @@ impl ThreadWorldPool {
                         return Ok(WASI_EINVAL);
                     }
                     if !out_bytes.is_empty() {
-                        c.mem_slice_mut()[res_p as usize..res_p as usize + out_bytes.len()]
-                            .copy_from_slice(&out_bytes);
+                        guest!(c.write_bytes(res_p as u32 as usize, &out_bytes), Ok(WASI_EINVAL));
                     }
                     Ok(WASI_ESUCCESS)
                 },
@@ -1614,9 +1526,7 @@ impl ThreadWorldPool {
                 let cap = (err_len as usize).saturating_sub(1);
                 let mb = msg.as_bytes();
                 let take = mb.len().min(cap);
-                let dst = &mut c.mem_slice_mut()[err_p as usize..err_p as usize + take + 1];
-                dst[..take].copy_from_slice(&mb[..take]);
-                dst[take] = 0;
+                guest!(c.write_cstr(err_p as u32 as usize, &mb[..take]));
             }
             WASI_EUNKNOWN
         };
@@ -1657,15 +1567,15 @@ impl ThreadWorldPool {
                     let c = cur_ctx();
                     if path_p == 0 {
                         // Handle 1 represents the main program (`graph[0]`), non-NULL in C!
-                        c.write_u32(handle_out_p as u32, 1);
+                        guest!(c.write_u32(handle_out_p as u32, 1), Ok(WASI_EINVAL));
                         return Ok(WASI_ESUCCESS);
                     }
-                    let raw_path = c.read_str(path_p as u32, path_len as u32);
+                    let raw_path = guest!(c.read_str(path_p as u32, path_len as u32), Ok(WASI_EINVAL));
                     if raw_path.is_empty() || raw_path.as_bytes().contains(&0) {
                         return Ok(write_dl_err(&c, err_p, err_len, "invalid dlopen path"));
                     }
                     let search_raw = if search_p != 0 && search_len > 0 {
-                        c.read_str(search_p as u32, search_len as u32)
+                        guest!(c.read_str(search_p as u32, search_len as u32), Ok(WASI_EINVAL))
                     } else {
                         String::new()
                     };
@@ -1692,7 +1602,7 @@ impl ThreadWorldPool {
                             {
                                 let hid = existing.handle_id;
                                 drop(k);
-                                c.write_u32(handle_out_p as u32, hid);
+                                guest!(c.write_u32(handle_out_p as u32, hid), Ok(WASI_EINVAL));
                                 return Ok(WASI_ESUCCESS);
                             }
                             if let Some(bytes) = k.get_file(&cand) {
@@ -1744,7 +1654,7 @@ impl ThreadWorldPool {
                     let mem_base = (raw_ptr + (align_m - 1)) & !(align_m - 1);
                     if meta.mem_size > 0 {
                         let ms = meta.mem_size as usize;
-                        c.mem_slice_mut()[mem_base as usize..mem_base as usize + ms].fill(0);
+                        guest!(c.zero_bytes(mem_base, ms), Ok(WASI_EINVAL));
                     }
 
                     let cur_tbl_sz = tbl.size(&fe);
@@ -1990,9 +1900,7 @@ impl ThreadWorldPool {
                         if tls_sz > 0 {
                             let raw_tls = fn_malloc.call(&mut fe, tls_sz + 64)?;
                             let aligned_tls = (raw_tls + 63) & !63;
-                            c.mem_slice_mut()
-                                [aligned_tls as usize..(aligned_tls + tls_sz) as usize]
-                                .fill(0);
+                            guest!(c.zero_bytes(aligned_tls, tls_sz as usize), Ok(WASI_EINVAL));
                             let _ = g_tls_base.set(&mut fe, Value::I32(aligned_tls));
                             if let Ok(init_tls) = side_inst
                                 .exports
@@ -2028,7 +1936,7 @@ impl ThreadWorldPool {
                         table_size: meta.table_size,
                         sym_slots: BTreeMap::new(),
                     });
-                    c.write_u32(handle_out_p as u32, handle_id);
+                    guest!(c.write_u32(handle_out_p as u32, handle_id), Ok(WASI_EINVAL));
                     Ok(WASI_ESUCCESS)
                 },
             ),
@@ -2049,7 +1957,7 @@ impl ThreadWorldPool {
                       out_addr_p: i32|
                       -> Result<i32, RuntimeError> {
                     let c = cur_ctx();
-                    let sym_name = c.read_str(name_p as u32, name_len as u32);
+                    let sym_name = guest!(c.read_str(name_p as u32, name_len as u32), Ok(WASI_EINVAL));
                     if sym_name.is_empty() || sym_name.as_bytes().contains(&0) {
                         return Ok(write_dl_err(&c, err_p, err_len, "invalid dlsym name"));
                     }
@@ -2064,20 +1972,20 @@ impl ThreadWorldPool {
                         if let Ok(func) = main_inst.exports.get_function(&sym_name) {
                             let slot =
                                 tbl.grow(&mut fe, 1, Value::FuncRef(Some(func.clone())))?;
-                            c.write_u32(out_addr_p as u32, slot);
+                            guest!(c.write_u32(out_addr_p as u32, slot), Ok(WASI_EINVAL));
                             return Ok(WASI_ESUCCESS);
                         }
                         if let Ok(g) = main_inst.exports.get_global(&sym_name)
                             && let Value::I32(off) = g.get(&mut fe)
                         {
-                            c.write_u32(out_addr_p as u32, (MAIN_MEMORY_BASE + off) as u32);
+                            guest!(c.write_u32(out_addr_p as u32, (MAIN_MEMORY_BASE + off) as u32), Ok(WASI_EINVAL));
                             return Ok(WASI_ESUCCESS);
                         }
                         for s in &sides {
                             if let Ok(func) = s.exports.get_function(&sym_name) {
                                 let slot =
                                     tbl.grow(&mut fe, 1, Value::FuncRef(Some(func.clone())))?;
-                                c.write_u32(out_addr_p as u32, slot);
+                                guest!(c.write_u32(out_addr_p as u32, slot), Ok(WASI_EINVAL));
                                 return Ok(WASI_ESUCCESS);
                             }
                         }
@@ -2101,7 +2009,7 @@ impl ThreadWorldPool {
                         };
                         if let Some(&cached_slot) = rec.sym_slots.get(&sym_name) {
                             drop(k);
-                            c.write_u32(out_addr_p as u32, cached_slot);
+                            guest!(c.write_u32(out_addr_p as u32, cached_slot), Ok(WASI_EINVAL));
                             return Ok(WASI_ESUCCESS);
                         }
                         rec.mem_base
@@ -2117,13 +2025,13 @@ impl ThreadWorldPool {
                         c.kernel.lock().unwrap().dl_handles[idx]
                             .sym_slots
                             .insert(sym_name, slot);
-                        c.write_u32(out_addr_p as u32, slot);
+                        guest!(c.write_u32(out_addr_p as u32, slot), Ok(WASI_EINVAL));
                         Ok(WASI_ESUCCESS)
                     } else if let Ok(g) = side_inst.exports.get_global(&sym_name) {
                         let Value::I32(off) = g.get(&mut fe) else {
                             return Ok(write_dl_err(&c, err_p, err_len, "non-i32 dlsym global"));
                         };
-                        c.write_u32(out_addr_p as u32, (rec_mem_base + off) as u32);
+                        guest!(c.write_u32(out_addr_p as u32, (rec_mem_base + off) as u32), Ok(WASI_EINVAL));
                         Ok(WASI_ESUCCESS)
                     } else {
                         Ok(write_dl_err(
@@ -2758,16 +2666,17 @@ impl ThreadWorldPool {
         code: &str,
     ) -> Result<(i32, String), RuntimeError> {
         let bytes = code.as_bytes();
-        assert!(bytes.len() + 1 < CMD_BUF_CAP);
+        if world.cmd_buf_ptr == 0 || bytes.len() >= CMD_BUF_CAP || bytes.contains(&0) {
+            return Err(RuntimeError::new("invalid Python command"));
+        }
         {
             let mut k = world.ctx_data.kernel.lock().unwrap();
             k.vfs.stdout_buf.clear();
             k.vfs.stderr_buf.clear();
             drop(k);
-            let dst = &mut world.ctx_data.mem_slice_mut()
-                [world.cmd_buf_ptr as usize..world.cmd_buf_ptr as usize + bytes.len() + 1];
-            dst[..bytes.len()].copy_from_slice(bytes);
-            dst[bytes.len()] = 0;
+            if world.ctx_data.write_cstr(world.cmd_buf_ptr as u32 as usize, bytes).is_none() {
+                return Err(RuntimeError::new("Python command outside guest memory"));
+            }
         }
         let _guard = ActiveCtxGuard::set(world.ctx_data.clone());
         let rc = world.fn_py_run.call(&mut self.store, world.cmd_buf_ptr)?;
@@ -3271,16 +3180,17 @@ impl PyWorldExecutor {
     /// newly `dlopen`ed side-module [`Instance`]s back into `self.executor`.
     pub fn exec_python(&mut self, code: &str) -> (i32, String) {
         let bytes = code.as_bytes();
-        assert!(bytes.len() + 1 < CMD_BUF_CAP);
+        if self.cmd_buf_ptr == 0 || bytes.len() >= CMD_BUF_CAP || bytes.contains(&0) {
+            return (-1, "invalid Python command".into());
+        }
         {
             let mut k = self.ctx_data.kernel.lock().unwrap();
             k.vfs.stdout_buf.clear();
             k.vfs.stderr_buf.clear();
             drop(k);
-            let dst = &mut self.ctx_data.mem_slice_mut()
-                [self.cmd_buf_ptr as usize..self.cmd_buf_ptr as usize + bytes.len() + 1];
-            dst[..bytes.len()].copy_from_slice(bytes);
-            dst[bytes.len()] = 0;
+            if self.ctx_data.write_cstr(self.cmd_buf_ptr as u32 as usize, bytes).is_none() {
+                return (-1, "Python command outside guest memory".into());
+            }
         }
         let _guard = ActiveCtxGuard::set(self.ctx_data.clone());
         let rc = self

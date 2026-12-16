@@ -2172,9 +2172,10 @@ fn sweep_2048_dylink_slots_sha256(
             .expect("call_indirect on dynamically grown side-module slot");
         hasher.update(out.to_le_bytes());
     }
-    let shared_mem_word =
-        &world.ctx_data.mem_slice()[scratch_ptr as usize..scratch_ptr as usize + 8];
-    hasher.update(shared_mem_word);
+    world.ctx_data.mem.with_slice(|mem| {
+        let start = scratch_ptr as u32 as usize;
+        hasher.update(&mem[start..start + 8]);
+    });
     hasher
         .finalize()
         .iter()
@@ -2216,7 +2217,10 @@ fn run_chk03_benchmark(
         .get_typed_function::<i32, i32>(&pool.store, "malloc")
         .expect("python malloc");
     let scratch_ptr = fn_malloc.call(&mut pool.store, 64).expect("malloc 64");
-    master.ctx_data.mem_slice_mut()[scratch_ptr as usize..scratch_ptr as usize + 8].fill(0);
+    master.ctx_data.mem.with_slice_mut(|mem| {
+        let start = scratch_ptr as u32 as usize;
+        mem[start..start + 8].fill(0);
+    });
 
     let base_py_snap = pool.snapshot(&master);
     let _ = env_boot(&mut pool, &mut master, &base_py_snap, 20261215, false, 1200);
