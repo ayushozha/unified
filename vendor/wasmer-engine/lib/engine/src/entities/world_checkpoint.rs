@@ -590,6 +590,80 @@ impl WorldCheckpointArchive {
         self.bytes
     }
 
+    /// Encrypts and authenticates this `.wchk` archive for `tenant_id` using per-tenant
+    /// Encrypt-then-MAC (`SEC-14`), binding `aad` into the authentication tag.
+    pub fn to_encrypted_bytes(
+        &self,
+        key: &crate::TenantEncryptionKey,
+        tenant_id: &str,
+        aad: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        crate::EncryptedSnapshotEnvelope::encrypt(&self.bytes, key, tenant_id, aad)
+    }
+
+    /// Authenticates and decrypts an encrypted `.wchk` archive in constant time (`SEC-14`)
+    /// **before** parsing headers or allocating decompression buffers.
+    pub fn from_encrypted_bytes(
+        ciphertext_envelope: &[u8],
+        key: &crate::TenantEncryptionKey,
+        expected_tenant_id: &str,
+        aad: &[u8],
+    ) -> Result<Self, String> {
+        let plain = crate::EncryptedSnapshotEnvelope::decrypt(
+            ciphertext_envelope,
+            key,
+            expected_tenant_id,
+            aad,
+        )?;
+        Self::from_bytes(plain)
+    }
+
+    /// Encrypts and writes this `.wchk` archive to `path` on disk (`SEC-14`).
+    pub fn save_encrypted_to_file(
+        &self,
+        path: impl AsRef<Path>,
+        key: &crate::TenantEncryptionKey,
+        tenant_id: &str,
+        aad: &[u8],
+    ) -> Result<(), String> {
+        let enc = self.to_encrypted_bytes(key, tenant_id, aad)?;
+        let p = path.as_ref();
+        if let Some(parent) = p.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent).map_err(|e| {
+                format!(
+                    "failed to create encrypted checkpoint directory `{}`: {e}",
+                    parent.display()
+                )
+            })?;
+        }
+        fs::write(p, enc).map_err(|e| {
+            format!(
+                "failed to write encrypted checkpoint archive `{}`: {e}",
+                p.display()
+            )
+        })
+    }
+
+    /// Reads, authenticates, decrypts, and parses an encrypted `.wchk` archive from `path`
+    /// (`SEC-14`).
+    pub fn load_encrypted_from_file(
+        path: impl AsRef<Path>,
+        key: &crate::TenantEncryptionKey,
+        expected_tenant_id: &str,
+        aad: &[u8],
+    ) -> Result<Self, String> {
+        let p = path.as_ref();
+        let enc = fs::read(p).map_err(|e| {
+            format!(
+                "failed to read encrypted checkpoint archive `{}`: {e}",
+                p.display()
+            )
+        })?;
+        Self::from_encrypted_bytes(&enc, key, expected_tenant_id, aad)
+    }
+
     /// Restores a live [`WorldSlot`] from this archive, verifying [`Engine::deterministic_id`],
     /// host CPU architecture, module signatures, and logical `BLAKE3` state digests, while leaving
     /// all zero `4 KiB` pages physically un-faulted in virtual memory (`ENG-08` / `CHK-13`).
@@ -1527,7 +1601,7 @@ fn zero_coalesced_chunks(mem_buf: &mut CowMemoryBuffer, indices: &[u32]) -> Resu
     Ok(())
 }
 
-fn encode_instance_group(group: &InstanceGroupSnapshot) -> Vec<u8> {
+pub(crate) fn encode_instance_group(group: &InstanceGroupSnapshot) -> Vec<u8> {
     let fn_counts = group.instance_function_counts();
     let globals = group.instance_globals();
     let tables = group.tables();
@@ -1564,7 +1638,7 @@ fn encode_instance_group(group: &InstanceGroupSnapshot) -> Vec<u8> {
     out
 }
 
-fn decode_instance_group(bytes: &[u8]) -> Result<InstanceGroupSnapshot, String> {
+pub(crate) fn decode_instance_group(bytes: &[u8]) -> Result<InstanceGroupSnapshot, String> {
     let mut r = ByteReader::new(bytes);
     let inst_count = usize::try_from(r.read_u32()?)
         .map_err(|_| "instance count exceeds usize".to_string())?;
@@ -1751,7 +1825,7 @@ fn lz4_emit_len_ext(out: &mut Vec<u8>, mut extra: usize) {
     out.push(u8::try_from(extra).expect("remainder < 255"));
 }
 
-fn lz4_compress_block(input: &[u8]) -> Vec<u8> {
+pub(crate) fn lz4_compress_block(input: &[u8]) -> Vec<u8> {
     if input.is_empty() {
         return Vec::new();
     }
@@ -1861,7 +1935,7 @@ fn lz4_compress_block(input: &[u8]) -> Vec<u8> {
     out
 }
 
-fn lz4_decompress_block(input: &[u8], expected_len: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn lz4_decompress_block(input: &[u8], expected_len: usize) -> Result<Vec<u8>, String> {
     if expected_len == 0 {
         if input.is_empty() {
             return Ok(Vec::new());

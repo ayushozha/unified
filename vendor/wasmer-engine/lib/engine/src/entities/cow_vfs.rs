@@ -23,6 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering, compiler_fence};
 
 use wasmer_types::Pages;
 
@@ -423,10 +424,28 @@ struct VfsOpenFileDescription {
     fd_refcount: u32,
 }
 
+static TOTAL_ZDR_SCRUBBED_VFS_BYTES: AtomicU64 = AtomicU64::new(0);
+
+fn scrub_slice_safe(buf: &mut [u8]) -> usize {
+    if buf.is_empty() {
+        return 0;
+    }
+    let len = buf.len();
+    buf.fill(0);
+    std::hint::black_box(buf as &mut [u8]);
+    compiler_fence(Ordering::SeqCst);
+    TOTAL_ZDR_SCRUBBED_VFS_BYTES.fetch_add(
+        u64::try_from(len).unwrap_or(u64::MAX),
+        Ordering::Relaxed,
+    );
+    len
+}
+
 #[derive(Clone, Copy, Debug)]
 struct VfsFdEntry {
     ofd_id: u64,
     cloexec: bool,
+    ephemeral: bool,
     rights_base: u64,
     rights_inheriting: u64,
 }
@@ -475,6 +494,17 @@ pub struct CowOverlayVfs {
     pub stdout_buf: Vec<u8>,
     /// Captured guest `stderr` bytes written to FD `2` (or `dup`s of FD `2`).
     pub stderr_buf: Vec<u8>,
+    /// When `true` (`SEC-23` Zero-Data-Retention mode), uniquely owned file and stdio buffers are
+    /// scrubbed to `0x00` with non-elidable memory barriers upon truncation, unlink GC, or `Drop`.
+    zero_on_drop: bool,
+}
+
+impl Drop for CowOverlayVfs {
+    fn drop(&mut self) {
+        if self.zero_on_drop {
+            let _ = self.scrub_uniquely_owned_buffers();
+        }
+    }
 }
 
 impl CowOverlayVfs {
@@ -512,6 +542,7 @@ impl CowOverlayVfs {
                 VfsFdEntry {
                     ofd_id,
                     cloexec: false,
+                    ephemeral: false,
                     rights_base: u64::MAX,
                     rights_inheriting: u64::MAX,
                 },
@@ -539,6 +570,7 @@ impl CowOverlayVfs {
             VfsFdEntry {
                 ofd_id: 4,
                 cloexec: false,
+                ephemeral: false,
                 rights_base: u64::MAX,
                 rights_inheriting: u64::MAX,
             },
@@ -556,6 +588,7 @@ impl CowOverlayVfs {
             fds,
             stdout_buf: Vec::with_capacity(1024),
             stderr_buf: Vec::with_capacity(256),
+            zero_on_drop: false,
         }
     }
 
@@ -608,6 +641,165 @@ impl CowOverlayVfs {
     /// Updates the [`VfsResourceQuota`] enforced on subsequent allocations/opens.
     pub fn set_quota(&mut self, quota: VfsResourceQuota) {
         self.quota = quota;
+    }
+
+    /// Enables or disables `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode on this VFS overlay.
+    pub fn set_zero_on_drop(&mut self, enabled: bool) {
+        self.zero_on_drop = enabled;
+    }
+
+    /// Returns `true` when `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode is active.
+    pub fn zero_on_drop(&self) -> bool {
+        self.zero_on_drop
+    }
+
+    /// Deterministically zeroes all uniquely owned (`Arc::strong_count == 1`) overlay file buffers
+    /// plus `stdout_buf` and `stderr_buf` using non-elidable barriers (`SEC-23`), returning total
+    /// scrubbed bytes.
+    pub fn scrub_uniquely_owned_buffers(&mut self) -> usize {
+        let mut total = 0usize;
+        for inode in self.inodes.values_mut() {
+            if inode.dirty_overlay
+                && let Some(vec_mut) = Arc::get_mut(&mut inode.data)
+            {
+                total += scrub_slice_safe(vec_mut);
+            }
+        }
+        total += scrub_slice_safe(&mut self.stdout_buf);
+        total += scrub_slice_safe(&mut self.stderr_buf);
+        total
+    }
+
+    /// Cumulative VFS file and stdio bytes scrubbed across the process in `SEC-23`
+    /// Zero-Data-Retention mode.
+    pub fn total_zdr_scrubbed_bytes() -> u64 {
+        TOTAL_ZDR_SCRUBBED_VFS_BYTES.load(Ordering::Relaxed)
+    }
+
+    /// Marks or unmarks `fd` (`>= 4`) as an ephemeral external/socket/lease descriptor (`CHK-26`)
+    /// that should be closed automatically when applying a restore sanitization policy.
+    pub fn mark_fd_ephemeral(&mut self, fd: i32, ephemeral: bool) -> Result<(), i32> {
+        if (0..=3).contains(&fd) {
+            return Err(WASI_EINVAL);
+        }
+        let Some(fde) = self.fds.get_mut(&fd) else {
+            return Err(WASI_EBADF);
+        };
+        fde.ephemeral = ephemeral;
+        Ok(())
+    }
+
+    /// Returns `true` if `fd` is currently flagged as an ephemeral descriptor (`CHK-26`).
+    pub fn fd_is_ephemeral(&self, fd: i32) -> Result<bool, i32> {
+        self.fds.get(&fd).map(|e| e.ephemeral).ok_or(WASI_EBADF)
+    }
+
+    /// Closes all open guest descriptors (`>= 4`) flagged `ephemeral` (`CHK-26`), returning the
+    /// number of closed descriptors.
+    pub fn close_ephemeral_fds(&mut self) -> usize {
+        let targets: Vec<i32> = self
+            .fds
+            .iter()
+            .filter_map(|(&fd, fde)| (fd >= 4 && fde.ephemeral).then_some(fd))
+            .collect();
+        let mut closed = 0usize;
+        for fd in targets {
+            if self.fd_close(fd).is_ok() {
+                closed += 1;
+            }
+        }
+        closed
+    }
+
+    /// Unlinks, tombstones, closes any open descriptors to, and scrubs uniquely owned payloads of
+    /// every visible regular file or symlink whose normalized path matches `should_scrub`
+    /// (`CHK-26` / `SEC-23`), returning the count of scrubbed files.
+    pub fn scrub_paths_matching(&mut self, mut should_scrub: impl FnMut(&str) -> bool) -> usize {
+        let mut candidate_paths: BTreeSet<String> = BTreeSet::new();
+        for f in self.base.files.keys() {
+            if !matches!(self.entries.get(f), Some(VfsNamespaceEntry::Tombstone))
+                && should_scrub(f)
+            {
+                candidate_paths.insert(f.clone());
+            }
+        }
+        for (p, e) in &self.entries {
+            if matches!(
+                e,
+                VfsNamespaceEntry::File(_) | VfsNamespaceEntry::Symlink { .. }
+            ) && should_scrub(p)
+            {
+                candidate_paths.insert(p.clone());
+            }
+        }
+        // Also inspect open regular-file descriptors whose opened_path matches `should_scrub`
+        // (even if already unlinked prior to sanitization!).
+        let mut target_inodes: BTreeSet<u64> = BTreeSet::new();
+        for p in &candidate_paths {
+            if let Some(VfsNamespaceEntry::File(ino)) = self.entries.get(p) {
+                target_inodes.insert(*ino);
+            }
+        }
+        for ofd in self.open_files.values() {
+            if let OpenFileTarget::RegularFile {
+                inode_id,
+                opened_path,
+            } = &ofd.target
+                && should_scrub(opened_path)
+            {
+                target_inodes.insert(*inode_id);
+            }
+        }
+
+        // Close any open FDs pointing to scrubbed secret inodes first.
+        if !target_inodes.is_empty() {
+            let fds_to_close: Vec<i32> = self
+                .fds
+                .iter()
+                .filter_map(|(&fd, fde)| {
+                    if fd < 4 {
+                        return None;
+                    }
+                    let ofd = self.open_files.get(&fde.ofd_id)?;
+                    match &ofd.target {
+                        OpenFileTarget::RegularFile { inode_id, .. }
+                            if target_inodes.contains(inode_id) =>
+                        {
+                            Some(fd)
+                        }
+                        _ => None,
+                    }
+                })
+                .collect();
+            for fd in fds_to_close {
+                let _ = self.fd_close(fd);
+            }
+        }
+
+        // Scrub any uniquely owned secret inode payload buffers before unlinking.
+        for &ino in &target_inodes {
+            if let Some(inode) = self.inodes.get_mut(&ino) {
+                if inode.dirty_overlay {
+                    let old_len = u64::try_from(inode.data.len()).unwrap_or(0);
+                    self.overlay_bytes_used = self.overlay_bytes_used.saturating_sub(old_len);
+                    inode.dirty_overlay = false;
+                }
+                if let Some(vec_mut) = Arc::get_mut(&mut inode.data) {
+                    let _ = scrub_slice_safe(vec_mut);
+                }
+                inode.data = Arc::new(Vec::new());
+            }
+        }
+
+        let mut scrubbed = 0usize;
+        for path in &candidate_paths {
+            if self.path_unlink_file(3, path).is_ok() {
+                scrubbed += 1;
+            }
+        }
+        // Count any already-unlinked secret anonymous inodes whose open FDs we just purged.
+        let extra_anon = target_inodes.len().saturating_sub(scrubbed);
+        scrubbed + extra_anon
     }
 
     /// Currently accounted dirty/created overlay file bytes (including unlinked-while-open inodes).
@@ -858,10 +1050,15 @@ impl CowOverlayVfs {
             .inodes
             .get(&ino)
             .is_some_and(|inode| inode.nlink == 0 && inode.open_refcount == 0);
-        if should_remove && let Some(removed) = self.inodes.remove(&ino) {
+        if should_remove && let Some(mut removed) = self.inodes.remove(&ino) {
             if removed.dirty_overlay {
                 let len_u64 = u64::try_from(removed.data.len()).unwrap_or(0);
                 self.overlay_bytes_used = self.overlay_bytes_used.saturating_sub(len_u64);
+            }
+            if self.zero_on_drop
+                && let Some(vec_mut) = Arc::get_mut(&mut removed.data)
+            {
+                let _ = scrub_slice_safe(vec_mut);
             }
         }
     }
@@ -1033,6 +1230,7 @@ impl CowOverlayVfs {
                 VfsFdEntry {
                     ofd_id,
                     cloexec,
+                    ephemeral: false,
                     rights_base,
                     rights_inheriting,
                 },
@@ -1062,6 +1260,11 @@ impl CowOverlayVfs {
                     if inode.dirty_overlay {
                         let old_len = u64::try_from(inode.data.len()).unwrap_or(0);
                         self.overlay_bytes_used = self.overlay_bytes_used.saturating_sub(old_len);
+                    }
+                    if self.zero_on_drop
+                        && let Some(vec_mut) = Arc::get_mut(&mut inode.data)
+                    {
+                        let _ = scrub_slice_safe(vec_mut);
                     }
                     inode.dirty_overlay = true;
                     inode.data = Arc::new(Vec::new());
@@ -1117,6 +1320,7 @@ impl CowOverlayVfs {
             VfsFdEntry {
                 ofd_id,
                 cloexec,
+                ephemeral: false,
                 rights_base,
                 rights_inheriting,
             },
@@ -1453,6 +1657,9 @@ impl CowOverlayVfs {
 
         let inode = self.inodes.get_mut(&inode_id).ok_or(WASI_EIO)?;
         let vec_mut = Arc::make_mut(&mut inode.data);
+        if self.zero_on_drop && new_usize < vec_mut.len() {
+            let _ = scrub_slice_safe(&mut vec_mut[new_usize..]);
+        }
         vec_mut.resize(new_usize, 0);
         inode.dirty_overlay = true;
         inode.mtime_ns = now_ns;
@@ -1607,6 +1814,7 @@ impl CowOverlayVfs {
             VfsFdEntry {
                 ofd_id: src_entry.ofd_id,
                 cloexec,
+                ephemeral: src_entry.ephemeral,
                 rights_base: src_entry.rights_base,
                 rights_inheriting: src_entry.rights_inheriting,
             },
@@ -2191,7 +2399,8 @@ impl CowOverlayVfs {
         for (&fd, fde) in &self.fds {
             put_i32(&mut out, fd);
             put_u64(&mut out, fde.ofd_id);
-            put_u8(&mut out, u8::from(fde.cloexec));
+            let fl_bits = u8::from(fde.cloexec) | (u8::from(fde.ephemeral) << 1);
+            put_u8(&mut out, fl_bits);
             put_u64(&mut out, fde.rights_base);
             put_u64(&mut out, fde.rights_inheriting);
         }
@@ -2374,7 +2583,9 @@ impl CowOverlayVfs {
             if !open_files.contains_key(&ofd_id) {
                 return Err(format!("decoded FD {fd} references missing ofd_id {ofd_id}"));
             }
-            let cloexec = get_u8(&mut pos)? != 0;
+            let fl_bits = get_u8(&mut pos)?;
+            let cloexec = (fl_bits & 1) != 0;
+            let ephemeral = (fl_bits & 2) != 0;
             let rights_base = get_u64(&mut pos)?;
             let rights_inheriting = get_u64(&mut pos)?;
             fds.insert(
@@ -2382,6 +2593,7 @@ impl CowOverlayVfs {
                 VfsFdEntry {
                     ofd_id,
                     cloexec,
+                    ephemeral,
                     rights_base,
                     rights_inheriting,
                 },
@@ -2407,6 +2619,7 @@ impl CowOverlayVfs {
             fds,
             stdout_buf,
             stderr_buf,
+            zero_on_drop: false,
         };
         let actual_bytes = decoded.recompute_overlay_bytes();
         if actual_bytes != decoded.overlay_bytes_used {

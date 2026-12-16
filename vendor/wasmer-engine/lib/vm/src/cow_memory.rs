@@ -9,6 +9,7 @@ use std::cell::UnsafeCell;
 use std::fmt;
 use std::ptr::NonNull;
 use std::slice;
+use std::sync::atomic::{AtomicU64, Ordering, compiler_fence};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -583,16 +584,29 @@ mod os_cow {
 
 use os_cow::RawRegion;
 
-/// Point-in-time or working Copy-on-Write linear memory buffer (`ENG-15` / `ENG-02`).
+static TOTAL_ZDR_SCRUBBED_MEMORY_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// Point-in-time or working Copy-on-Write linear memory buffer (`ENG-15` / `ENG-02` / `SEC-23`).
 ///
 /// On macOS (`arm64` / `x86_64`), [`Self::fork_cow`] and [`Self::overwrite_cow_from`] use
 /// kernel `mach_vm_remap(..., copy = TRUE)` to duplicate or rewind multi-megabyte Wasm heaps
-/// in microseconds with zero physical page copies at fork time.
+/// in microseconds with zero physical page copies at fork time. When [`Self::set_zero_on_drop`]
+/// (`SEC-23` Zero-Data-Retention mode) is enabled, committed accessible pages are deterministically
+/// scrubbed to `0x00` with volatile memory barriers prior to OS virtual-memory unmapping.
 pub struct CowMemoryBuffer {
     region: RawRegion,
     used_pages: Pages,
     reservation_pages: Pages,
     offset_guard_size: usize,
+    zero_on_drop: bool,
+}
+
+impl Drop for CowMemoryBuffer {
+    fn drop(&mut self) {
+        if self.zero_on_drop {
+            let _ = self.scrub_committed_bytes();
+        }
+    }
 }
 
 // SAFETY: `RawRegion` stores its base address as a `usize` and owns an independent OS virtual
@@ -606,6 +620,7 @@ impl fmt::Debug for CowMemoryBuffer {
             .field("used_pages", &self.used_pages)
             .field("reservation_pages", &self.reservation_pages)
             .field("offset_guard_size", &self.offset_guard_size)
+            .field("zero_on_drop", &self.zero_on_drop)
             .finish()
     }
 }
@@ -662,6 +677,7 @@ impl CowMemoryBuffer {
             used_pages: initial_pages,
             reservation_pages,
             offset_guard_size: guard_aligned,
+            zero_on_drop: false,
         })
     }
 
@@ -675,6 +691,7 @@ impl CowMemoryBuffer {
             used_pages: self.used_pages,
             reservation_pages: self.used_pages,
             offset_guard_size: 0,
+            zero_on_drop: self.zero_on_drop,
         })
     }
 
@@ -770,9 +787,66 @@ impl CowMemoryBuffer {
         target_reservation_pages: Pages,
     ) -> Result<Self, MemoryError> {
         let mut out = Self::allocate(target_reservation_pages, target_used_pages)?;
+        out.zero_on_drop = self.zero_on_drop;
         let prefix_bytes = self.byte_len().min(out.byte_len());
         out.region.remap_prefix_from(&self.region, prefix_bytes)?;
         Ok(out)
+    }
+
+    /// Enables or disables `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode on this buffer.
+    ///
+    /// When enabled, dropping this [`CowMemoryBuffer`] deterministically zeroes all committed
+    /// accessible bytes (`[0 .. self.byte_len())`) with volatile barriers prior to releasing
+    /// the virtual memory region back to the OS kernel.
+    pub fn set_zero_on_drop(&mut self, enabled: bool) {
+        self.zero_on_drop = enabled;
+    }
+
+    /// Builder enabling or disabling `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode.
+    pub fn with_zero_on_drop(mut self, enabled: bool) -> Self {
+        self.zero_on_drop = enabled;
+        self
+    }
+
+    /// Returns `true` when `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode is active.
+    pub fn zero_on_drop(&self) -> bool {
+        self.zero_on_drop
+    }
+
+    /// Deterministically zeroes all committed accessible bytes (`[0 .. self.byte_len())`) using
+    /// non-elidable volatile page barriers while leaving trailing `PROT_NONE` guard pages
+    /// untouched (`SEC-23`), returning the number of scrubbed bytes.
+    pub fn scrub_committed_bytes(&mut self) -> usize {
+        let len = self.byte_len();
+        if len == 0 {
+            return 0;
+        }
+        let ptr = self.base_ptr();
+        // SAFETY: `[0 .. len)` is the committed `READ | WRITE` prefix of `self.region`, and
+        // `&mut self` guarantees exclusive access to this `CowMemoryBuffer` mapping.
+        unsafe {
+            std::ptr::write_bytes(ptr, 0, len);
+            let step = 4096usize;
+            let mut off = 0usize;
+            while off < len {
+                std::ptr::write_volatile(ptr.add(off), 0u8);
+                off += step;
+            }
+            std::ptr::write_volatile(ptr.add(len - 1), 0u8);
+        }
+        std::hint::black_box(ptr);
+        compiler_fence(Ordering::SeqCst);
+        TOTAL_ZDR_SCRUBBED_MEMORY_BYTES.fetch_add(
+            u64::try_from(len).unwrap_or(u64::MAX),
+            Ordering::Relaxed,
+        );
+        len
+    }
+
+    /// Cumulative bytes scrubbed across the process by [`Self::scrub_committed_bytes`] and
+    /// `SEC-23` Zero-Data-Retention `Drop` handlers (for compliance auditing and verification).
+    pub fn total_zdr_scrubbed_bytes() -> u64 {
+        TOTAL_ZDR_SCRUBBED_MEMORY_BYTES.load(Ordering::Relaxed)
     }
 
     /// Writes `data` at byte `offset` inside an exclusively owned [`CowMemoryBuffer`] prior to
@@ -927,8 +1001,21 @@ impl CowLinearMemory {
     ) -> Result<Self, MemoryError> {
         let effective_res = reservation_pages.max(snapshot.used_pages());
         let mem = Self::new_with_style(ty, effective_res, style)?;
+        mem.set_zero_on_drop(snapshot.zero_on_drop());
         mem.rewind_from(snapshot)?;
         Ok(mem)
+    }
+
+    /// Enables or disables `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode on this working
+    /// [`CowLinearMemory`] and all future snapshots forked from it.
+    pub fn set_zero_on_drop(&self, enabled: bool) {
+        self.inner.state.lock().unwrap().buf.set_zero_on_drop(enabled);
+    }
+
+    /// Returns `true` if `SEC-23` Zero-Data-Retention (`zero_on_drop`) mode is enabled on this
+    /// [`CowLinearMemory`].
+    pub fn zero_on_drop(&self) -> bool {
+        self.inner.state.lock().unwrap().buf.zero_on_drop()
     }
 
     /// Creates a [`CowLinearMemory`] bound to a module-defined local `VMContext` slot
