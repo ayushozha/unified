@@ -37,7 +37,9 @@ pub mod libcalls;
 
 use std::ptr::NonNull;
 
-pub use crate::cow_memory::{COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer};
+pub use crate::cow_memory::{
+    COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer, CowSnapshotPool,
+};
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;
 pub use crate::extern_ref::{VMExternObj, VMExternRef};

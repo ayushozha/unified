@@ -584,6 +584,9 @@ mod os_cow {
 
 use os_cow::RawRegion;
 
+mod pool;
+pub use pool::CowSnapshotPool;
+
 static TOTAL_ZDR_SCRUBBED_MEMORY_BYTES: AtomicU64 = AtomicU64::new(0);
 
 /// Point-in-time or working Copy-on-Write linear memory buffer (`ENG-15` / `ENG-02` / `SEC-23`).
