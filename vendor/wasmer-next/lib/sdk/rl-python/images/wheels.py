@@ -19,10 +19,19 @@ def manifest(name):
 
 
 def assets(name):
-    files = manifest(name)
-    runtime = files.pop("runtime", None)
-    if runtime is not None:
-        files.update(manifest(runtime))
+    files, seen, packages = {}, set(), set()
+    while name is not None:
+        if name in seen:
+            raise ValueError(f"cyclic bundle reference to {name}")
+        seen.add(name)
+        layer = manifest(name)
+        name = layer.pop("runtime", None)
+        for filename, spec in layer.items():
+            package = filename.split("-", 1)[0].lower() if filename.endswith(".whl") else filename
+            if package in packages:
+                raise ValueError(f"duplicate package {package}")
+            packages.add(package)
+            files[filename] = spec
     return files
 
 
