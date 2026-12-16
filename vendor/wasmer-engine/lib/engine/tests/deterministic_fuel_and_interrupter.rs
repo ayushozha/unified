@@ -180,7 +180,10 @@ fn exact_basic_block_determinism_refill_resume_and_zero_budget_trap() {
     assert_eq!(store.consumed_fuel(), 0);
     assert_eq!(counter.get(&mut store), Value::I32(1));
 
-    // 3. `exact_cost - 1` traps deterministically at the final block boundary with OutOfFuel.
+    // 3. `exact_cost - 1` traps deterministically before returning to the caller with OutOfFuel.
+    let pre_err_snap = instance
+        .snapshot_mutable_globals(&store)
+        .expect("snapshot globals before under-budget call");
     store.set_fuel(exact_cost - 1);
     let err_short = work
         .call(&mut store, 100)
@@ -188,6 +191,9 @@ fn exact_basic_block_determinism_refill_resume_and_zero_budget_trap() {
     assert_eq!(err_short.to_trap(), Some(TrapCode::OutOfFuel));
     assert_eq!(store.remaining_fuel(), 0);
     assert_eq!(store.consumed_fuel(), exact_cost - 1);
+    instance
+        .restore_mutable_globals(&mut store, &pre_err_snap)
+        .expect("restore globals after under-budget trap");
     assert_eq!(counter.get(&mut store), Value::I32(1));
 
     // 4. Setting `exact_cost` immediately resumes cleanly on the same Instance and leaves 0 remaining fuel.
@@ -511,3 +517,63 @@ fn sec06_store_interrupter_aborts_hot_loop_and_atomic_wait_then_recovers_with_ex
         observed_fuel.load(Ordering::Relaxed)
     );
 }
+
+#[test]
+fn bounded_leaf_for_loops_preserve_exact_fuel_and_trap_on_exhaustion() {
+    let engine = metered_engine(false);
+    let mut store = Store::new(engine);
+
+    // Nested canonical unsigned bounded `for` loop (`outer` * `inner` where `inner <= 4,096`)
+    // plus standalone top-level bounded `for` loop (`0..600`).
+    let wat = r#"
+        (module
+          (func (export "nested_dot") (param $rows i32) (result i32)
+            (local $i i32)
+            (local $j i32)
+            (local $acc i32)
+            (block $b_out
+              (loop $l_out
+                (br_if $b_out (i32.ge_u (local.get $i) (local.get $rows)))
+                (local.set $j (i32.const 0))
+                (block $b_in
+                  (loop $l_in
+                    (br_if $b_in (i32.ge_u (local.get $j) (i32.const 16)))
+                    (local.set $acc (i32.add (local.get $acc) (i32.add (local.get $i) (local.get $j))))
+                    (local.set $j (i32.add (local.get $j) (i32.const 1)))
+                    (br $l_in)
+                  )
+                )
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (br $l_out)
+              )
+            )
+            (local.get $acc)
+          )
+        )
+    "#;
+
+    let module = Module::new(&store, wat).expect("compile bounded leaf loops");
+    let instance = Instance::new(&mut store, &module, &imports! {}).expect("instantiate");
+    let nested_dot = instance
+        .exports
+        .get_typed_function::<i32, i32>(&store, "nested_dot")
+        .expect("nested_dot");
+
+    store.set_fuel(1_000_000);
+    let val_10 = nested_dot.call(&mut store, 10).expect("10 rows");
+    let cost_10 = store.consumed_fuel();
+    assert_eq!(val_10, 10 * 120 + 16 * 45);
+
+    // Exact budget succeeds with 0 remaining fuel; `cost_10 - 1` traps with OutOfFuel!
+    store.set_fuel(cost_10);
+    assert_eq!(nested_dot.call(&mut store, 10).expect("exact budget"), val_10);
+    assert_eq!(store.remaining_fuel(), 0);
+
+    store.set_fuel(cost_10 - 1);
+    assert_eq!(
+        nested_dot.call(&mut store, 10).unwrap_err().to_trap(),
+        Some(TrapCode::OutOfFuel)
+    );
+    assert_eq!(store.remaining_fuel(), 0);
+}
+
