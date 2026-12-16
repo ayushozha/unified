@@ -106,9 +106,9 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/compiler",
       "files": 40,
-      "lines": 10122,
-      "fns": 492,
-      "pub_fns": 221,
+      "lines": 10193,
+      "fns": 501,
+      "pub_fns": 227,
       "flag_file_counts": {
         "unsafe": 8,
         "mmap-cow": 2,
@@ -205,19 +205,19 @@
       "crate": "wasmer-engine",
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/engine",
-      "files": 147,
-      "lines": 37676,
-      "fns": 2169,
-      "pub_fns": 1267,
+      "files": 148,
+      "lines": 38425,
+      "fns": 2213,
+      "pub_fns": 1308,
       "flag_file_counts": {
         "unsafe": 83,
-        "mmap-cow": 0,
+        "mmap-cow": 1,
         "globals": 17,
         "tables": 17,
         "dlopen": 0,
         "asyncify": 0,
         "locks": 3,
-        "panics": 87
+        "panics": 88
       }
     },
     {
@@ -285,19 +285,19 @@
       "crate": "wasmer-vm",
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/vm",
-      "files": 31,
-      "lines": 16931,
-      "fns": 761,
-      "pub_fns": 349,
+      "files": 32,
+      "lines": 18199,
+      "fns": 839,
+      "pub_fns": 386,
       "flag_file_counts": {
-        "unsafe": 25,
-        "mmap-cow": 4,
+        "unsafe": 26,
+        "mmap-cow": 5,
         "globals": 5,
         "tables": 6,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 7,
-        "panics": 18
+        "locks": 8,
+        "panics": 19
       }
     },
     {

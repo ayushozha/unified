@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-compiler` (`vendor/wasmer-engine/lib/compiler`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `40` · **Lines:** `10122` · **Functions:** `492` (`221` public)
+- **Source tree:** `wasmer-engine` · **Files:** `40` · **Lines:** `10193` · **Functions:** `501` (`227` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -21,7 +21,7 @@
 | `src/engine/trap/frame_info.rs` | 226 | 7 (4) | `locks`, `panics` | Backtrace and trap information for compiled native modules. |
 | `src/engine/trap/mod.rs` | 8 | 0 (0) | — | — |
 | `src/engine/trap/stack.rs` | 92 | 3 (2) | `panics` | Given a `Trap`, this function returns the Wasm trace and the trap code. |
-| `src/engine/tunables.rs` | 394 | 39 (3) | `unsafe`, `globals`, `tables` | An engine delegates the creation of memories, tables, and globals |
+| `src/engine/tunables.rs` | 465 | 48 (9) | `unsafe`, `globals`, `tables` | An engine delegates the creation of memories, tables, and globals |
 | `src/engine/unwind/dummy.rs` | 19 | 2 (2) | — | Module for Dummy unwind registry. |
 | `src/engine/unwind/mod.rs` | 12 | 0 (0) | — | — |
 | `src/engine/unwind/systemv/compact_unwind/mod.rs` | 154 | 7 (7) | `unsafe`, `locks`, `panics` | Holds a description of the object-format-header (if any) and unwind info |
