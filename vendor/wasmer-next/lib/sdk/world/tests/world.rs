@@ -162,3 +162,16 @@ fn restore_after_growth_and_trap_on_another_thread() {
     .unwrap();
     assert_eq!(call(&mut moved, "read", 65536), 77);
 }
+
+#[test]
+fn bindings_read_the_declared_parameter_order() {
+    use wasmer_world::Type;
+    let world = program().create();
+    assert_eq!(world.parameters("write").unwrap(), [Type::I32, Type::I32]);
+    assert!(world.parameters("spin").unwrap().is_empty());
+    assert!(matches!(world.parameters("memory"), Err(Error::Missing(_))));
+    assert!(matches!(
+        world.parameters("unknown"),
+        Err(Error::Missing(_))
+    ));
+}
