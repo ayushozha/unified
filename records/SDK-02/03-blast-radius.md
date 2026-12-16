@@ -4,7 +4,7 @@ A Wasmer program now creates independent worlds, calls numeric exports and manag
 
 | Area | Finding | Verification |
 | --- | --- | --- |
-| Memory and mmu safety | Immutable shared images contain guest memory and mutable globals. A thread owns at most one warm store. An idle peer can retain its last store until replacement or thread exit. | Two workers alternated programs and retained a readable checkpoint beyond world drop. Median final physical footprint and RSS were 7,700,984 and 17,203,200 bytes, then 4,178,400 and 13,680,640 bytes. |
+| Memory and mmu safety | Immutable shared images contain guest memory and mutable globals. A thread owns at most one warm store. An idle peer can retain its last store until replacement or thread exit. | One worker alternated two programs and retained a readable checkpoint beyond world drop. Median final physical footprint and RSS were 7,700,984 and 17,203,200 bytes, then 4,178,400 and 13,680,640 bytes. |
 | Determinism and branch isolation | Every call mounts the committed image and only publishes a new checkpoint on success. | Four workers ran 128 independent calls. Growth, traps, cross-thread restore, limits and private globals passed. |
 | Security and escape surface | No host imports. Reject unsupported state and meter each guest call. The instruction budget does not cover compilation. | Endless loops exhausted fuel. Trapping writes did not commit, and a foreign image was rejected. |
 | Cross platform parity | This uses the native engine and its existing copy-on-write support. | macOS arm64 ran the tests. No Linux x86-64 or arm64 SDK run is claimed. |

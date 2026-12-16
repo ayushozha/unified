@@ -30,7 +30,7 @@
       "status": "MITIGATED",
       "risk": "LOW",
       "analysis": "Immutable shared images contain guest memory and mutable globals. A thread owns at most one warm store. An idle peer can retain its last store until replacement or thread exit.",
-      "verification": "Two workers alternated programs and retained a readable checkpoint beyond world drop. Median final physical footprint and RSS were 7,700,984 and 17,203,200 bytes, then 4,178,400 and 13,680,640 bytes."
+      "verification": "One worker alternated two programs and retained a readable checkpoint beyond world drop. Median final physical footprint and RSS were 7,700,984 and 17,203,200 bytes, then 4,178,400 and 13,680,640 bytes."
     },
     "determinism_and_branch_isolation": {
       "status": "MITIGATED",
