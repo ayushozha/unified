@@ -1,0 +1,22 @@
+# Rust & build artifacts
+**/target/
+**/*.rs.bk
+*.wasmu
+*.dylib
+*.so
+*.a
+*.o
+
+# Python & Node environments
+.venv/
+**/.venv/
+**/__pycache__/
+*.pyc
+node_modules/
+**/node_modules/
+
+# Large generated local benchmark fixtures (recreated by scripts/setup_fixtures.sh)
+fixtures/
+**/trades_50mb.csv
+*.zip
+.DS_Store

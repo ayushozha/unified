@@ -1,0 +1,16 @@
+{
+  "pinned_at_utc": "2026-12-16T01:07:00Z",
+  "isolation_policy": "STRICT_LOCAL_AND_AYUSHOZHA_UNIFIED_ONLY — NEVER PUSH OR PR TO WASMERIO/*",
+  "wasmer_engine": {
+    "source": "wasmerio/wasmer-engine",
+    "commit": "17118add9a376095f15c0732d440ce4e148ec7fd",
+    "date": "2026-12-15",
+    "subject": "Merge pull request #196 from wasmerio/macho-MAP_JIT-v2"
+  },
+  "wasmer_next": {
+    "source": "wasmerio/wasmer-next",
+    "commit": "c460f4a6c59f83505ad2e4dd03a0ad1886d92f22",
+    "date": "2026-12-15",
+    "subject": "ci: use official LLVM releases instead of custom builds (#138)"
+  }
+}
