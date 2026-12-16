@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-08",
+  "capability_ids": [
+    "SEC-08"
+  ],
+  "timestamp_utc": "2026-12-16T19:33:16Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_permissions.py",
+  "method": "Use the local coreutils WebC 36ea48f185ca15fe8454b1defb6a11754659dbed6330549662b62874d509f95f under WASMER_TEST_FILES. Sequential trials with fresh sandboxes and matching workspace and network settings. Only the second checks the archive identity and the entrypoint. Setup and cold invocation are separate. Process memory includes runtime caches. Compression is not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 36660542,
+      "p50": 36660542,
+      "p95": 36660542,
+      "p99": 36660542
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 946681458,
+      "p50": 946681458,
+      "p95": 946681458,
+      "p99": 946681458
+    },
+    "warm_step_ns": {
+      "n": 100,
+      "mean": 79747645.42,
+      "p50": 78609083,
+      "p95": 90868125,
+      "p99": 96926000
+    },
+    "verified_steps_per_second": 12.54,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 20431400,
+        "rss": 32243712
+      },
+      "live": {
+        "ri_phys_footprint": 202261296,
+        "rss": 284852224
+      }
+    },
+    "sha256": "6c3288d7cfd3f70eab75f179e7a6f81c139e41cc02d4ef1eb37efa3e282d050a"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 6899708,
+      "p50": 6899708,
+      "p95": 6899708,
+      "p99": 6899708
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 789003291,
+      "p50": 789003291,
+      "p95": 789003291,
+      "p99": 789003291
+    },
+    "warm_step_ns": {
+      "n": 100,
+      "mean": 84101893.25,
+      "p50": 79012333,
+      "p95": 110388500,
+      "p99": 158901666
+    },
+    "verified_steps_per_second": 11.89,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 63914776,
+        "rss": 243482624
+      },
+      "live": {
+        "ri_phys_footprint": 120636232,
+        "rss": 300335104
+      }
+    },
+    "sha256": "6c3288d7cfd3f70eab75f179e7a6f81c139e41cc02d4ef1eb37efa3e282d050a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical allowed output",
+      "passed": true,
+      "detail": "Each sandbox must produce all 101 lines with digest 6c3288d7cfd3f70eab75f179e7a6f81c139e41cc02d4ef1eb37efa3e282d050a."
+    }
+  ],
+  "verdict": "PASS"
+}

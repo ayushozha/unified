@@ -211,3 +211,36 @@ results. The sandbox defaults to 30 seconds and 1 MiB of retained output
 per stream. A call can shorten its deadline with `timeout_ms`. Allow time
 for first-use compilation. A command timeout does not undo prior writes.
 Numeric module snapshots and fuel budgets do not apply to these processes.
+
+## Restrict guest permissions
+
+Pass a JSON string as `manifest` to `World.sandbox` to require explicit
+grants. For example, after loading the trusted coreutils bytes above,
+use the following manifest to expose only its echo command to the caller.
+
+```python
+import hashlib
+import json
+
+manifest = json.dumps({
+    "package_sha256": [hashlib.sha256(utils).hexdigest()],
+    "commands": ["echo"],
+})
+with World.sandbox([utils], manifest=manifest) as guest:
+    assert guest.exec("echo", "ok")["stdout"] == b"ok\n"
+```
+
+In production, pin reviewed digests in a trusted configuration. Never
+let an untrusted caller choose its own permissions. The archive list must
+include every package and named dependency. Use lowercase hex SHA-256.
+Unknown fields, path-like entrypoints and unsupported networks are errors.
+Every grant is off by default in a supplied manifest. Set `stdin` or
+`workspace` to true to allow command input or the private persistent
+workspace. The optional network value is `disabled` or `loopback`. Loopback
+is confined to the sandbox. Neither mode provides access to the host.
+
+The command list controls the top-level launches through this interface.
+Trust the complete contents of each permitted package, including guest
+commands it starts internally. Disabling the workspace removes that mount.
+A program can still use its package files and temporary guest storage.
+Omitting the manifest preserves the default behavior described above.
