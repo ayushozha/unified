@@ -59,3 +59,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-053-binary-step-ring.md](mem-053-binary-step-ring.md) | **PAR-05** · PAR-05 matched all 256 turns. The warm median dropped from 32.63 to 10.13 microseconds. |
 | [mem-054-guest-http-handlers.md](mem-054-guest-http-handlers.md) | **LNG-21a** · LNG-21a verified 130 HTTP responses per mode and 20 targeted tests. A pair of requests took 178.21 microseconds at the warm median. |
 | [mem-055-native-http-timing.md](mem-055-native-http-timing.md) | **LNG-21** · LNG-21 verified 3,084 real HTTP replies over three comparisons. The latency target remains open. |
+| [mem-056-guarded-linear-memory.md](mem-056-guarded-linear-memory.md) | **CI-04** · CI-04 cleared the shared-to-mutable borrow error without suppressions. Nine engine tests and one fleet test passed. |
