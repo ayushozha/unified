@@ -184,3 +184,36 @@ def test_redaction_and_revoked_tool():
             await provider.run("return await call()")
 
     asyncio.run(exercise())
+
+
+def test_fastmcp_client_cancels_the_actual_request():
+    mcp = pytest.importorskip("fastmcp")
+    transforms = import_module("fastmcp.experimental.transforms.code_mode")
+    errors = import_module("mcp.shared.exceptions")
+
+    async def exercise():
+        server = mcp.FastMCP("Cancellation")
+        started = asyncio.get_running_loop().create_future()
+        stopped = asyncio.Event()
+
+        @server.tool
+        async def pause(ctx: mcp.Context) -> str:
+            started.set_result(ctx.request_context.request_id)
+            try:
+                await asyncio.sleep(45)
+                return "unexpected"
+            finally:
+                stopped.set()
+
+        server.add_transform(transforms.CodeMode(sandbox_provider=WasmerSandboxProvider()))
+        async with mcp.Client(server) as client:
+            params = {"code": "return await call_tool('pause', {})"}
+            job = asyncio.create_task(client.call_tool("execute", params, raise_on_error=False))
+            request_id = await asyncio.wait_for(started, timeout=20)
+            await client.cancel(request_id)
+            await asyncio.wait_for(stopped.wait(), timeout=8)
+            with pytest.raises(errors.McpError, match="cancelled"):
+                await asyncio.wait_for(job, timeout=8)
+            assert await client.ping()
+
+    asyncio.run(exercise())

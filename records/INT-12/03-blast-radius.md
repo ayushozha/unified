@@ -20,5 +20,6 @@ Accept FastMCP's existing CodeMode sandbox provider protocol. Run guest statemen
 - Ruff passed on the changed Python files.
 - Formatting passed on the changed Python files.
 - Six requests per provider yielded identical text and exactly twelve authorized tool calls per provider. Full-client cancellation and authorization behavior were tested separately.
+- One additional full-client test stopped an active tool by its real MCP request ID and pinged the surviving connection.
 
 This is a functional integration for JSON data. Use external resource limits for untrusted tenants. Synchronous tools still need explicit timeouts. The Wasmer path was substantially slower than FastMCP's built-in provider.

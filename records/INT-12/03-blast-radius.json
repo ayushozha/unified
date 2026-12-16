@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "subfeature_id": "INT-12",
-  "timestamp_utc": "2026-12-16T21:39:41Z",
+  "timestamp_utc": "2026-12-16T21:40:34Z",
   "touched_crates": [
     "wasmer-rl-python"
   ],
@@ -91,6 +91,11 @@
       "command": "python3 benchmarks/wlk/fastmcp_provider.py",
       "passed": true,
       "summary": "Six requests per provider yielded identical text and exactly twelve authorized tool calls per provider. Full-client cancellation and authorization behavior were tested separately."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_code_mode.py -k actual_request",
+      "passed": true,
+      "summary": "One additional full-client test stopped an active tool by its real MCP request ID and pinged the surviving connection."
     }
   ],
   "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
