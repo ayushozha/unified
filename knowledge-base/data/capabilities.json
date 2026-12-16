@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:53:50Z",
+  "updated_at_utc": "2026-12-16T18:54:52Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3120,12 +3120,18 @@
       "description": "pip install wasmer-rl or unified Wasmer SDK.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/sdk/"
+        "vendor/wasmer-next/lib/sdk/",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_world.py",
+        "benchmarks/wlk/python_world.py"
       ],
-      "evidence": [],
-      "gaps": "Build PyO3 shared-memory wasmer-rl Python package."
+      "evidence": [
+        "records/SDK-01/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "An installed local wasmer-rl wheel provides native world calls and shared read-only snapshots on Python 3.11+. No PyPI release or Linux wheel was attempted."
     },
     {
       "id": "SDK-02",

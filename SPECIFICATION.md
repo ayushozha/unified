@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:53:50Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:54:52Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -264,7 +264,7 @@
 
 | ID | Capability | Requirement | Priority | Tier | Current Status |
 | --- | --- | --- | --- | --- | --- |
-| `SDK-01` | **Python SDK** | pip install wasmer-rl or unified Wasmer SDK. | `P0` | `P0-Launch` | **Not Implemented** |
+| `SDK-01` | **Python SDK** | pip install wasmer-rl or unified Wasmer SDK. | `P0` | `P0-Launch` | **Validated** |
 | `SDK-02` | **Rust SDK** | Native runtime integration. | `P0` | `P0-Launch` | **Validated** |
 | `SDK-03` | **JavaScript SDK** | Agent and application integrations. | `P1` | `P1` | **Partially Implemented** |
 | `SDK-04` | **Environment creation** | world.create() | `P0` | `P0-Launch` | **Partially Implemented** |
