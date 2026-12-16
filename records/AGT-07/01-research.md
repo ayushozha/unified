@@ -1,0 +1,7 @@
+# One offline workspace for Python, shell, SQL and API operations
+
+On main, benchmarks/omniworld/omniworld_core.py::OmniWorldEnv.__init__ opens an in-memory SQLite database and maintains its own files. It does not run a shell and a Python web handler against the same workspace. On the local stack, images/shell_image.py::shell_image prepares verified WASIX tools. images/wasix_image.py::python_image resolves a CPython runtime with pinned wheels. Each opens its own sandbox. images/guest_web.py::total already provides a tested ASGI endpoint.
+
+Factor out the existing shell package verification so that an explicit tool session can load both archives into one sandbox. Preserve the Python-only and shell-only entry points and their current command policy. Keep Internet access disabled, never inherit host secrets and treat code and packages as trusted inputs. Pass data separately through stdin and parameterized statements, following [Python sqlite3](https://docs.python.org/3/library/sqlite3.html#how-to-use-placeholders-to-bind-values-in-sql-queries). Use the existing [HTTPX ASGI transport](https://fastapi.tiangolo.com/advanced/async-tests/) for an offline API. Do not add a host execution fallback.
+
+Check a multi-command round trip, rollback after a bad request, separate workspaces, absent commands and unmodified standalone images. Compare per-record and batched tools on identical requests. Only claim the actual offline execution tested here. Directed egress, credentials and durable cross-session recovery have separate requirements.
