@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:46:01Z",
+  "updated_at_utc": "2026-12-16T21:51:25Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3661,10 +3661,19 @@
       "description": "PPO and GRPO training.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build TRL GRPOTrainer Wasmer reward & multi-turn environment integration."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/trl.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_trl.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/trl.md",
+        "records/INT-04/04-trainer-step.json",
+        "benchmarks/wlk/trl_steps.py"
+      ],
+      "evidence": [
+        "records/INT-04/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "GRPOTrainer was exercised with constrained two-turn Qwen sampling on CPU. General tool-call parsing and PPO were not measured. ChronoLab remains a separate training goal."
     },
     {
       "id": "INT-05",
