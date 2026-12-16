@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-11",
+  "timestamp_utc": "2026-12-16T18:02:15Z",
+  "touched_crates": [
+    "wlk-record",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/callback.py",
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/record.py",
+    "vendor/wasmer-next/docs/architecture/abi-and-codegen.md",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/record.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/callback.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/tests.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/tests/callbacks.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Recorder::external_lookup",
+    "Reply",
+    "CallbackError",
+    "CallbackReplay::{new,start,finish,is_finished}",
+    "Divergence",
+    "Event::{HostCall,HostReply}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Playback holds the tape and a decoded index. Cloned branches share immutable events.",
+      "verification": "Live recording used 3,867,008 bytes of physical footprint and 5,472,256 RSS. Replay used 10,060,184 and 11,583,488 bytes respectively. Both decoding ceilings apply."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Matching includes task, callback name and digest of the request. Starts and completions follow recorded order, independent of unrelated events.",
+      "verification": "Identical requests with different results, out-of-order finishes, nested steps and cancellation all passed. Divergence left the cursor unchanged."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only live mode takes a provider closure. The caller controls admission and which outputs may be stored. Request hashing is not encryption.",
+      "verification": "Tests verified no invocation when even a minimal reply cannot fit. An unrecordable result after invocation is returned with a distinct error to prevent accidental retries."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The portable code uses the existing pinned codec and SHA-256. The benchmark alone uses Darwin accounting.",
+      "verification": "Eleven tests passed on macOS arm64 and x86-64 Linux. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No new execution-engine dependency, compiler hooks or code generation.",
+      "verification": "All 22 WLK workspace members passed the boundary check."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "New callback variants follow the original wire tags. The public recorder API gains callbacks. No guest ABI or default permissions changed.",
+      "verification": "The earlier DET-05 pipe tape reproduced the same byte digest. All 31 syscall tests and 3 trace tests passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A local SHA-256 tool is a small measured workload. There is no external network latency in the comparison.",
+      "verification": "Live capture measured 125 ns median and 250 ns p99. Replay measured 42 ns and 84 ns with a 1.65 ms median file load and indexing cost."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record -p wlk-trace -p wlk-syscalls",
+      "passed": true,
+      "summary": "45 tests passed on macOS across recorder, trace and syscall crates."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record --lib (x86-64 Linux)",
+      "passed": true,
+      "summary": "11 recorder tests passed on Linux."
+    },
+    {
+      "command": "python3 benchmarks/wlk/callback.py",
+      "passed": true,
+      "summary": "Five capture and replay pairs reproduced every result with no live callback on replay."
+    },
+    {
+      "command": "python3 benchmarks/wlk/record.py (measurement functions only)",
+      "passed": true,
+      "summary": "The five DET-05 recordings retained their original SHA-256 digest."
+    },
+    {
+      "command": "cargo +nightly check --locked --all-targets -p wlk-record -p wlk-kernel",
+      "passed": true,
+      "summary": "Nightly checked both crates including all tests."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked --all-targets -p wlk-record -- -D clippy::all",
+      "passed": true,
+      "summary": "Recorder lint passed."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked --all-targets -p wlk-kernel -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel benchmark lint passed."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-record",
+      "passed": true,
+      "summary": "Public API documentation built with warnings denied."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
