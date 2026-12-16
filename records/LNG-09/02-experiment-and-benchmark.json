@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-09",
+  "capability_ids": [
+    "LNG-09"
+  ],
+  "timestamp_utc": "2026-12-16T20:33:27Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_web.py",
+  "method": "Send 65 POST requests per interpreter using the same HTTPX ASGI transport and strict schema. Starlette calls the validator directly. FastAPI performs validation during routing. Include request construction and decoding the response. Exclude imports and interpreter startup. Host memory sampled after guest exit includes caches. Peak memory and compression are unmeasured. This measures in-guest HTTP handling and excludes host shared-memory transport.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 3621514044,
+      "p50": 3621514044,
+      "p95": 3621514044,
+      "p99": 3621514044
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 2863959,
+      "p50": 2863959,
+      "p95": 2863959,
+      "p99": 2863959
+    },
+    "warm_step_ns": {
+      "n": 64,
+      "mean": 727902.3,
+      "p50": 551417,
+      "p95": 1448042,
+      "p99": 3352458
+    },
+    "verified_steps_per_second": 1373.81,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 461407408,
+        "rss": 687439872
+      },
+      "live": {
+        "ri_phys_footprint": 530678960,
+        "rss": 757727232
+      }
+    },
+    "sha256": "a0e170bc6e5e249f121acc2cbc4e96f94a9ff937cd8ed18f7555b40781c26052"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2311861793,
+      "p50": 2311861793,
+      "p95": 2311861793,
+      "p99": 2311861793
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 3573584,
+      "p50": 3573584,
+      "p95": 3573584,
+      "p99": 3573584
+    },
+    "warm_step_ns": {
+      "n": 64,
+      "mean": 903464.81,
+      "p50": 675500,
+      "p95": 1920583,
+      "p99": 3720709
+    },
+    "verified_steps_per_second": 1106.85,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 530695344,
+        "rss": 757743616
+      },
+      "live": {
+        "ri_phys_footprint": 531104968,
+        "rss": 758136832
+      }
+    },
+    "sha256": "a0e170bc6e5e249f121acc2cbc4e96f94a9ff937cd8ed18f7555b40781c26052"
+  },
+  "correctness_checks": [
+    {
+      "name": "HTTP status and response body",
+      "passed": true,
+      "detail": "Checked each of 65 results per framework with a separate arithmetic reference."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-09",
+  "timestamp_utc": "2026-12-16T20:33:37Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_web.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_web.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_web_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/web.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/web.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wheels.assets",
+    "guest_web.client",
+    "guest_web.total",
+    "guest_web.handle"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Image and client lifetime",
+      "verification": "Bundles load one interpreter and reject duplicate package names. Each client closes on exit. The samples measure host memory after requests, including caches. Peak usage and compression are unmeasured. Final physical footprint and RSS were 530,678,960 and 757,727,232 bytes, then 531,104,968 and 758,136,832 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Separate scopes handle every request. A fresh valid body succeeded after schema and routing errors on both frameworks."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Boundaries",
+      "verification": "The example hands a trusted app directly to HTTPX and disables proxy inheritance. Malformed requests return a generic validation message. The code exposes no public socket or user-supplied URL."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Tested the CPython 3.13 WASIX package on macOS arm64. Linux hosts were not tested here."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Runtime",
+      "verification": "The installed SDK ran Pydantic 2.13.4 with its native 2.46.4 core. This exercise did not compare compiler tiers."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Adds a separate web image and supports chained manifests. Existing single-layer images still resolve the same filenames. No changes to host ABI."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Both routers process 64 warm requests after the first call. Timings include request construction and response parsing inside the guest. FastAPI took 23% longer at the median than the Starlette route with explicit validation. Warm p50 / p95 / p99 were 551,417 / 1,448,042 / 3,352,458 ns, then 675,500 / 1,920,583 / 3,720,709 ns. Throughput was 1373.81 and 1106.85 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_web_image.py",
+      "passed": true,
+      "summary": "5 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_web.py",
+      "passed": true,
+      "summary": "All 130 ASGI results matched independent status and arithmetic checks. Both sets had the same digest."
+    },
+    {
+      "command": "Run the Python example in images/web.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python wheels.py web \"$WASMER_RL_WHEELS\"",
+      "passed": true,
+      "summary": "Verified the interpreter and 15 wheels spanning three manifests."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
