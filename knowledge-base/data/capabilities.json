@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:17:15Z",
+  "updated_at_utc": "2026-12-16T20:26:11Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -884,10 +884,15 @@
       "description": "pandas, DuckDB.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build/verify WASIX pandas & DuckDB wheels and test DataFrame branching."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
+        "benchmarks/wlk/wasix_imports.py"
+      ],
+      "evidence": [
+        "records/LNG-03a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Indexed function imports and replayed pandas and DuckDB in the Python guest. Full analytics tests and benchmark are pending."
     },
     {
       "id": "LNG-04",

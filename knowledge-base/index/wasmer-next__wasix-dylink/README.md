@@ -1,6 +1,6 @@
 # Crate Index: `wasix-dylink` (`vendor/wasmer-next/lib/wasix/dylink`)
 
-- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12257` · **Functions:** `431` (`98` public)
+- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12374` · **Functions:** `434` (`98` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -11,7 +11,7 @@
 | `src/runtime/cache.rs` | 497 | 22 (8) | `locks`, `panics` | Host-owned preparation, shared by opt-in native loader roots. |
 | `src/runtime/closures.rs` | 886 | 19 (5) | `globals`, `asyncify`, `locks`, `panics` | Typed closure pools participate in the ordinary dynamic-image transaction. |
 | `src/runtime/forward.rs` | 289 | 13 (6) | `tables`, `locks`, `panics` | Typed edges and unresolved-call traps, all using ordinary exec instrumentation. |
-| `src/runtime/graph.rs` | 1243 | 43 (21) | `asyncify`, `panics` | A loader-owned direct-call slot, retained after its first concrete binding. |
+| `src/runtime/graph.rs` | 1360 | 46 (21) | `asyncify`, `panics` | A loader-owned direct-call slot, retained after its first concrete binding. |
 | `src/runtime/load.rs` | 917 | 18 (11) | `locks`, `panics` | — |
 | `src/runtime/mod.rs` | 4052 | 162 (4) | `globals`, `tables`, `dlopen`, `locks`, `panics` | Per-image EH/PIC loader. Shared state contains plans/source, never store-local functions. |
 | `src/runtime/policy.rs` | 328 | 38 (4) | — | Guest ABI conventions, separate from graph publication and store ownership. |
