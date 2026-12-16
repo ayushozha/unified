@@ -32,7 +32,7 @@ fn exception(err: Error) -> PyErr {
         | Error::ForeignSnapshot => PyValueError::new_err(message),
         Error::Missing(_) => PyKeyError::new_err(message),
         Error::Signature => PyTypeError::new_err(message),
-        Error::Exhausted => PyTimeoutError::new_err(message),
+        Error::Exhausted | Error::Timeout => PyTimeoutError::new_err(message),
         _ => PyRuntimeError::new_err(message),
     }
 }
@@ -62,6 +62,14 @@ impl WorldBuilder {
     }
     fn fuel(&self, points: u64) -> Self {
         Self(self.0.clone().fuel(points))
+    }
+
+    fn timeout_ms(&self, milliseconds: u64) -> Self {
+        Self(
+            self.0
+                .clone()
+                .timeout(std::time::Duration::from_millis(milliseconds)),
+        )
     }
 
     fn compile(&self, py: Python<'_>) -> PyResult<Program> {
