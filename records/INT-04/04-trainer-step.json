@@ -1,0 +1,56 @@
+{
+  "step": 1,
+  "method": "CPU GRPO on two legal digit actions per guest, optimized on the final decision with the complete episode reward",
+  "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+  "versions": {
+    "torch": "2.15.0",
+    "trl": "1.18.0",
+    "transformers": "5.27.1",
+    "datasets": "5.2.0",
+    "accelerate": "1.15.0",
+    "peft": "0.21.3",
+    "gymnasium": "1.4.0"
+  },
+  "device": "cpu",
+  "trainable": 3293184,
+  "seed": 17,
+  "gradient_norm": 9.153791427612305,
+  "reward_mean": 1.125,
+  "train_seconds": 2.3473,
+  "actions": [
+    [
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1
+    ]
+  ],
+  "rewards": [
+    2.0,
+    0.0,
+    1.0,
+    2.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+  "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+  "adapter_after": "8a626c16a89fe86c0888e207528550d9c1364ae6a6e377c9820065da9dac5b7c",
+  "repeat": "A second clean process matched both action sequences, all eight rewards and all three weight hashes."
+}

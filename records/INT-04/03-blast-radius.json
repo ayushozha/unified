@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-04",
+  "timestamp_utc": "2026-12-16T21:51:25Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/trl_steps.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/trl.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_trl.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/trl.md"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.trl.WasmerEnvironment"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory lifetime",
+      "verification": "Reset releases the old branch. Footprint includes Python and the shared compiled fixture. Peak usage and compression were not sampled. Final physical footprint and RSS were 37,028,536 and 63,995,904 bytes, then 37,094,072 and 64,061,440 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Branch isolation",
+      "verification": "The test checks independent resets, sibling steps and the unchanged template. A failed reset cannot reuse the previous score."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Tool safety",
+      "verification": "Only the step function is exposed. Reject actions outside the declared set and reject a nonfinite or failed rollout."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Measured on macOS arm64. Neither Linux target was exercised."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler tiers",
+      "verification": "Used the optimized native module from AGT-25a with the new Python sources. No compiler tier or code generation changed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "API",
+      "verification": "Additive Python integration requires the Gym extra. The environment factory in TRL is experimental. The C and WASIX interfaces are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Turn latency",
+      "verification": "The additional JSON and score work cost 2.042 microseconds at the median. The p99 was slightly lower in this run. Warm p50 / p95 / p99 were 7,500 / 9,875 / 16,375 ns, then 9,542 / 11,958 / 14,584 ns. Throughput was 126076.06 and 101010.86 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=4 tests/test_trl.py tests/test_gymnasium.py",
+      "passed": true,
+      "summary": "22 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "two decisions, total reward 1."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/trl_steps.py",
+      "passed": true,
+      "summary": "All 1,799 observation and reward pairs matched per path across seven episodes. The training check recorded a mean return of 1.125 and unchanged base weights."
+    },
+    {
+      "command": "python -Bu examples/trl_update.py",
+      "passed": true,
+      "summary": "A real CPU GRPO update changed the trainable weights and preserved the frozen base."
+    },
+    {
+      "command": "Compare the action, reward and weight digests from two clean CPU runs",
+      "passed": true,
+      "summary": "All 16 actions, eight returns and final weights matched."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

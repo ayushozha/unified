@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-04",
+  "capability_ids": [
+    "INT-04"
+  ],
+  "timestamp_utc": "2026-12-16T21:49:20Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/trl_steps.py",
+  "method": "Install the optimized SDK with the gym extra and run on macOS. Measure direct WorldEnv.step and then the TRL step tool including JSON output. Exclude caller parsing, model sampling, validation and reset from warm step latencies. The separate CPU optimizer receipt covers real model execution. The direct path is stopped by this driver at the same turn limit. Host memory includes the shared program. Peak and compression were not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 49636.86,
+      "p50": 31750,
+      "p95": 143500,
+      "p99": 143500
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 11803.43,
+      "p50": 8916,
+      "p95": 30000,
+      "p99": 30000
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 7931.72,
+      "p50": 7500,
+      "p95": 9875,
+      "p99": 16375
+    },
+    "verified_steps_per_second": 126076.06,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 37028536,
+        "rss": 63995904
+      },
+      "live": {
+        "ri_phys_footprint": 37028536,
+        "rss": 63995904
+      }
+    },
+    "sha256": "2e13509c1636221370c4fb7082ddb0af9d5921cedc364b2670255779de11121a"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 32952.43,
+      "p50": 28042,
+      "p95": 52417,
+      "p99": 52417
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 11107.14,
+      "p50": 10333,
+      "p95": 15792,
+      "p99": 15792
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 9899.93,
+      "p50": 9542,
+      "p95": 11958,
+      "p99": 14584
+    },
+    "verified_steps_per_second": 101010.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 37094072,
+        "rss": 64061440
+      },
+      "live": {
+        "ri_phys_footprint": 37094072,
+        "rss": 64061440
+      }
+    },
+    "sha256": "2e13509c1636221370c4fb7082ddb0af9d5921cedc364b2670255779de11121a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Per-step and total reward parity",
+      "passed": true,
+      "detail": "Compared 1799 observations and rewards per path across 7 isolated episodes. Checked the trainer turn budget and cumulative reward."
+    }
+  ],
+  "verdict": "PASS"
+}
