@@ -4,6 +4,7 @@
 #![cfg(all(feature = "sys", feature = "cranelift"))]
 
 use wasmer_compiler_cranelift::Cranelift;
+use wasmer_engine::sys::NativeEngineExt;
 use wasmer_engine::{Engine, Global, Instance, Module, Store, Type, Value, imports};
 use wasmer_types::Features;
 
@@ -87,7 +88,7 @@ fn build_unexported_globals_wasm() -> Vec<u8> {
         0x23, 0x04, 0x44,
     ]);
     body.extend_from_slice(&10.0f64.to_le_bytes());
-    body.extend_from_slice(&[0xa2, 0xaa, 0x7c, 0x0b]); // * 10.0 -> i64 + end
+    body.extend_from_slice(&[0xa2, 0xb0, 0x7c, 0x0b]); // * 10.0 -> i64.trunc_f64_s + i64.add + end
 
     let mut code_sec = vec![0x01, body.len() as u8];
     code_sec.extend_from_slice(&body);
@@ -125,7 +126,7 @@ fn chk02_in_place_rewind_and_cross_store_fork_preserve_unexported_globals() {
     let step_a2 = inst_a2.exports.get_typed_function::<i32, i64>(&store_a, "step").unwrap();
 
     // Advance inst_a1 twice and inst_a2 differently inside the SAME Store!
-    let r1 = step_a1.call(&mut store_a, 5).unwrap();
+    let _r1 = step_a1.call(&mut store_a, 5).unwrap();
     let r2 = step_a1.call(&mut store_a, 7).unwrap();
     let sibling_before = step_a2.call(&mut store_a, 19).unwrap();
     assert_ne!(r2, sibling_before);

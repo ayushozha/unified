@@ -99,7 +99,7 @@ impl Instance {
         entries: &[(u32, wasmer_types::Type, u128)],
     ) -> Result<(), String> {
         let mut store_mut = store.as_store_mut();
-        if self._handle.store_id() != store_mut.objects().id() {
+        if self._handle.store_id() != store_mut.objects_mut().id() {
             return Err("Instance does not belong to the provided Store".to_string());
         }
         self._handle
