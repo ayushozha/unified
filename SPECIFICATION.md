@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T10:30:00Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T17:54:34Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -102,7 +102,7 @@
 | `DET-04` | **Deterministic replay** | Reproduce previous execution using recorded actions. | `P0` | `P0-Launch` | **Validated** |
 | `DET-05` | **Event recording** | Record inputs, outputs and state changes. | `P1` | `P1` | **Partially Implemented** |
 | `DET-06` | **Virtual filesystem** | Isolate application files and support overlays. | `P0` | `P0-Launch` | **Validated** |
-| `DET-07` | **Virtual networking** | Connect environments without requiring host ports. | `P1` | `P1` | **Implemented** |
+| `DET-07` | **Virtual networking** | Connect environments without requiring host ports. | `P1` | `P1` | **Validated** |
 | `DET-08` | **Network event replay** | Reproduce recorded network interactions. | `P1` | `P1` | **Not Implemented** |
 | `DET-09` | **State fingerprinting** | Verify that restored environments match their original state. | `P0` | `P0-Launch` | **Validated** |
 | `DET-10` | **Deterministic scheduling** | Control supported concurrency behavior for reproducibility. | `P1` | `P1` | **Partially Implemented** |

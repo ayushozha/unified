@@ -1145,19 +1145,19 @@
       "crate": "wlk-kernel",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/kernel",
-      "files": 189,
-      "lines": 161853,
-      "fns": 7092,
+      "files": 190,
+      "lines": 162142,
+      "fns": 7104,
       "pub_fns": 1929,
       "flag_file_counts": {
-        "unsafe": 7,
+        "unsafe": 8,
         "mmap-cow": 27,
         "globals": 0,
         "tables": 0,
         "dlopen": 2,
         "asyncify": 3,
         "locks": 101,
-        "panics": 133
+        "panics": 134
       }
     },
     {

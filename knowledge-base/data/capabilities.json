@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T10:30:00Z",
+  "updated_at_utc": "2026-12-16T17:54:34Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1287,14 +1287,17 @@
       "description": "Connect environments without requiring host ports.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+        "vendor/wasmer-next/wlk/crates/vnet-switch/",
+        "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+        "benchmarks/wlk/switch.py"
       ],
       "evidence": [
-        "wlk-vnet-switch in-memory network crate present"
+        "wlk-vnet-switch in-memory network crate present",
+        "records/DET-07/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Benchmark 1,024+ sandboxes communicating over wlk-vnet-switch."
+      "gaps": "1,024 WLK kernels routed TCP and UDP on one switch. This benchmark does not run Wasm guest code."
     },
     {
       "id": "DET-08",
