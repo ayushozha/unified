@@ -1,5 +1,7 @@
 """Exercise local WebC archives from the workspace's pinned wasmer-test-files."""
 
+import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -69,3 +71,54 @@ def test_guest_timeout_and_clean_recovery():
         result = guest.exec("sleep", "5", timeout_ms=500)
         assert result["reason"] == "timeout" and result["code"] != 0
         assert guest.exec("cat", stdin=b"\x00\xfftest")["stdout"] == b"\x00\xfftest"
+
+
+def test_manifest_must_grant_every_archive_before_opening():
+    package = UTILS.read_bytes()
+    identity = hashlib.sha256(package).hexdigest()
+    with pytest.raises(ValueError):
+        World.sandbox([package], manifest='{"network":"host"}')
+    with pytest.raises(PermissionError):
+        World.sandbox([package], manifest="{}")
+    with pytest.raises(PermissionError):
+        World.sandbox([package, b"unknown"], manifest=json.dumps({"package_sha256": [identity]}))
+    with pytest.raises(PermissionError):
+        World.sandbox([package], dependencies={"extra/name@1.0.0": b"unknown"},
+                      manifest=json.dumps({"package_sha256": [identity]}))
+
+
+def test_manifest_controls_command_and_input():
+    package = UTILS.read_bytes()
+    manifest = {"package_sha256": [hashlib.sha256(package).hexdigest()], "commands": ["echo", "pwd"]}
+    with World.sandbox([package], manifest=json.dumps(manifest)) as guest:
+        for command in ("cat", "/bin/echo", "echo.sh"):
+            with pytest.raises(PermissionError):
+                guest.exec(command)
+        with pytest.raises(PermissionError):
+            guest.exec("echo", stdin=b"")
+        assert guest.exec("echo", "ok")["stdout"] == b"ok\n"
+        assert guest.exec("pwd")["stdout"] == b"/\n"
+    manifest.update(commands=["cat", "pwd"], stdin=True, workspace=True)
+    with World.sandbox([package], manifest=json.dumps(manifest)) as guest:
+        assert guest.exec("cat", stdin=b"hello")["stdout"] == b"hello"
+        assert guest.exec("pwd")["stdout"] == b"/workspace\n"
+
+
+@pytest.mark.parametrize("network, expected", [("disabled", b"denied\n"), ("loopback", b"bound\n")])
+def test_manifest_internal_sockets(network, expected):
+    package = PYTHON.read_bytes()
+    manifest = {"package_sha256": [hashlib.sha256(package).hexdigest()],
+                "commands": ["python"], "network": network}
+    probe = """import socket
+try:
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        s.listen()
+        print('bound')
+except OSError:
+    print('denied')
+"""
+    with World.sandbox([package], manifest=json.dumps(manifest), timeout_ms=120000) as guest:
+        result = guest.exec_code(probe)
+        assert result["code"] == 0, result["stderr"]
+        assert result["stdout"] == expected
