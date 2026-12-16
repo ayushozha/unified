@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:46:16Z",
+  "updated_at_utc": "2026-12-16T19:51:53Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -912,14 +912,22 @@
       "description": "SQLite, SQLAlchemy.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/omniworld_core.py"
+        "benchmarks/omniworld/omniworld_core.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_database.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/database.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/python313.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_database_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/database.md",
+        "benchmarks/wlk/wasix_database.py"
       ],
       "evidence": [
-        "SQLite 3.53.3 uncommitted tx branching validated"
+        "SQLite 3.53.3 uncommitted tx branching validated",
+        "records/LNG-05/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Package and verify SQLAlchemy 2.x on WASIX Python."
+      "gaps": "Verified SQLAlchemy 2.1.10 with CPython 3.13.15 and SQLite 3.53.3 on macOS arm64. Covered file durability across guest processes within one sandbox, rollback and nested transactions."
     },
     {
       "id": "LNG-06",

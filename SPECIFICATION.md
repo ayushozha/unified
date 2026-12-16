@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:46:16Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:51:53Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -70,7 +70,7 @@
 | `LNG-02` | **Numerical computing** | NumPy, SciPy. | `P0` | `P0-Launch` | **Validated** |
 | `LNG-03` | **Data processing** | pandas, DuckDB. | `P0` | `P0-Launch` | **Not Implemented** |
 | `LNG-04` | **Machine learning** | scikit-learn. | `P0` | `P0-Launch` | **Validated** |
-| `LNG-05` | **Databases** | SQLite, SQLAlchemy. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `LNG-05` | **Databases** | SQLite, SQLAlchemy. | `P0` | `P0-Launch` | **Validated** |
 | `LNG-06` | **Data validation** | Pydantic, pydantic-core. | `P0` | `P0-Launch` | **Not Implemented** |
 | `LNG-07` | **Mathematical verification** | SymPy. | `P0` | `P0-Launch` | **Validated** |
 | `LNG-08` | **Testing** | pytest, Hypothesis. | `P0` | `P0-Launch` | **Not Implemented** |

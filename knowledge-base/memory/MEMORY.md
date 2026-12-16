@@ -43,3 +43,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-037-sandbox-permissions.md](mem-037-sandbox-permissions.md) | **SEC-08** · Validate every package and named dependency before ingestion. A supplied empty manifest grants nothing. |
 | [mem-038-resource-configuration.md](mem-038-resource-configuration.md) | **SDK-15** · Use native Cranelift fuel for repeatable instruction charges. Use a wall deadline only as a safety backstop. Reject unsupported resource settings. |
 | [mem-039-offline-polynomial-grading.md](mem-039-offline-polynomial-grading.md) | **LNG-07** · Check universal wheels by digest and load them into guest storage. Supply bounded answer data separately from trusted grader code. |
+| [mem-040-wasix-orm.md](mem-040-wasix-orm.md) | **LNG-05** · For synchronous SQLAlchemy with SQLite, use the pinned Python 3.13.20 package and its checked Bash and coreutils dependencies. |
