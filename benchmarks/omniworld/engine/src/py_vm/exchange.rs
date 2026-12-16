@@ -153,3 +153,76 @@ impl ThreadWorldPool {
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_world::python_world;
+
+    #[test]
+    #[ignore = "requires the pinned OmniWorld CPython image"]
+    fn binary_round_trip() {
+        let (mut pool, mut world) = python_world();
+        let source = r#"
+def echo(value):
+    return value
+def wrong(value):
+    return "text"
+def fail(value):
+    print("noise",flush=True)
+    raise ValueError("test failure")
+count = 0
+def next_value(value):
+    global count
+    count += 1
+    return bytes([count]) + value
+"#;
+        assert_eq!(pool.exec_python(&mut world, source).0, 0);
+        let mut buf = [0; CMD_BUF_CAP];
+        for input in [&b""[..], &b"\0a\xff\x00"[..], &[0xab; CMD_BUF_CAP][..]] {
+            let n = pool
+                .call_bytes(&mut world, c"echo", input, &mut buf)
+                .unwrap();
+            assert_eq!(&buf[..n], input);
+        }
+        assert!(
+            pool.call_bytes(&mut world, c"echo", &[1; CMD_BUF_CAP + 1], &mut buf)
+                .is_err()
+        );
+        for name in [c"missing", c"wrong", c"fail", c"count"] {
+            assert!(pool.call_bytes(&mut world, name, b"", &mut buf).is_err());
+        }
+        let mut small = [99; 1];
+        assert!(
+            pool.call_bytes(&mut world, c"echo", b"ab", &mut small)
+                .is_err()
+        );
+        assert_eq!(small, [99]);
+        assert!(
+            world
+                .ctx_data
+                .kernel
+                .lock()
+                .unwrap()
+                .vfs
+                .stdout_buf
+                .is_empty()
+        );
+
+        let snap = pool.snapshot(&world);
+        let mut fork = pool.try_fork_world(&snap, 0).unwrap();
+        let mut invoke = |pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, n| {
+            assert_eq!(
+                pool.call_bytes(world, c"next_value", b"x", &mut buf)
+                    .unwrap(),
+                2
+            );
+            assert_eq!(&buf[..2], &[n, b'x']);
+        };
+        invoke(&mut pool, &mut world, 1);
+        invoke(&mut pool, &mut world, 2);
+        invoke(&mut pool, &mut fork, 1);
+        pool.rewind(&mut world, &snap);
+        invoke(&mut pool, &mut world, 1);
+    }
+}

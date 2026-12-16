@@ -7,6 +7,8 @@ mod eng17_bench;
 mod eng20_bench;
 mod py_vm;
 mod rl;
+#[cfg(test)]
+mod test_world;
 
 use std::fs;
 use std::path::Path;

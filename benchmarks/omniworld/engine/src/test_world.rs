@@ -1,0 +1,24 @@
+//! Native tests share the same verified bytecode and base filesystem as the benchmark.
+use super::{BaseMemFs, PooledPythonWorld, ThreadWorldPool, build_engine_and_module};
+use std::path::PathBuf;
+
+pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let dir = std::env::var_os("UNIFIED_OMNI_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("../../../fixtures"));
+    let wasm = dir.join("python313_unmodified.wasm");
+    crate::verify_unmodified_python_wasm(&wasm);
+    let (engine, module, _, _) =
+        build_engine_and_module(&wasm, &dir.join("python313_unmodified_wasmer8.wasmu"));
+    let fs = BaseMemFs::load_from_host_dir(
+        &dir.join("python313-rootfs"),
+        &[(
+            "/world/omniworld_core.py",
+            include_bytes!("../../omniworld_core.py").to_vec(),
+        )],
+    );
+    let mut pool = ThreadWorldPool::new(&engine, &module);
+    let world = pool.boot_golden_master(fs, 20261215);
+    (pool, world)
+}
