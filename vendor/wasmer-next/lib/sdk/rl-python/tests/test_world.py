@@ -112,3 +112,38 @@ def test_reject_invalid_input():
         rl.Program(b"malformed")
     with pytest.raises(ValueError):
         rl.Program('(module (import "host" "run" (func)) (memory (export "m") 1))')
+
+
+def test_builder_limits_are_local_and_reusable():
+    base = rl.World.builder(MODULE).pages(1)
+    larger = base.pages(2).fuel(1000)
+    assert isinstance(base, rl.WorldBuilder)
+    assert base.create().call("grow", 1) == -1
+    assert larger.create().call("grow", 1) == 1
+    assert base.create().call("grow", 1) == -1
+    with pytest.raises(TimeoutError):
+        base.fuel(1).create().call("step", 1)
+    with pytest.raises(ValueError):
+        larger.fuel(0).compile()
+    with pytest.raises(ValueError):
+        base.pages(0).create()
+    assert base.create().call("step", 1) == 2
+
+
+def test_builder_binary_and_repeated_creation():
+    # A minimal Wasm binary with a single private exported one-page memory.
+    binary = bytes.fromhex("0061736d010000000503010001070a01066d656d6f72790200")
+    assert rl.WorldBuilder(binary).create().pages == 1
+    assert rl.World.create(binary).pages == 1
+    program = rl.World.builder(MODULE).compile()
+    assert program.create().call("step", 5) == 6
+    assert program.create().call("step", 7) == 8
+    assert rl.World.create(MODULE, pages=1).call("grow", 1) == -1
+    assert rl.World.create(MODULE).call("grow", 1) == 1
+
+
+def test_builder_validates_module_before_first_call():
+    with pytest.raises(ValueError):
+        rl.World.builder('(module (import "env" "a" (func)) (memory (export "m") 1))').create()
+    with pytest.raises(ValueError):
+        rl.World.builder("bad input").compile()

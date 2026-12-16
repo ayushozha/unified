@@ -175,3 +175,30 @@ fn bindings_read_the_declared_parameter_order() {
         Err(Error::Missing(_))
     ));
 }
+
+#[test]
+fn builders_derive_independent_limits_and_preserve_defaults() {
+    let template = World::builder(SOURCE).pages(1);
+    let mut original = template.create().unwrap();
+    let larger = template.clone().pages(2).fuel(1000).compile().unwrap();
+    let mut allowed = larger.create();
+    assert_eq!(call(&mut original, "grow", 1), -1);
+    assert_eq!(call(&mut allowed, "grow", 1), 1);
+    assert_eq!(larger.create().pages(), 1);
+    assert!(matches!(
+        template.clone().pages(0).create(),
+        Err(Error::Config(_))
+    ));
+    assert!(matches!(
+        template.clone().fuel(0).compile(),
+        Err(Error::Config(_))
+    ));
+    assert_eq!(call(&mut template.create().unwrap(), "grow", 1), -1);
+    let mut defaults = World::create(SOURCE).unwrap();
+    assert_eq!(call(&mut defaults, "grow", 1), 1);
+    let mut limited = template.fuel(1).create().unwrap();
+    assert!(matches!(
+        limited.call("step", &[Value::I32(1)]),
+        Err(Error::Exhausted)
+    ));
+}
