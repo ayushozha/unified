@@ -48,8 +48,11 @@ impl World {
             .map(|g| g.entries().len())
             .sum::<usize>();
         let metadata_limit = 65_536usize.saturating_add(globals.saturating_mul(32));
-        let limit = template
-            .reservation_pages()
+        // Snapshots reserve only their committed pages. A later snapshot can
+        // legitimately exceed the initial image after a guest memory.grow.
+        let cap = wasmer::Pages::try_from_pages(runtime.limits.pages)
+            .map_err(|_| invalid("page cap exceeds wasm32"))?;
+        let limit = cap
             .bytes()
             .0
             .saturating_add(metadata_limit)
@@ -77,10 +80,11 @@ impl World {
             .values()
             .next()
             .and_then(|m| m.maximum())
-            .unwrap_or(template.reservation_pages());
+            .unwrap_or(cap)
+            .min(cap);
         if header.used_pages < template.used_pages()
             || header.used_pages > max_pages
-            || header.reservation_pages != template.reservation_pages()
+            || header.reservation_pages > cap
             || header.instance_signatures.len() != group.instance_count()
             || !header.table_sizes.is_empty()
         {

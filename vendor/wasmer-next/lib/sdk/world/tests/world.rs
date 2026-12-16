@@ -316,3 +316,46 @@ fn batch_failures_never_publish_an_earlier_lane() {
     assert_eq!((result[0].number, result[0].observation), (2, 4));
     assert_eq!((result[1].number, result[1].observation), (1, 2));
 }
+
+#[test]
+fn checkpoint_round_trips_grown_memory_and_private_globals() {
+    let path = tempfile::tempdir().unwrap();
+    let file = path.path().join("branch.wchk");
+    let mut source = program().create();
+    assert_eq!(call(&mut source, "step", 8), 9);
+    assert_eq!(call(&mut source, "grow", 1), 1);
+    source
+        .call("write", &[Value::I32(65536), Value::I32(71)])
+        .unwrap();
+    source.save(&file).unwrap();
+    drop(source);
+    let data = std::fs::read(&file).unwrap();
+    assert!(data.len() < 65536);
+    assert!(wasmer::WorldCheckpointArchive::from_bytes_with_metadata_limit(data, 1).is_err());
+    let mut restored = program().create();
+    restored.restore(&file).unwrap();
+    assert_eq!(restored.pages(), 2);
+    assert_eq!(call(&mut restored, "read", 65536), 71);
+    assert_eq!(call(&mut restored, "step", 1), 11);
+}
+
+#[test]
+fn checkpoint_rollback_covers_identity_corruption_and_terminal_state() {
+    let path = tempfile::tempdir().unwrap();
+    let file = path.path().join("episode.wchk");
+    let mut world = World::create(ENV).unwrap();
+    world.reset_episode(5).unwrap();
+    world.step(2).unwrap();
+    world.save(&file).unwrap();
+    let mut other = World::builder(ENV).fuel(1234).create().unwrap();
+    assert!(matches!(other.restore(&file), Err(Error::Checkpoint(_))));
+    assert_eq!(other.step(1).unwrap().observation, 1);
+    world.reset_episode(10).unwrap();
+    world.restore(&file).unwrap();
+    assert!(matches!(world.step(1), Err(Error::ResetRequired)));
+    let mut data = std::fs::read(&file).unwrap();
+    data[23] ^= 1;
+    std::fs::write(&file, data).unwrap();
+    assert!(matches!(world.restore(&file), Err(Error::Checkpoint(_))));
+    assert!(matches!(world.step(1), Err(Error::ResetRequired)));
+}

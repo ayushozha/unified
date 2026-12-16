@@ -251,3 +251,58 @@ def test_parallel_step_releases_interpreter_and_excludes_reentrant_calls():
         with pytest.raises(TimeoutError, match="environment 0"):
             future.result(timeout=10)
     assert observed_borrow
+
+
+def test_checkpoint_restarts_in_an_independent_interpreter(tmp_path):
+    import subprocess
+    import sys
+
+    world = rl.World.create(EPISODE)
+    world.reset(seed=36)
+    world.step(4)
+    path = tmp_path / "running.wchk"
+    world.save(path)
+    assert path.read_bytes().startswith(b"WCHKIMG")
+    script = """
+from pathlib import Path
+import sys
+import wasmer_rl as rl
+world = rl.World.create(Path(sys.argv[1]).read_bytes())
+world.restore(sys.argv[2])
+assert world.step(1) == (41, 1.0, False, False, {"step": 2})
+world.step(3)
+world.save(sys.argv[2])
+"""
+    subprocess.run([sys.executable, "-I", "-c", script, FIXTURE.with_name("episode.wat"), path],
+                   check=True, timeout=30)
+    assert world.step(1)[0] == 41
+    world.restore(path)
+    with pytest.raises(RuntimeError, match="episode finished"):
+        world.step(1)
+
+
+def test_corrupted_or_incompatible_checkpoints_leave_live_guest_unchanged(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    path = Path("test.wchk")
+    world = rl.World.create(MODULE)
+    assert world.call("step", 1) == 2
+    world.save(path)
+    saved = path.read_bytes()
+    with pytest.raises(ValueError):
+        rl.World.create(MODULE + " ").restore(path)
+    with pytest.raises(ValueError):
+        rl.World.create(MODULE, pages=128).restore(path)
+    for blob in (saved[:-1], b"", saved[:50], saved[:-1] + bytes([saved[-1] ^ 1])):
+        path.write_bytes(blob)
+        with pytest.raises(ValueError):
+            world.restore(path)
+    with path.open("wb") as f:
+        f.truncate(1 << 30)
+    with pytest.raises(ValueError, match="limit"):
+        world.restore(path)
+    with pytest.raises(FileNotFoundError):
+        world.restore("absent.wchk")
+    with pytest.raises(OSError):
+        world.save(tmp_path)
+    assert world.call("step", 1) == 4
+    assert list(tmp_path.iterdir()) == [tmp_path / path]
