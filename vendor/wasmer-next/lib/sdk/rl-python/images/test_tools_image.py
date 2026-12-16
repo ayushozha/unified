@@ -37,10 +37,11 @@ def test_shell_api_sql_transaction_and_rollback(tools):
     write(guest, "jobs.json", json.dumps([first]).encode())
     assert run(PROCESS) == b"1\n"
     assert json.loads(run(READ)) == [[name, -2]]
-    write(guest, "jobs.json", json.dumps([second, {"label": "bad", "values": [True]}]).encode())
-    with pytest.raises(RuntimeError, match="422"):
-        run(PROCESS)
-    assert json.loads(run(READ)) == [[name, -2]]
+    for bad, error in [([True], "422"), ([2**63 - 1, 1], "OverflowError")]:
+        write(guest, "jobs.json", json.dumps([second, {"label": "bad", "values": bad}]).encode())
+        with pytest.raises(RuntimeError, match=error):
+            run(PROCESS)
+        assert json.loads(run(READ)) == [[name, -2]]
     write(guest, "jobs.json", json.dumps([second]).encode())
     assert run(PROCESS) == b"2\n"
     assert json.loads(run(READ)) == [[name, -2], ["new", 42]]
