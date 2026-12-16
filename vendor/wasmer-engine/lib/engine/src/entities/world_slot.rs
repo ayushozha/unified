@@ -476,6 +476,11 @@ impl WorldExecutor {
         }
         let tbl_refs: Vec<&Table> = self.tables.iter().collect();
         slot.group().restore(&mut self.store, &inst_refs, &tbl_refs)?;
+        if unwound > 0 {
+            // Reclaim unwound side-module VMInstances now that shared funcref tables have been
+            // overwritten with the target slot's symbolic FuncRefs.
+            let _ = self.store.reclaim();
+        }
 
         Ok((unwound, loaded))
     }
