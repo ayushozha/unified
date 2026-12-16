@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:26:48Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:29:05Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -288,7 +288,7 @@
 | ID | Capability | Requirement | Priority | Tier | Current Status |
 | --- | --- | --- | --- | --- | --- |
 | `INT-01` | **SandboxFusion** | RLVR and code verification. | `P0` | `P0-Launch` | **Validated** |
-| `INT-02` | **Pydantic Monty** | Python code-mode agents. | `P0` | `P0-Launch` | **Not Implemented** |
+| `INT-02` | **Pydantic Monty** | Python code-mode agents. | `P0` | `P0-Launch` | **Validated** |
 | `INT-03` | **veRL** | Large-scale RL post-training. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INT-04` | **Hugging Face TRL** | PPO and GRPO training. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INT-05` | **OpenEnv** | Stateful RL environments. | `P0` | `P0-Launch` | **Not Implemented** |

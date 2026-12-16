@@ -63,3 +63,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-057-fusion-python-runner.md](mem-057-fusion-python-runner.md) | **INT-01a** · INT-01a ran Python requests in fresh offline workspaces. All 28 tests passed. |
 | [mem-058-fusion-local-http.md](mem-058-fusion-local-http.md) | **INT-01** · INT-01 verified the official SandboxFusion client against fresh WASIX Python jobs and 15 HTTP checks. |
 | [mem-059-tool-exchange.md](mem-059-tool-exchange.md) | **RL-23** · RL-23 exercised 320 live host calls, then replayed the same results with zero calls to the provider. |
+| [mem-060-monty-lookups.md](mem-060-monty-lookups.md) | **INT-02** · INT-02 matched 60 Monty feeds and their callbacks. The median warm WASIX feed took 283 microseconds versus 44 with the Monty worker. |

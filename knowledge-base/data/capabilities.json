@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:26:48Z",
+  "updated_at_utc": "2026-12-16T21:29:05Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3598,10 +3598,18 @@
       "description": "Python code-mode agents.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build Monty external_lookup drop-in replacement shim."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/monty.md",
+        "benchmarks/wlk/monty_sessions.py"
+      ],
+      "evidence": [
+        "records/INT-02/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Synchronous feed_run with inputs, lazy JSON values, external functions and print callbacks passed against 1.7.0. The WASIX session has a separate lifetime and exchange budget. Full Monty APIs are outside this integration."
     },
     {
       "id": "INT-03",
