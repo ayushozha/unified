@@ -786,7 +786,7 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/rl-python",
       "files": 2,
-      "lines": 616,
+      "lines": 657,
       "fns": 48,
       "pub_fns": 1,
       "flag_file_counts": {
@@ -1246,9 +1246,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/policy",
       "files": 1,
-      "lines": 4,
-      "fns": 0,
-      "pub_fns": 0,
+      "lines": 67,
+      "fns": 3,
+      "pub_fns": 3,
       "flag_file_counts": {
         "unsafe": 0,
         "mmap-cow": 0,

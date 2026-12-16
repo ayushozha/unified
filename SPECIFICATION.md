@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:30:38Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:33:31Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -243,7 +243,7 @@
 | `SEC-05` | **Memory limits** | Prevent workloads from exhausting host memory. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-06` | **Execution interruption** | Terminate infinite loops and stalled workloads. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-07` | **Crash containment** | Prevent individual workload failures from crashing workers. | `P0` | `P0-Launch` | **Validated** |
-| `SEC-08` | **Capability-based permissions** | Explicitly control what each environment can access. | `P0` | `P0-Launch` | **Implemented** |
+| `SEC-08` | **Capability-based permissions** | Explicitly control what each environment can access. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-09` | **Secrets management** | Protect credentials and sensitive information. | `P1` | `P1` | **Not Implemented** |
 | `SEC-10` | **Private verifier isolation** | Prevent agents from accessing grading information. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-11` | **Cross-branch isolation** | Prevent branches from corrupting one another. | `P0` | `P0-Launch` | **Validated** |

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:30:38Z",
+  "updated_at_utc": "2026-12-16T19:33:31Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2896,14 +2896,20 @@
       "description": "Explicitly control what each environment can access.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/policy/"
+        "vendor/wasmer-next/wlk/crates/policy/",
+        "vendor/wasmer-next/wlk/crates/policy/src/lib.rs",
+        "vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_commands.py",
+        "benchmarks/wlk/world_permissions.py"
       ],
       "evidence": [
-        "wlk-policy capability crate"
+        "wlk-policy capability crate",
+        "records/SEC-08/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Expose declarative capability manifest in Python SDK."
+      "gaps": "Explicit Python permission manifests tested on macOS arm64 with exact archive hashes, command and stdin gates, private workspace and sandbox-only loopback. The command gate covers top-level launches."
     },
     {
       "id": "SEC-09",

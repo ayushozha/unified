@@ -1,13 +1,13 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:30:38Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:33:31Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `108` | `39.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Validated** | `109` | `39.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `43` | `15.6%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 2 | 0 | 0 | 5 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
+| 10. Security & Isolation | **23** | 14 | 0 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 13 | 0 | 0 | 2 | 3 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
@@ -275,7 +275,7 @@
 | `SEC-05` | Memory limits | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Hard 64 MiB PY_MAX_PAGES cap in LinearMemory::grow` | Test 10GB allocation bomb inside NumPy/pandas. |
 | `SEC-06` | Execution interruption | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs`, `vendor/wasmer-engine/lib/vm/src/interrupt_registry/unix.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs` |  |
 | `SEC-07` | Crash containment | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `850/850 valid tasks completed alongside 150 fatal C traps in 27.1 ms` | Test Cython/C-extension segfault containment under dlopen. |
-| `SEC-08` | Capability-based permissions | `P0-Launch` | **Implemented** | `vendor/wasmer-next/wlk/crates/policy/`, `wlk-policy capability crate` | Expose declarative capability manifest in Python SDK. |
+| `SEC-08` | Capability-based permissions | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/`, `vendor/wasmer-next/wlk/crates/policy/src/lib.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/manifest.rs` | Explicit Python permission manifests tested on macOS arm64 with exact archive hashes, command and stdin gates, private workspace and sandbox-only loopback. The command gate covers top-level launches. |
 | `SEC-09` | Secrets management | `P1` | **Not Implemented** | — | Implement via Zero-Secret Host Credential Broker (AGT-25). |
 | `SEC-10` | Private verifier isolation | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-tampering exploits blocked` | Formalize Split-Memory Verifier Vault API. |
 | `SEC-11` | Cross-branch isolation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `32,768 diverged branches + COMMIT vs ROLLBACK zero cross-talk (vs os.fork file corruption!)` | Verify across dlopen side-module globals & WAL files. |
