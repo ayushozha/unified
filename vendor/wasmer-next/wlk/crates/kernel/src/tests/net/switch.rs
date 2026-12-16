@@ -226,30 +226,14 @@ fn duplicate_binds_and_half_closes_preserve_inflight_bytes() {
 #[ignore = "run with benchmarks/wlk/switch.py on an idle Mac"]
 fn measure_ring() {
     use sha2::{Digest, Sha256};
-    use std::{mem::MaybeUninit, time::Instant};
-
-    fn memory() -> [u64; 2] {
-        let mut out = MaybeUninit::<libc::rusage_info_v2>::zeroed();
-        // SAFETY: Darwin writes one aligned v2 struct, exclusively owned here.
-        // Read it only after proc_pid_rusage reports success.
-        let usage = unsafe {
-            let rc = libc::proc_pid_rusage(
-                libc::getpid(),
-                libc::RUSAGE_INFO_V2,
-                out.as_mut_ptr().cast(),
-            );
-            assert_eq!(rc, 0, "{}", std::io::Error::last_os_error());
-            out.assume_init()
-        };
-        [usage.ri_phys_footprint, usage.ri_resident_size]
-    }
+    use std::time::Instant;
 
     let size = if std::env::var_os("WLK_FLEET").is_some() {
         FLEET
     } else {
         2
     };
-    let start = memory();
+    let start = process_memory();
     let now = Instant::now();
     let switch = Switch::new(Default::default()).expect("switch");
     let (nodes, links) = ring(&switch, size);
@@ -276,7 +260,7 @@ fn measure_ring() {
     let now = Instant::now();
     let warm: Vec<_> = (0..16384).map(|i| transfer(i, true)).collect();
     let elapsed_ns = now.elapsed().as_nanos();
-    let live = memory();
+    let live = process_memory();
     let hash: [u8; 32] = sha.finalize().into();
     println!(
         r#"WLK_RESULT {{"machines":{size},"setup_ns":{setup_ns},"cold":{cold:?},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?}}}"#

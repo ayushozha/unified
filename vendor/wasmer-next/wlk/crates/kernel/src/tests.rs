@@ -889,6 +889,25 @@ pub(crate) fn thread_spawn<'a>(
     kernel.spawn_thread(caller, request)
 }
 
+/// Darwin physical footprint and resident bytes for opt-in measurements.
+#[cfg(target_os = "macos")]
+fn process_memory() -> [u64; 2] {
+    use std::mem::MaybeUninit;
+    let mut out = MaybeUninit::<libc::rusage_info_v2>::zeroed();
+    // SAFETY: Darwin writes one aligned v2 struct, exclusively owned here.
+    // Read it only after proc_pid_rusage reports success.
+    let usage = unsafe {
+        let rc = libc::proc_pid_rusage(
+            libc::getpid(),
+            libc::RUSAGE_INFO_V2,
+            out.as_mut_ptr().cast(),
+        );
+        assert_eq!(rc, 0, "{}", std::io::Error::last_os_error());
+        out.assume_init()
+    };
+    [usage.ri_phys_footprint, usage.ri_resident_size]
+}
+
 mod access;
 mod acct;
 mod aio;
@@ -924,6 +943,7 @@ mod procfs;
 mod ptimer;
 mod ptrace;
 mod pty;
+mod record;
 mod sched;
 mod sctp;
 mod seccomp;
