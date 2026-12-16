@@ -27,7 +27,7 @@ pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPytho
     );
     let mut pool = if wheels.is_some() {
         let cache =
-            wasmer_engine::ContentAddressedArtifactCache::open(&dir.join("extension-cache"), None)
+            wasmer_engine::ContentAddressedArtifactCache::open(dir.join("extension-cache"), None)
                 .expect("private compiled wheel cache");
         let extensions = crate::py_vm::SharedDylinkCache::with_artifact_cache(&engine, cache);
         ThreadWorldPool::new_with_dylink(&engine, &module, extensions)
