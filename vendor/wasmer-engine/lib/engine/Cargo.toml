@@ -57,6 +57,8 @@ wasmer-compiler-cranelift = { workspace = true, optional = true }
 wasmer-compiler-llvm = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 smallvec = { workspace = true, optional = true }
+blake3 = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
 dashmap.workspace = true
 itertools.workspace = true
 
@@ -127,7 +129,14 @@ artifact-size = [
 ]
 
 # Features for `sys`.
-sys = ["std", "dep:wasmer-vm", "dep:wasmer-compiler", "dep:smallvec"]
+sys = [
+  "std",
+  "dep:wasmer-vm",
+  "dep:wasmer-compiler",
+  "dep:smallvec",
+  "dep:blake3",
+  "dep:flate2",
+]
 sys-default = ["sys", "wat", "cranelift", "demangle"]
 
 # Improve native stack traces without forcing the demanglers into browser builds.

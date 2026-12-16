@@ -1,0 +1,133 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-08",
+  "timestamp_utc": "2026-12-16T08:53:00Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/Cargo.toml",
+    "vendor/wasmer-engine/Cargo.lock",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/engine/Cargo.toml",
+    "vendor/wasmer-engine/lib/engine/src/entities/mod.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+    "vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs",
+    "vendor/wasmer-next/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/eng08_bench.rs",
+    "benchmarks/omniworld/engine/src/main.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_vm::CowMemoryBuffer::fork_cow_resized",
+    "wasmer_vm::CowMemoryBuffer::write_bytes",
+    "wasmer_vm::CowMemoryBuffer::zero_range",
+    "wasmer_engine::WORLD_CHECKPOINT_MAGIC",
+    "wasmer_engine::WORLD_DELTA_MAGIC",
+    "wasmer_engine::WORLD_CHECKPOINT_FORMAT_VERSION",
+    "wasmer_engine::CHECKPOINT_CHUNK_SIZE",
+    "wasmer_engine::CheckpointCompression",
+    "wasmer_engine::CheckpointInstanceSignature",
+    "wasmer_engine::CheckpointHeader",
+    "wasmer_engine::DeltaHeader",
+    "wasmer_engine::WorldCheckpointArchive",
+    "wasmer_engine::IncrementalWorldDelta",
+    "wasmer_engine::compute_slot_memory_group_digest",
+    "wasmer_engine::compute_world_state_digest",
+    "wasmer_engine::WorldSlot::save_checkpoint",
+    "wasmer_engine::WorldSlot::save_checkpoint_to_file",
+    "wasmer_engine::WorldSlot::restore_checkpoint",
+    "wasmer_engine::WorldSlot::load_checkpoint_from_file",
+    "wasmer_engine::WorldSlot::diff_from_parent",
+    "wasmer_engine::WorldSlot::apply_delta"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "CowMemoryBuffer::write_bytes and zero_range require exclusive `&mut self` ownership prior to wrapping in `Arc<CowMemoryBuffer>`, preserving lock-free immutability and Send+Sync once shared inside WorldSlot. Sparse restoration writes only non-zero coalesced 4 KiB chunk runs into zero-fill-on-demand virtual pages (`0.00 MB` unintended zero-page physical fault bloat), while IncrementalWorldDelta::apply_to_parent uses `CowMemoryBuffer::fork_cow_resized` (`mach_vm_remap(..., copy = TRUE)` on macOS) so clean prefix pages remain OS Copy-on-Write shared and uncommitted tail pages remain hardware-protected `PROT_NONE`.",
+      "verification": "Verified across 78/78 `wasmer-vm` unit tests, 4/4 `persistent_world_images` integration tests (including `memory.grow` 32->40 pages and zeroed chunk transitions), 25 fresh-Store 8-instance restores, 50 incremental delta chain applies, and 6 spawned child OS processes (`85.39 MB` child `ri_phys_footprint`, `0.00 MB` zero-fault slot overhead)."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "WorldCheckpointArchive and IncrementalWorldDelta capture and validate canonical compression-independent 256-bit BLAKE3 Merkle digests (`memory_group_digest` + `blake3(encoded_ctx)` -> `world_state_digest`) across all `1 + k` dynamically linked instances, symbolic `funcref` tables, sparse 4 KiB linear memory pages, and embedder kernel context `C`. Applying an IncrementalWorldDelta forks an isolated Copy-on-Write mapping (`fork_cow_resized`) without mutating the parent WorldSlot.",
+      "verification": "Verified 100% byte-for-byte linear memory equality (all 34,340,864 bytes) and bit-identical SHA-256 execution fingerprints across `None`, `Lz4Fast`, and `Zlib` archives, a 10-turn SQLite + NumPy 2.5.1 SVD + scikit-learn 1.8.0 IntFloatDict incremental delta chain (`10/10` turns), and fresh child OS process cold-boot replays."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Untrusted `.wchk` and `.wdlt` deserialization verifies file magic, format version, endianness, and the full-envelope 256-bit BLAKE3 digest BEFORE trusting or allocating variable-length header/payload vectors. All length prefixes are bounds-checked against remaining slice bytes (`ByteReader::ensure_remaining`) and Wasm32 architectural limits (`<= 65,536` pages), pure-Rust LZ4 decompression contains zero `unsafe` blocks and enforces exact output bounds, Zlib decompression wraps `ZlibDecoder` in `Read::take(expected_len + 1)` to defeat zip-bomb OOM attacks, and all snapshots reconstruct via `MutableGlobalsSnapshot::from_parts` / `FunctionTableSnapshot::from_parts` / `InstanceGroupSnapshot::from_parts`.",
+      "verification": "Verified in `adversarial_chk19_corruption_truncation_version_engine_and_parent_mismatch_rejected` and `--eng08-bench` live 8-instance adversarial checks: header/payload bit-flips, truncated buffers at 10+ cut offsets, unsupported format versions, cross-magic mixups, mismatched `Engine::deterministic_id()`, and wrong-parent delta application all return clean `Err(String)` with zero panics."
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "`RawRegion::remap_prefix_from` is implemented cleanly across all three OS configurations in `wasmer-vm::cow_memory` (`mach_vm_remap` on macOS, `libc::mmap` slice prefix copy on Linux/Unix, and `Mmap` prefix copy on Windows/non-Unix). Wire format headers explicitly record little-endianness (`0x4c`) and `std::env::consts::ARCH` (`aarch64`, `x86_64`, etc.) and reject mismatched-architecture restores cleanly.",
+      "verification": "Verified clean compilation and test execution on macOS `arm64`, with `blake3` and `flate2` gated exclusively under `#[cfg(not(target_arch = \"wasm32\"))]` `sys` feature so browser `wasm32` `js` builds remain untouched."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Zero changes to Cranelift, Singlepass, or LLVM code generation or `VMContext` layout. `CheckpointHeader` and `DeltaHeader` record `Engine::deterministic_id()`, ensuring checkpoints work identically on `Cranelift`, `Cranelift + deterministic fuel` (`ENG-17`), and `Singlepass`, while deterministically rejecting cross-tier or cross-ABI mismatches.",
+      "verification": "Ran `persistent_world_images` (`4/4` passed) under both `--features sys,cranelift,wat` and `--no-default-features --features sys,singlepass,wat`, plus adversarial `Cranelift` vs `Fuel-Cranelift` and `Cranelift` vs `Singlepass` `deterministic_id()` mismatch rejection tests."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All new types and methods in `wasmer-vm` and `wasmer-engine` are strictly additive (`WorldSlot::new`, `from_parts`, `into_parts`, `Clone`, and `WorldExecutor` signatures are 100% preserved) and satisfy `#![deny(missing_docs, trivial_numeric_casts, rustdoc::broken_intra_doc_links)]`. `blake3` (1.8.9) and `flate2` (1.1.11) were already vendored in workspace lockfiles.",
+      "verification": "Verified zero warnings/errors across `wasmer-vm`, `wasmer-engine --lib --features sys,cranelift,wat,async`, `wasmer-c-api`, and `vendor/wasmer-next` (`wasix-exec`)."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Zero impact on Wasm JIT execution or in-memory `ENG-15` `WorldExecutor` hot paths: `WorldSlot` stores an inline uninitialized `OnceLock<[u8; 32]>` (`0` heap allocations, `0` hashing cost unless persistence/delta APIs are called). When persistence is used on 8-instance CPython 3.13 + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite 3.53.3, `.wchk` (`Lz4Fast`, `7.78 MiB`, `4.21x` compressed; `Zlib`, `5.65 MiB`, `5.79x` compressed) boots a fresh `Store` in `33.98 ms` (`15.16x` faster than cold boot) and a fresh child OS process in `48.27 ms` (`10.67x` faster), while `.wdlt` incremental deltas average `384.68 KB` (`20.71x` smaller) and apply via CoW in `1.41 ms` (`1,412.5 µs` p50).",
+      "verification": "Measured in `--release` on uncontested Apple M3 Max via `--eng08-bench` (`records/ENG-08/02-experiment-and-benchmark.json`) and verified zero regressions across all `CHK-02..04`, `ENG-15`, `ENG-16`, and `ENG-17` suites."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All changes are isolated on branch `feat/eng-08-persistent-runtime-images` in new module `world_checkpoint.rs`, additive methods in `cow_memory.rs` / `world_slot.rs`, and `eng08_bench.rs`.",
+      "verification": "Revertable in a single command (`git revert -m 1 <merge_commit_sha>`) after non-fast-forward merge of PR #8."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "78 passed, 0 failed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --lib --features sys,cranelift,wat,async",
+      "passed": true,
+      "summary": "All wasmer-engine library unit tests passed with 0 errors"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test mutable_globals_snapshot --test function_table_snapshot --test multi_instance_snapshot --test store_reclamation_and_table_budget --test deterministic_fuel_and_interrupter --test world_slot_multiplexer --test persistent_world_images --features sys,cranelift,wat",
+      "passed": true,
+      "summary": "All 7 checkpoint, arena reclamation, deterministic fuel, world-slot multiplexer, and persistent world image integration suites passed"
+    },
+    {
+      "command": "cargo +nightly test --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-engine --test persistent_world_images --no-default-features --features sys,singlepass,wat",
+      "passed": true,
+      "summary": "4 passed, 0 failed on Singlepass compiler backend"
+    },
+    {
+      "command": "cargo +nightly check --manifest-path vendor/wasmer-engine/Cargo.toml -p wasmer-c-api && cargo +nightly check --manifest-path vendor/wasmer-next/Cargo.toml -p wasix-exec",
+      "passed": true,
+      "summary": "Both wasmer-c-api and wasmer-next wasix-exec compiled cleanly"
+    },
+    {
+      "command": "cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --eng08-bench records/ENG-08/02-experiment-and-benchmark.json",
+      "passed": true,
+      "summary": "5/5 correctness checks PASS across 25 fresh-Store restores, 6 child OS processes, 10-turn incremental delta chain, and 5/5 CHK-19 adversarial tests"
+    }
+  ],
+  "revert_strategy": "git revert -m 1 <merge_commit_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

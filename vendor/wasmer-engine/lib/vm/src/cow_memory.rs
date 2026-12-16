@@ -279,6 +279,56 @@ mod os_cow {
             }
             Ok(())
         }
+
+        pub(super) fn remap_prefix_from(
+            &mut self,
+            src: &Self,
+            prefix_bytes: usize,
+        ) -> Result<(), MemoryError> {
+            if prefix_bytes == 0 {
+                return Ok(());
+            }
+            let mut dst = self.addr as MachVmAddress;
+            let mut cur_prot: VmProt = 0;
+            let mut max_prot: VmProt = 0;
+            let kr = unsafe {
+                mach_vm_remap(
+                    mach_task_self_,
+                    &mut dst,
+                    prefix_bytes as MachVmSize,
+                    0,
+                    VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
+                    mach_task_self_,
+                    src.addr as MachVmAddress,
+                    1,
+                    &mut cur_prot,
+                    &mut max_prot,
+                    VM_INHERIT_NONE,
+                )
+            };
+            if kr != KERN_SUCCESS {
+                return Err(MemoryError::Region(format!(
+                    "mach_vm_remap CoW prefix ({prefix_bytes} bytes) failed: kern_return={kr}"
+                )));
+            }
+            if (cur_prot & VM_PROT_RW) != VM_PROT_RW {
+                let kr_p = unsafe {
+                    mach_vm_protect(
+                        mach_task_self_,
+                        self.addr as MachVmAddress,
+                        prefix_bytes as MachVmSize,
+                        0,
+                        VM_PROT_RW,
+                    )
+                };
+                if kr_p != KERN_SUCCESS {
+                    return Err(MemoryError::Region(format!(
+                        "mach_vm_protect(RW) after CoW prefix remap failed: kern_return={kr_p}"
+                    )));
+                }
+            }
+            Ok(())
+        }
     }
 
     impl Drop for RawRegion {
@@ -418,6 +468,21 @@ mod os_cow {
             }
             Ok(())
         }
+
+        pub(super) fn remap_prefix_from(
+            &mut self,
+            src: &Self,
+            prefix_bytes: usize,
+        ) -> Result<(), MemoryError> {
+            if prefix_bytes > 0 {
+                unsafe {
+                    let s = slice::from_raw_parts(src.addr as *const u8, prefix_bytes);
+                    let d = slice::from_raw_parts_mut(self.addr as *mut u8, prefix_bytes);
+                    d.copy_from_slice(s);
+                }
+            }
+            Ok(())
+        }
     }
 
     impl Drop for RawRegion {
@@ -497,6 +562,19 @@ mod os_cow {
             }
             if prev_accessible_bytes > src_bytes {
                 self.mmap.as_mut_slice_arbitrary(prev_accessible_bytes)[src_bytes..].fill(0);
+            }
+            Ok(())
+        }
+
+        pub(super) fn remap_prefix_from(
+            &mut self,
+            src: &Self,
+            prefix_bytes: usize,
+        ) -> Result<(), MemoryError> {
+            if prefix_bytes > 0 {
+                self.mmap
+                    .as_mut_slice_arbitrary(prefix_bytes)
+                    .copy_from_slice(src.mmap.as_slice_arbitary(prefix_bytes));
             }
             Ok(())
         }
@@ -679,6 +757,66 @@ impl CowMemoryBuffer {
             return &[];
         }
         unsafe { slice::from_raw_parts(self.base_ptr() as *const u8, len) }
+    }
+
+    /// Creates a new Copy-on-Write buffer with `target_used_pages` committed and
+    /// `target_reservation_pages` reserved, Copy-on-Write sharing the prefix
+    /// `[0 .. min(self.byte_len(), target_used_pages.bytes()))` with `self` while leaving
+    /// any newly grown tail `[self.byte_len() .. target_used_pages.bytes())` as un-faulted
+    /// zero-fill-on-demand virtual pages (`CHK-14`).
+    pub fn fork_cow_resized(
+        &self,
+        target_used_pages: Pages,
+        target_reservation_pages: Pages,
+    ) -> Result<Self, MemoryError> {
+        let mut out = Self::allocate(target_reservation_pages, target_used_pages)?;
+        let prefix_bytes = self.byte_len().min(out.byte_len());
+        out.region.remap_prefix_from(&self.region, prefix_bytes)?;
+        Ok(out)
+    }
+
+    /// Writes `data` at byte `offset` inside an exclusively owned [`CowMemoryBuffer`] prior to
+    /// wrapping it in `Arc` (used by sparse checkpoint hydration and incremental delta patching;
+    /// surrounding untouched zero pages remain physically un-faulted in the OS kernel).
+    pub fn write_bytes(&mut self, offset: usize, data: &[u8]) -> Result<(), MemoryError> {
+        let end = offset
+            .checked_add(data.len())
+            .ok_or_else(|| MemoryError::Generic("write_bytes offset overflow".to_string()))?;
+        let cap = self.byte_len();
+        if end > cap {
+            return Err(MemoryError::InvalidMemory {
+                reason: format!(
+                    "write_bytes range [{offset}..{end}) exceeds committed byte_len ({cap})"
+                ),
+            });
+        }
+        if !data.is_empty() {
+            let dst = unsafe { slice::from_raw_parts_mut(self.base_ptr().add(offset), data.len()) };
+            dst.copy_from_slice(data);
+        }
+        Ok(())
+    }
+
+    /// Zeroes `[offset .. offset + len)` inside an exclusively owned [`CowMemoryBuffer`] prior to
+    /// wrapping it in `Arc` (used when applying incremental checkpoint deltas where a `4 KiB`
+    /// sub-page transitioned from non-zero in the parent to all-zero in the child).
+    pub fn zero_range(&mut self, offset: usize, len: usize) -> Result<(), MemoryError> {
+        let end = offset
+            .checked_add(len)
+            .ok_or_else(|| MemoryError::Generic("zero_range offset overflow".to_string()))?;
+        let cap = self.byte_len();
+        if end > cap {
+            return Err(MemoryError::InvalidMemory {
+                reason: format!(
+                    "zero_range [{offset}..{end}) exceeds committed byte_len ({cap})"
+                ),
+            });
+        }
+        if len > 0 {
+            let dst = unsafe { slice::from_raw_parts_mut(self.base_ptr().add(offset), len) };
+            dst.fill(0);
+        }
+        Ok(())
     }
 }
 

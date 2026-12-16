@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `148` · **Lines:** `38425` · **Functions:** `2213` (`1308` public)
+- **Source tree:** `wasmer-engine` · **Files:** `149` · **Lines:** `40603` · **Functions:** `2277` (`1336` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -121,7 +121,7 @@
 | `src/entities/memory/shared.rs` | 248 | 25 (17) | `panics` | A detached handle to shared linear memory, attachable to multiple stores and threads. |
 | `src/entities/memory/view/inner.rs` | 279 | 16 (16) | `unsafe` | — |
 | `src/entities/memory/view/mod.rs` | 171 | 16 (16) | `unsafe` | A WebAssembly `memory` view. |
-| `src/entities/mod.rs` | 60 | 0 (0) | — | This module defines data types, functions and traits used to describe and interact with |
+| `src/entities/mod.rs` | 65 | 0 (0) | — | This module defines data types, functions and traits used to describe and interact with |
 | `src/entities/module/inner.rs` | 618 | 20 (18) | `unsafe` | Defines the [`BackendModule`] data type and various useful traits and data types to interact with |
 | `src/entities/module/mod.rs` | 463 | 19 (17) | `unsafe` | Defines the [`Module`] data type and various useful traits and data types to interact with a |
 | `src/entities/store/async_.rs` | 887 | 49 (28) | `unsafe`, `panics` | How async calls reach their store. |
@@ -136,7 +136,8 @@
 | `src/entities/tag/mod.rs` | 72 | 6 (5) | — | A WebAssembly `tag` instance. |
 | `src/entities/trap.rs` | 112 | 8 (6) | `panics` | An enumeration of all the trap kinds supported by the runtimes. |
 | `src/entities/value.rs` | 633 | 41 (9) | `unsafe`, `panics` | WebAssembly computations manipulate values of basic value types: |
-| `src/entities/world_slot.rs` | 634 | 35 (32) | `mmap-cow`, `panics` | Engine-native Copy-on-Write [`WorldSlot`] and [`WorldExecutor`] multiplexer (`ENG-15` / `ENG-02`). |
+| `src/entities/world_checkpoint.rs` | 2075 | 56 (20) | `unsafe`, `panics` | Persistent, versioned, `BLAKE3`-authenticated, sparse compressed, and incremental |
+| `src/entities/world_slot.rs` | 732 | 43 (40) | `mmap-cow`, `panics` | Engine-native Copy-on-Write [`WorldSlot`] and [`WorldExecutor`] multiplexer (`ENG-15` / `ENG-02`). |
 | `src/error.rs` | 543 | 29 (16) | `panics` | The WebAssembly.LinkError object indicates an error during |
 | `src/lib.rs` | 538 | 0 (0) | `panics` | — |
 | `src/utils/into_bytes.rs` | 64 | 9 (0) | — | Convert binary data into [`bytes::Bytes`]. |

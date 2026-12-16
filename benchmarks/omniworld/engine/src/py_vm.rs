@@ -286,6 +286,35 @@ impl SharedDylinkCache {
         }
     }
 
+    pub fn try_load_cached_module(&self, vfs_path: &str) -> Option<Module> {
+        if let Some(hit) = self.modules.lock().unwrap().get(vfs_path).cloned() {
+            return Some(hit.1);
+        }
+        let cdir = self.cache_dir.as_ref()?;
+        let safe_name = vfs_path
+            .trim_start_matches('/')
+            .replace(['/', '\\', ':'], "__")
+            + ".wasmu";
+        let art_path = cdir.join(safe_name);
+        if !art_path.is_file() {
+            return None;
+        }
+        let tmp_store = Store::new(self.engine.clone());
+        let compiled = unsafe { Module::deserialize_from_file(&tmp_store, &art_path).ok()? };
+        let dummy_meta = DylinkMeta {
+            mem_size: 0,
+            mem_align_p2: 4,
+            table_size: 0,
+            table_align_p2: 0,
+            tls_exports: BTreeSet::new(),
+        };
+        let mut guard = self.modules.lock().unwrap();
+        let entry = guard
+            .entry(vfs_path.to_string())
+            .or_insert_with(|| (dummy_meta, compiled));
+        Some(entry.1.clone())
+    }
+
     pub fn get_or_compile(
         &self,
         vfs_path: &str,
@@ -2684,6 +2713,59 @@ impl ThreadWorldPool {
             env_host_fns: self.env_host_fns,
         }
     }
+
+    /// Instantiates a blank, uninitialized [`PyWorldExecutor`] (zero `Py_InitializeEx`, zero
+    /// `_start`, zero Python `import` execution!) ready to cold-mount a persistent `.wchk`
+    /// pre-initialized runtime image (`ENG-08` / `CHK-13`) directly from disk.
+    pub fn into_blank_world_executor(mut self, base_fs: Arc<BaseMemFs>) -> PyWorldExecutor {
+        let (host_mem, mem) = Memory::new_cow(
+            &mut self.store,
+            MemoryType::new(mk_pages(320), Some(mk_pages(65536)), true).unwrap(),
+            mk_pages(PY_MAX_PAGES),
+        )
+        .expect("create blank CowLinearMemory");
+        let ctx_data = Arc::new(GuestCtx {
+            mem: mem.clone(),
+            table: Mutex::new(None),
+            kernel: Mutex::new(KernelState::new(base_fs, 0)),
+            dylink_handles: Mutex::new(None),
+        });
+        let (imports, wasm_mem, table, stack_pointer) =
+            self.make_instance_imports(&ctx_data, host_mem);
+        let _guard = ActiveCtxGuard::set(ctx_data.clone());
+        let main_instance = Instance::new(&mut self.store, &self.module, &imports)
+            .expect("instantiate blank main python instance");
+        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
+            wasm_mem: wasm_mem.clone(),
+            stack_pointer: stack_pointer.clone(),
+            main_instance: main_instance.clone(),
+            side_instances: Vec::new(),
+            side_weak_cells: Vec::new(),
+        });
+        let fn_py_run = main_instance
+            .exports
+            .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
+            .expect("resolve PyRun_SimpleString");
+        let executor = WorldExecutor::new(
+            self.store,
+            wasm_mem,
+            main_instance,
+            Vec::new(),
+            vec![table],
+        )
+        .expect("build blank WorldExecutor");
+        PyWorldExecutor {
+            executor,
+            ctx_data,
+            stack_pointer,
+            fn_py_run,
+            cmd_buf_ptr: 0,
+            dylink_cache: self.dylink_cache,
+            tag_longjmp: self.tag_longjmp,
+            tag_cpp: self.tag_cpp,
+            env_host_fns: self.env_host_fns,
+        }
+    }
 }
 
 /// Per-world embedder payload stored inside [`wasmer_engine::WorldSlot<PySlotContext>`].
@@ -2691,6 +2773,240 @@ impl ThreadWorldPool {
 pub struct PySlotContext {
     pub kernel: KernelState,
     pub cmd_buf_ptr: i32,
+}
+
+impl PySlotContext {
+    /// Deterministic binary serialization of per-world WASIX kernel state (`overlay` VFS files,
+    /// directories, and tombstones; open file descriptor seek offsets and flags; virtual clock;
+    /// deterministic PRNG state; environment variables; and all `dlopen` relocation records)
+    /// for persistent `.wchk` runtime images (`ENG-08` / `CHK-13`) and `.wdlt` incremental deltas
+    /// (`CHK-14`).
+    pub fn encode(&self) -> Result<Vec<u8>, String> {
+        fn put_u32(out: &mut Vec<u8>, v: u32) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        fn put_i32(out: &mut Vec<u8>, v: i32) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        fn put_u64(out: &mut Vec<u8>, v: u64) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        fn put_bytes(out: &mut Vec<u8>, b: &[u8]) -> Result<(), String> {
+            let len = u32::try_from(b.len()).map_err(|_| "byte field exceeds u32".to_string())?;
+            put_u32(out, len);
+            out.extend_from_slice(b);
+            Ok(())
+        }
+        fn put_str(out: &mut Vec<u8>, s: &str) -> Result<(), String> {
+            put_bytes(out, s.as_bytes())
+        }
+
+        let k = &self.kernel;
+        let mut out = Vec::with_capacity(1024);
+        out.extend_from_slice(b"PYKCTX01");
+        put_i32(&mut out, self.cmd_buf_ptr);
+        put_i32(&mut out, k.next_fd);
+        put_str(&mut out, &k.cwd)?;
+        put_u64(&mut out, k.virtual_clock_ns);
+        put_u64(&mut out, k.rng_state);
+        put_bytes(&mut out, &k.stdout_buf)?;
+        put_bytes(&mut out, &k.stderr_buf)?;
+
+        let env_len = u32::try_from(k.env_vars.len()).map_err(|_| "env_vars overflow")?;
+        put_u32(&mut out, env_len);
+        for ev in &k.env_vars {
+            put_bytes(&mut out, ev)?;
+        }
+
+        let ov_len = u32::try_from(k.overlay.len()).map_err(|_| "overlay overflow")?;
+        put_u32(&mut out, ov_len);
+        for (path, entry) in &k.overlay {
+            put_str(&mut out, path)?;
+            match entry {
+                OverlayEntry::File(data) => {
+                    out.push(1);
+                    put_bytes(&mut out, data)?;
+                }
+                OverlayEntry::Dir => out.push(2),
+                OverlayEntry::Deleted => out.push(3),
+            }
+        }
+
+        let fd_len = u32::try_from(k.fds.len()).map_err(|_| "fds overflow")?;
+        put_u32(&mut out, fd_len);
+        for (&fd, ofd) in &k.fds {
+            put_i32(&mut out, fd);
+            put_str(&mut out, &ofd.path)?;
+            out.push(u8::from(ofd.is_dir));
+            put_u64(&mut out, ofd.offset);
+            out.push(u8::from(ofd.append));
+        }
+
+        let dl_len = u32::try_from(k.dl_handles.len()).map_err(|_| "dl_handles overflow")?;
+        put_u32(&mut out, dl_len);
+        for rec in &k.dl_handles {
+            put_u32(&mut out, rec.handle_id);
+            put_str(&mut out, &rec.vfs_path)?;
+            put_i32(&mut out, rec.mem_base);
+            put_u32(&mut out, rec.table_base);
+            put_u32(&mut out, rec.table_size);
+            let sym_len =
+                u32::try_from(rec.sym_slots.len()).map_err(|_| "sym_slots overflow")?;
+            put_u32(&mut out, sym_len);
+            for (sname, &slot_idx) in &rec.sym_slots {
+                put_str(&mut out, sname)?;
+                put_u32(&mut out, slot_idx);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Reconstructs [`PySlotContext`] from bytes produced by [`Self::encode`], re-attaching the
+    /// shared read-only `base_fs` in `O(1)`.
+    pub fn decode(base_fs: Arc<BaseMemFs>, bytes: &[u8]) -> Result<Self, String> {
+        let mut pos = 0usize;
+        let take = |pos: &mut usize, n: usize| -> Result<&[u8], String> {
+            if pos.checked_add(n).is_none_or(|end| end > bytes.len()) {
+                return Err("truncated PySlotContext stream".to_string());
+            }
+            let s = &bytes[*pos..*pos + n];
+            *pos += n;
+            Ok(s)
+        };
+        let get_u8 = |pos: &mut usize| -> Result<u8, String> { Ok(take(pos, 1)?[0]) };
+        let get_u32 = |pos: &mut usize| -> Result<u32, String> {
+            Ok(u32::from_le_bytes(take(pos, 4)?.try_into().unwrap()))
+        };
+        let get_i32 = |pos: &mut usize| -> Result<i32, String> {
+            Ok(i32::from_le_bytes(take(pos, 4)?.try_into().unwrap()))
+        };
+        let get_u64 = |pos: &mut usize| -> Result<u64, String> {
+            Ok(u64::from_le_bytes(take(pos, 8)?.try_into().unwrap()))
+        };
+        let get_bytes = |pos: &mut usize| -> Result<Vec<u8>, String> {
+            let len = get_u32(pos)? as usize;
+            Ok(take(pos, len)?.to_vec())
+        };
+        let get_str = |pos: &mut usize| -> Result<String, String> {
+            let len = get_u32(pos)? as usize;
+            std::str::from_utf8(take(pos, len)?)
+                .map(|s| s.to_string())
+                .map_err(|e| format!("invalid UTF-8 in PySlotContext: {e}"))
+        };
+
+        if take(&mut pos, 8)? != b"PYKCTX01" {
+            return Err("invalid PySlotContext magic".to_string());
+        }
+        let cmd_buf_ptr = get_i32(&mut pos)?;
+        let next_fd = get_i32(&mut pos)?;
+        let cwd = get_str(&mut pos)?;
+        let virtual_clock_ns = get_u64(&mut pos)?;
+        let rng_state = get_u64(&mut pos)?;
+        let stdout_buf = get_bytes(&mut pos)?;
+        let stderr_buf = get_bytes(&mut pos)?;
+
+        let env_len = get_u32(&mut pos)? as usize;
+        if env_len > 16_384 {
+            return Err("PySlotContext env_vars count exceeds cap".to_string());
+        }
+        let mut env_vars = Vec::with_capacity(env_len);
+        for _ in 0..env_len {
+            env_vars.push(get_bytes(&mut pos)?);
+        }
+
+        let ov_len = get_u32(&mut pos)? as usize;
+        if ov_len > 262_144 {
+            return Err("PySlotContext overlay count exceeds cap".to_string());
+        }
+        let mut overlay = BTreeMap::new();
+        for _ in 0..ov_len {
+            let path = get_str(&mut pos)?;
+            let entry = match get_u8(&mut pos)? {
+                1 => OverlayEntry::File(Arc::new(get_bytes(&mut pos)?)),
+                2 => OverlayEntry::Dir,
+                3 => OverlayEntry::Deleted,
+                t => return Err(format!("invalid OverlayEntry tag {t}")),
+            };
+            overlay.insert(path, entry);
+        }
+
+        let fd_len = get_u32(&mut pos)? as usize;
+        if fd_len > 65_536 {
+            return Err("PySlotContext fds count exceeds cap".to_string());
+        }
+        let mut fds = BTreeMap::new();
+        for _ in 0..fd_len {
+            let fd = get_i32(&mut pos)?;
+            let path = get_str(&mut pos)?;
+            let is_dir = get_u8(&mut pos)? != 0;
+            let offset = get_u64(&mut pos)?;
+            let append = get_u8(&mut pos)? != 0;
+            fds.insert(
+                fd,
+                OpenFd {
+                    path,
+                    is_dir,
+                    offset,
+                    append,
+                },
+            );
+        }
+
+        let dl_len = get_u32(&mut pos)? as usize;
+        if dl_len > 4_096 {
+            return Err("PySlotContext dl_handles count exceeds cap".to_string());
+        }
+        let mut dl_handles = Vec::with_capacity(dl_len);
+        for _ in 0..dl_len {
+            let handle_id = get_u32(&mut pos)?;
+            let vfs_path = get_str(&mut pos)?;
+            let mem_base = get_i32(&mut pos)?;
+            let table_base = get_u32(&mut pos)?;
+            let table_size = get_u32(&mut pos)?;
+            let sym_len = get_u32(&mut pos)? as usize;
+            if sym_len > 262_144 {
+                return Err("PySlotContext sym_slots count exceeds cap".to_string());
+            }
+            let mut sym_slots = BTreeMap::new();
+            for _ in 0..sym_len {
+                let sname = get_str(&mut pos)?;
+                let slot_idx = get_u32(&mut pos)?;
+                sym_slots.insert(sname, slot_idx);
+            }
+            dl_handles.push(DylinkModRecord {
+                handle_id,
+                vfs_path,
+                mem_base,
+                table_base,
+                table_size,
+                sym_slots,
+            });
+        }
+
+        if pos != bytes.len() {
+            return Err(format!(
+                "PySlotContext has {} unexpected trailing bytes",
+                bytes.len() - pos
+            ));
+        }
+
+        Ok(Self {
+            kernel: KernelState {
+                base_fs,
+                overlay,
+                fds,
+                next_fd,
+                cwd,
+                virtual_clock_ns,
+                rng_state,
+                stdout_buf,
+                stderr_buf,
+                env_vars,
+                dl_handles,
+            },
+            cmd_buf_ptr,
+        })
+    }
 }
 
 /// Engine-native [`wasmer_engine::WorldExecutor`] wrapper multiplexing thousands of single-module
@@ -2759,6 +3075,10 @@ impl PyWorldExecutor {
                     let rec = &py_ctx.kernel.dl_handles[side_idx];
                     let side_mod = if let Some(m) = expected_mod {
                         m.clone()
+                    } else if let Some(cached_m) =
+                        dylink_cache.try_load_cached_module(&rec.vfs_path)
+                    {
+                        cached_m
                     } else {
                         let wasm_bytes = py_ctx
                             .kernel

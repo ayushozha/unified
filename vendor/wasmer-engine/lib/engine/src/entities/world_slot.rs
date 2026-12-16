@@ -8,12 +8,16 @@
 //! 3. Arbitrary per-world embedder state `C` (such as a CoW virtual filesystem overlay, RNG seed,
 //!    virtual clock, and dynamic-linking handle metadata).
 
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
 
 use wasmer_types::{MemoryError, Pages, Type};
 pub use wasmer_vm::{CowLinearMemory, CowMemoryBuffer};
 
-use crate::{Instance, InstanceGroupSnapshot, Memory, Module, Store, Table, Value};
+use crate::{
+    CheckpointCompression, Engine, IncrementalWorldDelta, Instance, InstanceGroupSnapshot, Memory,
+    Module, Store, Table, Value, WorldCheckpointArchive,
+};
 
 /// Lightweight, `Store`-independent handle representing one live WebAssembly execution world
 /// (`ENG-15` / `ENG-02`).
@@ -26,15 +30,21 @@ pub struct WorldSlot<C = ()> {
     memory: Arc<CowMemoryBuffer>,
     group: Arc<InstanceGroupSnapshot>,
     modules: Option<Arc<[Module]>>,
+    memory_group_digest: OnceLock<[u8; 32]>,
     context: C,
 }
 
 impl<C: Clone> Clone for WorldSlot<C> {
     fn clone(&self) -> Self {
+        let memory_group_digest = OnceLock::new();
+        if let Some(&d) = self.memory_group_digest.get() {
+            let _ = memory_group_digest.set(d);
+        }
         Self {
             memory: Arc::clone(&self.memory),
             group: Arc::clone(&self.group),
             modules: self.modules.as_ref().map(Arc::clone),
+            memory_group_digest,
             context: self.context.clone(),
         }
     }
@@ -48,6 +58,7 @@ impl<C> WorldSlot<C> {
             memory,
             group: Arc::new(group),
             modules: None,
+            memory_group_digest: OnceLock::new(),
             context,
         }
     }
@@ -64,8 +75,17 @@ impl<C> WorldSlot<C> {
             memory,
             group,
             modules,
+            memory_group_digest: OnceLock::new(),
             context,
         }
+    }
+
+    pub(crate) fn cached_memory_group_digest(&self) -> Option<[u8; 32]> {
+        self.memory_group_digest.get().copied()
+    }
+
+    pub(crate) fn set_cached_memory_group_digest(&self, digest: [u8; 32]) {
+        let _ = self.memory_group_digest.set(digest);
     }
 
     /// Forks an independent OS Copy-on-Write virtual-memory mapping (`mach_vm_remap(..., copy = TRUE)`
@@ -81,10 +101,15 @@ impl<C> WorldSlot<C> {
     /// Forks an independent OS Copy-on-Write virtual-memory mapping with a new embedder `context`.
     pub fn fork_cow_with(&self, context: C) -> Result<Self, MemoryError> {
         let forked_mem = Arc::new(self.memory.fork_cow()?);
+        let memory_group_digest = OnceLock::new();
+        if let Some(&d) = self.memory_group_digest.get() {
+            let _ = memory_group_digest.set(d);
+        }
         Ok(Self {
             memory: forked_mem,
             group: Arc::clone(&self.group),
             modules: self.modules.as_ref().map(Arc::clone),
+            memory_group_digest,
             context,
         })
     }
@@ -95,10 +120,15 @@ impl<C> WorldSlot<C> {
     /// Mounting the returned slot onto a [`WorldExecutor`] remaps Copy-on-Write into the
     /// executor's private working [`CowLinearMemory`], so sibling slots never alias on mutation.
     pub fn share_snapshot_with(&self, context: C) -> Self {
+        let memory_group_digest = OnceLock::new();
+        if let Some(&d) = self.memory_group_digest.get() {
+            let _ = memory_group_digest.set(d);
+        }
         Self {
             memory: Arc::clone(&self.memory),
             group: Arc::clone(&self.group),
             modules: self.modules.as_ref().map(Arc::clone),
+            memory_group_digest,
             context,
         }
     }
@@ -156,6 +186,74 @@ impl<C> WorldSlot<C> {
     /// Consumes this slot into its `(memory, group, context)` components.
     pub fn into_parts(self) -> (Arc<CowMemoryBuffer>, Arc<InstanceGroupSnapshot>, C) {
         (self.memory, self.group, self.context)
+    }
+
+    /// Serializes this [`WorldSlot`] into a versioned, `BLAKE3`-authenticated, sparse compressed
+    /// [`WorldCheckpointArchive`] (`ENG-08`, `CHK-13`, `CHK-15`, `CHK-19`).
+    pub fn save_checkpoint(
+        &self,
+        engine: &Engine,
+        compression: CheckpointCompression,
+        encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
+    ) -> Result<WorldCheckpointArchive, String> {
+        WorldCheckpointArchive::capture(self, engine, compression, encode_ctx)
+    }
+
+    /// Serializes this [`WorldSlot`] and writes the resulting `.wchk` runtime image directly to `path`.
+    pub fn save_checkpoint_to_file(
+        &self,
+        path: impl AsRef<Path>,
+        engine: &Engine,
+        compression: CheckpointCompression,
+        encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
+    ) -> Result<WorldCheckpointArchive, String> {
+        let archive = self.save_checkpoint(engine, compression, encode_ctx)?;
+        archive.save_to_file(path)?;
+        Ok(archive)
+    }
+
+    /// Restores a [`WorldSlot`] from a validated [`WorldCheckpointArchive`] against `engine`.
+    pub fn restore_checkpoint(
+        archive: &WorldCheckpointArchive,
+        engine: &Engine,
+        reservation_override: Option<Pages>,
+        decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
+    ) -> Result<Self, String> {
+        archive.restore(engine, reservation_override, decode_ctx)
+    }
+
+    /// Loads and restores a [`WorldSlot`] directly from a `.wchk` file on disk (`ENG-08` / `CHK-13`).
+    pub fn load_checkpoint_from_file(
+        path: impl AsRef<Path>,
+        engine: &Engine,
+        reservation_override: Option<Pages>,
+        decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
+    ) -> Result<Self, String> {
+        let archive = WorldCheckpointArchive::load_from_file(path)?;
+        archive.restore(engine, reservation_override, decode_ctx)
+    }
+
+    /// Computes a `4 KiB`-granularity incremental checkpoint delta (`CHK-14`) from `parent` to `self`.
+    pub fn diff_from_parent(
+        &self,
+        parent: &Self,
+        engine: &Engine,
+        compression: CheckpointCompression,
+        encode_child_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
+    ) -> Result<IncrementalWorldDelta, String> {
+        IncrementalWorldDelta::capture(parent, self, engine, compression, encode_child_ctx)
+    }
+
+    /// Applies an [`IncrementalWorldDelta`] onto `self` (as parent), returning the reconstructed
+    /// child [`WorldSlot`] while keeping clean `4 KiB` pages Copy-on-Write shared (`CHK-14`).
+    pub fn apply_delta(
+        &self,
+        delta: &IncrementalWorldDelta,
+        engine: &Engine,
+        reservation_override: Option<Pages>,
+        decode_child_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
+    ) -> Result<Self, String> {
+        delta.apply_to_parent(self, engine, reservation_override, decode_child_ctx)
     }
 }
 

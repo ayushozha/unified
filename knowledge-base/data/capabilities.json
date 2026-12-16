@@ -133,14 +133,19 @@
       "description": "Start Python and other runtimes with libraries already loaded.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/omniworld/engine/src/eng08_bench.rs"
       ],
       "evidence": [
-        "In-memory golden master snapshot working"
+        "PR #8 (ENG-08): Validated persistent pre-initialized 8-instance CPython 3.13.15 + NumPy 2.5.1 + scikit-learn 1.8.0 + MarkupSafe 3.0.3 + SQLite 3.53.3 .wchk runtime images booting into a fresh Store in 33.98 ms (15.16x faster than 515.14 ms full cold boot; 17.82 ms / 13.44x faster for 1-instance CPython+SQLite) and into 5 freshly spawned self-contained child OS processes in 48.27 ms (10.67x faster, zero rootfs walk, zero Py_InitializeEx/import, 85.39 MB ri_phys_footprint, 100% SHA-256 parity)",
+        "records/ENG-08/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Persist pre-warmed Python+numpy/pandas/sklearn heap images to disk (.wasmu + mem image)."
+      "gaps": ""
     },
     {
       "id": "ENG-09",
@@ -596,12 +601,18 @@
       "description": "Save environments to disk or object storage.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs"
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+        "vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs"
       ],
-      "evidence": [],
-      "gaps": "Serialize memory + globals + VFS overlay + FDs to portable archive."
+      "evidence": [
+        "PR #8 (ENG-08 / CHK-13): WorldCheckpointArchive (.wchk) persists multi-instance WorldSlot<C> (sparse 4 KiB linear memory + InstanceGroupSnapshot globals & symbolic 18,905-slot funcref tables + caller-encoded KernelState VFS overlay, open FD offsets, virtual clock, PRNG, and dlopen records) to bytes/files and restores across Engine/Store drops and fresh OS child processes at 100% byte-for-byte (34,340,864 B) and SHA-256 parity",
+        "records/ENG-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "CHK-14",
@@ -610,10 +621,18 @@
       "description": "Store only changes since the previous checkpoint.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Emit sparse dirty-page delta frames relative to parent snapshot."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs",
+        "benchmarks/omniworld/engine/src/eng08_bench.rs"
+      ],
+      "evidence": [
+        "PR #8 (ENG-08 / CHK-14): IncrementalWorldDelta (.wdlt) diffs parent/child WorldSlots at 4 KiB sub-page granularity (separating zeroed_chunks, dirty_chunks, and eliding unchanged 18,905-entry funcref tables), cryptographically binds parent_memory_group_digest, and patches via CowMemoryBuffer::fork_cow_resized (1,412.5 us p50 CoW apply; 384.68 KB mean Lz4Fast = 20.71x smaller than full .wchk; 295.86 KB mean Zlib; 10/10-turn SQLite+NumPy+sklearn chain verified byte-for-byte & cross-process)",
+        "records/ENG-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "CHK-15",
@@ -622,10 +641,17 @@
       "description": "Reduce storage and network transfer costs.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add zstd / LZ4 streaming compression over sparse page runs."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs"
+      ],
+      "evidence": [
+        "PR #8 (ENG-08 / CHK-15): Two-stage sparse 4 KiB zero-chunk elision (4,270/8,384 = 50.93% zero chunks skipped, 0.00 MB unintended zero-page physical faults on restore) + CheckpointCompression::{None, Lz4Fast, Zlib} reducing 32.75 MiB committed (128 MiB reserved) 8-instance CPython+NumPy+sklearn memory to 7.78 MiB Lz4Fast (4.21x vs committed, 16.45x vs virtual, 1,236.9 MB/s restore) and 5.65 MiB Zlib (5.79x vs committed, 22.64x vs virtual, 1,119.2 MB/s restore)",
+        "records/ENG-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "CHK-16",
@@ -674,10 +700,16 @@
       "description": "Manage compatibility between runtime and application versions.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Embed engine + artifact + ABI fingerprint header in checkpoint format."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+        "vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs"
+      ],
+      "evidence": [
+        "PR #8 (ENG-08 / CHK-19): Self-identifying binary headers (WCHKIMG\\0 / WCHKDLT\\0, format_version=1, endianness, CPU arch, Engine::deterministic_id(), per-instance function/global schema signatures, compression-invariant 256-bit BLAKE3 Merkle world_state_digest, and pre-allocation BLAKE3 envelope MAC); verified across 25+ corruption, truncation, version, fuel/Singlepass engine-mismatch, and wrong-parent adversarial checks with 0 panics",
+        "records/ENG-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "CHK-20",

@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-08",
+  "capability_ids": [
+    "ENG-08",
+    "CHK-13",
+    "CHK-14",
+    "CHK-15",
+    "CHK-19"
+  ],
+  "timestamp_utc": "2026-12-16T08:48:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin 25.3.0)"
+  },
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" && ./scripts/setup_fixtures.sh && cargo +nightly run --release --manifest-path benchmarks/omniworld/engine/Cargo.toml -- --eng08-bench records/ENG-08/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "description": "Cold runtime initialization from cached .wasmu code artifacts without persistent WorldSlot runtime images (executing Py_InitializeEx + 12 SQLite 3.53.3 turns + Python import numpy 2.5.1, scikit-learn 1.8.0, markupsafe 3.0.3 + dlopen of 7 WASIX .so extension modules)",
+    "python313_wasm_bytes": 18086812,
+    "python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "wasmu_deserialize_cold_ms": 25.168,
+    "wasmu_deserialize_warm_ms": 8.407,
+    "cold_rootfs_and_wheels_vfs_load_ms": 205.338,
+    "single_instance_cpython_sqlite_cold_vm_boot_p50_ms": 34.184,
+    "single_instance_cpython_sqlite_cold_vm_boot_p95_ms": 75.808,
+    "eight_instance_warm_vfs_cold_vm_boot_p50_ms": 284.638,
+    "eight_instance_warm_vfs_cold_vm_boot_p95_ms": 351.062,
+    "eight_instance_warm_vfs_cold_vm_boot_mean_ms": 294.768,
+    "eight_instance_full_cold_process_boot_p50_ms": 515.143,
+    "raw_virtual_reservation_bytes": 134217728,
+    "raw_committed_linear_memory_bytes": 34340864,
+    "raw_committed_linear_memory_mb": 32.750,
+    "committed_wasm_pages": 524
+  },
+  "candidate_metrics": {
+    "engine_deterministic_id": "cranelift-opts",
+    "checkpoint_format_version": 1,
+    "canonical_world_state_blake3": "32c85ab4286baf5d68510c32b1cdb689fb72126a3336e9a31a20dfe1a7ab36ca",
+    "active_wasm_instances": 8,
+    "shared_indirect_function_table_slots": 18905,
+    "shared_indirect_function_table_non_null_funcrefs": 18893,
+    "pre_initialized_runtime_image_boot": {
+      "single_instance_lz4_wchk_bytes": 3914735,
+      "single_instance_fresh_store_slot_restore_p50_ms": 11.491,
+      "single_instance_fresh_store_total_ready_p50_ms": 17.823,
+      "single_instance_fresh_store_total_ready_p95_ms": 18.372,
+      "single_instance_startup_speedup_vs_cold_boot_x": 13.44,
+      "eight_instance_fresh_store_lz4_slot_restore_p50_ms": 26.476,
+      "eight_instance_fresh_store_lz4_slot_restore_p95_ms": 27.105,
+      "eight_instance_fresh_store_lz4_mount_p50_ms": 7.563,
+      "eight_instance_fresh_store_lz4_total_ready_p50_ms": 33.983,
+      "eight_instance_fresh_store_lz4_total_ready_p95_ms": 35.021,
+      "eight_instance_fresh_store_lz4_total_ready_p99_ms": 35.334,
+      "eight_instance_fresh_store_startup_speedup_vs_full_cold_boot_x": 15.16,
+      "eight_instance_fresh_store_startup_speedup_vs_warm_vfs_cold_vm_x": 8.38,
+      "eight_instance_fresh_store_zlib_slot_restore_p50_ms": 29.263,
+      "eight_instance_fresh_store_zlib_total_ready_p50_ms": 36.828,
+      "eight_instance_fresh_child_os_process_wasmu_load_p50_ms": 10.094,
+      "eight_instance_fresh_child_os_process_wchk_restore_p50_ms": 26.899,
+      "eight_instance_fresh_child_os_process_mount_p50_ms": 11.336,
+      "eight_instance_fresh_child_os_process_total_ready_p50_ms": 48.274,
+      "eight_instance_fresh_child_os_process_total_ready_p95_ms": 49.277,
+      "eight_instance_fresh_child_os_process_startup_speedup_vs_cold_boot_x": 10.67,
+      "eight_instance_fresh_child_os_process_phys_footprint_mb": 85.39,
+      "eight_instance_fresh_child_os_process_rss_mb": 101.45,
+      "restored_slot_zero_fault_phys_delta_mb": 0.00
+    },
+    "sparse_and_compression_efficiency_chk15": {
+      "chunk_size_bytes": 4096,
+      "total_committed_4k_chunks": 8384,
+      "non_zero_4k_chunks": 4114,
+      "elided_zero_4k_chunks": 4270,
+      "zero_chunk_elision_pct": 50.93,
+      "uncompressed_sparse_memory_bytes": 16850944,
+      "wchk_sparse_none_bytes": 17103063,
+      "wchk_sparse_none_mb": 16.311,
+      "wchk_lz4_fast_bytes": 8159427,
+      "wchk_lz4_fast_mb": 7.781,
+      "wchk_zlib_bytes": 5927710,
+      "wchk_zlib_mb": 5.653,
+      "compression_ratio_lz4_vs_committed_memory_x": 4.21,
+      "compression_ratio_lz4_vs_virtual_reservation_x": 16.45,
+      "compression_ratio_zlib_vs_committed_memory_x": 5.79,
+      "compression_ratio_zlib_vs_virtual_reservation_x": 22.64,
+      "save_sparse_none_p50_ms": 11.491,
+      "save_lz4_fast_p50_ms": 58.321,
+      "save_lz4_fast_logical_throughput_mb_per_s": 561.5,
+      "restore_lz4_fast_logical_throughput_mb_per_s": 1236.9,
+      "save_zlib_p50_ms": 185.981,
+      "save_zlib_logical_throughput_mb_per_s": 176.1,
+      "restore_zlib_logical_throughput_mb_per_s": 1119.2
+    },
+    "incremental_turn_delta_chain_chk14": {
+      "chain_turns": 10,
+      "mean_dirty_4k_chunks_per_turn": 198.00,
+      "mean_zeroed_4k_chunks_per_turn": 0.00,
+      "dirty_page_fraction_of_committed_memory_pct": 2.362,
+      "delta_lz4_mean_bytes": 393917.4,
+      "delta_lz4_mean_kb": 384.68,
+      "delta_lz4_p50_kb": 327.72,
+      "delta_lz4_p95_kb": 668.76,
+      "delta_lz4_size_reduction_vs_full_lz4_wchk_x": 20.71,
+      "delta_zlib_mean_bytes": 302956.6,
+      "delta_zlib_mean_kb": 295.86,
+      "delta_zlib_size_reduction_vs_full_zlib_wchk_x": 19.57,
+      "delta_capture_lz4_p50_ms": 23.577,
+      "delta_capture_lz4_p95_ms": 25.817,
+      "delta_capture_zlib_p50_ms": 9.056,
+      "delta_apply_cow_lz4_p50_us": 1412.50,
+      "delta_apply_cow_lz4_p95_us": 2362.67,
+      "delta_apply_cow_lz4_p99_us": 3183.75,
+      "delta_apply_cow_zlib_p50_us": 1771.92,
+      "delta_apply_cow_zlib_p95_us": 2723.62,
+      "cross_process_10_delta_chain_apply_ms": 20.521,
+      "cross_process_10_delta_chain_total_ready_ms": 68.171
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "unmodified_python313_and_10_wasix_so_wheels_sha256_verified",
+      "passed": true,
+      "detail": "Verified 100% unmodified python313.wasm (18086812 bytes, sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4) and all 10 unmodified prebuilt WASIX .cpython-313-wasm32-wasi.so wheels (NumPy 2.5.1, scikit-learn 1.8.0, SciPy 1.18.0, MarkupSafe 3.0.3)."
+    },
+    {
+      "name": "eight_instance_pre_initialized_runtime_image_fresh_store_and_cross_process_parity",
+      "passed": true,
+      "detail": "Restored 8-instance CPython 3.13.15 + NumPy 2.5.1 + scikit-learn 1.8.0 + MarkupSafe 3.0.3 + SQLite 3.53.3 .wchk runtime image across None, Lz4Fast, and Zlib tiers into 25 fresh Stores AND 5 freshly spawned child OS processes with zero Py_InitializeEx and zero import calls; 100% byte-for-byte linear memory (34340864 bytes) and SHA-256 parity (base=fdadd7e41f132647e5cd46b1215890bb8af8c12ef11f7409870e2ae9901c1cfd, post_step=d5624db14f9309c8223304e141aec64608199a60a9e36b568ddece5cfe42bb5a)."
+    },
+    {
+      "name": "ten_turn_incremental_delta_chain_byte_for_byte_and_cross_process_parity",
+      "passed": true,
+      "detail": "Applied 10-turn SQLite + NumPy SVD + scikit-learn IntFloatDict IncrementalWorldDelta chain (Base.wchk + Delta_01..Delta_10.wdlt) in both fresh in-process Stores (50 delta applies) and a fresh child OS process; 10/10 turns matched all 34340864 linear memory bytes and SHA-256 fingerprints bit-identically (turn10=83115c42d0a53c087f98f642c631d0619fba4f240c0b8bba3a1935c3407ac6c7, turn11_cont=ead1a2ac54e47936f7011bd655af72e4a1689c5ccf88d5ec6f0cedfdf6cd9310)."
+    },
+    {
+      "name": "canonical_merkle_world_digest_compression_invariance",
+      "passed": true,
+      "detail": "CheckpointCompression::None, Lz4Fast, and Zlib produced the exact same 256-bit BLAKE3 canonical world_state_digest (32c85ab4286baf5d68510c32b1cdb689fb72126a3336e9a31a20dfe1a7ab36ca), while eliding 4270/8384 zero 4 KiB chunks (50.93%) without faulting zero pages on restore."
+    },
+    {
+      "name": "chk19_versioning_blake3_mac_truncation_engine_id_and_parent_chain_rejection",
+      "passed": true,
+      "detail": "5/5 live 8-instance adversarial checks rejected cleanly with Result::Err and zero panics: payload bit-flip BLAKE3 mismatch, truncated .wchk file, unsupported format_version=2, fuel-metered vs unmetered Engine::deterministic_id() mismatch, and wrong-parent / corrupted .wdlt delta."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,4 +1,5 @@
 mod eng06_bench;
+mod eng08_bench;
 mod eng15_bench;
 mod eng16_bench;
 mod eng17_bench;
@@ -3626,6 +3627,31 @@ fn main() {
     let results_dir = proj_dir.join("results");
     fs::create_dir_all(&results_dir).expect("create results dir");
 
+    let early_args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = early_args.iter().position(|a| a == "--eng08-child-verify") {
+        let wchk_arg = early_args
+            .get(pos + 1)
+            .expect("missing wchk_path for --eng08-child-verify");
+        let delta_dir_arg = early_args
+            .get(pos + 2)
+            .map(String::as_str)
+            .unwrap_or("NONE");
+        let delta_cnt: usize = early_args
+            .get(pos + 3)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        eng08_bench::run_eng08_child_verify(
+            &fixtures_dir,
+            &rootfs_path,
+            &omniworld_py_path,
+            &cache_path,
+            Path::new(wchk_arg),
+            delta_dir_arg,
+            delta_cnt,
+        );
+        return;
+    }
+
     let (wasm_len_bytes, wasm_sha256) = verify_unmodified_python_wasm(&wasm_path);
 
     let omniworld_bytes = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
@@ -3772,6 +3798,29 @@ fn main() {
         eng15_bench::run_eng15_benchmark(
             Path::new(out_arg),
             &fixtures_dir,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--eng08-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/ENG-08/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        eng08_bench::run_eng08_benchmark(
+            Path::new(out_arg),
+            &fixtures_dir,
+            &wasm_path,
+            &cache_path,
             &rootfs_path,
             &omniworld_raw,
             wasm_len_bytes,

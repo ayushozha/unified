@@ -15,7 +15,7 @@
 | `ENG-05` | **Fast initialization** | Optimize cold and warm environment startup. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-06` | **Compiler optimization** | Evaluate Cranelift, LLVM and Singlepass defaults by workload. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-07` | **Precompiled artifacts** | Load compiled applications without recompiling them. | `P0` | `P0-Launch` | **Validated** |
-| `ENG-08` | **Pre-initialized runtime images** | Start Python and other runtimes with libraries already loaded. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `ENG-08` | **Pre-initialized runtime images** | Start Python and other runtimes with libraries already loaded. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-09` | **Dynamic linking** | Support dynamically loaded native libraries and their dependencies. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-10` | **Instance pooling** | Reuse execution instances across independent environments. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-11` | **Multithreading** | Support threaded applications and numerical libraries. | `P1` | `P1` | **Implemented** |
@@ -47,13 +47,13 @@
 | `CHK-10` | **Recursive branching** | Support branches that create additional branches. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-11` | **Dirty-page tracking** | Identify and restore only modified memory pages. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `CHK-12` | **Linux-native CoW** | Implement efficient checkpointing on production Linux infrastructure. | `P0` | `P0-Launch` | **Partially Implemented** |
-| `CHK-13` | **Persistent checkpoints** | Save environments to disk or object storage. | `P1` | `P1` | **Not Implemented** |
-| `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Not Implemented** |
-| `CHK-15` | **Checkpoint compression** | Reduce storage and network transfer costs. | `P1` | `P1` | **Not Implemented** |
+| `CHK-13` | **Persistent checkpoints** | Save environments to disk or object storage. | `P1` | `P1` | **Validated** |
+| `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Validated** |
+| `CHK-15` | **Checkpoint compression** | Reduce storage and network transfer costs. | `P1` | `P1` | **Validated** |
 | `CHK-16` | **Cross-machine restoration** | Move supported environments between compatible machines. | `P1` | `P1` | **Not Implemented** |
 | `CHK-17` | **Network snapshots** | Preserve virtual connections and pending messages. | `P1` | `P1` | **Not Implemented** |
 | `CHK-18` | **Multi-environment snapshots** | Save and restore entire interconnected systems consistently. | `P1` | `P1` | **Not Implemented** |
-| `CHK-19` | **Snapshot versioning** | Manage compatibility between runtime and application versions. | `P1` | `P1` | **Not Implemented** |
+| `CHK-19` | **Snapshot versioning** | Manage compatibility between runtime and application versions. | `P1` | `P1` | **Validated** |
 | `CHK-20` | **Mid-execution checkpointing** | Snapshot applications beyond safe execution boundaries. | `P2` | `P2` | **Partially Implemented** |
 | `CHK-21` | **File-backed SQLite / DuckDB WAL CoW safety** | Preserve file-backed DB WAL and lock states cleanly across branches. | `P0` | `P0-Scale` | **Not Implemented** |
 | `CHK-22` | **Multi-thread barrier quiescence** | Park guest worker threads safely before snapshot/rewind. | `P1` | `P1` | **Not Implemented** |
