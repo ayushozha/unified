@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-01",
+  "capability_ids": [
+    "INT-01"
+  ],
+  "timestamp_utc": "2026-12-16T21:19:31Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/fusion_http.py",
+  "method": "Install the release Python SDK with the fusion extra and set WASMER_TEST_FILES. Follow the Python example in sandbox_fusion.md. Compare the typed runner with the official synchronous client against an ephemeral Uvicorn listener on 127.0.0.1. Each request includes starting and closing a fresh WASIX Python sandbox. Only the HTTP series includes network and JSON overhead. The server and client share a process. Sample memory before and after each series. Peak usage and compression are unmeasured. The four warm requests are a smoke check, not a tail estimate.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 252250,
+      "p50": 252250,
+      "p95": 252250,
+      "p99": 252250
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1444594833,
+      "p50": 1444594833,
+      "p95": 1444594833,
+      "p99": 1444594833
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 1501779583.5,
+      "p50": 1469408292,
+      "p95": 1599641042,
+      "p99": 1599641042
+    },
+    "verified_steps_per_second": 0.67,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 96059944,
+        "rss": 111083520
+      },
+      "live": {
+        "ri_phys_footprint": 684688800,
+        "rss": 973045760
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 209875,
+      "p50": 209875,
+      "p95": 209875,
+      "p99": 209875
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1516922667,
+      "p50": 1516922667,
+      "p95": 1516922667,
+      "p99": 1516922667
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 1869395583.25,
+      "p50": 1701774291,
+      "p95": 2394993541,
+      "p99": 2394993541
+    },
+    "verified_steps_per_second": 0.53,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 684770744,
+        "rss": 973111296
+      },
+      "live": {
+        "ri_phys_footprint": 799442552,
+        "rss": 1088012288
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Typed runner and HTTP client parity",
+      "passed": true,
+      "detail": "Matched 5 complete verification responses per route with a separate arithmetic reference."
+    }
+  ],
+  "verdict": "PASS"
+}

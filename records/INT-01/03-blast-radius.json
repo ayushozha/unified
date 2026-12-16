@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-01",
+  "timestamp_utc": "2026-12-16T21:19:54Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/fusion_http.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/fusion_listener.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion_server.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.fusion_server.create_app",
+    "wasmer_rl.fusion_server.main"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Footprint",
+      "verification": "One active job by default. The upload ceiling is three MiB and the runner enforces separate command and file bounds. The host retains code and caches. There is no process-tree memory limit. Compression and peak usage are unmeasured. Final physical footprint and RSS were 684,688,800 and 973,045,760 bytes, then 799,442,552 and 1,088,012,288 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "A timed out job left no marker in the next request. Each job uses a fresh sandbox. The admission slot was reusable after completion."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Access",
+      "verification": "Bind the CLI to IPv4 loopback. Reject nonlocal host headers, browser-origin requests and client-supplied runtime settings. No authentication, remote serving or arbitrary host execution is provided. Use controlled local workloads only."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Tested macOS arm64, CPython 3.12, sandbox-fusion 0.3.7, Starlette 1.10 and Uvicorn 0.58. The Python source used the identical release native module from INT-01a."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No native source changed. The Python process loads the release module and the pinned guest WebC."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Contract",
+      "verification": "Official sync and async clients parsed actual Python responses including exceptions and timeout. This scope is Python code verification, with relative files. Other languages and APIs are unsupported. Optional dependencies leave the base import unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Timing",
+      "verification": "The client and HTTP listener added about 232 milliseconds to the median of four subsequent full jobs in this comparison. Each job creates a new sandbox. A larger sample is required to estimate the tail. Warm p50 / p95 / p99 were 1,469,408,292 / 1,599,641,042 / 1,599,641,042 ns, then 1,701,774,291 / 2,394,993,541 / 2,394,993,541 ns. Throughput was 0.67 and 0.53 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=6 tests/test_fusion_server.py",
+      "passed": true,
+      "summary": "All 15 integration and request tests passed with the release native module."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Lint passed on all changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "Run python -m wasmer_rl.fusion_server and the documented client on a free loopback port",
+      "passed": true,
+      "summary": "The documented client returned 81. The CLI stopped and the port closed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/fusion_http.py",
+      "passed": true,
+      "summary": "All ten jobs matched the independent reference."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -43,3 +43,40 @@ assert result.status == "Success" and result.run_result.stdout == "42\n"
   successful exit. A transfer failure gives a generic sandbox error.
 - Command limits do not cap memory use of the entire process tree. Use
   the adapter locally with controlled workloads.
+
+## Start the local HTTP service
+
+Use this checkout's release wheel with the `fusion` extra. The server binds
+to 127.0.0.1 and accepts one active job by default. To run concurrent jobs,
+set `--concurrency` to the number of independent sandboxes the host can support.
+Start with a local port that is free.
+
+```sh
+python -m wasmer_rl.fusion_server "$WASMER_TEST_FILES/examples/python--python@3.13.5.webc" \
+  --sha256 c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab --port 8080
+```
+
+Call [POST /run_code](https://bytedance.github.io/SandboxFusion/docs/api/run-code-run-code-post/)
+from a second shell. The official client accepts the URL in the request or in
+`SANDBOX_FUSION_ENDPOINT`. Its asynchronous counterpart is `run_code_async`.
+The example disables retries to avoid inadvertently repeating a job.
+
+```python
+import os
+from sandbox_fusion import RunCodeRequest, run_code
+
+endpoint = os.environ.get("SANDBOX_FUSION_ENDPOINT", "http://127.0.0.1:8080")
+reply = run_code(
+    RunCodeRequest(language="python", code="print(int(input()) ** 2)", stdin="9"),
+    endpoint=endpoint, max_attempts=1, client_timeout=90,
+)
+assert reply.status == "Success" and reply.run_result.stdout == "81\n"
+```
+
+Stop the service with Ctrl+C. It accepts JSON requests up to 3 MiB, limits
+body upload to 10 seconds and rejects browser origins. A busy worker pool
+returns 503. Invalid requests return 422 without echoing caller content.
+Use this service only for controlled local jobs. It has no authentication,
+remote transport security or global memory controller. Other languages,
+notebooks, dataset evaluation and absolute file paths are outside this
+Python integration.
