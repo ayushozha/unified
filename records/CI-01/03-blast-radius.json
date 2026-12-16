@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-01",
+  "timestamp_utc": "2026-12-16T18:35:00Z",
+  "touched_crates": [
+    "wlk-native"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/native_trace.py",
+    "vendor/wasmer-next/wlk/crates/native/src/hostops.rs",
+    "vendor/wasmer-next/wlk/crates/native/src/main.rs",
+    "vendor/wasmer-next/wlk/crates/native/tests/smoke.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The label is a static string selected inside the existing trace guard. No new handles or guest buffers.",
+      "verification": "Maximum Linux child RSS was 19,604 KiB before and 19,508 KiB after. VM physical footprint was 1,317,226,416 and 1,312,294,856 bytes, while RSS was 1,715,175,424 and 726,532,096 bytes. Compression or reclamation may affect host RSS. No memory saving is inferred."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The table reads only the call number. It cannot mutate guest state.",
+      "verification": "Both release runners and direct Linux produced the same SHA-256 across 101 launches per runner. Quiet and traced output matched."
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only fixed labels are added. No paths, arguments or guest-controlled data are appended.",
+      "verification": "Tests covered unknown, negative, maximum and unrelated numbers. The handling of all descriptors and raw signed status is untouched."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The changed runner already targets Linux x86-64. The benchmark uses a macOS arm64 host for VM counters.",
+      "verification": "One emulated Linux CPU ran both binaries. This does not establish arm64 Linux or general engine portability."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No Wasm compiler code is involved.",
+      "verification": "Engine boundary check passed for all 22 WLK packages."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Opt-in trace lines preserve the existing prefix, call number and result, adding a parenthesized operation for supported descriptor calls. Exact whole-line consumers must allow the suffix.",
+      "verification": "The original Bash test and a separate poll test checked legacy and modern pipe routing. The CLI and guest syscall ABI are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Quiet mode skips formatting. The emulated release measurements include the launcher and complete program. There is no claim about native throughput.",
+      "verification": "Median was 183.95 ms before and 183.72 ms after. The p99 increased from 231.97 to 370.64 ms and throughput fell from 5.37 to 5.20 launches per second. The slow tail warrants physical Linux verification before drawing performance conclusions."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --release -p wlk-native --test smoke -- static_bash_redirections",
+      "passed": true,
+      "summary": "Static Bash passed the original file, offset, stdio and trace assertions."
+    },
+    {
+      "command": "cargo +1.96 test --locked --release -p wlk-native --bin wlk-native --test smoke -- --test-threads=1",
+      "passed": true,
+      "summary": "All 49 smoke and 21 unit tests passed on Linux x86-64."
+    },
+    {
+      "command": "cargo +1.96 test --release -p wlk-native --test smoke -- native_pipe_trace",
+      "passed": true,
+      "summary": "Quiet output and traced output matched. The trace identified pipe2 and retained its numeric return."
+    },
+    {
+      "command": "cargo +nightly check --locked --target x86_64-unknown-linux-gnu -p wlk-native --all-targets",
+      "passed": true,
+      "summary": "All native targets checked with nightly."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked --target x86_64-unknown-linux-gnu -p wlk-native --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Clippy passed for the Linux target."
+    },
+    {
+      "command": "python3 scripts/check-engine-free.py",
+      "passed": true,
+      "summary": "The WLK dependency boundary passed."
+    },
+    {
+      "command": "WLK_TRACE_LOGS=<directory containing both guest captures> python3 benchmarks/wlk/native_trace.py",
+      "passed": true,
+      "summary": "The release comparison verified 202 program outputs and the raw call and operation name in each log."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

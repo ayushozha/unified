@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-01",
+  "capability_ids": [
+    "ENG-13"
+  ],
+  "timestamp_utc": "2026-12-16T18:34:45Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.96.1 (31fca3adb 2026-06-26)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/native_trace.py",
+  "method": "One Linux x86-64 VM at a time on macOS, one emulated CPU. Rust 1.96 release. First launch then 100 traced poll launches including process and pipe setup. Host counters cover the whole VM at completion. Linux child RSS is separate. Emulation timings are diagnostic and cannot establish a native performance delta.",
+  "baseline_metrics": {
+    "traces": [
+      "host object call 293 -> 0"
+    ],
+    "output_sha256": "a5256b1f5e7698a6cf06ed35a522f1818b9fc645e03c1411201614cb9ae34f24",
+    "runner_sha256": "8265e33491b463515c8a9d9e35b5cf4164ac34a3d04f8f9df4ae664c16a79854",
+    "linux_max_child_rss_kib": 19604,
+    "first_ns": 321567610,
+    "warm_ns": {
+      "n": 100,
+      "mean": 186356933,
+      "p50": 183948921,
+      "p95": 207058037,
+      "p99": 231965161
+    },
+    "launches_per_second": 5.37,
+    "vm_memory_bytes": {
+      "ri_phys_footprint": 1317226416,
+      "rss": 1715175424
+    }
+  },
+  "candidate_metrics": {
+    "traces": [
+      "host object call 293 -> 0 (Pipe2)"
+    ],
+    "output_sha256": "a5256b1f5e7698a6cf06ed35a522f1818b9fc645e03c1411201614cb9ae34f24",
+    "runner_sha256": "cc7a830e503a354ad637dd257b6c5569ad2153ad8bef9892405b6fb67e77d172",
+    "linux_max_child_rss_kib": 19508,
+    "first_ns": 445847000,
+    "warm_ns": {
+      "n": 100,
+      "mean": 192304140,
+      "p50": 183724000,
+      "p95": 220573000,
+      "p99": 370639000
+    },
+    "launches_per_second": 5.2,
+    "vm_memory_bytes": {
+      "ri_phys_footprint": 1312294856,
+      "rss": 726532096
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Fixture parity",
+      "passed": true,
+      "detail": "Each launch matched the direct Linux fixture byte for byte."
+    },
+    {
+      "name": "Trace parity",
+      "passed": true,
+      "detail": "Every trace retained the numeric call and signed result."
+    },
+    {
+      "name": "Distinct releases",
+      "passed": true,
+      "detail": "The comparison used separate release binaries."
+    }
+  ],
+  "verdict": "PASS"
+}

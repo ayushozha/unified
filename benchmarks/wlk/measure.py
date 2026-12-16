@@ -36,7 +36,7 @@ def distribution(values):
             **{f"p{p}": samples[math.ceil(len(samples) * p / 100) - 1] for p in (50, 95, 99)}}
 
 
-def save(ident, script, before, after, checks, method, *, capability=None):
+def save(ident, script, before, after, checks, method, *, capability=None, toolchain="+nightly"):
     def sysctl(name):
         return subprocess.check_output(["sysctl", "-n", name], text=True).strip()
 
@@ -48,7 +48,7 @@ def save(ident, script, before, after, checks, method, *, capability=None):
             "cpu": sysctl("machdep.cpu.brand_string"), "cores": int(sysctl("hw.ncpu")),
             "ram_gb": int(sysctl("hw.memsize")) / (1024 ** 3),
             "os": f"macOS {platform.mac_ver()[0]} {platform.machine()}",
-            "compiler": subprocess.check_output(["rustc", "+nightly", "-V"], text=True).strip(),
+            "compiler": subprocess.check_output(["rustc", toolchain, "-V"], text=True).strip(),
         },
         "reproduce_command": f"python3 {Path(script).resolve().relative_to(ROOT)}",
         "method": method,
