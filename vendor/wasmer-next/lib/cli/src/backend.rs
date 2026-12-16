@@ -754,12 +754,7 @@ impl BackendType {
         // Get the supported features from the backend
         let supported = wasmer::Engine::supported_features_for_backend(&backend_kind, target);
 
-        // Check if the backend supports all required features
-        if !supported.contains_features(required_features) {
-            return false;
-        }
-
-        true
+        supported.contains_features(required_features)
     }
 }
 
