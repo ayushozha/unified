@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections import deque
+from struct import Struct
 
 import numpy as np
 from chronolab import BATCH, FEATURES, ROWS, observed_labels, open_stream
@@ -29,6 +30,7 @@ LOT_SIZE = 12
 HEDGE_TURNS = 5
 SCALES = np.array([20_000, 1, 10, 3000, 1000])
 FEATURE_COUNT = 32
+STEP_FRAME = Struct(f"<BBqd{FEATURE_COUNT}f")
 
 
 class ChronoLab:
@@ -214,6 +216,14 @@ class ChronoLab:
             truncated,
             {"turn": self.ticks, "equity_cents": equity, "applied": applied},
         )
+
+    def step_bytes(self, data):
+        """One action byte in. Return flags, turn, equity cents, reward and observations."""
+        if len(data) != 1:
+            raise ValueError("expected one action byte")
+        obs, reward, terminated, truncated, info = self.step(data[0])
+        flags = int(terminated) | (int(truncated) << 1) | (int(info["applied"]) << 2)
+        return STEP_FRAME.pack(flags, self.ticks, info["equity_cents"], reward, *obs)
 
     def close(self):
         self.book.db.close()

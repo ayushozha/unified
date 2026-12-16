@@ -3,6 +3,7 @@ use crate::{PooledPythonWorld, ThreadWorldPool};
 use serde_json::Value;
 use std::time::Instant;
 
+mod actions;
 mod branches;
 
 fn exec(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, code: &str) -> String {
