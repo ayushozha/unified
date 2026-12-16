@@ -8115,6 +8115,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmer-world"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "libc",
+ "sha2",
+ "thiserror 2.0.21",
+ "wasmer-engine",
+ "wasmer-middlewares",
+]
+
+[[package]]
 name = "wasmparser"
 version = "0.262.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

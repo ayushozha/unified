@@ -1,0 +1,17 @@
+[package]
+name = "wasmer-world"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Branchable, metered WebAssembly environments for native applications"
+
+[dependencies]
+wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
+wasmer-middlewares.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+libc.workspace = true

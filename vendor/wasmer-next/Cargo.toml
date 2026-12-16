@@ -51,6 +51,7 @@ members = [
   "lib/module-cache",
   "lib/napi",
   "lib/sdk/native",
+  "lib/sdk/world",
   "lib/sdk/uniffi",
   "lib/sdk/js/bindings",
   "lib/package-sdk",
