@@ -80,3 +80,36 @@ Use this service only for controlled local jobs. It has no authentication,
 remote transport security or global memory controller. Other languages,
 notebooks, dataset evaluation and absolute file paths are outside this
 Python integration.
+
+### Monitor the local worker
+
+Install the `fusion` and `metrics` extras for this SDK. Add `--metrics` to the
+server command above, then use the same port to check the worker.
+
+```sh
+curl --fail --silent http://127.0.0.1:8080/metrics
+```
+
+The [Prometheus client](https://prometheus.github.io/client_python/) uses a
+separate registry for each application. [psutil](https://psutil.readthedocs.io/en/latest/)
+provides CPU and memory for the whole service process. Collection defaults
+to off. No extra listener opens. A scrape never includes code, paths, request
+contents or exception text. The endpoint has the same loopback restrictions
+as the runner. It is intended for a trusted local operator.
+
+| Metric | Meaning |
+| --- | --- |
+| `wasmer_rl_worker_capacity`, `wasmer_rl_active_jobs` | Configured worker slots and occupied runner slots. |
+| `wasmer_rl_requests_total` | Calls handled at the run route, grouped by HTTP status or `aborted`. Includes 503 rejections. |
+| `wasmer_rl_jobs_total` | Calls that entered the runner, grouped by success, failed program, timeout, sandbox failure or runner error. |
+| `wasmer_rl_request_duration_seconds` | Time from entering the route until a response is built. Includes upload and queue time. Excludes sending the response. |
+| `wasmer_rl_cpu_seconds_total` | Cumulative process user and system CPU time. |
+| `wasmer_rl_resident_memory_bytes` | Process RSS at scrape time. It may fall when the OS compresses pages. |
+
+A program that raises an exception still produces an HTTP 200 job result.
+Use job outcomes to count guest failures. Use HTTP 503 to measure rejected
+work. Estimate p99 over a sample window with the following PromQL query.
+
+```promql
+histogram_quantile(0.99, sum by (le) (rate(wasmer_rl_request_duration_seconds_bucket[5m])))
+```

@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INF-09b",
+  "capability_ids": [
+    "INF-09"
+  ],
+  "timestamp_utc": "2026-12-16T23:00:12Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/worker_metrics.py",
+  "method": "Install the local release SDK with fusion and metrics extras. Set WASMER_TEST_FILES to the private fixtures. Run two sequential loopback workers with the same typed client and checks, enabling the scrape route on the second. Each job includes fresh WASIX guest startup. Check metrics after timing. Client and server share a process. Report initial and final physical footprint and RSS. Compression and peak usage are not measured. Only four warm calls per path, so these figures are a smoke check.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 533000,
+      "p50": 533000,
+      "p95": 533000,
+      "p99": 533000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 2718625583,
+      "p50": 2718625583,
+      "p95": 2718625583,
+      "p99": 2718625583,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 3878560229.25,
+      "p50": 3520413125,
+      "p95": 5314512792,
+      "p99": 5314512792,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.26,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 90915392,
+        "rss": 105971712
+      },
+      "live": {
+        "ri_phys_footprint": 903005624,
+        "rss": 866828288
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 641376,
+      "p50": 641376,
+      "p95": 641376,
+      "p99": 641376,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 9617228750,
+      "p50": 9617228750,
+      "p95": 9617228750,
+      "p99": 9617228750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 5125672718.5,
+      "p50": 3411168166,
+      "p95": 9480949041,
+      "p99": 9480949041,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.2,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 905790904,
+        "rss": 862830592
+      },
+      "live": {
+        "ri_phys_footprint": 991151736,
+        "rss": 1048084480
+      }
+    },
+    "sha256": "aa360522342d49c8435b33b30393409bd999f553d3e3805c58501d0ec327555a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Verified jobs and a private registry",
+      "passed": true,
+      "detail": "The official client verified 5 actual WASIX jobs on each path and the scrape accounted for every captured job."
+    }
+  ],
+  "verdict": "PASS"
+}
