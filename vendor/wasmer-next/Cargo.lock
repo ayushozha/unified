@@ -7968,6 +7968,7 @@ dependencies = [
  "tokio",
  "wasmer-sdk",
  "wasmer-world",
+ "wlk-policy",
 ]
 
 [[package]]
@@ -8779,6 +8780,15 @@ name = "wlk-pages"
 version = "0.0.2"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "wlk-policy"
+version = "0.0.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 [package]
 name = "wlk-policy"
 version.workspace = true
-description = "Placeholder for the WASIX syscall filtering layer; not implemented yet"
+description = "Explicit permissions for offline WASIX packages and launch requests"
 authors.workspace = true
 edition.workspace = true
 homepage.workspace = true
@@ -9,3 +9,8 @@ license.workspace = true
 readme.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = "1"
+sha2.workspace = true

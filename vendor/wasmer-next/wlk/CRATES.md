@@ -25,7 +25,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-stdio-web](https://docs.rs/wlk-stdio-web) | Bounded browser stdin, stdout, and stderr transports with session lifecycle. |
 | [wlk-trace](https://docs.rs/wlk-trace) | Syscall tracing layer that emits each call and its result. |
 | [wlk-record](https://docs.rs/wlk-record) | Opt-in, bounded binary syscall and application trajectory recording. |
-| [wlk-policy](https://docs.rs/wlk-policy) | Empty placeholder (doc comment only) for syscall filtering. |
+| [wlk-policy](https://docs.rs/wlk-policy) | Offline package identities, command admission, stdin, private workspace and sandbox loopback permissions. |
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
 
 ## License

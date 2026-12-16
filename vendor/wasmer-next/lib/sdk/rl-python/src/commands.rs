@@ -1,5 +1,5 @@
 use pyo3::{
-    exceptions::{PyRuntimeError, PyValueError},
+    exceptions::{PyPermissionError, PyRuntimeError, PyValueError},
     prelude::*,
     types::{PyBytes, PyDict},
 };
@@ -7,6 +7,7 @@ use std::time::Duration;
 use tempfile::TempDir;
 use tokio::runtime::{Builder, Runtime};
 use wasmer_sdk::{NetworkPolicy, PackageSource, Sandbox, Wasmer, WasmerConfig};
+use wlk_policy::{Capabilities, Network};
 
 pub(super) const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 pub(super) const DEFAULT_OUTPUT_BYTES: usize = 1 << 20;
@@ -47,6 +48,7 @@ struct Runner {
     sandbox: Sandbox,
     timeout: Duration,
     _cache: TempDir,
+    policy: Option<Capabilities>,
 }
 
 impl Runner {
@@ -55,10 +57,21 @@ impl Runner {
         timeout_ms: u64,
         output_bytes: usize,
         dependencies: Dependencies,
+        policy: Option<Capabilities>,
     ) -> PyResult<Self> {
         if packages.is_empty() || timeout_ms == 0 {
             return Err(PyValueError::new_err(
                 "supply a local package and a positive deadline",
+            ));
+        }
+        if let Some(permissions) = &policy
+            && packages
+                .iter()
+                .chain(dependencies.values())
+                .any(|p| !permissions.permits_package(p))
+        {
+            return Err(PyPermissionError::new_err(
+                "package not permitted by manifest",
             ));
         }
         let runtime = Builder::new_multi_thread()
@@ -78,11 +91,15 @@ impl Runner {
             config.registry.local_packages.push(root);
         }
         let client = Wasmer::with_config(config).map_err(failure)?;
+        let network = match policy.as_ref().map(|p| p.network) {
+            Some(Network::Loopback) => wasmer_sdk::net::Network::offline(),
+            _ => NetworkPolicy::Disabled.into(),
+        };
         let mut builder = client
             .sandboxes()
             .create()
-            .workspace(true)
-            .network(NetworkPolicy::Disabled);
+            .workspace(policy.as_ref().is_none_or(|p| p.workspace))
+            .network(network);
         for data in packages {
             builder = builder.package(PackageSource::webc(data));
         }
@@ -99,11 +116,12 @@ impl Runner {
             sandbox,
             timeout: Duration::from_millis(timeout_ms),
             _cache: cache,
+            policy,
         })
     }
 }
 
-/// Local WASIX processes with private workspace, no host mounts and no network.
+/// Local WASIX processes with no host mounts or external network.
 #[pyclass(module = "wasmer_rl")]
 pub(super) struct CommandWorld(Option<Runner>);
 
@@ -114,13 +132,19 @@ impl CommandWorld {
         timeout_ms: u64,
         output_bytes: usize,
         dependencies: Option<Dependencies>,
+        manifest: Option<&str>,
     ) -> PyResult<Self> {
+        let policy = manifest
+            .map(Capabilities::from_json)
+            .transpose()
+            .map_err(PyValueError::new_err)?;
         py.detach(move || {
             Runner::new(
                 packages,
                 timeout_ms,
                 output_bytes,
                 dependencies.unwrap_or_default(),
+                policy,
             )
         })
         .map(|runner| Self(Some(runner)))
@@ -159,6 +183,15 @@ impl CommandWorld {
             .0
             .as_ref()
             .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
+        if runner
+            .policy
+            .as_ref()
+            .is_some_and(|p| !p.permits_launch(&command, stdin.is_some()))
+        {
+            return Err(PyPermissionError::new_err(
+                "command or stdin not permitted by manifest",
+            ));
+        }
         let timeout = timeout_ms
             .map(Duration::from_millis)
             .unwrap_or(runner.timeout);

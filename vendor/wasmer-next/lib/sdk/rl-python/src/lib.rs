@@ -214,15 +214,23 @@ impl World {
 
     /// Start an offline command environment from local WebC package bytes.
     #[staticmethod]
-    #[pyo3(signature = (packages, *, timeout_ms=DEFAULT_TIMEOUT_MS, output_bytes=DEFAULT_OUTPUT_BYTES, dependencies=None))]
+    #[pyo3(signature = (packages, *, timeout_ms=DEFAULT_TIMEOUT_MS, output_bytes=DEFAULT_OUTPUT_BYTES, dependencies=None, manifest=None))]
     fn sandbox(
         py: Python<'_>,
         packages: Vec<Vec<u8>>,
         timeout_ms: u64,
         output_bytes: usize,
         dependencies: Option<commands::Dependencies>,
+        manifest: Option<&str>,
     ) -> PyResult<CommandWorld> {
-        CommandWorld::open(py, packages, timeout_ms, output_bytes, dependencies)
+        CommandWorld::open(
+            py,
+            packages,
+            timeout_ms,
+            output_bytes,
+            dependencies,
+            manifest,
+        )
     }
 
     /// Execute a typed numeric export.
