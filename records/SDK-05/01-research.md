@@ -1,0 +1,7 @@
+# Execute guest code, package commands and typed exports
+
+benchmarks/omniworld/engine/src/py_vm.rs::exec_python drives a specialized Python benchmark. lib/sdk/rl-python/src/lib.rs::World::call deals with numeric Wasm exports. The vendored lib/sdk/native/README.md demonstrates Wasmer::with_config, SandboxBuilder::package and Command::output for local package commands. Use those native interfaces to execute real WASIX programs in Python. Never evaluate a guest string on the host or fall back to a local shell.
+
+Expose World.exec for typed exports. World.sandbox accepts WebC archive bytes and returns a distinct command environment. Reuse WasmerConfig with offline registry, temporary private cache, no host mounts, disabled network, output retention and explicit timeout. Accept a guest executable plus distinct arguments, finite stdin, and a convenience call for guest Python code. Release the interpreter lock for native execution and shut down the sandbox and client on close. Avoid mixing WASIX process state with numeric module snapshots.
+
+Use the pinned local test files for real Bash, coreutils and stock Python. Check argument quoting, truncation, file persistence and isolation, known failure status, invalid packages, disabled registry access, guest timeouts, recovery after failure, cleanup and typed call parity. Measure explicit invocation and convenience code paths on the same guest with identical expected text.
