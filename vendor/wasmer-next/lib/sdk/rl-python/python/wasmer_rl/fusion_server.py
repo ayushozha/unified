@@ -1,0 +1,91 @@
+"""A loopback-only SandboxFusion /run_code service for controlled Python workloads."""
+
+import argparse
+import asyncio
+import json
+from pathlib import Path
+from threading import BoundedSemaphore
+
+import uvicorn
+from sandbox_fusion import RunCodeRequest
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware import Middleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from .sandbox_fusion import MAX_OUTPUT, PythonRunner
+
+HOST = "127.0.0.1"
+MAX_BODY = 3 * MAX_OUTPUT
+UPLOAD_SECONDS = 10
+
+
+class _Payload(RunCodeRequest):
+    class Config:
+        extra = "forbid"
+        allow_inf_nan = False
+
+
+def create_app(runner: PythonRunner, *, concurrency: int = 1) -> Starlette:
+    if type(concurrency) is not int or concurrency < 1:
+        raise ValueError("concurrency must be a positive integer")
+    available = BoundedSemaphore(concurrency)
+
+    def execute(body):
+        if not available.acquire(blocking=False):
+            return JSONResponse({"detail": "all workers are busy"}, status_code=503)
+        try:
+            try:
+                data = json.loads(body)
+                if not isinstance(data, dict) or not isinstance(data.get("code"), str):
+                    raise ValueError("expected Python source")
+                if any(isinstance(data.get(key), bool) for key in ("compile_timeout", "run_timeout")):
+                    raise ValueError("invalid timeout")
+                request = _Payload(**data)
+                response = runner.run(request)
+            except (ValueError, TypeError, OverflowError, RecursionError):
+                return JSONResponse({"detail": "invalid Python run request"}, status_code=422)
+            return JSONResponse(response.dict())
+        finally:
+            available.release()
+
+    async def run_code(request: Request):
+        if "origin" in request.headers:
+            return JSONResponse({"detail": "browser requests disabled"}, status_code=403)
+        media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if media_type != "application/json":
+            return JSONResponse({"detail": "expected JSON"}, status_code=415)
+        body = bytearray()
+        try:
+            async with asyncio.timeout(UPLOAD_SECONDS):
+                async for chunk in request.stream():
+                    if len(chunk) > MAX_BODY - len(body):
+                        return JSONResponse({"detail": "request too large"}, status_code=413)
+                    body.extend(chunk)
+        except TimeoutError:
+            return JSONResponse({"detail": "request timed out"}, status_code=408)
+        return await run_in_threadpool(execute, body)
+
+    return Starlette(
+        routes=[Route("/run_code", run_code, methods=["POST"])],
+        middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("package", type=Path, help="local Python WebC")
+    parser.add_argument("--sha256", required=True, help="trusted image digest")
+    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--concurrency", type=int, default=1)
+    args = parser.parse_args()
+    runner = PythonRunner(args.package.read_bytes(), args.sha256)
+    app = create_app(runner, concurrency=args.concurrency)
+    uvicorn.run(app, host=HOST, port=args.port, proxy_headers=False, ws="none", access_log=False)
+
+
+if __name__ == "__main__":
+    main()
