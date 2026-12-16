@@ -5,7 +5,7 @@ with checkpoints. To run packages with directories, networking or WASIX
 commands, use the sibling [native SDK](../native/README.md).
 
 ```rust
-use wasmer_world::{Error, Limits, Program, Value};
+use wasmer_world::{Error, Value, World};
 
 fn main() -> Result<(), Error> {
     let source = r#"(module
@@ -14,7 +14,7 @@ fn main() -> Result<(), Error> {
             (i32.store (i32.const 0)
                 (i32.add (i32.load (i32.const 0)) (local.get 0)))
             (i32.load (i32.const 0))))"#;
-    let program = Program::compile(source, Limits::default())?;
+    let program = World::builder(source).pages(2).fuel(1000).compile()?;
     let mut first = program.create();
     let empty = first.snapshot();
     first.call("add", &[Value::I32(7)])?;

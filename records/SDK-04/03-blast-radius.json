@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-04",
+  "timestamp_utc": "2026-12-16T18:55:53Z",
+  "touched_crates": [
+    "wasmer-world",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/python_trials.py",
+    "benchmarks/wlk/world_builder.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_world.py",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/world.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "World::{builder,create}",
+    "WorldBuilder::{pages,fuel,compile,create}",
+    "wasmer_rl.WorldBuilder",
+    "wasmer_rl.World.{builder,create}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Python clones share immutable input bytes. The builder delegates guest allocation to the same metered runtime.",
+      "verification": "Object creation, growth limits and an invalid page count were tested. Median final physical footprint and RSS were 16,089,688 and 48,070,656 bytes, then 15,483,456 and 47,431,680 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Rust setters consume a configuration. Python methods return a derived configuration. Neither changes an already compiled program.",
+      "verification": "A pair of sibling configurations enforced distinct growth limits. Repeated creations began with the same private global and memory."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The same compile path handles all module shapes, imports and limit validation.",
+      "verification": "Tests rejected a host import, malformed input, exhausted fuel, zero fuel and zero pages."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No new platform calls.",
+      "verification": "The macOS arm64 wheel passed 13 tests on each of CPython 3.11, 3.12 and 3.14. Linux x86-64 and arm64 were not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Existing Wasmer compiler and memory configuration remain authoritative.",
+      "verification": "Binary Wasm and WAT both instantiated. A compiled program could create multiple independent worlds."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The direct Program constructor remains supported. Added one-shot and fluent creation in both languages.",
+      "verification": "The Rust and Python examples ran against the tested implementations."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The experiment compares repeated compilation and creation to compiling a builder once, then calling its program. It measures the additional compile work in the first mode.",
+      "verification": "Reusable setup took 4.8 ms median for this small module. Warm p50 / p95 / p99 were 2,540,750 / 4,384,667 / 7,786,500 ns, then 12,500 / 18,916 / 39,416 ns. Throughput was 337.84 and 67,020.38 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -m pytest -q lib/sdk/rl-python/tests (CPython 3.12)",
+      "passed": true,
+      "summary": "13 tests passed against the installed CPython 3.12 wheel."
+    },
+    {
+      "command": "python3.11 -I -m pytest -q lib/sdk/rl-python/tests",
+      "passed": true,
+      "summary": "13 Python tests passed on the minimum version, CPython 3.11."
+    },
+    {
+      "command": "python3.14 -I -m pytest -q lib/sdk/rl-python/tests",
+      "passed": true,
+      "summary": "13 Python tests passed against the same wheel on CPython 3.14."
+    },
+    {
+      "command": "python -I guide.py (Python block from the packaged README)",
+      "passed": true,
+      "summary": "The Python guide ran against the installed package."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world",
+      "passed": true,
+      "summary": "All 10 Rust integration tests passed."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world --doc",
+      "passed": true,
+      "summary": "The Rust guide passed as executable documentation."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wasmer-world -p wasmer-rl-python --all-targets",
+      "passed": true,
+      "summary": "Both crates checked successfully."
+    },
+    {
+      "command": "cargo +nightly clippy --locked -p wasmer-world -p wasmer-rl-python --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Both crates passed lint with warnings denied."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +nightly doc --locked -p wasmer-world --no-deps",
+      "passed": true,
+      "summary": "Strict Rust documentation build passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/world_builder.py",
+      "passed": true,
+      "summary": "The direct and reused paths matched the independent hash. No environment exceeded its limit."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

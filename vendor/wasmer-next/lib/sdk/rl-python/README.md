@@ -13,16 +13,17 @@ python -m pip install dist/wasmer_rl-*.whl
 ```
 
 ```python
-from wasmer_rl import Program
+from wasmer_rl import World
 
-program = Program("""
+builder = World.builder("""
 (module
   (memory (export "memory") 1 2)
   (func (export "add") (param i32) (result i32)
     (i32.store (i32.const 0)
       (i32.add (i32.load (i32.const 0)) (local.get 0)))
     (i32.load (i32.const 0))))
-""", pages=2, fuel=1000)
+""").pages(2).fuel(1000)
+program = builder.compile()
 world = program.create()
 assert world.call("add", 5) == 5
 saved = world.snapshot()
@@ -34,6 +35,10 @@ assert child.call("add", 1) == 6
 assert view.readonly and view[0] == 5
 view.release()
 ```
+
+Use `World.create(source, pages=2, fuel=1000)` for a single environment.
+Use `World.builder(source).pages(2).fuel(1000).compile()` for repeated creation.
+Each builder method returns a new configuration and leaves the original intact.
 
 Pass WAT text or Wasm bytes to `Program`. A guest needs one exported
 private memory. Imports, tables, start functions and passive segments
