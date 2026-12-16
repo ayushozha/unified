@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-06",
+  "capability_ids": ["ENG-06"],
+  "timestamp_utc": "2026-12-16T03:12:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin)"
+  },
+  "reproduce_command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --eng06-bench ../../../records/ENG-06/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "defect_ec06": "wasmer-cli omitted cranelift from Cargo default features while wasmer-next workspace dev-dependencies unified singlepass, wasmer-engine BackendKind::default() placed Singlepass ahead of LLVM, and Singlepass::supported_features_for_target falsely advertised simd=true",
+    "forge1m_16384_singlepass_scalar_compile_p50_ms": 1.640,
+    "forge1m_16384_singlepass_scalar_wasmu_warm_p50_ms": 0.056,
+    "forge1m_16384_singlepass_scalar_rollout_ms": 2953.17,
+    "forge1m_16384_singlepass_scalar_episodes_per_sec": 5547.9,
+    "forge1m_16384_singlepass_scalar_substeps_per_sec": 1913220.6,
+    "scalar_ml_logreg_svd_singlepass_compile_p50_ms": 1.122,
+    "scalar_ml_logreg_svd_singlepass_exec_p50_ms": 130.132,
+    "unmodified_python313_on_singlepass": "FAIL (Singlepass lacks Wasm Exceptions and SIMD128 required by unmodified python313.wasm and NumPy/scikit-learn .so wheels)"
+  },
+  "candidate_metrics": {
+    "default_backend_with_cranelift_and_singlepass_compiled": "Cranelift",
+    "canonical_compiler_priority": ["Cranelift", "LLVM", "Singlepass", "V8"],
+    "singlepass_advertises_simd128": false,
+    "cranelift_advertises_simd128_and_exceptions": true,
+    "forge1m_16384_cranelift_scalar_compile_p50_ms": 8.436,
+    "forge1m_16384_cranelift_scalar_wasmu_warm_p50_ms": 0.072,
+    "forge1m_16384_cranelift_scalar_rollout_ms": 88.01,
+    "forge1m_16384_cranelift_scalar_episodes_per_sec": 186169.4,
+    "forge1m_16384_cranelift_scalar_speedup_vs_singlepass_x": 33.56,
+    "forge1m_16384_cranelift_simd128_compile_p50_ms": 8.989,
+    "forge1m_16384_cranelift_simd128_wasmu_warm_p50_ms": 0.059,
+    "forge1m_16384_cranelift_simd128_rollout_ms": 84.36,
+    "forge1m_16384_cranelift_simd128_episodes_per_sec": 194221.6,
+    "forge1m_16384_cranelift_simd128_substeps_per_sec": 66977882.8,
+    "forge1m_16384_cranelift_simd128_speedup_vs_singlepass_x": 35.01,
+    "forge1m_16384_total_physics_substeps": 5650070,
+    "forge1m_16384_solved_episodes": 4060,
+    "forge1m_16384_fnv1a_determinism_hash": "0xea1f84c42c8fa2af",
+    "scalar_ml_logreg_svd_cranelift_compile_p50_ms": 1.747,
+    "scalar_ml_logreg_svd_cranelift_exec_p50_ms": 2.394,
+    "scalar_ml_logreg_svd_cranelift_speedup_vs_singlepass_x": 54.36,
+    "scalar_ml_logreg_svd_ieee754_checksum": -325.9173884818,
+    "unmodified_python313_wasm_bytes": 18086812,
+    "unmodified_python313_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "python313_cranelift_cold_compile_ms": 825.35,
+    "python313_cranelift_wasmu_cold_deserialize_ms": 10.204,
+    "python313_cranelift_wasmu_warm_deserialize_p50_ms": 8.622,
+    "python313_wasmu_cache_speedup_over_cold_compile_x": 95.7,
+    "python313_numpy_64x64_svd_40x_sklearn_sqlite_exec_ms": 54.98
+  },
+  "correctness_checks": [
+    {
+      "name": "default_backend_resolves_to_cranelift_over_singlepass",
+      "passed": true,
+      "detail": "Verified BackendKind::default() == BackendKind::Cranelift when both cranelift and singlepass features are active, and verified wasmer-cli RuntimeOptions::default() selects Cranelift first while preserving explicit --singlepass override"
+    },
+    {
+      "name": "singlepass_cleanly_rejects_simd128_at_validation",
+      "passed": true,
+      "detail": "Verified Singlepass::supported_features_for_target reports simd=false and cleanly rejects SIMD128 forge_arm.wasm during validation instead of failing/panicking inside codegen"
+    },
+    {
+      "name": "forge1m_16384_bitwise_determinism_across_singlepass_and_cranelift_simd128",
+      "passed": true,
+      "detail": "All 16,384 3D 7-DOF robotic contact episodes matched FNV-1a hash 0xea1f84c42c8fa2af bit-for-bit across Singlepass (scalar), Cranelift (scalar), and Cranelift (SIMD128) while Cranelift SIMD128 ran 35.01x faster (84.36 ms vs 2953.17 ms)"
+    },
+    {
+      "name": "scalar_ml_logreg_svd_ieee754_bit_exact_parity",
+      "passed": true,
+      "detail": "600x16 L2 logistic-regression (250 epochs) + 16x16 power-SVD kernel produced identical IEEE-754 bits (0xc0745ead9f8b73ba) under Singlepass and Cranelift while Cranelift executed 54.36x faster (2.394 ms vs 130.132 ms)"
+    },
+    {
+      "name": "unmodified_python313_numpy_sklearn_sqlite_cranelift_execution",
+      "passed": true,
+      "detail": "Unmodified python313.wasm (sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4) + unmodified NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite 3.53.3 loaded warm Mach-O .wasmu in 8.622 ms (95.7x faster than 825.4 ms cold compile) and executed 40 rounds of 64x64 SVD + C++ IntFloatDict + SQLite (PYBENCH|40|15.581614|0.000792) in 54.98 ms"
+    }
+  ],
+  "verdict": "PASS"
+}
