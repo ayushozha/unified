@@ -1,0 +1,7 @@
+# Run pytest and generated cases in a WASIX coding image
+
+The OmniWorld design document proposes private pytest checks, but main includes no pytest and Hypothesis image. benchmarks/rl-bench/bench2_real_python_cliff.py exercises other Python libraries using a host volume. Reuse lib/sdk/rl-python/images/wasix_image.py::python_image and the checked wheel loader. Pin pytest, its required pure dependencies, and a pure Python Hypothesis release compatible with the WebC interpreter. Current Hypothesis distributions for host-specific ABIs cannot be loaded into WASIX.
+
+Follow [pytest.main](https://docs.pytest.org/en/stable/how-to/usage.html) in a fresh guest interpreter for every run, with isolated plugin discovery and an explicit guest test file. Use the [Hypothesis settings API](https://hypothesis.readthedocs.io/en/latest/reference/api.html) to repeat generated cases deterministically without a persistent example database. Preserve ordinary failure, invalid collection, skip and empty suite outcomes. Surface counts and captured diagnostics. Treat a test result as valid only if collection and execution actually happened. Never execute supplied Python in the host. Use one workspace per independent caller. This is test tooling, not a trusted judge for hostile code that can replace its own test harness.
+
+Check real assertions, deterministic generated input, a failing counterexample, a broken test, a skip-only set and recovery. Compare individual and grouped generated tests with known results on this Mac.
