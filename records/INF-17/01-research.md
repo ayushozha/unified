@@ -1,0 +1,7 @@
+# Offline comparison of recorded episodes
+
+The existing RL-18 comparison under benchmarks/omniworld/results records an aggregate reward. It has no standalone verifier for a supplied workload. World::reset_episode and World::step in vendor/wasmer-next/lib/sdk/world/src/lib.rs already expose seeded outputs, separate stop flags, finite rewards and ordered steps. Use the same Rust verifier behind the installed wasmer-rl command and the future Wasmer CLI.
+
+Read bounded JSON lines in input order, one episode per line. Follow [Serde's strict container parsing](https://serde.rs/container-attrs.html#deny_unknown_fields) and [serde_json::from_slice](https://docs.rs/serde_json/latest/serde_json/fn.from_slice.html). Reject blank, malformed, oversized or empty inputs. Use [argparse](https://docs.python.org/3/library/argparse.html) for the packaged command. Preserve an optional expected run count so a valid prefix cannot silently replace a required corpus. An execution error, incomplete transition or exact field mismatch must fail the run. Include the first diverging index without logging private guest values.
+
+Exercise a local deterministic reference corpus with 1,000 independently seeded episodes, a mismatch after a common prefix, input drift, invalid JSON, traps and exit status. Compare manual replay with the streaming verifier across independent processes. No customer data is present. The scope is scalar episode exports in the host SDK.
