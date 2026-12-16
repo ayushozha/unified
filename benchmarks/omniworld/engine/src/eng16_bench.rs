@@ -553,8 +553,13 @@ print('PY_READY|1000', flush=True)
     let py_reclaimed_rss_mb = mb(rss_py_peak160.saturating_sub(rss_py_after_reclaim));
 
     let timestamp = "2026-12-16T04:05:00Z";
+    let latency_hdr = serde_json::json!({
+        "cycle_latencies_ns": benchmark_latency::nanoseconds(&cycle_latencies_ns).expect("cycle times"),
+        "leaky_latencies_ns": benchmark_latency::nanoseconds(&leaky_latencies_ns).expect("control times"),
+    });
     let report_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-16",
   "capability_ids": ["ENG-16", "ENG-14"],

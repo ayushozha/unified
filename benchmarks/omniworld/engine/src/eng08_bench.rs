@@ -922,8 +922,20 @@ pub fn run_eng08_benchmark(
         .collect();
 
     let _ = cache_path;
+    let latency_hdr = latency_hdr!(
+        Milliseconds: [
+            cold_single_boot_ms, cold_multi_boot_ms, save_none_ms, save_lz4_ms, save_zlib_ms,
+            restore_single_slot_ms, restore_single_total_ready_ms,
+            restore_multi_lz4_slot_ms, restore_multi_lz4_mount_ms, restore_multi_lz4_total_ready_ms,
+            restore_multi_zlib_slot_ms, restore_multi_zlib_total_ready_ms,
+            child_wasmu_ms, child_wchk_ms, child_mount_ms, child_ready_ms,
+            delta_capture_lz4_ms, delta_capture_zlib_ms,
+        ],
+        Microseconds: [delta_apply_lz4_us, delta_apply_zlib_us],
+    );
     let out_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-08",
   "capability_ids": [

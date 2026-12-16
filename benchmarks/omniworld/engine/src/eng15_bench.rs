@@ -657,8 +657,15 @@ pub fn run_eng15_benchmark(
         multi_fork_speedup_x
     );
 
+    let latency_hdr = latency_hdr!(
+        Microseconds: [
+            single_ckpt_lat, single_mount_lat, single_fork_lat,
+            multi_ckpt_lat, multi_mount_lat, multi_fork_lat,
+        ],
+    );
     let json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-15",
   "capability_ids": ["ENG-15", "ENG-02", "ENG-09"],

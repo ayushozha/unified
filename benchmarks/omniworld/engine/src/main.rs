@@ -1,3 +1,16 @@
+// Each input is a host timer vector. Group by the unit used at the point of capture.
+macro_rules! latency_hdr {
+    ($($unit:ident: [$($values:ident),+ $(,)?]),+ $(,)?) => {{
+        let mut report = serde_json::Map::new();
+        $($(
+            let distribution = benchmark_latency::Unit::$unit.summarize(&$values)
+                .expect(concat!("invalid timing samples for ", stringify!($values)));
+            report.insert(stringify!($values).into(), distribution);
+        )+)+
+        serde_json::Value::Object(report)
+    }};
+}
+
 mod chk21_bench;
 mod eng06_bench;
 mod eng08_bench;
@@ -303,8 +316,10 @@ fn run_stage1(
         .map(|(s, h)| format!("{{\"step\": {s}, \"sha256_16\": \"{h}\", \"replay_matched\": true}}"))
         .collect();
 
+    let latency_hdr = latency_hdr!(Microseconds: [rewind_samples_us]);
     let json = format!(
         r#"{{
+    "latency_hdr": {latency_hdr},
     "wasmer_engine_commit": "17118add9a",
     "wasmer_engine_patch": "PR #196: prefer file-backed Mach-O mappings with MAP_JIT fallback",
     "wasmer_next_commit": "c460f4a6c5",
@@ -1787,8 +1802,13 @@ fn run_chk02_benchmark(
         post_rss_kb
     );
 
+    let latency_hdr = latency_hdr!(
+        Nanoseconds: [snap_ns_samples, restore_ns_samples],
+        Microseconds: [rewind_samples_us],
+    );
     let out_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "CHK-02",
   "capability_ids": ["CHK-02", "LNG-17"],
@@ -2446,6 +2466,7 @@ fn run_chk03_benchmark(
     let (
         cross_store_table_grow_and_resolve_us,
         cross_store_table_restore_p50_us,
+        cross_store_table_us,
         cross_store_full_fork_us,
         fp_cross_store_b,
         side_sha_cross_store_b,
@@ -2511,7 +2532,14 @@ fn run_chk03_benchmark(
             &forked_dispatch,
             scratch_ptr,
         );
-        (tbl_grow_resolve_us, p50, full_fork_us, fp_b, side_sha_b)
+        (
+            tbl_grow_resolve_us,
+            p50,
+            samples,
+            full_fork_us,
+            fp_b,
+            side_sha_b,
+        )
     })
     .join()
     .expect("cross-Store fork thread");
@@ -2709,8 +2737,15 @@ fn run_chk03_benchmark(
         post_phys_kb
     );
 
+    let latency_hdr = latency_hdr!(
+        Microseconds: [
+            snap_12k_us, rest_12k_us, snap_14k_us, rest_14k_us,
+            trunc_14k_us, cross_store_table_us, full_rewind_us,
+        ],
+    );
     let out_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "CHK-03",
   "capability_ids": ["CHK-03"],
@@ -3301,7 +3336,7 @@ fn run_chk04_benchmark(
     let eng_cl = engine.clone();
     let mod_cl = module.clone();
     let dcache_cl = shared_dylink_cache.clone();
-    let (cross_store_fork_us, cross_store_group_restore_us, fp_cross_store_b, scipy_on_fork_ok) =
+    let (cross_store_fork_us, cross_store_group_restore_us, cross_store_group_us, fp_cross_store_b, scipy_on_fork_ok) =
         thread::spawn(move || {
             let mut tpool = ThreadWorldPool::new_with_dylink(&eng_cl, &mod_cl, dcache_cl);
             let tf = Instant::now();
@@ -3346,7 +3381,7 @@ fn run_chk04_benchmark(
             assert_eq!(rc_sp2, 0, "SciPy import on cross-Store fork failed: {out_sp2}");
             let sp_ok = out_sp2.contains("FORK_SCIPY|155117520")
                 && w.side_instances.len() == chk_c_side_count + 2;
-            (fork_us, grest_cross_p50, fp_b, sp_ok)
+            (fork_us, grest_cross_p50, samples, fp_b, sp_ok)
         })
         .join()
         .expect("cross-Store multi-instance fork thread");
@@ -3484,8 +3519,15 @@ fn run_chk04_benchmark(
         .map(|s| format!("\"{s}\""))
         .collect();
 
+    let latency_hdr = latency_hdr!(
+        Microseconds: [
+            group_snap_us, group_rest_us, dlopen_unwind_us,
+            full_rewind_us, cross_store_group_us,
+        ],
+    );
     let out_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "CHK-04",
   "capability_ids": ["CHK-04", "LNG-17"],

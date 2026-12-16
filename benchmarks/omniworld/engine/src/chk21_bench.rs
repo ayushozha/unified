@@ -963,8 +963,13 @@ print(
     let peak_phys_mb = (peak_phys_bytes as f64) / (1024.0 * 1024.0);
     let peak_rss_mb = (peak_rss_bytes as f64) / (1024.0 * 1024.0);
 
+    let latency_hdr = latency_hdr!(
+        Microseconds: [fork_us_samples, diff_us_samples, mount_us_all],
+        Milliseconds: [branch_exec_ms_all],
+    );
     let json_report = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "CHK-21",
   "capability_ids": [

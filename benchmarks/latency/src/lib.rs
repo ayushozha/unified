@@ -37,6 +37,37 @@ pub fn nanoseconds(samples: &[u64]) -> Result<Value, &'static str> {
     }))
 }
 
+/// Source unit of an elapsed time measured by a runner.
+#[derive(Clone, Copy)]
+pub enum Unit {
+    Nanoseconds,
+    Microseconds,
+    Milliseconds,
+    Seconds,
+}
+
+impl Unit {
+    /// Convert once at the end of the trial, before constructing the histogram.
+    pub fn summarize(self, samples: &[f64]) -> Result<Value, &'static str> {
+        let scale = match self {
+            Self::Nanoseconds => 1.0,
+            Self::Microseconds => 1e3,
+            Self::Milliseconds => 1e6,
+            Self::Seconds => 1e9,
+        };
+        let mut times = Vec::with_capacity(samples.len());
+        for &sample in samples {
+            let ns = (sample * scale).round();
+            // The cast of u64::MAX to f64 rounds up to the exclusive upper bound.
+            if sample < 0.0 || !(0.0..u64::MAX as f64).contains(&ns) {
+                return Err("duration outside nanosecond range");
+            }
+            times.push(ns as u64);
+        }
+        nanoseconds(&times)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

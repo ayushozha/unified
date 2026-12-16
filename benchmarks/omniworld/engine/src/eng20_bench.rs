@@ -895,8 +895,16 @@ pub fn run_eng20_benchmark(
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     };
 
+    let latency_hdr = latency_hdr!(
+        Milliseconds: [
+            warm_11_load_ms, mp_worker_load_ms, branch_put_ms_samples, dag_restore_ms_samples,
+            enc_ms_samples, dec_ms_samples, worker_b_ready_ms,
+        ],
+        Microseconds: [zdr_32m_us_samples],
+    );
     let json_report = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-20",
   "capability_ids": [

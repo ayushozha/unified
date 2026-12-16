@@ -76,6 +76,7 @@ fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
 }
 
 struct MlOverheadMetrics {
+    latency_hdr: serde_json::Value,
     compile_p50_ms: f64,
     p50_ms: f64,
     p95_ms: f64,
@@ -142,6 +143,7 @@ fn bench_ml_kernel(mode: MeteringMode) -> MlOverheadMetrics {
     samples_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
 
     MlOverheadMetrics {
+        latency_hdr: latency_hdr!(Milliseconds: [comp_samples, samples_ms]),
         compile_p50_ms: percentile_sorted(&comp_samples, 0.50),
         p50_ms: percentile_sorted(&samples_ms, 0.50),
         p95_ms: percentile_sorted(&samples_ms, 0.95),
@@ -153,6 +155,7 @@ fn bench_ml_kernel(mode: MeteringMode) -> MlOverheadMetrics {
 }
 
 struct ForgeOverheadMetrics {
+    latency_hdr: serde_json::Value,
     single_core_4096_p50_ms: f64,
     single_core_4096_p95_ms: f64,
     single_core_4096_p99_ms: f64,
@@ -358,6 +361,7 @@ fn bench_forge_simd(mode: MeteringMode, wasm_bytes: &[u8], cache_path: &Path) ->
     }
 
     ForgeOverheadMetrics {
+        latency_hdr: latency_hdr!(Milliseconds: [single_samples]),
         single_core_4096_p50_ms: percentile_sorted(&single_samples, 0.50),
         single_core_4096_p95_ms: percentile_sorted(&single_samples, 0.95),
         single_core_4096_p99_ms: percentile_sorted(&single_samples, 0.99),
@@ -373,6 +377,7 @@ fn bench_forge_simd(mode: MeteringMode, wasm_bytes: &[u8], cache_path: &Path) ->
 }
 
 struct ContentionMetrics {
+    latency_hdr: serde_json::Value,
     tasks: usize,
     wall_clock_limit_ms: f64,
     fuel_budget_limit: u64,
@@ -547,6 +552,7 @@ fn run_ec12_contention_experiment() -> ContentionMetrics {
     assert_eq!(fuel_idle_sha, fuel_sat_sha);
 
     ContentionMetrics {
+        latency_hdr: latency_hdr!(Milliseconds: [calib_ms]),
         tasks,
         wall_clock_limit_ms,
         fuel_budget_limit,
@@ -1124,8 +1130,18 @@ pub fn run_eng17_benchmark(
         fs::create_dir_all(parent).expect("create records/ENG-17 dir");
     }
 
+    let latency_hdr = serde_json::json!({
+        "ml_unmetered": ml_unmetered.latency_hdr,
+        "ml_legacy": ml_legacy.latency_hdr,
+        "ml_eng17": ml_eng17.latency_hdr,
+        "forge_unmetered": forge_unmetered.latency_hdr,
+        "forge_legacy": forge_legacy.latency_hdr,
+        "forge_eng17": forge_eng17.latency_hdr,
+        "idle_calibration": contention.latency_hdr,
+    });
     let json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-17",
   "capability_ids": ["ENG-17", "SEC-06"],

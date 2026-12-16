@@ -273,6 +273,7 @@ pub(crate) fn populate_workcell(io: &mut ForgeIO, id: u32, weights: &[f32; N_WEI
 }
 
 struct ForgeCellMetrics {
+    latency_hdr: serde_json::Value,
     compile_p50_ms: f64,
     wasmu_warm_p50_ms: f64,
     rollout_16384_ms: f64,
@@ -452,6 +453,7 @@ fn run_forge_16k_cell(
     }
 
     ForgeCellMetrics {
+        latency_hdr: latency_hdr!(Milliseconds: [comp_ms, deser_ms]),
         compile_p50_ms,
         wasmu_warm_p50_ms,
         rollout_16384_ms,
@@ -695,7 +697,7 @@ pub(crate) const SCALAR_ML_WAT: &str = r#"
 )
 "#;
 
-fn run_scalar_ml_cell(compiler_name: &str) -> (f64, f64, f64) {
+fn run_scalar_ml_cell(compiler_name: &str) -> (f64, f64, f64, serde_json::Value) {
     let mut comp_ms = Vec::with_capacity(9);
     let mut compiled = None;
     for _ in 0..9 {
@@ -725,7 +727,12 @@ fn run_scalar_ml_cell(compiler_name: &str) -> (f64, f64, f64) {
         assert_eq!(c.to_bits(), checksum.to_bits());
     }
     exec_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    (comp_ms[4], exec_ms[4], checksum)
+    (
+        comp_ms[4],
+        exec_ms[4],
+        checksum,
+        latency_hdr!(Milliseconds: [comp_ms, exec_ms]),
+    )
 }
 
 pub fn run_eng06_benchmark(
@@ -815,8 +822,8 @@ pub fn run_eng06_benchmark(
     );
 
     // 3. Workload B: Pure-Wasm32 `f64` ML Logistic-Regression (600x16x250 epochs) + 16x16 Power-SVD Kernel
-    let (ml_sp_comp_ms, ml_sp_exec_ms, ml_sp_chk) = run_scalar_ml_cell("singlepass");
-    let (ml_cl_comp_ms, ml_cl_exec_ms, ml_cl_chk) = run_scalar_ml_cell("cranelift");
+    let (ml_sp_comp_ms, ml_sp_exec_ms, ml_sp_chk, ml_sp_hdr) = run_scalar_ml_cell("singlepass");
+    let (ml_cl_comp_ms, ml_cl_exec_ms, ml_cl_chk, ml_cl_hdr) = run_scalar_ml_cell("cranelift");
     assert_eq!(
         ml_sp_chk.to_bits(),
         ml_cl_chk.to_bits(),
@@ -910,8 +917,16 @@ print(f'PYBENCH|{row[0]}|{row[1]}|{row[2]}', flush=True)
         py_line
     );
 
+    let latency_hdr = serde_json::json!({
+        "forge_sp_scalar": forge_sp_scalar.latency_hdr,
+        "forge_cl_scalar": forge_cl_scalar.latency_hdr,
+        "forge_cl_simd": forge_cl_simd.latency_hdr,
+        "ml_singlepass": ml_sp_hdr,
+        "ml_cranelift": ml_cl_hdr,
+    });
     let out_json = format!(
         r#"{{
+  "latency_hdr": {latency_hdr},
   "schema_version": "1.0.0",
   "subfeature_id": "ENG-06",
   "capability_ids": ["ENG-06"],

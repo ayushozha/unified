@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+benchmark-latency = { path = "../../latency" }
+serde_json = "1"
 wasmer-engine = { path = "../../../vendor/wasmer-engine/lib/engine", default-features = false, features = ["sys", "cranelift", "singlepass", "wat"] }
 wasmer-compiler = { path = "../../../vendor/wasmer-engine/lib/compiler", default-features = false, features = ["compiler", "wasmer-artifact-create", "wasmer-artifact-load"] }
 wasmer-compiler-cranelift = { path = "../../../vendor/wasmer-engine/lib/compiler-cranelift" }
