@@ -83,3 +83,32 @@ of available host threads and batch size.
 and fourth worlds. Skipped lanes return `None`. Supply one action or seed
 entry per world. If any lane fails the whole batch stays at the previous
 step. Errors identify the first failing lane, counting from zero.
+
+## Gymnasium
+
+Install the optional `gym` extra or add `gymnasium>=1.1,<2` to the environment
+that contains the local wheel. The base SDK works without Gymnasium.
+
+```python
+from wasmer_rl.gymnasium import WorldEnv, WorldVectorEnv
+
+# The guest must implement the reset and step exports above.
+env = WorldEnv(world, actions=4)
+obs, info = env.reset(seed=12)
+obs, reward, terminated, truncated, info = env.step(1)
+env.close()
+
+envs = WorldVectorEnv(world, actions=4, num_envs=3)
+observations, infos = envs.reset(seed=10)
+observations, rewards, terminated, truncated, infos = envs.step([1, 0, 1])
+finished = terminated | truncated
+if finished.any():
+    observations, infos = envs.reset(options={"reset_mask": finished})
+envs.close()
+```
+
+Actions start at zero. Observations span signed 32-bit integers. A scalar
+vector seed selects consecutive seeds, starting with the supplied value.
+An unspecified seed selects zero in each lane. Automatic reset is disabled.
+After a stop, reset all finished lanes before the next step. These
+environments have no visual renderer.
