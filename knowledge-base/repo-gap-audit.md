@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T17:54:34Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T17:57:39Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `91` | `33.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `92` | `33.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `52` | `18.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `51` | `18.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `126` | `45.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -20,7 +20,7 @@
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 20 | 0 | 0 | 3 | 3 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
-| 4. Deterministic Execution & Virtual Environment | **12** | 7 | 0 | 0 | 3 | 2 |
+| 4. Deterministic Execution & Virtual Environment | **12** | 8 | 0 | 0 | 2 | 2 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
@@ -132,7 +132,7 @@
 | `DET-02` | Seeded randomness | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `SplitMix64 WASI random_get + 1M bit-exact hash parity` | Expose per-world RNG seed in unified SDK. |
 | `DET-03` | RNG state restoration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Kernel PRNG + Python Mersenne Twister restored bit-for-bit` | Include NumPy PCG64 BitGenerator state test in ChronoLab. |
 | `DET-04` | Deterministic replay | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000-step 5/5 SHA-256 replay match (37.5 ms)` | Extend replay verification across multi-sandbox virtual networks. |
-| `DET-05` | Event recording | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/trace/`, `wlk-record and wlk-trace crates present` | Wire compact binary trajectory & syscall event log export. |
+| `DET-05` | Event recording | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/trace/`, `vendor/wasmer-next/wlk/crates/record/src/lib.rs` | Bounded syscall and trajectory export verified. Pointed-to guest memory requires explicit application capture. |
 | `DET-06` | Virtual filesystem | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `Shared 1,819-file RAM base FS + per-world CoW overlay` | Benchmark large multi-thousand-file repo overlays. |
 | `DET-07` | Virtual networking | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs`, `benchmarks/wlk/switch.py` | 1,024 WLK kernels routed TCP and UDP on one switch. This benchmark does not run Wasm guest code. |
 | `DET-08` | Network event replay | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/record/` | Record and replay virtual socket packet streams deterministically. |

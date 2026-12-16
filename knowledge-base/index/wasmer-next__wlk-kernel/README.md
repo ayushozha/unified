@@ -1,6 +1,6 @@
 # Crate Index: `wlk-kernel` (`vendor/wasmer-next/wlk/crates/kernel`)
 
-- **Source tree:** `wasmer-next` · **Files:** `190` · **Lines:** `162142` · **Functions:** `7104` (`1929` public)
+- **Source tree:** `wasmer-next` · **Files:** `191` · **Lines:** `162324` · **Functions:** `7107` (`1929` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -150,7 +150,7 @@
 | `src/tests/mount.rs` | 1698 | 67 (0) | `panics` | Mount namespaces, the `mount` family of syscalls and `/proc/<pid>/mountinfo`. |
 | `src/tests/net/admission.rs` | 163 | 14 (0) | `locks`, `panics` | Optional native bind admission driven through actual kernel syscalls. |
 | `src/tests/net/readback.rs` | 443 | 26 (0) | `locks`, `panics` | Optional peer-only UDP readback through the actual kernel and canonical Net. |
-| `src/tests/net/switch.rs` | 287 | 12 (0) | `unsafe`, `panics` | One kernel per machine on the same socket-level switch. No host uplink. |
+| `src/tests/net/switch.rs` | 271 | 11 (0) | `panics` | One kernel per machine on the same socket-level switch. No host uplink. |
 | `src/tests/net.rs` | 3152 | 114 (2) | `locks`, `panics` | The socket syscalls against a small in-test network implementing the vnet traits. |
 | `src/tests/ns.rs` | 2200 | 75 (1) | `locks`, `panics` | Namespaces: `/proc/<pid>/ns`, nsfs files and their `NS_GET_*` requests. |
 | `src/tests/pidns.rs` | 1175 | 52 (0) | `panics` | Pid namespaces: pids per namespace and their reuse, the namespace's init, signals and waits |
@@ -160,6 +160,7 @@
 | `src/tests/ptimer.rs` | 1245 | 75 (0) | `locks`, `panics` | POSIX timers, CPU clocks and process accounting, on a host with real clocks and threads so |
 | `src/tests/ptrace.rs` | 2144 | 44 (0) | `mmap-cow`, `panics` | ptrace at the level of syscalls and signals: attaching, ptrace stops and what wait reports of |
 | `src/tests/pty.rs` | 528 | 27 (0) | `locks`, `panics` | Pseudo-terminals: a pair from `/dev/ptmx` with its slave's node in `/dev/pts`, the bytes |
+| `src/tests/record.rs` | 178 | 3 (0) | `panics` | End-to-end recording through kernel dispatch and actual pipe copies. |
 | `src/tests/sched.rs` | 547 | 15 (0) | `panics` | The scheduler interface: per-thread attributes, thread ids as targets, inheritance, and the |
 | `src/tests/sctp.rs` | 574 | 19 (0) | `panics` | SCTP through the socket syscalls: records, `SOL_SCTP` options read in and out, control |
 | `src/tests/seccomp.rs` | 970 | 34 (0) | `panics` | seccomp: strict mode, filters and their actions at syscall entry, inheritance and TSYNC. |
@@ -174,7 +175,7 @@
 | `src/tests/tty.rs` | 1306 | 76 (0) | `locks`, `panics` | Terminals: the host's console as a process's controlling terminal, its line discipline as |
 | `src/tests/userns.rs` | 1235 | 54 (0) | `mmap-cow`, `panics` | User namespaces: making them, their id maps through `/proc`, ids as each namespace sees |
 | `src/tests/watch_queue.rs` | 468 | 7 (0) | `panics` | Notification pipe UAPI and watch-list lifetimes (kernel/watch_queue.c, fs/pipe.c). |
-| `src/tests.rs` | 943 | 57 (1) | `mmap-cow`, `locks`, `panics` | The kernel driven from plain Rust, with no wasm engine involved. |
+| `src/tests.rs` | 963 | 58 (1) | `unsafe`, `mmap-cow`, `locks`, `panics` | The kernel driven from plain Rust, with no wasm engine involved. |
 | `src/thread.rs` | 1592 | 57 (43) | `locks`, `panics` | Threads: `clone` for the thread case (through the `thread-spawn` extension), thread groups, |
 | `src/time.rs` | 630 | 31 (25) | — | Clocks, sleeps and their timespec conversions, after Linux's `kernel/time/posix-timers.c` |
 | `src/timekeeping.rs` | 814 | 63 (12) | `locks`, `panics` | The machine's wall clock, after Linux's `kernel/time/timekeeping.c`: `CLOCK_REALTIME` is the |
