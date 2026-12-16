@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-17",
+  "timestamp_utc": "2026-12-16T19:18:02Z",
+  "touched_crates": [
+    "wasmer-cli",
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/world_cli.py",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/cli/Cargo.toml",
+    "vendor/wasmer-next/lib/cli/README.md",
+    "vendor/wasmer-next/lib/cli/src/backend.rs",
+    "vendor/wasmer-next/lib/cli/src/commands/mod.rs",
+    "vendor/wasmer-next/lib/cli/src/commands/world.rs",
+    "vendor/wasmer-next/lib/cli/tests/world.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/persistence.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer world {snapshot,exec,inspect,bench,verify-parity}",
+    "World::{save_new,episode}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "CLI exits release the runtime. Median sampled peak footprint and RSS were 9,159,256 and 49,168,384 bytes for seeded starts and 9,126,488 and 50,003,968 for restored starts.",
+      "verification": "The observer sampled the child every two milliseconds and can miss short peaks."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Every timed transition is rewound and compared with a warm reference.",
+      "verification": "Seeded and restored starts produced matching observation, reward, step and stop flags."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Commands accept trusted local programs. Snapshot creation refuses to overwrite a path.",
+      "verification": "Existing files remained unchanged. Damaged data, invalid counts, a trap and fuel exhaustion failed as expected."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Cranelift gates the commands and optional dependency. No standalone installer changed.",
+      "verification": "macOS arm64 verified. Alternate backends, Windows and Linux are untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The guest is compiled once per process.",
+      "verification": "The local native debug binary compiled real modules with Cranelift."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The existing dispatch pattern handles these new subcommands. The existing backend support check returns the same boolean directly.",
+      "verification": "76 CLI tests passed with the pinned fixture directory, one hosted upload test was ignored. SDK tests passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Warm latency excludes compilation and disk setup. The benchmark records separate process times.",
+      "verification": "Fourteen processes checked 1,001 transitions each. Warm p50 / p95 / p99 were 10,917 / 15,208 / 25,083 ns, then 10,708 / 13,125 / 19,167 ns. Throughput was 82,534.86 and 88,727.05 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --locked --offline -p wasmer-cli --bin wasmer",
+      "passed": true,
+      "summary": "The local debug CLI built."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-cli --lib",
+      "passed": true,
+      "summary": "69 library tests passed with pinned fixtures. One live upload test was ignored."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-cli --test version",
+      "passed": true,
+      "summary": "All four existing version tests passed."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-cli --test world",
+      "passed": true,
+      "summary": "Three native world tests passed using all five subcommands."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-world",
+      "passed": true,
+      "summary": "19 SDK integration tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --offline --locked -p wasmer-cli --bin wasmer --lib --test world --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Strict CLI lint passed."
+    },
+    {
+      "command": "cargo +nightly check --offline --locked -p wasmer-cli --all-targets",
+      "passed": true,
+      "summary": "All CLI targets checked successfully."
+    },
+    {
+      "command": "python3 benchmarks/wlk/world_cli.py",
+      "passed": true,
+      "summary": "14,014 checked transitions from seeded and restored starts produced the same SHA-256 digest."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

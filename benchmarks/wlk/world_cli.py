@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 from statistics import median
-from subprocess import Popen, PIPE, run
+from subprocess import Popen, PIPE, TimeoutExpired, run
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
@@ -31,7 +31,7 @@ def execute(source):
                 peak = [max(peak[0], counters[9]), max(peak[1], counters[8])]
             try:
                 process.wait(timeout=0.002)
-            except TimeoutError:
+            except TimeoutExpired:
                 pass
         if process.returncode:
             raise RuntimeError(f"native command failed with status {process.returncode}")

@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-17",
+  "capability_ids": [
+    "SDK-17"
+  ],
+  "timestamp_utc": "2026-12-16T19:17:41Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_cli.py",
+  "method": "Compare seeded and restored CLI starts with 7 debug processes each. Each measures warm rewind and step latency separately from setup. Process time includes startup. Median of process percentile reports. Sample physical footprint and RSS about every 2 ms. Short peaks may be missed. Compression is not tracked.",
+  "baseline_metrics": {
+    "sha256": [
+      "4dc3f99f01599c5275fd1e1b118807145e1b503568f6d9ce24c01c07960e38bc"
+    ],
+    "verified_steps_per_second": 82534.86417779114,
+    "warm_step_ns": {
+      "p50": 10917,
+      "p95": 15208,
+      "p99": 25083,
+      "p99_9": 56541,
+      "p99_99": 89625
+    },
+    "median_sampled_peak_bytes": {
+      "ri_phys_footprint": 9159256,
+      "rss": 49168384
+    },
+    "process_ns": {
+      "n": 7,
+      "mean": 34883017.71,
+      "p50": 33829791,
+      "p95": 40215292,
+      "p99": 40215292
+    }
+  },
+  "candidate_metrics": {
+    "sha256": [
+      "4dc3f99f01599c5275fd1e1b118807145e1b503568f6d9ce24c01c07960e38bc"
+    ],
+    "verified_steps_per_second": 88727.04697330415,
+    "warm_step_ns": {
+      "p50": 10708,
+      "p95": 13125,
+      "p99": 19167,
+      "p99_9": 50792,
+      "p99_99": 73416
+    },
+    "median_sampled_peak_bytes": {
+      "ri_phys_footprint": 9126488,
+      "rss": 50003968
+    },
+    "process_ns": {
+      "n": 7,
+      "mean": 32333202.43,
+      "p50": 32292292,
+      "p95": 33616417,
+      "p99": 33616417
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Repeated step output",
+      "passed": true,
+      "detail": "Every invocation must check 1001 warm steps and report result SHA-256 4dc3f99f01599c5275fd1e1b118807145e1b503568f6d9ce24c01c07960e38bc."
+    }
+  ],
+  "verdict": "PASS"
+}
