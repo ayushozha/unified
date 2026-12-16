@@ -56,3 +56,17 @@ different branches on different workers. Concurrent access to a single
 busy branch can raise `RuntimeError`. A memory view borrows an immutable
 checkpoint directly and keeps it alive until released. It never tracks
 later changes to a live world.
+
+## Episodes
+
+For scalar environments export `reset(i64) -> i32` and
+`step(i32) -> (i32, f64, i32, i32)`. The [example guest](../world/tests/fixtures/episode.wat)
+uses the seed to initialize its state. Python receives
+`observation, info = world.reset(seed=42)` followed by
+`observation, reward, terminated, truncated, info = world.step(action)`.
+The episode position is in `info["step"]`. An omitted seed selects zero.
+Reset or rewind after either stop flag. A failed reset, non-finite reward,
+non-binary flag or trap leaves the current episode unchanged.
+
+Plain modules without a reset export still support `world.reset()`.
+Use `call` for low-level exports. It does not update the episode position.
