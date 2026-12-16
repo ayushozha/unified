@@ -1,0 +1,169 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-21",
+  "capability_ids": [
+    "LNG-21"
+  ],
+  "timestamp_utc": "2026-12-16T21:03:25Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/omni_http.py",
+  "method": "Prepare the pinned image per benchmarks/wlk/omni_http.md. Use one process per application and transport. FastAPI is the top-level series. Flask appears under flask. Compare the text guest command with the bounded memory interface. Include dispatch, framework routing, status and body handling. Exclude interpreter boot, imports and verification. Sample host memory at entry and after the final request. Peak memory and compression are unmeasured. PASS describes correctness. Report the sub-20 microsecond median goal separately for each framework.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 3280791250,
+      "p50": 3280791250,
+      "p95": 3280791250,
+      "p99": 3280791250
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 434333,
+      "p50": 434333,
+      "p95": 434333,
+      "p99": 434333
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 90592.77,
+      "p50": 86625,
+      "p95": 97542,
+      "p99": 195042
+    },
+    "verified_steps_per_second": 11038.41,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1737088,
+        "rss": 3014656
+      },
+      "live": {
+        "ri_phys_footprint": 371065768,
+        "rss": 495648768
+      }
+    },
+    "sha256": "9017334c73ce968e52d2a6b9a2d2752920ddc831776ada60c0c133b391ac674c",
+    "flask": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 2599976917,
+        "p50": 2599976917,
+        "p95": 2599976917,
+        "p99": 2599976917
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 4200042,
+        "p50": 4200042,
+        "p95": 4200042,
+        "p99": 4200042
+      },
+      "warm_step_ns": {
+        "n": 256,
+        "mean": 251078.44,
+        "p50": 227750,
+        "p95": 404458,
+        "p99": 652000
+      },
+      "verified_steps_per_second": 3982.82,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1737088,
+          "rss": 3014656
+        },
+        "live": {
+          "ri_phys_footprint": 290554744,
+          "rss": 458801152
+        }
+      },
+      "sha256": "9017334c73ce968e52d2a6b9a2d2752920ddc831776ada60c0c133b391ac674c"
+    },
+    "framework": "fastapi"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2450951417,
+      "p50": 2450951417,
+      "p95": 2450951417,
+      "p99": 2450951417
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 525041,
+      "p50": 525041,
+      "p95": 525041,
+      "p99": 525041
+    },
+    "warm_step_ns": {
+      "n": 256,
+      "mean": 116610.97,
+      "p50": 110416,
+      "p95": 163000,
+      "p99": 355917
+    },
+    "verified_steps_per_second": 8575.52,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2998272
+      },
+      "live": {
+        "ri_phys_footprint": 341361600,
+        "rss": 499269632
+      }
+    },
+    "sha256": "9017334c73ce968e52d2a6b9a2d2752920ddc831776ada60c0c133b391ac674c",
+    "flask": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 2573446917,
+        "p50": 2573446917,
+        "p95": 2573446917,
+        "p99": 2573446917
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 3356417,
+        "p50": 3356417,
+        "p95": 3356417,
+        "p99": 3356417
+      },
+      "warm_step_ns": {
+        "n": 256,
+        "mean": 156311.69,
+        "p50": 141833,
+        "p95": 255375,
+        "p99": 445750
+      },
+      "verified_steps_per_second": 6397.47,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1737088,
+          "rss": 3014656
+        },
+        "live": {
+          "ri_phys_footprint": 294404984,
+          "rss": 471859200
+        }
+      },
+      "sha256": "9017334c73ce968e52d2a6b9a2d2752920ddc831776ada60c0c133b391ac674c",
+      "median_under_20us": false
+    },
+    "framework": "fastapi",
+    "median_under_20us": false
+  },
+  "correctness_checks": [
+    {
+      "name": "POST status and bytes",
+      "passed": true,
+      "detail": "Compared 201 and all 24 body bytes for 257 requests per application and transport."
+    }
+  ],
+  "verdict": "PASS"
+}
