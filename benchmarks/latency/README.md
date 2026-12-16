@@ -35,3 +35,47 @@ To inspect the end-to-end checkpoint output, prepare the repository's `fixtures/
 cd benchmarks/omniworld/engine
 cargo +nightly run --locked --release -- --chk02-bench "$(mktemp)"
 ```
+
+## Forge
+
+The Rust reports measure guest calls during the first ordinary evaluation, excluding training rounds and held-out evaluations. The C report measures each guest call during pooled evaluation. Each worker writes to private, preallocated storage. Timing adds two clock reads per call and eight bytes of raw storage per episode. The aggregate wall time includes those clock reads. The histograms are built after all workers join. The compilation and sweep distributions count whole compiles and fleet sweeps respectively.
+
+The Rust v8 manifest uses this repository's engine. The v7 manifest still expects its existing local 7.5.0 checkout. The Rust binaries use the linked types crate for their version label. Historical reports were left intact. To reproduce the instrumentation comparison on macOS, start in the repository root. Use the same v8 manifest, vendored engine and guest for both binaries. The older source prints alpha.2 regardless of the linked version.
+
+```sh
+stage=$(mktemp -d)
+export CARGO_TARGET_DIR="$stage/target"
+export FORGE_BEFORE="$stage/before" FORGE_AFTER="$stage/after"
+old=8f50f0b10d06f63dad21a27722a90013391bef80
+forge=benchmarks/forge-1m
+mkdir -p "$stage/$forge/runner-v8/src" "$stage/$forge/src_shared"
+ln -s "$PWD/vendor" "$stage/vendor"
+ln -s "$PWD/benchmarks/latency" "$stage/benchmarks/latency"
+cp "$forge/runner-v8/Cargo.toml" "$forge/runner-v8/Cargo.lock" "$stage/$forge/runner-v8/"
+for src in runner-v8/src/main.rs src_shared/forge_runner.rs
+do
+    git show "$old:$forge/$src" > "$stage/$forge/$src"
+done
+cargo +nightly build --locked --release --manifest-path "$stage/$forge/runner-v8/Cargo.toml"
+cp "$CARGO_TARGET_DIR/release/forge-runner-v8" "$FORGE_BEFORE"
+for src in runner-v8/src/main.rs src_shared/forge_runner.rs
+do
+    cp "$forge/$src" "$stage/$forge/$src"
+done
+cargo +nightly build --locked --release --manifest-path "$stage/$forge/runner-v8/Cargo.toml"
+cp "$CARGO_TARGET_DIR/release/forge-runner-v8" "$FORGE_AFTER"
+python3 benchmarks/wlk/forge_latency.py
+```
+
+The C runner now links the same Rust histogram library. Build from source because the historical executables predate this field. Set `WASMER_INC` to the directory with the matching Wasmer headers and `WASMER_LIB` to the directory with its dynamic library.
+
+```sh
+export CARGO_TARGET_DIR=$(mktemp -d)
+cargo +nightly build --locked --release --lib --manifest-path benchmarks/latency/Cargo.toml
+cd benchmarks/forge-1m
+hdr="$CARGO_TARGET_DIR/release/libbenchmark_latency.a"
+clang -Wall -Wextra -Werror test_latency.c "$hdr" -o "$CARGO_TARGET_DIR/check"
+"$CARGO_TARGET_DIR/check"
+clang -O3 -Iguest -I"$WASMER_INC" capi_bench.c "$hdr" -L"$WASMER_LIB" -Wl,-rpath,"$WASMER_LIB" -lwasmer -o "$CARGO_TARGET_DIR/forge-c"
+"$CARGO_TARGET_DIR/forge-c" guest/forge_arm.wasm
+```

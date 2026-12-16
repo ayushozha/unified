@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-15d",
+  "capability_ids": [
+    "RT-15"
+  ],
+  "timestamp_utc": "2026-12-16T22:25:46Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/forge_latency.py",
+  "method": "Follow the Forge reproduction steps in benchmarks/latency/README.md. Both binaries use the same local Wasmer 8 engine. The baseline label is stale. Each observation is a complete fresh process including setup, the first fleet evaluation, validation and output. First process reported separately. The remaining runs use fresh processes with a warm host cache. Sample each child's physical footprint and RSS every two milliseconds. Live means median sampled peak. Short peaks can be missed. Compression is unknown. No training or version comparison.",
+  "baseline_metrics": {
+    "first_process_ns": 590930416,
+    "warm_step_ns": {
+      "n": 6,
+      "mean": 215350618.17,
+      "p50": 216860750,
+      "p95": 220889333,
+      "p99": 220889333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.64,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 81992,
+        "rss": 32768
+      },
+      "live": {
+        "ri_phys_footprint": 353731904,
+        "rss": 362217472
+      }
+    },
+    "sha256": "4aeeb53ae7aafda24b3227e21d308fb086b35ff26ca85f6df59f02720ddb33ae",
+    "runtime_label": "wasmer-8.0.0-alpha.2-next",
+    "episode_hdr_last": null
+  },
+  "candidate_metrics": {
+    "first_process_ns": 620710834,
+    "warm_step_ns": {
+      "n": 6,
+      "mean": 219640062.67,
+      "p50": 219043167,
+      "p95": 226925625,
+      "p99": 226925625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.55,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 81992,
+        "rss": 131072
+      },
+      "live": {
+        "ri_phys_footprint": 355140904,
+        "rss": 363626496
+      }
+    },
+    "sha256": "4aeeb53ae7aafda24b3227e21d308fb086b35ff26ca85f6df59f02720ddb33ae",
+    "runtime_label": "wasmer-8.0.0-alpha.4-next",
+    "episode_hdr_last": {
+      "max": 13785166,
+      "n": 16384,
+      "p50": 39903,
+      "p95": 183935,
+      "p99": 413951,
+      "p99.9": 3870719,
+      "p99.99": 9076735,
+      "significant_digits": 3,
+      "unit": "ns"
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical episode outputs",
+      "passed": true,
+      "detail": "The non-timing fields and guest result hash matched on 7 runs of 16384 episodes on each path."
+    },
+    {
+      "name": "Count and quantile order",
+      "passed": true,
+      "detail": "Every regular sweep had five ordered latency estimates. Shorter compilation and sweep series retained their actual counts."
+    }
+  ],
+  "verdict": "PASS"
+}
