@@ -1,0 +1,89 @@
+"""Source loaded only into the WASIX interpreter by wasmer_rl.monty."""
+
+import ast
+import contextlib
+import json
+import sys
+
+if sys.platform != "wasix":
+    raise RuntimeError("WASIX guest required")
+
+lookup = globals()["external_lookup"]
+LIMIT = 65536
+
+
+def encode(value):
+    raw = json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
+    if len(raw) > LIMIT:
+        raise ValueError("message limit")
+    return raw
+
+
+def remote(name, args, kwargs):
+    reply = lookup("lookup", encode([name, args, kwargs]))
+    if not reply:
+        raise RuntimeError("external call failed")
+    return json.loads(reply)
+
+
+class Scope(dict):
+    def __missing__(self, name):
+        if name not in bindings:
+            raise KeyError(name)
+        if bindings[name]:
+            return lambda *args, **kwargs: remote(name, args, kwargs)
+        self[name] = remote(name, None, None)
+        return self[name]
+
+
+class Stream:
+    def __init__(self, name):
+        self.name = name
+
+    def write(self, text):
+        global remaining
+        remaining -= len(text) + 1
+        if remaining < 0:
+            raise ValueError("print limit")
+        if text:
+            if events and events[-1][0] == self.name:
+                events[-1][1] += text
+            else:
+                events.append([self.name, text])
+        return len(text)
+
+    def flush(self):
+        pass
+
+
+def run(code):
+    tree = ast.parse(code, filename=filename)
+    # Evaluate the final expression exactly once. Preserve the session globals.
+    if tree.body and isinstance(tree.body[-1], ast.Expr):
+        expr = ast.Expression(tree.body.pop().value)
+    else:
+        expr = None
+    exec(compile(tree, filename, "exec"), scope)  # noqa: S102 - only in the guest
+    if expr is not None:
+        return eval(compile(expr, filename, "eval"), scope)
+    return None
+
+
+scope = Scope(__name__="__main__")
+response = b""
+while request := lookup("feed", response):
+    code, inputs, bindings, filename = json.loads(request)
+    scope.update(inputs)
+    events = []
+    remaining = LIMIT
+    try:
+        with contextlib.redirect_stdout(Stream("stdout")), contextlib.redirect_stderr(Stream("stderr")):
+            value = run(code)
+        response = encode([None, value, events])
+    except Exception as exc:  # noqa: BLE001 - forward the guest failure to the client
+        error = [type(exc).__name__, str(exc)[:1024]]
+        try:
+            response = encode([*error, events])
+        except ValueError:
+            response = encode([*error, []])
+result = b""
