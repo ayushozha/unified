@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-03",
+  "capability_ids": [
+    "LNG-03"
+  ],
+  "timestamp_utc": "2026-12-16T20:32:20Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_analytics.py",
+  "method": "Each of the 33 queries reads 512 rows across 8 keys. One value changes before each sample. Time pandas grouping or DuckDB registration, SQL, fetch and cleanup. Use one DuckDB thread. Two guest processes use the same prepared WASMER_RL_WHEELS and WASMER_TEST_FILES. Exclude interpreter startup, imports and data creation from warm timings. The host process retains caches and observations after guest exit. No peak or compression measurement.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 93249093540,
+      "p50": 93249093540,
+      "p95": 93249093540,
+      "p99": 93249093540
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 3452417,
+      "p50": 3452417,
+      "p95": 3452417,
+      "p99": 3452417
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 1060807.34,
+      "p50": 945667,
+      "p95": 1900208,
+      "p99": 1960583
+    },
+    "verified_steps_per_second": 942.68,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 618300640,
+        "rss": 845414400
+      },
+      "live": {
+        "ri_phys_footprint": 2291469456,
+        "rss": 2135654400
+      }
+    },
+    "sha256": "47f040067e6c39b8f26481b0a80f1934419656807774e77d2e39887c8c6f0b25"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 58619179502,
+      "p50": 58619179502,
+      "p95": 58619179502,
+      "p99": 58619179502
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 38740708,
+      "p50": 38740708,
+      "p95": 38740708,
+      "p99": 38740708
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 9659193.94,
+      "p50": 9685833,
+      "p95": 11308000,
+      "p99": 11540041
+    },
+    "verified_steps_per_second": 103.53,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2291469456,
+        "rss": 2136342528
+      },
+      "live": {
+        "ri_phys_footprint": 2180517224,
+        "rss": 2314747904
+      }
+    },
+    "sha256": "47f040067e6c39b8f26481b0a80f1934419656807774e77d2e39887c8c6f0b25"
+  },
+  "correctness_checks": [
+    {
+      "name": "Grouped count and sum",
+      "passed": true,
+      "detail": "Verified 264 aggregate rows per engine with an independent Python loop."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-03",
+  "timestamp_utc": "2026-12-16T20:32:30Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_analytics.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/analytics.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/analytics.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_analytics.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_analytics_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "guest_analytics.frame",
+    "guest_analytics.aggregate_frame",
+    "guest_analytics.aggregate_database"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Native extension lifetime",
+      "verification": "The image unpacks three WASIX extensions and their Python dependencies inside the private workspace. Memory was sampled from the host after each guest returned. Compilation, caches and other processes can affect these totals. Peak usage and compression during each run were unmeasured. Final physical footprint and RSS were 2,291,469,456 and 2,135,654,400 bytes, then 2,180,517,224 and 2,314,747,904 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Independent DataFrame updates",
+      "verification": "Two shallow copies changed different rows without changing one another or the original frame. This checks pandas copy-on-write in one interpreter. It makes no claim about VM checkpointing."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Data and SQL",
+      "verification": "Queries use a fixed statement and an in-memory connection with external access disabled. Reject booleans, non-integral values and batches that could overflow the column sum. Registration is cleared in a finally block."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform coverage",
+      "verification": "Verified on macOS arm64 with pinned CPython 3.13 WASIX builds. Linux x86_64 and arm64 remain untested here."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler and extension coverage",
+      "verification": "The installed development SDK ran native pandas 3.0.4, NumPy 2.5.1 and DuckDB 1.5.5+wasix.2. No comparison across compilers."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Interface",
+      "verification": "A separate image accepts JSON pairs of text and nullable integers and returns grouped counts and totals. It leaves Rust, Python SDK, C and WASIX interfaces unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Query latency",
+      "verification": "Measure 32 warm queries per engine over the same changes to a 512-row frame. DuckDB times include view registration and removal. Interpreter startup and imports are excluded. For this small workload, DuckDB took 10.2 times as long at the median. Warm p50 / p95 / p99 were 945,667 / 1,900,208 / 1,960,583 ns, then 9,685,833 / 11,308,000 / 11,540,041 ns. Throughput was 942.68 and 103.53 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_analytics_image.py",
+      "passed": true,
+      "summary": "3 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_analytics.py",
+      "passed": true,
+      "summary": "Both engines matched the independent reference on all 528 grouped rows across 66 queries."
+    },
+    {
+      "command": "Run the Python example in images/analytics.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python wheels.py analytics \"$WASMER_RL_WHEELS\"",
+      "passed": true,
+      "summary": "Verified five package files and the interpreter."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
