@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:34:52Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:52:22Z`
 
 ## 1. Executive Summary by Status
 
@@ -131,7 +131,7 @@
 | `DET-01` | Virtual clocks | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Deterministic clock_time_get verified across 1,000-turn replay` | Integrate configurable clock step policy into wlk-kernel. |
 | `DET-02` | Seeded randomness | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `SplitMix64 WASI random_get + 1M bit-exact hash parity` | Expose per-world RNG seed in unified SDK. |
 | `DET-03` | RNG state restoration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Kernel PRNG + Python Mersenne Twister restored bit-for-bit` | Include NumPy PCG64 BitGenerator state test in ChronoLab. |
-| `DET-04` | Deterministic replay | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000-step 5/5 SHA-256 replay match (37.5 ms)` | Extend replay verification across multi-sandbox virtual networks. |
+| `DET-04` | Deterministic replay | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 verified turns, 5 matching state fingerprints (INF-09a)` | Extend replay verification across multi-sandbox virtual networks. |
 | `DET-05` | Event recording | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/trace/`, `vendor/wasmer-next/wlk/crates/record/src/lib.rs` | Bounded syscall and trajectory export verified. Pointed-to guest memory requires explicit application capture. |
 | `DET-06` | Virtual filesystem | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `Shared 1,819-file RAM base FS + per-world CoW overlay` | Benchmark large multi-thousand-file repo overlays. |
 | `DET-07` | Virtual networking | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs`, `benchmarks/wlk/switch.py` | 1,024 WLK kernels routed TCP and UDP on one switch. This benchmark does not run Wasm guest code. |
@@ -179,7 +179,7 @@
 | `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `Tree-GRPO advantage math validated on neural policy` | Run actual Qwen2.5-0.5B CPU LoRA GRPO post-training on ChronoLab. |
 | `RL-13` | Tree-GRPO support | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift` | Validate Tree-GRPO on real multi-turn LLM LoRA post-training. |
 | `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
-| `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000-turn SQLite+Python episode in 37.5 ms single-core` | Stress-test 5,000-turn episodes for zero heap drift. |
+| `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 live turns with the guest horizon checked at each step (INF-09a)` | Stress-test 5,000-turn episodes for zero heap drift. |
 | `RL-16` | Multi-agent environments | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `4-entity market economy inside single sandbox` | Connect separate agent sandboxes over wlk-vnet-switch. |
 | `RL-17` | Branch pruning | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)` | Add configurable memory-budget & value-threshold pruners. |
 | `RL-18` | Reward parity testing | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/`, `Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)` | Package into automated customer parity CLI (INF-17). |
@@ -228,7 +228,7 @@
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
-| `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `26,643 Python+SQLite turns/s/core; 91% bare-metal Python speed` | Eliminate remaining stdout string parsing via binary buffers. |
+| `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `records/INF-09a/02-experiment-and-benchmark.json` | Eliminate remaining stdout string parsing via binary buffers. |
 | `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us` | Measure p99.9 and p99.99 under 24h sustained load. |
 | `RT-03` | Preallocated memory | `P1` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Preallocated cmd_buf_ptr & warm executor pool` | Add preallocated CowMemBuffer slab pool. |
 | `RT-04` | CPU affinity | `P1` | **Not Implemented** | — | Add Linux pthread_setaffinity_np / macOS QoS pinning. |
@@ -350,7 +350,7 @@
 | `INF-06` | Worker supervisor | `P1` | **Not Implemented** | — | Build crash-recovering multi-process supervisor daemon. |
 | `INF-07` | Managed Execution Cloud | `P1` | **Not Implemented** | — | Multi-tenant Wasmer Edge RL/Episode cloud API. |
 | `INF-08` | Persistent storage | `P1` | **Not Implemented** | — | S3 / GCS / local NVMe checkpoint backend. |
-| `INF-09` | Monitoring | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `phys_footprint, RSS, p50/p95/p99 logged` | Export live /metrics Prometheus endpoint. |
+| `INF-09` | Monitoring | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/live_load.rs`, `benchmarks/omniworld/engine/src/live_load/tests.rs` | Report live CPU, memory, latency and failures through a metrics endpoint. Recheck high load in isolation. |
 | `INF-10` | Distributed tracing | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/trace/` | Propagate traceparent across rollout requests. |
 | `INF-11` | Usage metering | `P1` | **Not Implemented** | — | Meter episode-hours, completed grades, and dirty-page RAM-seconds. |
 | `INF-12` | Billing | `P1` | **Not Implemented** | — | Emit signed usage rollups for BYOC & Managed Cloud billing. |

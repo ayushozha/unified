@@ -78,3 +78,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-072-omni-tail-latency.md](mem-072-omni-tail-latency.md) | **RT-15c** · Native reports normalize host timing vectors to nanoseconds and keep each workload separate. |
 | [mem-073-forge-episode-latency.md](mem-073-forge-episode-latency.md) | **RT-15d** · Forge C and Rust reports include real per-episode timing distributions with observed counts. |
 | [mem-074-cli-latency.md](mem-074-cli-latency.md) | **RT-15e** · The world command exposes observed counts and guarded tail estimates next to the legacy exact ranks. |
+| [mem-075-live-density.md](mem-075-live-density.md) | **INF-09a** · Count only transitions that advance the world. Keep modified snapshots alive until the coordinator finishes sampling memory. |
