@@ -1,4 +1,5 @@
 mod eng06_bench;
+mod eng16_bench;
 mod py_vm;
 mod rl;
 
@@ -3723,6 +3724,26 @@ fn main() {
             Path::new(out_arg),
             &repo_root,
             &fixtures_dir,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
+            &engine,
+            &module,
+            deser_cold_ms,
+            deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--eng16-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/ENG-16/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        eng16_bench::run_eng16_benchmark(
+            Path::new(out_arg),
             &rootfs_path,
             &omniworld_raw,
             wasm_len_bytes,
