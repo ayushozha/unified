@@ -2315,6 +2315,7 @@ dependencies = [
  "dashmap",
  "derive_more",
  "flate2",
+ "getrandom",
  "indexmap",
  "itertools 0.16.0",
  "js-sys",
