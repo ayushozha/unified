@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:19:14Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:30:38Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `107` | `38.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `108` | `39.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `44` | `15.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `43` | `15.6%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `118` | `42.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -27,7 +27,7 @@
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
-| 11. Developer SDKs & APIs | **18** | 12 | 0 | 0 | 3 | 3 |
+| 11. Developer SDKs & APIs | **18** | 13 | 0 | 0 | 2 | 3 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
@@ -300,7 +300,7 @@
 | `SDK-02` | Rust SDK | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/`, `benchmarks/omniworld/engine/`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs` | Local native Rust API verified on macOS for bounded, import-free numeric Wasm modules. The sibling SDK handles WASIX packages. |
 | `SDK-03` | JavaScript SDK | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/napi/`, `vendor/wasmer-next/lib/sdk/js/`, `napi and JS bindings crates present` | Expose snapshot/fork/rewind APIs to Node/TS. |
 | `SDK-04` | Environment creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Rust and Python can create bounded worlds directly or from reusable immutable builder configurations. Resource policies beyond pages and fuel are tracked under SDK-15. |
-| `SDK-05` | Execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `exec_python` | Support code, CLI command, and typed function calls. |
+| `SDK-05` | Execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_commands.py` | Typed exports, offline WebC commands and Python source execution verified on macOS arm64 with real local Python, Bash and coreutils. Linux and numeric snapshots of command processes are outside this evidence. |
 | `SDK-06` | Environment stepping | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Scalar numeric environment protocol verified in Rust and Python. Gymnasium adapters are tracked under INT-07. |
 | `SDK-07` | Batch execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `vendor/wasmer-next/lib/sdk/world/src/batch.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs` | Ordered scalar batch calls verified on macOS. Tail latency at the 99th percentile increased with 4 workers in the 16-lane microbenchmark. |
 | `SDK-08` | Snapshot creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `85.7 us CoW snapshot` | Wrap in opaque SnapshotHandle in Python/Rust SDKs. |

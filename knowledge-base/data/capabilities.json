@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:19:14Z",
+  "updated_at_utc": "2026-12-16T19:30:38Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3203,14 +3203,18 @@
       "description": "world.exec()",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_commands.py",
+        "benchmarks/wlk/world_exec.py"
       ],
       "evidence": [
-        "exec_python"
+        "exec_python",
+        "records/SDK-05/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Support code, CLI command, and typed function calls."
+      "gaps": "Typed exports, offline WebC commands and Python source execution verified on macOS arm64 with real local Python, Bash and coreutils. Linux and numeric snapshots of command processes are outside this evidence."
     },
     {
       "id": "SDK-06",

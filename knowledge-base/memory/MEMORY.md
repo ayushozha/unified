@@ -39,3 +39,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-033-world-cli.md](mem-033-world-cli.md) | **SDK-17** · Publish new CLI checkpoints without clobbering an existing path. |
 | [mem-034-world-debug.md](mem-034-world-debug.md) | **SDK-18** · Guest bytes can repeat while the episode position changes. |
 | [mem-035-agent-budget.md](mem-035-agent-budget.md) | **AGT-19** · Keep cumulative usage outside every rewindable image. |
+| [mem-036-offline-exec.md](mem-036-offline-exec.md) | **SDK-05** · Use World.sandbox for local WebC processes. Use World.exec for a typed module export. |
