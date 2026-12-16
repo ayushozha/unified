@@ -1,14 +1,14 @@
 """Run one release test per process and capture its measurements."""
 
-import datetime
 import hashlib
-import tempfile
 import json
 import math
 import os
 import platform
 import statistics
 import subprocess
+import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +25,7 @@ def trial(package, test, *, integration=None, **variables):
             env.pop(key, None)
         else:
             env[key] = str(value)
-    run = subprocess.run(command, cwd=WLK.parent if integration else WLK, env=env, capture_output=True, text=True, timeout=900)
+    run = subprocess.run(command, check=False, cwd=WLK.parent if integration else WLK, env=env, capture_output=True, text=True, timeout=900)
     if run.returncode or run.stdout.count("WLK_RESULT ") != 1:
         raise RuntimeError(run.stderr[-3000:] + run.stdout[-1500:])
     return json.loads(run.stdout.split("WLK_RESULT ", 1)[1].splitlines()[0])
@@ -42,9 +42,10 @@ def save(ident, script, before, after, checks, method, *, capability=None, toolc
         return subprocess.check_output(["sysctl", "-n", name], text=True).strip()
 
     passed = bool(checks) and all(check["passed"] is True for check in checks)
+    capabilities = list(capability) if isinstance(capability, (tuple, list)) else [capability or ident]
     record = {
-        "schema_version": "1.0.0", "subfeature_id": ident, "capability_ids": [capability or ident],
-        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "schema_version": "1.0.0", "subfeature_id": ident, "capability_ids": capabilities,
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "hardware": {
             "cpu": sysctl("machdep.cpu.brand_string"), "cores": int(sysctl("hw.ncpu")),
             "ram_gb": int(sysctl("hw.memsize")) / (1024 ** 3),
