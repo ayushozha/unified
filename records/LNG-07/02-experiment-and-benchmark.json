@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-07",
+  "capability_ids": [
+    "LNG-07"
+  ],
+  "timestamp_utc": "2026-12-16T19:46:02Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_math.py",
+  "method": "Stock WASIX Python with verified wheels. Initial provisioning took 5118217333 ns. One operation grades three answers. Compare three interpreter starts with one import per batch. Run once then repeat 5 times per mode. Tiny sample, so tail percentiles are maxima. Retained workspace and module caches may favor the second condition. Compression is not tracked. Set WASMER_TEST_FILES and WASMER_RL_WHEELS as in the image guide.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 17607736334,
+      "p50": 17607736334,
+      "p95": 17607736334,
+      "p99": 17607736334
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 17139171775,
+      "p50": 17063211750,
+      "p95": 18075474917,
+      "p99": 18075474917
+    },
+    "verified_steps_per_second": 0.06,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 484820168,
+        "rss": 701841408
+      },
+      "live": {
+        "ri_phys_footprint": 341755008,
+        "rss": 575389696
+      }
+    },
+    "sha256": "fb882fbd8ffda322e668d320695ecd735167ae7080a907d03146b5e6e385846c"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 0,
+      "p50": 0,
+      "p95": 0,
+      "p99": 0
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 5425451750,
+      "p50": 5425451750,
+      "p95": 5425451750,
+      "p99": 5425451750
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 6053867633.2,
+      "p50": 6024377708,
+      "p95": 7125003375,
+      "p99": 7125003375
+    },
+    "verified_steps_per_second": 0.17,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 341755008,
+        "rss": 575389696
+      },
+      "live": {
+        "ri_phys_footprint": 366625944,
+        "rss": 206864384
+      }
+    },
+    "sha256": "fb882fbd8ffda322e668d320695ecd735167ae7080a907d03146b5e6e385846c"
+  },
+  "correctness_checks": [
+    {
+      "name": "Exact grades",
+      "passed": true,
+      "detail": "Every group must return one correct, one wrong and one invalid answer in order."
+    }
+  ],
+  "verdict": "PASS"
+}

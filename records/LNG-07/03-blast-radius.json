@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-07",
+  "timestamp_utc": "2026-12-16T19:46:13Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_math.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/conftest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/grade_math.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/math.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_math_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "python_image",
+    "grade_batch",
+    "prepare"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Guest provisioning checks byte counts and SHA-256 before sending each wheel to guest Python. Each batch has size and expression bounds.",
+      "verification": "Verified corrupted and truncated wheels, batch size, depth, magnitude and degree checks. Memory is sampled in the host after return, so it does not capture peak guest usage. Median final physical footprint and RSS were 341,755,008 and 575,389,696 bytes, then 366,625,944 and 206,864,384 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Results distinguish a wrong answer, an invalid answer and an unusable reference.",
+      "verification": "Verified 20 mixed rows in one batch and a valid call following four failures. Results agree with independent labels."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Guest execution is offline, with no host mounts. Only the preparation command downloads pinned PyPI artifacts. The guest constructs a bounded polynomial from allowed syntax.",
+      "verification": "Checked invalid Python expressions, symbolic denominators, zero denominators, negative powers and oversized coefficients. The host must trust the manifest and guest code."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Pure wheels use the stock WebC selected by digest, imported through zipimport.",
+      "verification": "Validated macOS arm64, host CPython 3.12, guest CPython 3.13.0. Linux hosts have not been tested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No compiler or package bytes are rewritten. The binding uses its usual WASIX engine.",
+      "verification": "Ran the same local native SDK for every trial. Only the default compiler was measured."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "This is a standalone image in the Python SDK examples directory. No C or WASIX ABI change.",
+      "verification": "Verified SymPy 1.14.0 and mpmath 1.3.0 and high precision square root arithmetic."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The unit of work is a group of three answers. Compare three launches with one launch per group.",
+      "verification": "Setup includes a retained module cache. Five warm samples per path are insufficient for a stable tail estimate. Warm p50 / p95 / p99 were 17,063,211,750 / 18,075,474,917 / 18,075,474,917 ns, then 6,024,377,708 / 7,125,003,375 / 7,125,003,375 ns. Throughput was 0.06 and 0.17 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -m pytest -p no:cacheprovider -vv test_math_image.py",
+      "passed": true,
+      "summary": "3 installed image tests passed against the local WASIX Python package."
+    },
+    {
+      "command": "ruff check images and benchmark files",
+      "passed": true,
+      "summary": "Ruff passed on the implementation, tests and benchmark."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed for the changed Python files."
+    },
+    {
+      "command": "python -I probe.py (stock WebC and wheel smoke test)",
+      "passed": true,
+      "summary": "Expanded a quadratic and evaluated a square root with real guest packages."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_math.py",
+      "passed": true,
+      "summary": "All 36 grades matched the expected results, including one invalid expression in each group of three."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
