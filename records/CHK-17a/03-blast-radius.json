@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-17a",
+  "timestamp_utc": "2026-12-16T18:16:57Z",
+  "touched_crates": [
+    "wlk-vnet",
+    "wlk-vnet-switch",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/namespace_queues.py",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/tests/backend.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/queues.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/recvq.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/stream.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/tcp.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/udp.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "NamespaceQueues::{capture,charged_bytes,restore}",
+    "RecvQueue::clone"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Weak identities keep the image from holding ports open. The explicit budget includes held bytes, datagram charges and both directions of each stream once. Fixed metadata is additional.",
+      "verification": "A one-byte deficit failed before export. Dropping 1,024 kernels released the listeners before dropping the image. Median physical footprint rose from 3,260,800 to 3,359,104 bytes. RSS rose from 8,224,768 to 8,323,072 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Queue copies include urgent marks, pending sends, FIN, error quotes, addresses and byte accounting. Callers must pause every participating machine and timer.",
+      "verification": "Verified both directions, truncation, empty datagrams, reusing two snapshots, and different flushes of a single pending datagram. Checked SHA-256 against an independent reference."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No external handles are deserialized. Matching uses object identities and retained weak references. A missing peer, a pending handshake or a changed binding invalidates the operation.",
+      "verification": "Foreign and duplicate namespace lists, a missing peer and reuse of an address by another socket all failed. An earlier socket kept its post-checkpoint data on rejection."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portable Rust. Darwin process accounting is test-only.",
+      "verification": "18 switch tests passed on macOS arm64 and Linux x86-64. The two network crates compiled for wasm32-unknown-unknown. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The WLK crates remain engine-free. These operations copy socket state only.",
+      "verification": "All 22 workspace packages passed the boundary check."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Additive Rust API without changes to WASIX imports or C functions. Timer notification runs outside socket locks and only after queue writes finish.",
+      "verification": "254 network tests, 18 switch tests and three focused kernel tests passed. Public docs built with two existing private-link warnings."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Ordinary reads and writes do not perform snapshots. Rewinding two kernels instead of sending the same payload again reduced the median but increased the measured tail.",
+      "verification": "Fresh send and receive measured 2,042 ns median and 2,792 ns p99. Restore and receive measured 1,667 ns median and 2,917 ns p99. One-time capture measured 7,834 ns median."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "254 network tests passed."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "18 switch tests passed including all five new namespace cases."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet-switch --test backend (x86-64 Linux)",
+      "passed": true,
+      "summary": "18 switch cases passed in the isolated Linux guest."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::net::switch",
+      "passed": true,
+      "summary": "Three kernel regressions passed. One exercised 1,024 kernels during two restores. Three opt-in benchmarks were skipped by this command."
+    },
+    {
+      "command": "python3 benchmarks/wlk/namespace_queues.py",
+      "passed": true,
+      "summary": "40,965 verified steps in each mode, five sequential trials each, matching payloads."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-vnet -p wlk-vnet-switch --target wasm32-unknown-unknown",
+      "passed": true,
+      "summary": "The WebAssembly cross-check succeeded."
+    },
+    {
+      "command": "cargo +nightly check --locked --all-targets -p wlk-kernel",
+      "passed": true,
+      "summary": "Nightly checked the kernel including tests."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-vnet -p wlk-vnet-switch --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Network and switch lint passed."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel lint passed."
+    },
+    {
+      "command": "cargo +1.96 doc --locked --no-deps -p wlk-vnet -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "Documentation built. A separate warnings-as-errors run failed on two existing links to private modules in icmp.rs and ports.rs."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

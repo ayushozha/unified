@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-17a",
+  "capability_ids": [
+    "CHK-17"
+  ],
+  "timestamp_utc": "2026-12-16T18:16:22Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/namespace_queues.py",
+  "method": "Five sequential fresh-process trials per mode on the same pair of kernel configurations. Setup includes binding sockets and connecting. One initial send primes the queues. Each measured step either sends the same request and datagram or restores the paused namespace queues from the original image, then checks guest reads and sender. Throughput includes output hashing. Memory is sampled before setup and after warm transfers. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 714041.6,
+      "p50": 407292,
+      "p95": 2001708,
+      "p99": 2001708
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 6583.4,
+      "p50": 6250,
+      "p95": 8292,
+      "p99": 8292
+    },
+    "warm_step_ns": {
+      "n": 40960,
+      "mean": 2129.36,
+      "p50": 2042,
+      "p95": 2541,
+      "p99": 2792
+    },
+    "verified_steps_per_second": 453864.25,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3686400
+      },
+      "live": {
+        "ri_phys_footprint": 3260800,
+        "rss": 8224768
+      }
+    },
+    "sha256_per_run": [
+      "9b0a0362bbbe70f89905babf2936333f741f87e8345538b5dbfa7c7ca1c8049d"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 395049.8,
+      "p50": 374667,
+      "p95": 483833,
+      "p99": 483833
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 7133.2,
+      "p50": 7083,
+      "p95": 8375,
+      "p99": 8375
+    },
+    "warm_step_ns": {
+      "n": 40960,
+      "mean": 1797.05,
+      "p50": 1667,
+      "p95": 2125,
+      "p99": 2917
+    },
+    "verified_steps_per_second": 533541.16,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2228608,
+        "rss": 3686400
+      },
+      "live": {
+        "ri_phys_footprint": 3359104,
+        "rss": 8323072
+      }
+    },
+    "sha256_per_run": [
+      "9b0a0362bbbe70f89905babf2936333f741f87e8345538b5dbfa7c7ca1c8049d"
+    ],
+    "queue_capture_ns": {
+      "n": 5,
+      "mean": 8633.4,
+      "p50": 7834,
+      "p95": 11625,
+      "p99": 11625
+    },
+    "queued_charge_bytes": 817
+  },
+  "correctness_checks": [
+    {
+      "name": "Traffic parity",
+      "passed": true,
+      "detail": "Expected ordered TCP and UDP output digest per process is 9b0a0362bbbe70f89905babf2936333f741f87e8345538b5dbfa7c7ca1c8049d."
+    },
+    {
+      "name": "Queued data accounting",
+      "passed": true,
+      "detail": "Both endpoints were included and each byte was charged once, plus UDP queue overhead."
+    }
+  ],
+  "verdict": "PASS"
+}
