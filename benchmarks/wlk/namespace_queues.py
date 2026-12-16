@@ -8,13 +8,15 @@ STEPS = 8192
 REQUEST = b"GET /00000000 HTTP/1.1\r\nHost: service\r\n\r\n" + bytes(8)
 
 
-def measure(rewind):
-    runs = [trial("wlk-kernel", "tests::net::switch::measure_namespace_queues",
+def measure(rewind, *, whole=False):
+    name = "measure_switch_checkpoint" if whole else "measure_namespace_queues"
+    charge = len(REQUEST) + 768 + (len(b"backendnext") + 768 if whole else 0)
+    runs = [trial("wlk-kernel", f"tests::net::switch::{name}",
                   WLK_REWIND=1 if rewind else None) for _ in range(5)]
     for r in runs:
         if (r["rewind"] != rewind or len(r["warm"]) != STEPS
                 or min(*r["start"], *r["live"], r["elapsed_ns"]) <= 0
-                or r["charge"] != (len(REQUEST) + 768 if rewind else 0)):
+                or r["charge"] != (charge if rewind else 0)):
             raise ValueError("wrong mode, queue charge or incomplete trial")
     metrics = step_summary(runs)
     metrics["sha256_per_run"] = sorted({bytes(r["sha256"]).hex() for r in runs})

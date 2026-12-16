@@ -354,6 +354,27 @@ and UDP semantics stay per machine. No host sockets are involved. `listeners()`
 gives a snapshot of reachable TCP listeners for service discovery. Details are in
 the [crate README](../../wlk/crates/vnet-switch/README.md).
 
+## Checkpointing a paused switch
+
+Stop the participating machines, socket timers and direct switch clients
+together. Call `Switch::checkpoint(limit)` to take a reusable, process-local
+image of in-flight traffic. The limit covers pending TCP and UDP payloads,
+datagram queue charges and quoted errors. Object and index metadata are
+additional. No live wait queues or socket handles are copied into the image.
+A checkpoint does not keep a closed port reserved.
+
+Use `Switch::restore(&image)` on the same switch after stopping the group
+again. Keep addresses, connections, listeners, attached sockets and options
+fixed. Replacing a socket at its former address invalidates the image. Both
+sides of local TCP must be present. Finish handshakes and accept all waiting
+clients before capture. A failed preflight leaves the current queues intact.
+All pending bytes and shutdown states are installed before notifying waiters.
+
+`NamespaceQueues` alone covers only the namespace queues. Prefer the switch
+API when direct clients or backend datagrams participate. This mechanism
+does not recreate closed connections or capture host networking, process
+memory, the exact time left on timers or changes to network configuration.
+
 ## Recording virtual traffic
 
 Enable the optional `network` feature of `wlk-record`. Assign each open

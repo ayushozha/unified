@@ -421,10 +421,76 @@ fn restores_all_inflight_namespace_queues_before_resuming_the_fleet() {
     drop(saved);
 }
 
+struct Direct {
+    tcp: Arc<dyn wlk_vnet::BackendStream>,
+    udp: wlk_vnet::PublishedDatagram,
+    server: Fd,
+}
+
+impl Direct {
+    fn connect(switch: &Arc<Switch>, b: &Machine) -> Self {
+        use wlk_vnet::Backend;
+        let source = machine_addr(2);
+        let port = switch.backend(source.ip()).unwrap();
+        let tcp = port.connect(b.address, WaitQueue::new()).unwrap();
+        put(&b.memory, LEN, &16u32.to_le_bytes());
+        let server = block_on(b.kernel.accept4(
+            &b.caller(),
+            b.listener,
+            GuestPtrMut::new(PEER),
+            GuestPtrMut::new(LEN),
+            SocketFlags::SOCK_NONBLOCK,
+        ))
+        .unwrap();
+        let udp = port.publish_datagram(source).unwrap();
+        udp.0.attach(Some(WaitQueue::new())).unwrap();
+        Self { tcp, udp, server }
+    }
+
+    fn send(&self, b: &Machine, http: &[u8], tag: &[u8]) {
+        assert_eq!(self.tcp.write(http), Ok(http.len()));
+        assert_eq!(self.udp.0.send_to(tag, b.address), Ok(tag.len()));
+    }
+
+    fn receive(&self, b: &Machine, http: &[u8], tag: &[u8]) -> (Vec<u8>, Vec<u8>) {
+        b.receive(self.server, self.udp.1.host_addr(), http, tag)
+    }
+}
+
+#[test]
+fn combined_switch_restore_keeps_guest_and_direct_payloads_separate() {
+    let switch = Switch::new(Default::default()).unwrap();
+    let (nodes, links) = ring(&switch, 2);
+    let (a, b) = (&nodes[0], &nodes[1]);
+    let peer = Direct::connect(&switch, b);
+    a.send(links[0].0, b"guest", b"first");
+    peer.send(b, b"backend", b"next");
+    let image = switch.checkpoint(2048).unwrap();
+    assert_eq!(image.charged_bytes(), 2 * 768 + 5 + 5 + 7 + 4);
+    for _ in 0..3 {
+        b.receive(links[0].1, a.address, b"guest", b"first");
+        peer.receive(b, b"backend", b"next");
+        assert_eq!(errno(b.datagram(1, MsgFlags(0))), Errno::EAGAIN);
+        switch.restore(&image).unwrap();
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 #[ignore = "run with benchmarks/wlk/namespace_queues.py on an idle Mac"]
 fn measure_namespace_queues() {
+    measure_queues(false);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "run with benchmarks/wlk/switch_checkpoint.py on an idle Mac"]
+fn measure_switch_checkpoint() {
+    measure_queues(true);
+}
+
+#[cfg(target_os = "macos")]
+fn measure_queues(whole: bool) {
     use sha2::{Digest, Sha256};
     use std::time::Instant;
     let rewind = std::env::var_os("WLK_REWIND").is_some();
@@ -437,24 +503,45 @@ fn measure_namespace_queues() {
     let (client, server) = links[0];
     let http = request(0);
     let tag = 0u64.to_le_bytes();
+    let direct = whole.then(|| Direct::connect(&switch, b));
+    let send = || {
+        a.send(client, http.as_bytes(), &tag);
+        if let Some(peer) = &direct {
+            peer.send(b, b"backend", b"next");
+        }
+    };
     let setup_ns = setup.elapsed().as_nanos();
-    a.send(client, http.as_bytes(), &tag);
+    send();
     let timer = Instant::now();
-    let image = rewind.then(|| wlk_vnet::NamespaceQueues::capture(&nets, 1024).unwrap());
+    let image =
+        (rewind && !whole).then(|| wlk_vnet::NamespaceQueues::capture(&nets, 1024).unwrap());
+    let combined = (rewind && whole).then(|| switch.checkpoint(2048).unwrap());
     let capture_ns = timer.elapsed().as_nanos();
     b.receive(server, a.address, http.as_bytes(), &tag);
+    if let Some(peer) = &direct {
+        peer.receive(b, b"backend", b"next");
+    }
     let mut sha = Sha256::new();
     let mut step = || {
         let t = Instant::now();
         if let Some(image) = &image {
             image.restore(&nets).unwrap();
+        } else if let Some(saved) = &combined {
+            switch.restore(saved).unwrap();
         } else {
-            a.send(client, http.as_bytes(), &tag);
+            send();
         }
         let (tcp, udp) = b.receive(server, a.address, http.as_bytes(), &tag);
+        let other = direct
+            .as_ref()
+            .map(|peer| peer.receive(b, b"backend", b"next"));
         let ns = t.elapsed().as_nanos();
         sha.update(tcp);
         sha.update(udp);
+        if let Some((tcp, udp)) = other {
+            sha.update(tcp);
+            sha.update(udp);
+        }
         ns
     };
     let cold = step();
@@ -463,7 +550,8 @@ fn measure_namespace_queues() {
     let elapsed_ns = now.elapsed().as_nanos();
     let live = process_memory();
     let hash: [u8; 32] = sha.finalize().into();
-    let charge = image.as_ref().map_or(0, |s| s.charged_bytes());
+    let charge = image.as_ref().map_or(0, |s| s.charged_bytes())
+        + combined.as_ref().map_or(0, |s| s.charged_bytes());
     println!(
         r#"WLK_RESULT {{"rewind":{rewind},"capture_ns":{capture_ns},"charge":{charge},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?}}}"#
     );
