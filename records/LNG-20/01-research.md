@@ -1,0 +1,7 @@
+# Check verified HTTPS from WASIX to one local host port
+
+The existing SDK lib/sdk/native/src/net.rs::Network::host and lib/cli/src/commands/run/machine.rs::sandbox already implement TCP allowlists for native execution. The caller can point lib/cli/src/commands/run/wasi.rs::local_packages at an isolated local registry with --use and --offline. This controls package resolution. Use --net-allow separately to permit only the host gateway and the test port. The preceding client image tests use guest-only sockets. They do not demonstrate a request crossing the sandbox boundary.
+
+Test that boundary through the existing CLI. Launch a TLS echo endpoint on a random host loopback port and keep a second local port for a negative check. Use a disposable certificate containing the Wasmer gateway address and pass only the public certificate to the guest. Exercise HTTPX and aiohttp with verification on. Keep the host key, home and caches out of the guest. Stage only verified wheel files and use a private offline registry. Keep other addresses, ports and protocols outside the allowlist. Do not alter the default policy of the Python SDK or contact a public service.
+
+Use the [Python TLS server and client APIs](https://docs.python.org/3/library/ssl.html) and compare sequential requests to the same server. The timing includes virtual socket routing and loopback. It excludes distance to a public service, external DNS and account access. Successful results must match independent byte checks and the server's own request log.
