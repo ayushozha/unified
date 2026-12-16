@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:59:18Z",
+  "updated_at_utc": "2026-12-16T19:01:58Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3234,14 +3234,18 @@
       "description": "pool.step_batch()",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+        "benchmarks/wlk/world_batch.py"
       ],
       "evidence": [
-        "16-thread parallel fleet step"
+        "16-thread parallel fleet step",
+        "records/SDK-07/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Expose GIL-free parallel batch call in PyO3."
+      "gaps": "Ordered scalar batch calls verified on macOS. Tail latency at the 99th percentile increased with 4 workers in the 16-lane microbenchmark."
     },
     {
       "id": "SDK-08",

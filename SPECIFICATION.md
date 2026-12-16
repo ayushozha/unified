@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T18:59:18Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:01:58Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -270,7 +270,7 @@
 | `SDK-04` | **Environment creation** | world.create() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-05` | **Execution** | world.exec() | `P0` | `P0-Launch` | **Partially Implemented** |
 | `SDK-06` | **Environment stepping** | world.step() | `P0` | `P0-Launch` | **Validated** |
-| `SDK-07` | **Batch execution** | pool.step_batch() | `P0` | `P0-Launch` | **Partially Implemented** |
+| `SDK-07` | **Batch execution** | pool.step_batch() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-08` | **Snapshot creation** | world.snapshot() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-09` | **Branching** | world.fork() | `P0` | `P0-Launch` | **Validated** |
 | `SDK-10` | **Rewinding** | world.rewind() | `P0` | `P0-Launch` | **Validated** |

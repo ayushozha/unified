@@ -32,3 +32,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-026-python-world.md](mem-026-python-world.md) | **SDK-01** · Pin immutable checkpoints with the Python buffer protocol and test the installed wheel in isolation. |
 | [mem-027-builder.md](mem-027-builder.md) | **SDK-04** · Derive limits without shared mutable configuration and compile once when creating multiple worlds. |
 | [mem-028-episode.md](mem-028-episode.md) | **SDK-06** · Commit only well-formed transitions. Rewind restores the counter and terminal status. |
+| [mem-029-batch.md](mem-029-batch.md) | **SDK-07** · Keep batch publication atomic and select failures by lane index. |
