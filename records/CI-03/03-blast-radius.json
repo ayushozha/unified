@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-03",
+  "timestamp_utc": "2026-12-16T18:46:10Z",
+  "touched_crates": [
+    "wlk-vfs-mem",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/write_quota.py",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/mapped.rs",
+    "vendor/wasmer-next/wlk/crates/vfs-mem/src/data.rs",
+    "vendor/wasmer-next/wlk/crates/vfs-mem/src/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compute the writable prefix and reserve blocks in order. No copy of the full file or its range map is needed.",
+      "verification": "The guest budget returned to the original 2,048 bytes of metadata after each failure. Process footprint and RSS in bytes were 2,769,280 and 6,569,984 on the valid path, 2,818,432 and 6,619,136 with rejections."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Existing blocks are never refunded on failure. Reads at the old end and the old file size survived a failed extension.",
+      "verification": "All 10,250 successful guest reads matched their writes. File size was 8,388,616 bytes and each run reported exactly 8,200 sectors."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Failing writes cannot permanently exhaust an otherwise empty file budget. A host provider must still implement its own safe I/O.",
+      "verification": "The test forces zero backing quota, retries repeatedly, overlaps an existing block and then releases the entire filesystem."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The accounting is common to all shared providers. The over-capacity case is specific to Darwin.",
+      "verification": "Both macOS arm64 and Linux x86-64 passed the 54 library tests available on each. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No engine dependency or generated interfaces changed.",
+      "verification": "The WLK dependency check and all kernel tests passed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Signatures are unchanged. FileTooLarge maps to EFBIG instead of ENOMEM. Other backing errors retain the previous translation.",
+      "verification": "Verified the returned guest error through pwrite64 and checked the final size and allocation through statx."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A successful multi-block write now publishes one merged range. The comparison adds a deliberately failing syscall per step.",
+      "verification": "Median was 5,625 ns per write/read pair and 6,416 ns including rejection. The corresponding p99 values were 18,042 and 16,417 ns. This measures extra work, not a pre-patch performance comparison."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vfs-mem --lib -- tests::shared::",
+      "passed": true,
+      "summary": "All ten shared-data tests passed. Two new regression tests had failed before the change."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vfs-mem",
+      "passed": true,
+      "summary": "37 memory filesystem tests passed on macOS."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-pages",
+      "passed": true,
+      "summary": "17 shared-page tests passed on macOS."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-pages -p wlk-vfs-mem --lib (Linux x86-64)",
+      "passed": true,
+      "summary": "54 Linux tests passed including failure and retry."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- --test-threads=1",
+      "passed": true,
+      "summary": "1,303 kernel tests passed with nine opt-in measurements ignored."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-kernel --all-targets",
+      "passed": true,
+      "summary": "All kernel targets checked."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "The kernel and performance driver passed lint."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-pages -p wlk-vfs-mem --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Both libraries passed lint."
+    },
+    {
+      "command": "python3 benchmarks/wlk/write_quota.py",
+      "passed": true,
+      "summary": "The driver measured 5,125 failed oversized writes without a leaked block."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

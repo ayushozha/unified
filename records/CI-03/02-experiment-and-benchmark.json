@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-03",
+  "capability_ids": [
+    "ENG-13"
+  ],
+  "timestamp_utc": "2026-12-16T18:45:50Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/write_quota.py",
+  "method": "Compare valid sparse kernel writes and reads against the same work preceded by an oversized write on each step. Both modes use the patched kernel. Five fresh macOS processes per mode. Block accounting and length are measured through statx. Process counters include the kernel and guest, but can exclude unmapped shared pages. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 423525,
+      "p50": 220125,
+      "p95": 1206667,
+      "p99": 1206667
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 122750,
+      "p50": 70833,
+      "p95": 327250,
+      "p99": 327250
+    },
+    "warm_step_ns": {
+      "n": 5120,
+      "mean": 6214.99,
+      "p50": 5625,
+      "p95": 8125,
+      "p99": 18042
+    },
+    "verified_steps_per_second": 156601.45,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3653632
+      },
+      "live": {
+        "ri_phys_footprint": 2769280,
+        "rss": 6569984
+      }
+    },
+    "sha256": [
+      "f29a7902fb18fdc3412c1712a00140a499bd9857d0434b48589307e41b18e733"
+    ],
+    "sizes": [
+      8388616
+    ],
+    "blocks": [
+      8200
+    ],
+    "rejections": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 268491.6,
+      "p50": 285125,
+      "p95": 306916,
+      "p99": 306916
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 79149.8,
+      "p50": 77667,
+      "p95": 97583,
+      "p99": 97583
+    },
+    "warm_step_ns": {
+      "n": 5120,
+      "mean": 7125.71,
+      "p50": 6416,
+      "p95": 8417,
+      "p99": 16417
+    },
+    "verified_steps_per_second": 137910.91,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3653632
+      },
+      "live": {
+        "ri_phys_footprint": 2818432,
+        "rss": 6619136
+      }
+    },
+    "sha256": [
+      "f29a7902fb18fdc3412c1712a00140a499bd9857d0434b48589307e41b18e733"
+    ],
+    "sizes": [
+      8388616
+    ],
+    "blocks": [
+      8200
+    ],
+    "rejections": [
+      1025,
+      1025,
+      1025,
+      1025,
+      1025
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "File bytes",
+      "passed": true,
+      "detail": "All valid reads must match the independent SHA-256 f29a7902fb18fdc3412c1712a00140a499bd9857d0434b48589307e41b18e733."
+    },
+    {
+      "name": "No phantom charge",
+      "passed": true,
+      "detail": "Guest statx must report eight 512-byte sectors per written 4 KiB block."
+    },
+    {
+      "name": "Every oversized operation failed",
+      "passed": true,
+      "detail": "The driver requires EFBIG before each retry."
+    }
+  ],
+  "verdict": "PASS"
+}
