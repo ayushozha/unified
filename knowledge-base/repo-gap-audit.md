@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:54:50Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:56:54Z`
 
 ## 1. Executive Summary by Status
 
@@ -9,8 +9,8 @@
 | **Validated** | `120` | `43.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `37` | `13.4%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `113` | `40.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `38` | `13.8%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `112` | `40.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -19,7 +19,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
-| 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 5 | 7 |
+| 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 5 | 1 | 0 | 1 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -118,7 +118,7 @@
 | `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
 | `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
 | `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/clients.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_clients.py` | Verified requests, urllib3, HTTPX, aiohttp and secure WebSockets inside WASIX. HTTPX and aiohttp also passed authenticated outbound requests to one allowed local host port, with a negative control. |
-| `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Not Implemented** | — | Build direct Python ASGI host-call harness skipping TCP stack. |
+| `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/images/guest_bridge.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge_apps.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json` | Real FastAPI and Flask byte handlers passed in WASIX. Host memory calls and the sub-20 microsecond target still need verification. |
 | `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
 | `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Validated dash and Git with ripgrep, jq, sed, awk, patch, diff and tar in one offline WASIX toolset. Covered edits, archive recovery, binary input, indexing, commits, branches, diff, restore and fsck on macOS arm64. External remotes and optional scripting helpers are out of scope. |
 | `LNG-24` | External DB wire drivers | `P1` | **Not Implemented** | — | Test pure-Python pg8000/psycopg & redis-py over wlk-vnet. |

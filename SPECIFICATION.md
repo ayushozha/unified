@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T20:54:50Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T20:56:54Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -86,7 +86,7 @@
 | `LNG-18` | **Automated Anybuild PyPI-to-WASIX wheel farm** | Compile customer requirements.txt C/Cython/Fortran/PyO3 wheels into pip index. | `P0` | `P0-Scale` | **Not Implemented** |
 | `LNG-19` | **Columnar dataframes (Polars, PyArrow)** | Polars and PyArrow WASIX support. | `P1` | `P1` | **Not Implemented** |
 | `LNG-20` | **Python HTTP & async client stack** | httpx, requests, urllib3, aiohttp, websockets + TLS. | `P0` | `P0-Launch` | **Validated** |
-| `LNG-21` | **Zero-socket in-memory ASGI / WSGI bridge** | Call FastAPI/Flask endpoints via shared memory (<20 us/turn). | `P0` | `P0-Launch` | **Not Implemented** |
+| `LNG-21` | **Zero-socket in-memory ASGI / WSGI bridge** | Call FastAPI/Flask endpoints via shared memory (<20 us/turn). | `P0` | `P0-Launch` | **Partially Implemented** |
 | `LNG-22` | **Enterprise Office, PDF & HTML libraries** | openpyxl, pypdf, python-docx, Pillow, lxml, BeautifulSoup4. | `P1` | `P1` | **Not Implemented** |
 | `LNG-23` | **Pure-WASIX POSIX shell & coding CLI bundle** | dash/brush + git, ripgrep, jq, sed, awk, patch, diff, tar in WASIX. | `P0` | `P0-Launch` | **Validated** |
 | `LNG-24` | **External DB wire drivers** | psycopg, redis-py, MySQL wire clients. | `P1` | `P1` | **Not Implemented** |

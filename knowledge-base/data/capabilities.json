@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:54:50Z",
+  "updated_at_utc": "2026-12-16T20:56:54Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1202,10 +1202,19 @@
       "description": "Call FastAPI/Flask endpoints via shared memory (<20 us/turn).",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build direct Python ASGI host-call harness skipping TCP stack."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_bridge.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/bridge_apps.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_bridge_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/bridge.md",
+        "benchmarks/wlk/wasix_bridge.py"
+      ],
+      "evidence": [
+        "records/LNG-21a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Real FastAPI and Flask byte handlers passed in WASIX. Host memory calls and the sub-20 microsecond target still need verification."
     },
     {
       "id": "LNG-22",

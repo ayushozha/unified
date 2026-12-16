@@ -57,3 +57,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-051-verified-host-https.md](mem-051-verified-host-https.md) | **LNG-20** · The guest connects to the gateway. Limit the CLI to the actual host loopback address and port that the SDK checks after translation. |
 | [mem-052-python-binary-calls.md](mem-052-python-binary-calls.md) | **PAR-05a** · Use call_bytes for trusted one-argument Python handlers. Copy from the live guest result before releasing it. Never keep its address after a call. |
 | [mem-053-binary-step-ring.md](mem-053-binary-step-ring.md) | **PAR-05** · PAR-05 matched all 256 turns. The warm median dropped from 32.63 to 10.13 microseconds. |
+| [mem-054-guest-http-handlers.md](mem-054-guest-http-handlers.md) | **LNG-21a** · LNG-21a verified 130 HTTP responses per mode and 20 targeted tests. A pair of requests took 178.21 microseconds at the warm median. |
