@@ -1,0 +1,159 @@
+use pyo3::{
+    exceptions::{PyRuntimeError, PyValueError},
+    prelude::*,
+    types::{PyBytes, PyDict},
+};
+use std::time::Duration;
+use tempfile::TempDir;
+use tokio::runtime::{Builder, Runtime};
+use wasmer_sdk::{NetworkPolicy, PackageSource, Sandbox, Wasmer, WasmerConfig};
+
+pub(super) const DEFAULT_TIMEOUT_MS: u64 = 30_000;
+pub(super) const DEFAULT_OUTPUT_BYTES: usize = 1 << 20;
+
+fn failure(error: wasmer_sdk::Error) -> PyErr {
+    PyRuntimeError::new_err(error.to_string())
+}
+
+struct Runner {
+    runtime: Runtime,
+    client: Wasmer,
+    sandbox: Sandbox,
+    timeout: Duration,
+    _cache: TempDir,
+}
+
+impl Runner {
+    fn new(packages: Vec<Vec<u8>>, timeout_ms: u64, output_bytes: usize) -> PyResult<Self> {
+        if packages.is_empty() || timeout_ms == 0 {
+            return Err(PyValueError::new_err(
+                "supply a local package and a positive deadline",
+            ));
+        }
+        let runtime = Builder::new_current_thread().enable_all().build()?;
+        let cache = tempfile::tempdir()?;
+        let mut config = WasmerConfig::default();
+        config.registry.offline = true;
+        config.cache.root = cache.path().to_path_buf();
+        config.output_bytes = output_bytes;
+        let client = Wasmer::with_config(config).map_err(failure)?;
+        let mut builder = client
+            .sandboxes()
+            .create()
+            .workspace(true)
+            .network(NetworkPolicy::Disabled);
+        for data in packages {
+            builder = builder.package(PackageSource::webc(data));
+        }
+        let sandbox = match runtime.block_on(builder.start()) {
+            Ok(sandbox) => sandbox,
+            Err(error) => {
+                let _ = runtime.block_on(client.shutdown());
+                return Err(failure(error));
+            }
+        };
+        Ok(Self {
+            runtime,
+            client,
+            sandbox,
+            timeout: Duration::from_millis(timeout_ms),
+            _cache: cache,
+        })
+    }
+}
+
+/// Local WASIX processes with private workspace, no host mounts and no network.
+#[pyclass(module = "wasmer_rl")]
+pub(super) struct CommandWorld(Option<Runner>);
+
+impl CommandWorld {
+    pub(super) fn open(
+        py: Python<'_>,
+        packages: Vec<Vec<u8>>,
+        timeout_ms: u64,
+        output_bytes: usize,
+    ) -> PyResult<Self> {
+        py.detach(move || Runner::new(packages, timeout_ms, output_bytes))
+            .map(|runner| Self(Some(runner)))
+    }
+
+    fn shutdown(&mut self) -> PyResult<()> {
+        if let Some(runner) = self.0.take() {
+            runner
+                .runtime
+                .block_on(runner.client.shutdown())
+                .map_err(failure)?;
+        }
+        Ok(())
+    }
+}
+
+impl Drop for CommandWorld {
+    fn drop(&mut self) {
+        let _ = self.shutdown();
+    }
+}
+
+#[pymethods]
+impl CommandWorld {
+    /// Execute a guest program with literal arguments. No host shell is involved.
+    #[pyo3(signature = (command, *args, stdin=None))]
+    fn exec(
+        &self,
+        py: Python<'_>,
+        command: String,
+        args: Vec<String>,
+        stdin: Option<Vec<u8>>,
+    ) -> PyResult<Py<PyDict>> {
+        let runner = self
+            .0
+            .as_ref()
+            .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
+        let output = py
+            .detach(move || {
+                let mut cmd = runner.sandbox.command(command);
+                cmd.args(args)
+                    .input(stdin.unwrap_or_default())
+                    .timeout(runner.timeout);
+                runner.runtime.block_on(cmd.output())
+            })
+            .map_err(failure)?;
+        let result = PyDict::new(py);
+        result.set_item("code", output.status.code())?;
+        result.set_item("reason", output.reason.as_str())?;
+        result.set_item("stdout", PyBytes::new(py, output.stdout.bytes()))?;
+        result.set_item("stderr", PyBytes::new(py, output.stderr.bytes()))?;
+        result.set_item("stdout_truncated", output.stdout.truncated())?;
+        result.set_item("stderr_truncated", output.stderr.truncated())?;
+        Ok(result.unbind())
+    }
+
+    /// Run Python source through the supplied guest Python package.
+    #[pyo3(signature = (code, *, stdin=None))]
+    fn exec_code(
+        &self,
+        py: Python<'_>,
+        code: String,
+        stdin: Option<Vec<u8>>,
+    ) -> PyResult<Py<PyDict>> {
+        self.exec(py, "python".into(), vec!["-c".into(), code], stdin)
+    }
+
+    fn close(&mut self, py: Python<'_>) -> PyResult<()> {
+        py.detach(|| self.shutdown())
+    }
+
+    fn __enter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
+        slf
+    }
+
+    fn __exit__(
+        &mut self,
+        py: Python<'_>,
+        _ty: &Bound<'_, PyAny>,
+        _value: &Bound<'_, PyAny>,
+        _tb: &Bound<'_, PyAny>,
+    ) -> PyResult<()> {
+        self.close(py)
+    }
+}

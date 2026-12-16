@@ -1,5 +1,7 @@
 //! Python bindings for Wasmer World. Guest execution runs without the GIL.
 
+mod commands;
+use commands::{CommandWorld, DEFAULT_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use pyo3::{
     IntoPyObjectExt,
     exceptions::{
@@ -210,6 +212,24 @@ impl World {
         Ok(Program::new(source, pages, fuel)?.create())
     }
 
+    /// Start an offline command environment from local WebC package bytes.
+    #[staticmethod]
+    #[pyo3(signature = (packages, *, timeout_ms=DEFAULT_TIMEOUT_MS, output_bytes=DEFAULT_OUTPUT_BYTES))]
+    fn sandbox(
+        py: Python<'_>,
+        packages: Vec<Vec<u8>>,
+        timeout_ms: u64,
+        output_bytes: usize,
+    ) -> PyResult<CommandWorld> {
+        CommandWorld::open(py, packages, timeout_ms, output_bytes)
+    }
+
+    /// Execute a typed numeric export.
+    #[pyo3(signature = (name, *args))]
+    fn exec(&mut self, name: &str, args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>> {
+        self.call(name, args)
+    }
+
     #[pyo3(signature = (name, *args))]
     fn call(&mut self, name: &str, args: &Bound<'_, PyTuple>) -> PyResult<Py<PyAny>> {
         let py = args.py();
@@ -301,6 +321,7 @@ impl World {
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<CommandWorld>()?;
     module.add_class::<AgentBudget>()?;
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;

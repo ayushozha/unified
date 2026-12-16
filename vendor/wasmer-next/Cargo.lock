@@ -7963,6 +7963,9 @@ name = "wasmer-rl-python"
 version = "8.0.0-alpha.1"
 dependencies = [
  "pyo3",
+ "tempfile",
+ "tokio",
+ "wasmer-sdk",
  "wasmer-world",
 ]
 

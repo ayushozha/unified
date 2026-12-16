@@ -1,8 +1,8 @@
 """Run branchable, metered WebAssembly environments in Python."""
 
-from ._native import AgentBudget, Pool, Program, Snapshot, World, WorldBuilder
+from ._native import AgentBudget, CommandWorld, Pool, Program, Snapshot, World, WorldBuilder
 
-__all__ = ["AgentBudget", "Pool", "Program", "Snapshot", "World", "WorldBuilder", "trace"]
+__all__ = ["AgentBudget", "CommandWorld", "Pool", "Program", "Snapshot", "World", "WorldBuilder", "trace"]
 
 
 def trace(world, actions):
