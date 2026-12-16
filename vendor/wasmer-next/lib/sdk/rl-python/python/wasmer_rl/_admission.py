@@ -1,11 +1,13 @@
 """Bound outstanding requests on one loopback worker event loop."""
 
 import asyncio
+from collections import OrderedDict
 
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 QUEUE_SECONDS = 10
+REALTIME_BURST = 3
 
 
 def _memory_check(max_rss, min_available):
@@ -34,9 +36,11 @@ class Admission:
     def __init__(self, concurrency, max_queue, max_rss, min_available, monitor):
         if type(max_queue) is not int or max_queue < 0:
             raise ValueError("max_queue must be a nonnegative integer")
-        self.slots = asyncio.BoundedSemaphore(concurrency)
+        self.available = concurrency
         self.max_queue = max_queue
-        self.waiting = 0
+        self.batch = OrderedDict()
+        self.realtime = OrderedDict()
+        self.burst = 0
         self.pressure = _memory_check(max_rss, min_available)
         self.monitor = monitor
         self.running = set()
@@ -47,37 +51,58 @@ class Admission:
         detail = "all workers are busy" if reason in ("full", "expired") else "memory unavailable"
         return JSONResponse({"detail": detail}, status_code=503)
 
-    async def _wait(self):
-        # All queue accounting runs on the application event loop.
-        self.waiting += 1
+    async def _wait(self, realtime):
+        lane = self.realtime if realtime else self.batch
+        ticket = asyncio.get_running_loop().create_future()
+        lane[ticket] = None
         if self.monitor:
             self.monitor.waiting.inc()
         try:
             async with asyncio.timeout(QUEUE_SECONDS):
-                await self.slots.acquire()
+                await ticket
+        except (asyncio.CancelledError, TimeoutError):
+            # A grant can race cancellation before the waiting task resumes.
+            if ticket.done() and not ticket.cancelled():
+                self._release()
+            raise
         finally:
-            self.waiting -= 1
+            lane.pop(ticket, None)
             if self.monitor:
                 self.monitor.waiting.dec()
 
+    def _release(self):
+        # Hand the slot to an existing waiter before accepting a new arrival.
+        while self.realtime or self.batch:
+            urgent = bool(self.realtime) and (not self.batch or self.burst < REALTIME_BURST)
+            lane = self.realtime if urgent else self.batch
+            ticket, _ = lane.popitem(last=False)
+            if ticket.cancelled():
+                continue
+            self.burst = self.burst + 1 if urgent and self.batch else 0
+            ticket.set_result(None)
+            return
+        self.burst = 0
+        self.available += 1
+
     def _finished(self, task):
         self.running.remove(task)
-        self.slots.release()
+        self._release()
         if not task.cancelled():
             task.exception()  # Retrieve an exception even if the caller disconnected.
 
     async def dispatch(self, request, receive_body, execute):
-        if self.slots.locked():
-            if self.waiting >= self.max_queue:
+        if not self.available:
+            if len(self.batch) + len(self.realtime) >= self.max_queue:
                 return self._decline("full")
             if self.pressure and (reason := self.pressure()):
                 return self._decline(reason)
             try:
-                await self._wait()
+                # ASGI state belongs to trusted server middleware, never to the payload.
+                await self._wait(request.scope.get("state", {}).get("wasmer_realtime") is True)
             except TimeoutError:
                 return self._decline("expired")
         else:
-            await self.slots.acquire()
+            self.available -= 1
 
         task = None
         try:
@@ -95,4 +120,4 @@ class Admission:
             return await asyncio.shield(task)
         finally:
             if task is None:
-                self.slots.release()
+                self._release()
