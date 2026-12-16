@@ -27,6 +27,8 @@ import time
 
 import pydantic_monty as pm
 
+from task_latency import measured_ms
+
 BASE = pathlib.Path(__file__).resolve().parent
 SCRATCH = pathlib.Path("/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch")
 WASMER8_BIN = SCRATCH / "cargo-target" / "release" / "wasmer"
@@ -192,6 +194,10 @@ int main(int argc, char **argv) {
 
     return {
         "trials_per_condition": trials,
+        "idle_calibration_hdr": {
+            "os": measured_ms(idle_samples, len(idle_samples)),
+            "monty": measured_ms(m_idle, len(m_idle)),
+        },
         "runners": [
             {
                 "runner": "Wasmer 8 (8.0.0-alpha.4) Deterministic Step-Budget Sandbox",

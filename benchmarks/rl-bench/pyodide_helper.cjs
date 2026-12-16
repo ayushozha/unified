@@ -14,7 +14,7 @@ const { loadPyodide } = require('/Users/ayush/.gemini/antigravity/brain/aa5fd7cb
   const rssAfterBootMb = process.memoryUsage().rss / (1024 * 1024);
 
   if (mode === 'batch') {
-    // Run 256 sequential tasks on 1 warm Pyodide worker (and measure cold worker boot separately)
+    // Run 512 sequential tasks on 1 warm Pyodide worker (and measure cold worker boot separately)
     // Task: deterministic reward verifier (prime factorization + polynomial checksum)
     const code = `
 def grade(seed):
@@ -39,14 +39,15 @@ grade(_seed)
       console.log(JSON.stringify({
         cold_boot_ms: coldBootMs,
         rss_mb_per_worker: rssAfterBootMb,
-        tasks_measured: 512,
+        tasks_measured: times.length,
+        latencies_ms: times,
         batch_512_ms: batch512Ms,
         projected_4096_8workers_ms: coldBootMs + batch512Ms, // 8 parallel Node workers x 512 tasks each = 4,096 tasks
         p50_ms: times[Math.floor(times.length * 0.5)],
         p99_ms: times[Math.floor(times.length * 0.99)],
         max_ms: times[times.length - 1]
       }));
-      process.exit(0);
+      return; // Drain the full measurements even when stdout is a pipe.
     }
 
   if (mode === 'cliff') {

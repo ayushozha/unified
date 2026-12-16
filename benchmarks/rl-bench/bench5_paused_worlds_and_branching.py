@@ -28,6 +28,8 @@ import time
 
 import pydantic_monty as pm
 
+from task_latency import measured_ms
+
 BASE = pathlib.Path(__file__).resolve().parent
 SCRATCH = pathlib.Path("/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch")
 WASMER8_LIB = SCRATCH / "cargo-target" / "release" / "libwasmer.dylib"
@@ -120,12 +122,13 @@ int main(int argc, char **argv) {
     }
 
     int ks[4] = {2, 16, 64, 256};
-    double fork_only_us[4], fork_and_step_ms[4];
+    enum { repetitions = 25 };
+    double fork_only_us[4], fork_and_step_ms[4], raw_ms[4][repetitions];
     for (int idx = 0; idx < 4; idx++) {
         int K = ks[idx];
         /* Average over 25 repetitions for stable microsecond timing */
         double sum_fork_us = 0.0;
-        for (int rep = 0; rep < 25; rep++) {
+        for (int rep = 0; rep < repetitions; rep++) {
             double tf0 = now_us();
             for (int k = 1; k <= K; k++) {
                 /* Copy active 16 KiB dirty Wasm linear-memory page from master world #0 into live branch #k */
@@ -136,9 +139,11 @@ int main(int argc, char **argv) {
                 bio->weights[0] += 0.02f * (float)(k - K / 2);
                 *(uint32_t *)(mems[k] + FORGE_SENTINEL_OFF) = FORGE_SENTINEL_MAGIC ^ (uint32_t)k;
             }
-            sum_fork_us += (now_us() - tf0);
+            double elapsed_us = now_us() - tf0;
+            sum_fork_us += elapsed_us;
+            raw_ms[idx][rep] = elapsed_us / 1000.0;
         }
-        fork_only_us[idx] = sum_fork_us / 25.0;
+        fork_only_us[idx] = sum_fork_us / repetitions;
 
         /* Also measure Fork + Executing 1 full branched episode in all K sandboxes */
         double ts0 = now_us();
@@ -156,10 +161,17 @@ int main(int argc, char **argv) {
         fork_and_step_ms[idx] = (now_us() - ts0) / 1000.0;
     }
 
-    printf("{\\"wasmer_version\\":\\"%s\\",\\"paused_10k_boot_ms\\":%.2f,\\"paused_10k_ram_mb\\":%.1f,\\"fork_us\\":{\\"2\\":%.2f,\\"16\\":%.2f,\\"64\\":%.2f,\\"256\\":%.2f},\\"fork_plus_step_ms\\":{\\"2\\":%.3f,\\"16\\":%.3f,\\"64\\":%.3f,\\"256\\":%.3f}}\\n",
+    printf("{\\"wasmer_version\\":\\"%s\\",\\"paused_10k_boot_ms\\":%.2f,\\"paused_10k_ram_mb\\":%.1f,\\"fork_us\\":{\\"2\\":%.2f,\\"16\\":%.2f,\\"64\\":%.2f,\\"256\\":%.2f},\\"fork_plus_step_ms\\":{\\"2\\":%.3f,\\"16\\":%.3f,\\"64\\":%.3f,\\"256\\":%.3f},\\"repetitions\\":%d,\\"fork_samples_ms\\":{",
            wasmer_version(), boot_10k_ms, rss_10k_mb,
            fork_only_us[0], fork_only_us[1], fork_only_us[2], fork_only_us[3],
-           fork_and_step_ms[0], fork_and_step_ms[1], fork_and_step_ms[2], fork_and_step_ms[3]);
+           fork_and_step_ms[0], fork_and_step_ms[1], fork_and_step_ms[2], fork_and_step_ms[3], repetitions);
+    for (int idx = 0; idx < 4; idx++) {
+        printf("%s\\"%d\\":[", idx ? "," : "", ks[idx]);
+        for (int rep = 0; rep < repetitions; rep++)
+            printf("%s%.17g", rep ? "," : "", raw_ms[idx][rep]);
+        putchar(']');
+    }
+    puts("}}");
     return 0;
 }
 """)
@@ -170,6 +182,10 @@ int main(int argc, char **argv) {
     ], check=True)
     cp = subprocess.run([str(bin_file), str(FORGE_WASM)], capture_output=True, text=True, check=True)
     d = json.loads(cp.stdout.strip())
+    count = d.pop("repetitions")
+    d["fork_latency_hdr"] = {
+        width: measured_ms(values, count) for width, values in d.pop("fork_samples_ms").items()
+    }
     d["runner"] = f"Wasmer 8 ({d['wasmer_version']}) Live Sandboxes (10,000 Paused Worlds + In-Memory Fork)"
     if FORGE_V8_JSON.exists():
         v8_1m = json.loads(FORGE_V8_JSON.read_text())

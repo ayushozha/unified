@@ -20,6 +20,8 @@ import time
 
 import pydantic_monty as pm
 
+from task_latency import measured_ms, worker_latencies
+
 BASE = pathlib.Path(__file__).resolve().parent
 SCRATCH = pathlib.Path("/Users/ayush/.gemini/antigravity/brain/aa5fd7cb-e0b1-455c-b599-727da5438575/scratch")
 WASMER8_LIB = SCRATCH / "cargo-target" / "release" / "libwasmer.dylib"
@@ -65,6 +67,7 @@ def bench_os_subprocess_pool():
     return {
         "runner": "OS Process-per-Task (SandboxFusion / dify-sandbox style)",
         "tasks_sampled": n_sample,
+        "task_latency_hdr": measured_ms(latencies, n_sample),
         "projected_4096_batch_wall_ms": round(wall_512_ms * (BATCH_SIZE / n_sample), 1),
         "measured_512_wall_ms": round(wall_512_ms, 1),
         "p50_task_ms": round(pct(latencies, 0.50), 2),
@@ -91,6 +94,7 @@ def bench_pyodide_pool():
         "runner": "Server Pyodide Pool (8 Node.js Wasm Workers, 4,096 tasks)",
         "tasks_completed": BATCH_SIZE,
         "batch_4096_wall_ms": round(total_wall_ms, 1),
+        "task_latency_hdr": worker_latencies(workers, BATCH_SIZE),
         "worker_cold_boot_ms": round(statistics.median(w["cold_boot_ms"] for w in workers), 1),
         "p50_task_ms": round(statistics.median(w["p50_ms"] for w in workers), 3),
         "p99_task_ms": round(max(w["p99_ms"] for w in workers), 2),
@@ -121,6 +125,7 @@ def bench_monty_4096():
     return {
         "runner": "Pydantic Monty 1.7.0 (16 pre-warmed worker processes, 4,096 tasks)",
         "tasks_completed": BATCH_SIZE,
+        "task_latency_hdr": measured_ms(latencies, BATCH_SIZE),
         "pool_boot_ms": round(boot_ms, 1),
         "batch_4096_wall_ms": round(batch_ms, 1),
         "batch_4096_incl_boot_ms": round(boot_ms + batch_ms, 1),
@@ -230,8 +235,10 @@ int main(int argc, char **argv) {
     double wall = now_ms() - t0;
     double mem = rss_mb();
     qsort(lat, 4096, sizeof(double), cmpd);
-    printf("{\\"wasmer_version\\":\\"%s\\",\\"batch_4096_wall_ms\\":%.2f,\\"p50_task_ms\\":%.4f,\\"p95_task_ms\\":%.4f,\\"p99_task_ms\\":%.4f,\\"slowest_straggler_ms\\":%.4f,\\"total_pool_ram_mb\\":%.1f}\\n",
+    printf("{\\"wasmer_version\\":\\"%s\\",\\"batch_4096_wall_ms\\":%.2f,\\"p50_task_ms\\":%.4f,\\"p95_task_ms\\":%.4f,\\"p99_task_ms\\":%.4f,\\"slowest_straggler_ms\\":%.4f,\\"total_pool_ram_mb\\":%.1f,\\"latencies_ms\\":[",
            wasmer_version(), wall, lat[2048], lat[3891], lat[4055], lat[4095], mem);
+    for (int i = 0; i < 4096; i++) printf("%s%.17g", i ? "," : "", lat[i]);
+    puts("]}");
     return 0;
 }
 """)
@@ -244,6 +251,7 @@ int main(int argc, char **argv) {
     d = json.loads(cp.stdout.strip())
     d["runner"] = f"Wasmer 8 ({d['wasmer_version']}) — 4,096 fresh isolated Wasm sandboxes"
     d["tasks_completed"] = BATCH_SIZE
+    d["task_latency_hdr"] = measured_ms(d.pop("latencies_ms"), BATCH_SIZE)
     return d
 
 
