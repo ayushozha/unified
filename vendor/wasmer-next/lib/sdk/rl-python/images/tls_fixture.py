@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from ipaddress import IPv4Address
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,7 +13,7 @@ x509_extensions = ext
 [dn]
 CN = loopback.test
 [ext]
-subjectAltName = IP:127.0.0.1
+subjectAltName = IP:{address}
 basicConstraints = critical,CA:FALSE
 keyUsage = critical,digitalSignature,keyEncipherment
 extendedKeyUsage = serverAuth
@@ -21,11 +22,11 @@ authorityKeyIdentifier = keyid:always
 """
 
 
-def identity():
+def identity(address="127.0.0.1"):
     """Only pass this disposable fixture to an isolated test server."""
     with TemporaryDirectory() as temp:
         path = Path(temp)
-        (path / "config").write_text(CONFIG)
+        (path / "config").write_text(CONFIG.format(address=IPv4Address(address)))
         subprocess.run(
             [
                 "openssl",

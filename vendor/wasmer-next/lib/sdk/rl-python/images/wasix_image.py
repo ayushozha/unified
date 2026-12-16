@@ -25,6 +25,32 @@ def run(guest, source, stdin=b""):
     return result["stdout"]
 
 
+def installer(paths, site):
+    # CPython cannot load WebAssembly extension modules via zipimport. Unpack
+    # inside this guest only, from the same bytes verified above.
+    return f"""import sys
+site = {site!r}
+if site:
+    import io, zipfile
+    from pathlib import PurePosixPath
+
+for path, size in {paths!r}.items():
+    data = sys.stdin.buffer.read(size)
+    if len(data) != size:
+        raise ValueError('incomplete wheel')
+    if site:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for item in archive.namelist():
+                member = PurePosixPath(item)
+                if member.is_absolute() or '..' in member.parts:
+                    raise ValueError('unsafe wheel member')
+            archive.extractall(site)
+    else:
+        with open(path, 'xb') as out:
+            out.write(data)
+"""
+
+
 @contextmanager
 def python_image(bundle, fixtures, cache, *, timeout_ms=120_000, loopback=False):
     """Yield a runner for trusted guest code and arbitrary binary stdin."""
@@ -83,29 +109,7 @@ def _session(bundle, fixtures, cache, timeout_ms, *, tools, loopback=False):
     with config.sandbox(archives, dependencies=dependencies) as guest:
         paths = {"/workspace/" + name: record["size"] for name, record in wheels.items()}
         site = "/workspace/site-packages" if any(name.endswith(NATIVE_SUFFIX) for name in wheels) else None
-        # CPython cannot load WebAssembly extension modules via zipimport. Unpack
-        # inside this guest only, from the same bytes verified above.
-        setup = f"""import sys
-site = {site!r}
-if site:
-    import io, zipfile
-    from pathlib import PurePosixPath
-
-for path, size in {paths!r}.items():
-    data = sys.stdin.buffer.read(size)
-    if len(data) != size:
-        raise ValueError('incomplete wheel')
-    if site:
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            for item in archive.namelist():
-                member = PurePosixPath(item)
-                if member.is_absolute() or '..' in member.parts:
-                    raise ValueError('unsafe wheel member')
-            archive.extractall(site)
-    else:
-        with open(path, 'xb') as out:
-            out.write(data)
-"""
+        setup = installer(paths, site)
         run(guest, setup, bytes(payload))
         del payload
         search = [site] if site else list(paths)
