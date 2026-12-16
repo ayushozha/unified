@@ -688,6 +688,69 @@ mod shared {
     }
 
     #[test]
+    fn failed_growth_releases_only_the_new_file_charge() {
+        struct Limited(Arc<CountingBudget>);
+        impl Provider for Limited {
+            fn shared_pages(&self, size: u64) -> io::Result<Arc<dyn SharedPages>> {
+                Ok(Arc::new(wlk_pages::BudgetedPages::new(
+                    size,
+                    self.0.clone(),
+                    || Ok(Arc::new(Memfd::new(size)?)),
+                )?))
+            }
+        }
+
+        let host = CountingBudget::new(0);
+        let guest = CountingBudget::new(2 * INODE_SIZE + 2 * BLOCK);
+        let fs = fs()
+            .with_memory_budget(guest.clone())
+            .with_shared_pages(Arc::new(Limited(host.clone())));
+        let (file, handle) = open_file(&fs, b"f");
+        let empty = guest.used();
+        for _ in 0..4 {
+            assert_eq!(block_on(handle.write_at(b"x", 0)), Err(Errno::ENOMEM));
+            assert_eq!(guest.used(), empty);
+            assert_eq!(block_on(file.getattr()).unwrap().blocks, 0);
+        }
+        host.limit.store(BLOCK, Ordering::Relaxed);
+        assert_eq!(block_on(handle.write_at(b"ab", 0)), Ok(2));
+        // Overlap the old block and one new block before hitting the host limit.
+        assert_eq!(
+            block_on(handle.write_at(b"xy", BLOCK - 1)),
+            Err(Errno::ENOMEM)
+        );
+        assert_eq!(guest.used(), empty + BLOCK);
+        assert_eq!(host.used(), 2);
+        assert_eq!(block_on(file.getattr()).unwrap().size, 2);
+        let mut buf = [0; 2];
+        assert_eq!(block_on(handle.read_at(&mut buf, 0)), Ok(2));
+        assert_eq!(&buf, b"ab");
+
+        host.limit.store(3 * BLOCK, Ordering::Relaxed);
+        assert_eq!(block_on(handle.write_at(b"z", 2 * BLOCK)), Ok(1));
+        assert_eq!(block_on(handle.write_at(b"x", BLOCK)), Err(Errno::ENOSPC));
+        drop((handle, file, fs));
+        assert_eq!((guest.used(), host.used()), (0, 0));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn writes_beyond_darwin_capacity_preserve_the_file_limit() {
+        let fs = limited(Limits {
+            max_bytes: Some(BLOCK),
+            max_inodes: None,
+        })
+        .with_shared_pages(Arc::new(Memfds));
+        let (file, handle) = open_file(&fs, b"f");
+        assert_eq!(
+            block_on(handle.write_at(b"x", 1 << u32::BITS)),
+            Err(Errno::EFBIG)
+        );
+        assert_eq!(block_on(file.getattr()).unwrap().size, 0);
+        assert_eq!(block_on(handle.write_at(b"ok", 0)), Ok(2));
+    }
+
+    #[test]
     fn writes_stop_at_the_size_limit() {
         let fs = limited(Limits {
             max_bytes: Some(2 * BLOCK),
