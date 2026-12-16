@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:39:16Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T21:39:41Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -298,7 +298,7 @@
 | `INT-09` | **OpenRLHF** | RLHF infrastructure. | `P1` | `P1` | **Not Implemented** |
 | `INT-10` | **NVIDIA NeMo Gym** | RL environment infrastructure. | `P1` | `P1` | **Not Implemented** |
 | `INT-11` | **Tinker** | Model post-training ecosystem. | `P1` | `P1` | **Not Implemented** |
-| `INT-12` | **FastMCP** | Agent code execution. | `P1` | `P0-Launch` | **Partially Implemented** |
+| `INT-12` | **FastMCP** | Agent code execution. | `P1` | `P0-Launch` | **Validated** |
 | `INT-13` | **Pydantic AI** | Production AI agents. | `P1` | `P1` | **Not Implemented** |
 | `INT-14` | **LangGraph** | Long-horizon agent workflows. | `P1` | `P1` | **Not Implemented** |
 | `INT-15` | **Dify** | Agent and workflow execution. | `P1` | `P1` | **Not Implemented** |

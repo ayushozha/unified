@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T21:39:16Z",
+  "updated_at_utc": "2026-12-16T21:39:41Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3734,7 +3734,7 @@
       "description": "Agent code execution.",
       "priority": "P1",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
         "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
@@ -3743,12 +3743,18 @@
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_cancel.py",
         "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
-        "benchmarks/wlk/cancel_guest.py"
+        "benchmarks/wlk/cancel_guest.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/code_mode.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_code_mode_guest.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_code_mode.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/code_mode.md",
+        "benchmarks/wlk/fastmcp_provider.py"
       ],
       "evidence": [
-        "records/INT-12a/02-experiment-and-benchmark.json"
+        "records/INT-12a/02-experiment-and-benchmark.json",
+        "records/INT-12/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The native stop signal and Monty checkout passed. FastMCP still needs its own asynchronous tool cancellation and integration check."
+      "gaps": "The Python provider worked with FastMCP 3.4.16 CodeMode, including cancellation. Initializing a new interpreter is expensive. Memory controls differ from the default provider."
     },
     {
       "id": "INT-13",

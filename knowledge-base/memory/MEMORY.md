@@ -65,3 +65,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-059-tool-exchange.md](mem-059-tool-exchange.md) | **RL-23** · RL-23 exercised 320 live host calls, then replayed the same results with zero calls to the provider. |
 | [mem-060-monty-lookups.md](mem-060-monty-lookups.md) | **INT-02** · INT-02 matched 60 Monty feeds and their callbacks. The median warm WASIX feed took 283 microseconds versus 44 with the Monty worker. |
 | [mem-061-cancel-guest.md](mem-061-cancel-guest.md) | **INT-12a** · INT-12a stopped eight waiting guests and replayed each previous tool reply without a second invocation. |
+| [mem-062-fastmcp-code-mode.md](mem-062-fastmcp-code-mode.md) | **INT-12** · INT-12 verified the real FastMCP client, session separation, filtered tool catalog, call limit and cancellation. |
