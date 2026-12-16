@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T23:01:21Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T23:02:34Z`
 
 ## 1. Executive Summary by Status
 
@@ -176,7 +176,7 @@
 | `RL-09` | Infrastructure fault handling | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `150/150 fatal C traps isolated and tagged cleanly` | Standardize FaultKind enum in SDK responses. |
 | `RL-10` | Grouped rollout execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `8-way counterfactual group rollouts per state` | Wire directly into Qwen2.5 LoRA GRPO loop. |
 | `RL-11` | PPO integration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `5-seed clipped PPO + GAE bit-matched against Native Python (18.791 vs 18.791)` | Add PyTorch Recurrent PPO & CleanRL/TRL wrappers. |
-| `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `Tree-GRPO advantage math validated on neural policy` | Run actual Qwen2.5-0.5B CPU LoRA GRPO post-training on ChronoLab. |
+| `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py` | The full streaming state is checked. Complete the SQL and patch actions, isolated scoring and Qwen2.5-0.5B CPU LoRA training. |
 | `RL-13` | Tree-GRPO support | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift` | Validate Tree-GRPO on real multi-turn LLM LoRA post-training. |
 | `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
 | `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 live turns with the guest horizon checked at each step (INF-09a)` | Stress-test 5,000-turn episodes for zero heap drift. |

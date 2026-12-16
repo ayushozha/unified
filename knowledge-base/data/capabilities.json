@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:01:21Z",
+  "updated_at_utc": "2026-12-16T23:02:34Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1900,12 +1900,27 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/rl.rs"
+        "benchmarks/omniworld/engine/src/rl.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_prepare_bridge.py",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/test_world.rs",
+        "benchmarks/omniworld/engine/src/chronolab.rs",
+        "benchmarks/omniworld/chronolab.py",
+        "benchmarks/omniworld/ChronoLab.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_chronolab_image.py",
+        "benchmarks/omniworld/engine/Cargo.toml",
+        "benchmarks/omniworld/engine/Cargo.lock",
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/omniworld/engine/src/py_vm/weak_imports.rs",
+        "benchmarks/wlk/chrono_stream.py"
       ],
       "evidence": [
-        "Tree-GRPO advantage math validated on neural policy"
+        "Tree-GRPO advantage math validated on neural policy",
+        "records/RL-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Run actual Qwen2.5-0.5B CPU LoRA GRPO post-training on ChronoLab."
+      "gaps": "The full streaming state is checked. Complete the SQL and patch actions, isolated scoring and Qwen2.5-0.5B CPU LoRA training."
     },
     {
       "id": "RL-13",

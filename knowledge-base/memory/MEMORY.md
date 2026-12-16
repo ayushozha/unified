@@ -80,3 +80,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-074-cli-latency.md](mem-074-cli-latency.md) | **RT-15e** · The world command exposes observed counts and guarded tail estimates next to the legacy exact ranks. |
 | [mem-075-live-density.md](mem-075-live-density.md) | **INF-09a** · Count only transitions that advance the world. Keep modified snapshots alive until the coordinator finishes sampling memory. |
 | [mem-076-worker-metrics.md](mem-076-worker-metrics.md) | **INF-09b** · The local worker measures process CPU, memory, latency, capacity, rejected requests and sandbox outcomes with bounded labels. |
+| [mem-077-chronolab-stream.md](mem-077-chronolab-stream.md) | **RL-12a** · The pinned full guest preserves an incremental model, generator, rolling frame and savepoint across divergent branches. |
