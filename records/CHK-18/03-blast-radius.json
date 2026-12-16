@@ -1,0 +1,153 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-18",
+  "timestamp_utc": "2026-12-16T18:26:53Z",
+  "touched_crates": [
+    "wlk-checkpoint",
+    "wlk-vnet-switch",
+    "wlk-kernel",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/tests/fleet.rs",
+    "benchmarks/wlk/fleet.py",
+    "vendor/wasmer-next/docs/architecture/abi-and-codegen.md",
+    "vendor/wasmer-next/docs/architecture/compatibility.md",
+    "vendor/wasmer-next/docs/architecture/overview.md",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/README.md",
+    "vendor/wasmer-next/wlk/crates/checkpoint/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/checkpoint/tests/barrier.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch/fleet.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/checkpoint.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Environment::{State,Error,state,fork}",
+    "Fleet::{new,with,checkpoint,restore}",
+    "Checkpoint::queued_bytes",
+    "Error",
+    "Switch::restore_with"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "All replacements are allocated before any live queue or state changes. Only the original group can use the image. Network charges exclude the guest buffers. The embedder owns the guest quota.",
+      "verification": "The WLK trials held eight guest buffers. Median physical footprint and RSS were 7,733,656 and 12,894,208 bytes when sending again, 7,717,272 and 12,877,824 when restoring queued traffic. The network charge was 6,536 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A writer excludes all participating steps. Prepared state replaces the live state before switch notifications. Fork implementations must isolate writable data.",
+      "verification": "Two saved states alternated for 2,000 restores. Refusal by each possible member left all live states intact. Four compiled Wasm worlds reproduced both branches using WorldSlot::fork_cow."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "An opaque identity restricts restoration to the original group. No new guest-facing import or host permission. The caller is responsible for including all mutable state and using the admission gate for external work.",
+      "verification": "Foreign groups, a poisoned member, simultaneous steps, nested entry, a stale switch and a one-byte network budget were rejected."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Standard Rust locks and typed errors keep the API portable. Only test measurements use Darwin counters.",
+      "verification": "Six barrier tests passed on macOS arm64 and Linux x86-64. The crate also checked for wasm32-unknown-unknown. The compiled-world test ran on macOS. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The engine integration runs in the OmniWorld test suite, keeping execution-engine imports out of WLK.",
+      "verification": "The engine-free boundary check passed for 22 packages. The configured Wasmer engine compiled and ran a guest program. No cross-tier performance claim."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Replaced an empty Rust crate with an opt-in host API. Switch::restore still delegates to the same restore path. No ABI or CLI changes.",
+      "verification": "Kernel tests, switch tests and strict Rust documentation builds passed. The benchmark consumes local WLK crates as dev dependencies."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Normal guest execution outside Fleet does not enter the barrier. The comparison restores an earlier state and resends versus restoring after all sends. The workload includes reading every payload and marker.",
+      "verification": "The earlier state measured 34,125 ns median and 75,625 ns p99 per ring. Restoring the in-flight state measured 24,458 ns median and 72,792 ns p99. The latter took 75,166 ns median to capture."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-checkpoint",
+      "passed": true,
+      "summary": "All six group, fault and contention checks passed on macOS."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "All 22 switch cases passed."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-checkpoint --test barrier (x86-64 Linux)",
+      "passed": true,
+      "summary": "All six barrier tests passed in the isolated Linux guest."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::net::switch",
+      "passed": true,
+      "summary": "Five kernel tests passed including the eight-member ring. Five performance drivers were opt-in."
+    },
+    {
+      "command": "cargo +nightly test --locked --manifest-path benchmarks/omniworld/engine/Cargo.toml --test fleet",
+      "passed": true,
+      "summary": "Actual compiled Wasm guests replayed 16 branch cycles after mounting real copy-on-write slots."
+    },
+    {
+      "command": "python3 benchmarks/wlk/fleet.py",
+      "passed": true,
+      "summary": "10,245 verified eight-machine steps per mode, matching all 16 network payloads and eight memory markers per step."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-checkpoint --target wasm32-unknown-unknown",
+      "passed": true,
+      "summary": "The coordinator compiled for WebAssembly."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-kernel --all-targets",
+      "passed": true,
+      "summary": "Kernel and all test targets checked on nightly."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-checkpoint -p wlk-vnet-switch --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Checkpoint and switch lint passed."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel lint passed."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --manifest-path benchmarks/omniworld/engine/Cargo.toml --test fleet --no-deps -- -D clippy::all",
+      "passed": true,
+      "summary": "The Wasmer integration test passed lint."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-checkpoint -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "Public API docs built with warnings denied."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

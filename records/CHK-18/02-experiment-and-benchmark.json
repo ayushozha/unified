@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-18",
+  "capability_ids": [
+    "CHK-18"
+  ],
+  "timestamp_utc": "2026-12-16T18:25:44Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/fleet.py",
+  "method": "One step is a whole eight-kernel ring. Compare restoring the empty starting state and sending again with restoring the paused group after the sends. Both modes replace all eight guest memory buffers and drain the ring. Each read checks the sender, bytes and local memory marker before overwriting it. Throughput includes digest calculation. Five sequential fresh processes per mode. Memory is sampled before setup and after warm steps. No compression measurement. These are WLK guest buffers. The separate Wasmer integration test runs compiled Wasm.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 930591.6,
+      "p50": 650250,
+      "p95": 2165334,
+      "p99": 2165334
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 184775.2,
+      "p50": 129167,
+      "p95": 407667,
+      "p99": 407667
+    },
+    "warm_step_ns": {
+      "n": 10240,
+      "mean": 35448.96,
+      "p50": 34125,
+      "p95": 39875,
+      "p99": 75625
+    },
+    "verified_steps_per_second": 28010.35,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3686400
+      },
+      "live": {
+        "ri_phys_footprint": 7733656,
+        "rss": 12894208
+      }
+    },
+    "machines": 8,
+    "queued_charge_bytes": 0,
+    "capture_ns": {
+      "n": 5,
+      "mean": 86833.4,
+      "p50": 77958,
+      "p95": 130209,
+      "p99": 130209
+    },
+    "sha256_per_run": [
+      "aef7c5bb5eedaa9a91589108ecd36e9aba07b70e35e51bf22b28626d40550043"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 652858.2,
+      "p50": 650750,
+      "p95": 725458,
+      "p99": 725458
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 98475,
+      "p50": 97750,
+      "p95": 104125,
+      "p99": 104125
+    },
+    "warm_step_ns": {
+      "n": 10240,
+      "mean": 26183.85,
+      "p50": 24458,
+      "p95": 29041,
+      "p99": 72792
+    },
+    "verified_steps_per_second": 37832.58,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2212224,
+        "rss": 3686400
+      },
+      "live": {
+        "ri_phys_footprint": 7717272,
+        "rss": 12877824
+      }
+    },
+    "machines": 8,
+    "queued_charge_bytes": 6536,
+    "capture_ns": {
+      "n": 5,
+      "mean": 79458,
+      "p50": 75166,
+      "p95": 89333,
+      "p99": 89333
+    },
+    "sha256_per_run": [
+      "aef7c5bb5eedaa9a91589108ecd36e9aba07b70e35e51bf22b28626d40550043"
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Memory and network parity",
+      "passed": true,
+      "detail": "All eight memory markers and all sixteen payloads yield aef7c5bb5eedaa9a91589108ecd36e9aba07b70e35e51bf22b28626d40550043 per trial."
+    },
+    {
+      "name": "Network state",
+      "passed": true,
+      "detail": "After restore each receiver drains its own pair exactly once. Charge is 6536."
+    }
+  ],
+  "verdict": "PASS"
+}
