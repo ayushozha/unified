@@ -210,6 +210,20 @@ pub struct Step {
     pub number: u64,
 }
 
+/// Committed changes since a snapshot, including SDK episode state.
+pub struct WorldDiff {
+    pub state: wasmer::WorldStateDiff,
+    pub episode_before: (u64, bool),
+    pub episode_after: (u64, bool),
+}
+
+impl WorldDiff {
+    /// True only if the guest and the host episode state match.
+    pub fn is_identical(&self) -> bool {
+        self.episode_before == self.episode_after && self.state.is_identical()
+    }
+}
+
 /// A process-local, immutable checkpoint. Only its originating program may mount it.
 #[derive(Clone)]
 pub struct Snapshot {
@@ -395,6 +409,18 @@ impl World {
         };
         *self = next;
         Ok(step)
+    }
+
+    /// Compare a checkpoint with the current branch without running any guest code.
+    pub fn diff(&self, before: &Snapshot) -> Result<WorldDiff, Error> {
+        if !Arc::ptr_eq(&self.program.0, &before.program.0) {
+            return Err(Error::ForeignSnapshot);
+        }
+        Ok(WorldDiff {
+            state: before.image.diff_inspect(&self.image, None, None),
+            episode_before: (before.episode.number, before.episode.done),
+            episode_after: self.episode(),
+        })
     }
 
     /// Take a cheap handle to the current immutable checkpoint.

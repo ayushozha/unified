@@ -2,4 +2,25 @@
 
 from ._native import Pool, Program, Snapshot, World, WorldBuilder
 
-__all__ = ["Pool", "Program", "Snapshot", "World", "WorldBuilder"]
+__all__ = ["Pool", "Program", "Snapshot", "World", "WorldBuilder", "trace"]
+
+
+def trace(world, actions):
+    """Replay lazily on a private fork, stopping at the first failure or episode end."""
+    branch = world.fork()
+
+    def replay():
+        for action in actions:
+            before = branch.snapshot()
+            try:
+                result = branch.step(action)
+            except (KeyError, OverflowError, RuntimeError, TimeoutError, TypeError, ValueError) as exc:
+                failure = {"type": type(exc).__name__, "message": str(exc)}
+                result = None
+            else:
+                failure = None
+            yield {"action": action, "result": result, "error": failure, "diff": branch.diff(before)}
+            if result is None or result[2] or result[3]:
+                return
+
+    return replay()

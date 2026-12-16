@@ -231,6 +231,18 @@ impl World {
         py.detach(|| self.0.restore(path)).map_err(exception)
     }
 
+    /// Compare this world to a snapshot from the same program, including private globals.
+    fn diff(&self, py: Python<'_>, before: &Snapshot) -> PyResult<Py<PyAny>> {
+        let delta = py.detach(|| self.0.diff(&before.0)).map_err(exception)?;
+        let value = py
+            .import("json")?
+            .call_method1("loads", (delta.state.to_json_pretty(),))?;
+        value.set_item("identical", delta.is_identical())?;
+        value.set_item("episode_before", delta.episode_before)?;
+        value.set_item("episode_after", delta.episode_after)?;
+        Ok(value.unbind())
+    }
+
     fn snapshot(&self) -> Snapshot {
         Snapshot(self.0.snapshot())
     }
