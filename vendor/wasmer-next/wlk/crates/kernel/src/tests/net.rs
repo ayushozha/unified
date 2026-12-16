@@ -2742,6 +2742,8 @@ mod admission;
 
 mod readback;
 
+mod switch;
+
 /// A backend endpoint with an arrival queue independent of the guest socket.
 #[derive(Default)]
 struct FrameLoop {

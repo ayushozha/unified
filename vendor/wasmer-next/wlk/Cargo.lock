@@ -1214,6 +1214,7 @@ dependencies = [
  "futures",
  "futures-util",
  "libc",
+ "sha2",
  "tempfile",
  "tracing",
  "wlk-abi",
@@ -1224,6 +1225,7 @@ dependencies = [
  "wlk-vfs-host",
  "wlk-vfs-mem",
  "wlk-vnet",
+ "wlk-vnet-switch",
  "wlk-wait",
 ]
 

@@ -25,10 +25,12 @@ futures-util = { workspace = true, features = ["std"] }
 [dev-dependencies]
 futures.workspace = true
 wlk-vfs-mem = { path = "../vfs-mem" }
+wlk-vnet-switch = { path = "../vnet-switch" }
 
 [target.'cfg(unix)'.dev-dependencies]
 libc = { workspace = true, features = ["std"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
+sha2.workspace = true
 wlk-vfs-host = { path = "../vfs-host" }
 tempfile.workspace = true
