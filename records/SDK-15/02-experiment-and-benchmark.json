@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-15",
+  "capability_ids": [
+    "SDK-15"
+  ],
+  "timestamp_utc": "2026-12-16T19:40:33Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_resources.py",
+  "method": "Measure 6 sequential pairs, alternating which goes first. Both use native fuel. Add a one-second deadline in the timed path. One initialization and 4096 warm calls per trial. Exclude the first call from throughput. Memory includes process caches. Compression was not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 6,
+      "mean": 5646006.67,
+      "p50": 4765208,
+      "p95": 9500416,
+      "p99": 9500416
+    },
+    "first_step_ns": {
+      "n": 6,
+      "mean": 57541.67,
+      "p50": 33833,
+      "p95": 157875,
+      "p99": 157875
+    },
+    "warm_step_ns": {
+      "n": 24576,
+      "mean": 22571.84,
+      "p50": 18125,
+      "p95": 31667,
+      "p99": 118917
+    },
+    "verified_steps_per_second": 43452.37,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 19292808.0,
+        "rss": 60284928.0
+      },
+      "live": {
+        "ri_phys_footprint": 19513992.0,
+        "rss": 60522496.0
+      }
+    },
+    "sha256": [
+      "ff9e26c977a0a9de0729eb8136495b9672e328636d6a799f5634b4199312717d"
+    ],
+    "remaining": [
+      4035545
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 6,
+      "mean": 5336888.83,
+      "p50": 5053542,
+      "p95": 6515250,
+      "p99": 6515250
+    },
+    "first_step_ns": {
+      "n": 6,
+      "mean": 64875,
+      "p50": 57459,
+      "p95": 86083,
+      "p99": 86083
+    },
+    "warm_step_ns": {
+      "n": 24576,
+      "mean": 20050.57,
+      "p50": 17708,
+      "p95": 24584,
+      "p99": 75375
+    },
+    "verified_steps_per_second": 49025.65,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 19317384.0,
+        "rss": 60325888.0
+      },
+      "live": {
+        "ri_phys_footprint": 19546760.0,
+        "rss": 60555264.0
+      }
+    },
+    "sha256": [
+      "ff9e26c977a0a9de0729eb8136495b9672e328636d6a799f5634b4199312717d"
+    ],
+    "remaining": [
+      4035545
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Exact output",
+      "passed": true,
+      "detail": "Each run must return the first 4097 positive even numbers. Expected ff9e26c977a0a9de0729eb8136495b9672e328636d6a799f5634b4199312717d."
+    },
+    {
+      "name": "Equivalent charges",
+      "passed": true,
+      "detail": "All trials must charge the same fuel and all calls."
+    }
+  ],
+  "verdict": "PASS"
+}

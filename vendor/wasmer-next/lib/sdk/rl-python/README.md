@@ -148,7 +148,7 @@ of hidden state. No customer recordings are bundled.
 
 `world.diff(snapshot)` compares the saved and current state of the same
 compiled program. It reports memory changes at 4 KiB granularity, changes
-to private globals (including metering globals) and two pairs containing
+to private guest globals and two pairs containing
 the step number and stop bit. Global values may contain private guest data.
 
 `wasmer_rl.trace(world, actions)` forks immediately, then consumes one action
@@ -244,3 +244,21 @@ Trust the complete contents of each permitted package, including guest
 commands it starts internally. Disabling the workspace removes that mount.
 A program can still use its package files and temporary guest storage.
 Omitting the manifest preserves the default behavior described above.
+
+## Reuse resource settings
+
+Use immutable `WorldConfig` objects. For example,
+`WorldConfig(pages=2, fuel=100000, timeout_ms=50).create(source)` builds
+a numeric world. Each page holds 64 KiB of linear memory. Use fuel for
+repeatable scoring. The optional Unix deadline can interrupt a long call
+and discard its writes. The timer excludes compilation, queueing and
+snapshot creation. Wall time can vary under load. Native fuel leaves no
+synthetic globals in snapshots. Checkpoints made with the earlier
+middleware require the earlier runtime.
+
+For a package, use
+`WorldConfig(timeout_ms=30000, output_bytes=1024, manifest=manifest).sandbox([utils])`.
+The same JSON permission rules described above apply. Numeric pages and
+fuel cannot bound a tree of WASIX processes, so the package constructor
+rejects them. A numeric guest has no filesystem or network. Its constructor
+rejects package manifest and output settings. A mismatch is always an error.

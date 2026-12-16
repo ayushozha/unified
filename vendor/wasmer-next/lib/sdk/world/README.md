@@ -40,9 +40,22 @@ program. A snapshot keeps its program and memory alive.
 
 The current contract accepts binary or text modules with one exported
 private memory, numeric calls and no imports, tables, passive segments
-or start function. The page limit caps memory growth. The per-call
-instruction budget is not a wall-clock deadline and does not bound
-compilation cost. Treat compilation inputs as trusted.
+or start function. The page limit caps memory growth. Native fuel counts guest
+work deterministically without adding guest globals. Set a positive fuel
+limit up to the maximum signed 64-bit integer. Treat compilation inputs as
+trusted. Runtime limits do not cover compilation.
+
+Use `World::builder(source).timeout(std::time::Duration::from_millis(50))`
+or `Program::with_config(source, WorldConfig { limits, timeout })` for an
+optional per-call wall deadline on Unix. Each timed worker has one timer
+thread. Use fuel for consistent scoring. A busy host can hit a deadline
+sooner in guest instructions. Late results leave the last committed image
+intact and consume the full granted budget. Deadlines exclude queueing
+and checkpoint creation. They cannot guarantee a precise return time.
+
+Native metering changes the checkpoint identity. Older files created with
+middleware globals are incompatible and will be rejected. Keep the matching
+older runtime to read those files.
 
 Run `cargo +nightly test --locked -p wasmer-world` from the Wasmer workspace.
 
