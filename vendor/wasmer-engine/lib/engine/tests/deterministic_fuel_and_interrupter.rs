@@ -79,7 +79,7 @@ fn deterministic_id_wasmu_roundtrip_and_zero_ast_mutation_preserve_chk02_chk03_c
     assert_eq!(compiled.exports().count(), 1);
 
     let serialized = compiled.serialize().expect("serialize metered .wasmu");
-    let module = unsafe { Module::deserialize(&store, serialized.as_slice()) }
+    let module = unsafe { Module::deserialize(&store, &*serialized) }
         .expect("deserialize metered .wasmu");
     assert_eq!(module.exports().count(), 1);
 
@@ -93,9 +93,12 @@ fn deterministic_id_wasmu_roundtrip_and_zero_ast_mutation_preserve_chk02_chk03_c
         Instance::new(&mut store, &module, &imports! { "env" => { "tbl" => tbl.clone() } })
             .expect("instantiate metered module");
 
-    let snap = InstanceGroupSnapshot::capture(&mut store, &[&instance], Some(&tbl))
+    let globals_snap = instance
+        .snapshot_mutable_globals(&store)
+        .expect("capture CHK-02 globals snapshot");
+    assert_eq!(globals_snap.len(), 1);
+    let snap = InstanceGroupSnapshot::capture(&mut store, &[&instance], &[&tbl])
         .expect("capture CHK-04 group snapshot");
-    assert_eq!(snap.globals()[0].len(), 1);
 
     let run = instance
         .exports
@@ -111,7 +114,7 @@ fn deterministic_id_wasmu_roundtrip_and_zero_ast_mutation_preserve_chk02_chk03_c
 
     // Mutate state further, then rewind via CHK-04 and replay: fuel consumed & output must match bit-for-bit.
     let _ = run.call(&mut store, 10).expect("mutate before rewind");
-    snap.restore(&mut store, &[&instance], Some(&tbl))
+    snap.restore(&mut store, &[&instance], &[&tbl])
         .expect("rewind CHK-04 snapshot");
 
     store.set_fuel(100_000);
@@ -421,8 +424,11 @@ fn sec06_store_interrupter_aborts_hot_loop_and_atomic_wait_then_recovers_with_ex
     let mut store = Store::new(engine);
     let interrupter = store.interrupter();
     let module = Module::new(&store, wat).expect("compile");
-    let shared_mem =
-        Memory::new(&mut store, MemoryType::new(1, Some(1), true)).expect("shared memory");
+    let shared_mem = Memory::new(
+        &mut store,
+        MemoryType::new(1, Some(1), true).expect("shared memory type"),
+    )
+    .expect("shared memory");
 
     let entered_barrier = Arc::new(Barrier::new(2));
     let entered_fn = {

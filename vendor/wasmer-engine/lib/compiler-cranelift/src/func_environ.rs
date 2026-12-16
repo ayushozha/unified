@@ -200,6 +200,7 @@ pub struct FuncEnvironment<'module_environment> {
     fuel_ptr_gv: Option<ir::GlobalValue>,
     fuel_var: Option<Variable>,
     cold_fuel_block: Option<ir::Block>,
+    pending_fuel_cost_inst: Option<ir::Inst>,
 }
 
 impl<'module_environment> FuncEnvironment<'module_environment> {
@@ -260,6 +261,7 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
             fuel_ptr_gv: None,
             fuel_var: None,
             cold_fuel_block: None,
+            pending_fuel_cost_inst: None,
         })
     }
 
@@ -441,8 +443,10 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
         });
         self.fuel_ptr_gv = Some(fuel_ptr_gv);
         self.cold_fuel_block = None;
+        self.pending_fuel_cost_inst = None;
 
         let fuel_var = builder.declare_var(I64);
+        builder.ensure_inserted_block();
         let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
         let initial_fuel = builder.ins().load(I64, MemFlagsData::trusted(), fuel_ptr, 0);
         builder.def_var(fuel_var, initial_fuel);
@@ -450,11 +454,16 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
         Ok(())
     }
 
-    /// Deducts `cost` coalesced Wasm operators from the function-local `fuel_var` and branches to
-    /// the function's shared cold `OutOfFuel` block if `remaining < 0`.
+    /// Opens a basic-block pre-charge fuel check before the first operator of a straight-line
+    /// basic block executes, reserving a placeholder `iconst` patched by [`Self::finish_fuel_block`]
+    /// once the total operator count of the basic block is known.
+    ///
+    /// Pre-charging at block entry guarantees atomic basic-block fuel semantics: if remaining fuel
+    /// is insufficient for the block, `TrapCode::OutOfFuel` fires before any `global.set` or
+    /// linear-memory store in that block executes.
     #[inline]
-    pub(crate) fn emit_fuel_charge(&mut self, builder: &mut FunctionBuilder<'_>, cost: u32) {
-        if !self.fuel_metering || cost == 0 {
+    pub(crate) fn begin_fuel_block_if_needed(&mut self, builder: &mut FunctionBuilder<'_>) {
+        if !self.fuel_metering || self.pending_fuel_cost_inst.is_some() {
             return;
         }
         let Some(fuel_var) = self.fuel_var else {
@@ -464,20 +473,39 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
             .cold_fuel_block
             .get_or_insert_with(|| builder.create_block());
         let cont_block = builder.create_block();
-        if let Some(curr) = builder.current_block() {
-            builder.insert_block_after(cont_block, curr);
-        }
+        builder.ensure_inserted_block();
         let current_fuel = builder.use_var(fuel_var);
-        let updated_fuel = builder.ins().iadd_imm(current_fuel, -i64::from(cost));
+        let cost_val = builder.ins().iconst(I64, 0);
+        let cost_inst = builder
+            .func
+            .dfg
+            .value_def(cost_val)
+            .inst()
+            .expect("iconst instruction");
+        let updated_fuel = builder.ins().isub(current_fuel, cost_val);
         builder.def_var(fuel_var, updated_fuel);
         let exhausted = builder
             .ins()
-            .icmp_imm(IntCC::SignedLessThan, updated_fuel, 0);
+            .icmp_imm_s(IntCC::SignedLessThan, updated_fuel, 0);
         builder
             .ins()
             .brif(exhausted, cold_block, &[], cont_block, &[]);
         builder.seal_block(cont_block);
         builder.switch_to_block(cont_block);
+        builder.ensure_inserted_block();
+        self.pending_fuel_cost_inst = Some(cost_inst);
+    }
+
+    /// Patches the active basic block's pre-charge `iconst` with the exact coalesced `cost` of
+    /// all Wasm operators in that basic block.
+    #[inline]
+    pub(crate) fn finish_fuel_block(&mut self, builder: &mut FunctionBuilder<'_>, cost: u32) {
+        if let Some(cost_inst) = self.pending_fuel_cost_inst.take() {
+            builder.func.dfg.insts[cost_inst] = ir::InstructionData::UnaryImm {
+                opcode: ir::Opcode::Iconst,
+                imm: ir::immediates::Imm64::new(i64::from(cost)),
+            };
+        }
     }
 
     /// Writes the register-cached `fuel_var` back to `*fuel_ptr` before outgoing calls, returns,
@@ -490,6 +518,7 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
         let (Some(fuel_ptr_gv), Some(fuel_var)) = (self.fuel_ptr_gv, self.fuel_var) else {
             return;
         };
+        builder.ensure_inserted_block();
         let pointer_type = self.pointer_type();
         let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
         let current_fuel = builder.use_var(fuel_var);
@@ -508,6 +537,7 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
         let (Some(fuel_ptr_gv), Some(fuel_var)) = (self.fuel_ptr_gv, self.fuel_var) else {
             return;
         };
+        builder.ensure_inserted_block();
         let pointer_type = self.pointer_type();
         let fuel_ptr = materialize_global_value(&mut builder.cursor(), pointer_type, fuel_ptr_gv);
         let reloaded = builder.ins().load(I64, MemFlagsData::trusted(), fuel_ptr, 0);
@@ -524,6 +554,7 @@ impl<'module_environment> FuncEnvironment<'module_environment> {
             return Ok(());
         };
         builder.switch_to_block(cold_block);
+        builder.ensure_inserted_block();
         builder.set_cold_block(cold_block);
         builder.seal_block(cold_block);
 

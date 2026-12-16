@@ -269,7 +269,8 @@ fn parse_function_body(
             match op {
                 Operator::Loop { .. } | Operator::TryTable { .. } => {
                     if pending_fuel_ops > 0 {
-                        environ.emit_fuel_charge(builder, pending_fuel_ops);
+                        environ.finish_fuel_block(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
                     }
                     translate_operator(
                         module_translation_state,
@@ -279,12 +280,27 @@ fn parse_function_body(
                         environ,
                         allow_unaligned_memory_accesses,
                     )?;
-                    pending_fuel_ops = if state.reachable { 1 } else { 0 };
+                    if state.reachable {
+                        environ.begin_fuel_block_if_needed(builder);
+                        pending_fuel_ops = 1;
+                    }
                     continue;
                 }
+                Operator::Else => {
+                    if pending_fuel_ops > 0 {
+                        environ.finish_fuel_block(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
+                    }
+                }
+                Operator::End => {
+                    if pending_fuel_ops > 0 || state.control_stack.len() == 1 {
+                        environ.begin_fuel_block_if_needed(builder);
+                        pending_fuel_ops = pending_fuel_ops.saturating_add(1);
+                        environ.finish_fuel_block(builder, pending_fuel_ops);
+                        pending_fuel_ops = 0;
+                    }
+                }
                 Operator::If { .. }
-                | Operator::Else
-                | Operator::End
                 | Operator::Br { .. }
                 | Operator::BrIf { .. }
                 | Operator::BrTable { .. }
@@ -292,8 +308,9 @@ fn parse_function_body(
                 | Operator::Unreachable
                 | Operator::Throw { .. }
                 | Operator::ThrowRef => {
+                    environ.begin_fuel_block_if_needed(builder);
                     pending_fuel_ops = pending_fuel_ops.saturating_add(1);
-                    environ.emit_fuel_charge(builder, pending_fuel_ops);
+                    environ.finish_fuel_block(builder, pending_fuel_ops);
                     pending_fuel_ops = 0;
                 }
                 Operator::Call { .. }
@@ -304,8 +321,9 @@ fn parse_function_body(
                         op,
                         Operator::ReturnCall { .. } | Operator::ReturnCallIndirect { .. }
                     );
+                    environ.begin_fuel_block_if_needed(builder);
                     pending_fuel_ops = pending_fuel_ops.saturating_add(1);
-                    environ.emit_fuel_charge(builder, pending_fuel_ops);
+                    environ.finish_fuel_block(builder, pending_fuel_ops);
                     pending_fuel_ops = 0;
                     environ.emit_fuel_flush(builder);
                     translate_operator(
@@ -322,6 +340,7 @@ fn parse_function_body(
                     continue;
                 }
                 _ => {
+                    environ.begin_fuel_block_if_needed(builder);
                     pending_fuel_ops = pending_fuel_ops.saturating_add(1);
                 }
             }
@@ -334,7 +353,8 @@ fn parse_function_body(
             environ,
             allow_unaligned_memory_accesses,
         )?;
-        if !state.reachable {
+        if !state.reachable && pending_fuel_ops > 0 {
+            environ.finish_fuel_block(builder, pending_fuel_ops);
             pending_fuel_ops = 0;
         }
     }
