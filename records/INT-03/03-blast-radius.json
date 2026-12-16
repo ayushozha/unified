@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-03",
+  "timestamp_utc": "2026-12-16T22:09:29Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/verl_tool.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/pyproject.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verl.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_verl.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/verl.md"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.verl.WasmerTool",
+    "wasmer_rl.verl.WasmerRewardManager"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The host caps the number of live branches. Release drops the stored branch. Workers stage a private fork and cannot republish a released branch. Final physical footprint and RSS were 345,048,288 and 442,417,152 bytes, then 345,179,360 and 442,613,760 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Transactional state",
+      "verification": "Tests covered sibling divergence, malformed sequences, competing writers, cancelled writes and release followed by ID reuse."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Authority",
+      "verification": "Only the host selects the guest, limits and seed. The scorer replays integer actions independently. A failed guest propagates an error rather than a zero score."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Local CPU on macOS arm64. Neither Linux target nor a distributed cluster was measured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler tiers",
+      "verification": "Release native extension from AGT-25a with the current Python adapter. No compiler changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "Targets veRL 0.10.0 on Python 3.11 or 3.12. Registered as wasmer with the upstream reward loop. No C or WASIX change."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Turn cost",
+      "verification": "Including executor handoff and JSON parsing raised the warm median by 52.375 microseconds. Warm p50 / p95 / p99 were 6,750 / 8,250 / 12,291 ns, then 59,125 / 102,208 / 145,334 ns. Throughput was 142546.06 and 15254.3 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=4 tests/test_verl.py",
+      "passed": true,
+      "summary": "7 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "parent reward 1 and child reward 4."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/verl_tool.py",
+      "passed": true,
+      "summary": "All 1,799 ordered step replies matched per path. All seven cumulative rewards and loader, concurrency and tensor tests passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

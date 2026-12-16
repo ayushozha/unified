@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-03",
+  "capability_ids": [
+    "INT-03"
+  ],
+  "timestamp_utc": "2026-12-16T22:09:09Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/verl_tool.py",
+  "method": "Use Python 3.12 with the optimized SDK and verl extra on macOS. Compare direct steps to one action per BaseTool.execute call on the same episode fixture. Include async dispatch, commit and JSON parsing. Exclude compilation, release, model inference and reward replay. Measure host memory with the session live. Peak and compression were not measured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 10327.29,
+      "p50": 7000,
+      "p95": 29291,
+      "p99": 29291
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 7178.71,
+      "p50": 6375,
+      "p95": 13208,
+      "p99": 13208
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 7015.28,
+      "p50": 6750,
+      "p95": 8250,
+      "p99": 12291
+    },
+    "verified_steps_per_second": 142546.06,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 345064672,
+        "rss": 442433536
+      },
+      "live": {
+        "ri_phys_footprint": 345048288,
+        "rss": 442417152
+      }
+    },
+    "sha256": "1a87793b8022fc53cdc9252dbcd2139acdc738827295c09e2f80ed8ac14b59db"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 7,
+      "mean": 137517.86,
+      "p50": 98084,
+      "p95": 361958,
+      "p99": 361958
+    },
+    "first_step_ns": {
+      "n": 7,
+      "mean": 73464.43,
+      "p50": 64875,
+      "p95": 135417,
+      "p99": 135417
+    },
+    "warm_step_ns": {
+      "n": 1792,
+      "mean": 65555.27,
+      "p50": 59125,
+      "p95": 102208,
+      "p99": 145334
+    },
+    "verified_steps_per_second": 15254.3,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 345179360,
+        "rss": 442613760
+      },
+      "live": {
+        "ri_phys_footprint": 345179360,
+        "rss": 442613760
+      }
+    },
+    "sha256": "1a87793b8022fc53cdc9252dbcd2139acdc738827295c09e2f80ed8ac14b59db"
+  },
+  "correctness_checks": [
+    {
+      "name": "veRL and direct World steps agree",
+      "passed": true,
+      "detail": "Verified 1799 ordered replies per path and 7 complete tool returns."
+    }
+  ],
+  "verdict": "PASS"
+}
