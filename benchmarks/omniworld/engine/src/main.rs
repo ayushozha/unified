@@ -1,5 +1,6 @@
 mod eng06_bench;
 mod eng16_bench;
+mod eng17_bench;
 mod py_vm;
 mod rl;
 
@@ -3752,6 +3753,23 @@ fn main() {
             &module,
             deser_cold_ms,
             deser_warm_ms,
+        );
+        return;
+    }
+
+    if let Some(pos) = args.iter().position(|a| a == "--eng17-bench") {
+        let out_arg = args
+            .get(pos + 1)
+            .map(String::as_str)
+            .unwrap_or("records/ENG-17/02-experiment-and-benchmark.json");
+        let omniworld_raw = fs::read(&omniworld_py_path).expect("read omniworld_core.py");
+        eng17_bench::run_eng17_benchmark(
+            Path::new(out_arg),
+            &wasm_path,
+            &rootfs_path,
+            &omniworld_raw,
+            wasm_len_bytes,
+            &wasm_sha256,
         );
         return;
     }

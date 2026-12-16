@@ -29,45 +29,45 @@ use wasmer_vm::{
 
 use crate::py_vm::{BaseMemFs, SharedDylinkCache, ThreadWorldPool};
 
-const FORGE_IO_OFFSET: usize = 8192;
-const FORGE_SENTINEL_OFF: usize = 16380;
-const FORGE_SENTINEL_MAGIC: u32 = 0x5A17_0000;
-const N_WEIGHTS: usize = 174;
-const N_WEIGHTS_PAD: usize = 176;
+pub(crate) const FORGE_IO_OFFSET: usize = 8192;
+pub(crate) const FORGE_SENTINEL_OFF: usize = 16380;
+pub(crate) const FORGE_SENTINEL_MAGIC: u32 = 0x5A17_0000;
+pub(crate) const N_WEIGHTS: usize = 174;
+pub(crate) const N_WEIGHTS_PAD: usize = 176;
 const MODE_EVAL_BRANCHED: u32 = 1;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct ForgeIO {
-    id: u32,
-    mode: u32,
-    rng: u32,
-    regime: u32,
-    steps: u32,
-    substeps: u32,
-    solved: u32,
-    fault: u32,
-    stage: u32,
-    branches_used: u32,
-    peak_force_n: f32,
-    final_depth_mm: f32,
-    reward: f32,
-    min_tip_err_mm: f32,
-    mass_kg: f32,
-    friction_mu: f32,
-    slap_fx_n: f32,
-    slap_fy_n: f32,
-    vis_err_x_m: f32,
-    vis_err_y_m: f32,
-    pick_x_m: f32,
-    pick_y_m: f32,
-    sock_x_m: f32,
-    sock_y_m: f32,
-    weights: [f32; N_WEIGHTS_PAD],
+pub(crate) struct ForgeIO {
+    pub(crate) id: u32,
+    pub(crate) mode: u32,
+    pub(crate) rng: u32,
+    pub(crate) regime: u32,
+    pub(crate) steps: u32,
+    pub(crate) substeps: u32,
+    pub(crate) solved: u32,
+    pub(crate) fault: u32,
+    pub(crate) stage: u32,
+    pub(crate) branches_used: u32,
+    pub(crate) peak_force_n: f32,
+    pub(crate) final_depth_mm: f32,
+    pub(crate) reward: f32,
+    pub(crate) min_tip_err_mm: f32,
+    pub(crate) mass_kg: f32,
+    pub(crate) friction_mu: f32,
+    pub(crate) slap_fx_n: f32,
+    pub(crate) slap_fy_n: f32,
+    pub(crate) vis_err_x_m: f32,
+    pub(crate) vis_err_y_m: f32,
+    pub(crate) pick_x_m: f32,
+    pub(crate) pick_y_m: f32,
+    pub(crate) sock_x_m: f32,
+    pub(crate) sock_y_m: f32,
+    pub(crate) weights: [f32; N_WEIGHTS_PAD],
 }
 
-struct MmapArena {
-    base: *mut u8,
+pub(crate) struct MmapArena {
+    pub(crate) base: *mut u8,
     total_bytes: usize,
     slots: usize,
     next_slot: AtomicUsize,
@@ -76,7 +76,7 @@ unsafe impl Send for MmapArena {}
 unsafe impl Sync for MmapArena {}
 
 impl MmapArena {
-    fn new(slots: usize) -> Self {
+    pub(crate) fn new(slots: usize) -> Self {
         let total_bytes = slots.checked_mul(WASM_PAGE_SIZE as usize).unwrap();
         let ptr = unsafe {
             libc::mmap(
@@ -152,13 +152,13 @@ impl LinearMemory for ArenaSliceMemory {
     }
 }
 
-struct ArenaDynamicTunables {
+pub(crate) struct ArenaDynamicTunables {
     arena: Arc<MmapArena>,
     vm_cfg: VMConfig,
 }
 
 impl ArenaDynamicTunables {
-    fn new(arena: Arc<MmapArena>) -> Self {
+    pub(crate) fn new(arena: Arc<MmapArena>) -> Self {
         Self {
             arena,
             vm_cfg: VMConfig {
@@ -232,12 +232,12 @@ fn r01(state: &mut u32) -> f32 {
 }
 
 #[inline]
-fn rsym(state: &mut u32) -> f32 {
+pub(crate) fn rsym(state: &mut u32) -> f32 {
     2.0 * r01(state) - 1.0
 }
 
 #[inline]
-fn populate_workcell(io: &mut ForgeIO, id: u32, weights: &[f32; N_WEIGHTS_PAD]) {
+pub(crate) fn populate_workcell(io: &mut ForgeIO, id: u32, weights: &[f32; N_WEIGHTS_PAD]) {
     let reg = id % 100;
     let m_tier = (reg / 10) as f32;
     let f_tier = (reg % 10) as f32;
@@ -468,7 +468,7 @@ fn run_forge_16k_cell(
 /// gradient steps (using Padé-approximated `exp(-z)` sigmoid + `16x16` feature covariance power-iteration
 /// dominant eigenvalue extraction), returning IEEE-754 checksum `f64` so `Singlepass` and `Cranelift`
 /// can be compared head-to-head on identical floating-point ML loops!
-const SCALAR_ML_WAT: &str = r#"
+pub(crate) const SCALAR_ML_WAT: &str = r#"
 (module
   (memory (export "memory") 4 4)
   ;; Memory layout:
