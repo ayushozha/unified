@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:02:40Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T20:07:46Z`
 
 ## 1. Executive Summary by Status
 
@@ -120,7 +120,7 @@
 | `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `urllib.request over loopback validated` | Verify httpx/aiohttp + TLS over virtual and egress sockets. |
 | `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Not Implemented** | — | Build direct Python ASGI host-call harness skipping TCP stack. |
 | `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
-| `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Verified Bash, coreutils, ripgrep, sed, awk, jq, patch, diff and tar in one isolated WASIX workspace. Git and dash remain. |
+| `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/shell.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py` | Verified genuine dash, Bash, coreutils, ripgrep, sed, awk, jq, patch, diff and tar. Git is still pending. |
 | `LNG-24` | External DB wire drivers | `P1` | **Not Implemented** | — | Test pure-Python pg8000/psycopg & redis-py over wlk-vnet. |
 | `LNG-25` | Compiled SIMD physics & robotics engines | `P1` | **Partially Implemented** | `benchmarks/forge-1m/guest/forge_arm.c`, `7-DOF Franka Panda contact-physics guest validated at 1M scale` | Compile full MuJoCo C engine to SIMD Wasm with sub-us branching. |
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:02:40Z",
+  "updated_at_utc": "2026-12-16T20:07:46Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1192,12 +1192,16 @@
         "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/test_shell_image.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/shell.md",
-        "benchmarks/wlk/wasix_shell.py"
+        "benchmarks/wlk/wasix_shell.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_command.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_dash_image.py",
+        "benchmarks/wlk/wasix_dash.py"
       ],
       "evidence": [
-        "records/LNG-23a/02-experiment-and-benchmark.json"
+        "records/LNG-23a/02-experiment-and-benchmark.json",
+        "records/LNG-23b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verified Bash, coreutils, ripgrep, sed, awk, jq, patch, diff and tar in one isolated WASIX workspace. Git and dash remain."
+      "gaps": "Verified genuine dash, Bash, coreutils, ripgrep, sed, awk, jq, patch, diff and tar. Git is still pending."
     },
     {
       "id": "LNG-24",
