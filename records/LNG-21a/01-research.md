@@ -1,0 +1,9 @@
+# HTTP applications over checked guest memory
+
+The main package audit tools/seed_capabilities.py::mk describes a FastAPI and Flask bridge. The SDK's lib/sdk/native/src/net.rs::Network::offline is suitable for private networking, but even a local network includes socket work. The local images/guest_web.py::client uses HTTPX ASGITransport. Its measured cost includes building HTTP requests. The local OmniWorld engine now has ThreadWorldPool::call_bytes for a real host-to-guest call with bounded replies. Use the exact interpreter and verified application wheels to test complete requests.
+
+Bind the application and a fixed POST path once, pass the body as opaque bytes, and return a bounded binary response including status and content. Do not run a TCP server, re-import the app per request, expose secrets or evaluate user input as code. Follow the [ASGI request/response events](https://asgi.readthedocs.io/en/latest/specs/www.html) and [WSGI iterable and close semantics](https://peps.python.org/pep-3333/). Compare the direct calls to ordinary test transports with the same actual [FastAPI](https://fastapi.tiangolo.com/advanced/custom-response/) and [Flask](https://flask.palletsprojects.com/en/stable/testing/) apps. Test malformed exchanges, multiple response pieces, binary bodies, errors, recovery and independent request scopes. Limit this adapter to synchronous WSGI or ASGI requests that complete without independent I/O on this turn. Do not imply general lifecycle, streaming or network support.
+
+The target is under 20 microseconds per complete call. Track both framework results explicitly and leave the feature partial if a real route misses that target. Transport-only results cannot substantiate it.
+
+First verify both adapters under guest CPython as LNG-21a. Then test them through the native host memory interface and measure the complete path before updating the final capability.
