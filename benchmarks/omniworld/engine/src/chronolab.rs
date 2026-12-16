@@ -75,3 +75,61 @@ fn native_models() {
     }
     assert_eq!(state(&mut pool, &mut world), clean);
 }
+
+#[test]
+#[ignore = "run with benchmarks/wlk/chrono_stream.py"]
+fn measure_stream() -> Result<(), &'static str> {
+    use crate::query_process_memory_bytes as memory;
+    use sha2::{Digest, Sha256};
+
+    let rewind = match std::env::var("UNIFIED_MODE").as_deref() {
+        Ok("rebuild") => false,
+        Ok("rewind") => true,
+        _ => return Err("choose rebuild or rewind"),
+    };
+    let (start_phys, start_rss) = memory();
+    let begin = Instant::now();
+    let (mut pool, mut world) = initialized();
+    exec(&mut pool, &mut world, "s=open_stream(13)");
+    let snapshot = rewind.then(|| pool.snapshot_multi_instance(&world));
+    let setup = begin.elapsed().as_nanos();
+    let mut times = Vec::new();
+    let mut digest = Sha256::new();
+    for turn in 0..13 {
+        let begin = Instant::now();
+        if let Some(snap) = &snapshot {
+            pool.rewind_multi_instance(&mut world, snap);
+        } else {
+            exec(
+                &mut pool,
+                &mut world,
+                "s.db.close()\ndel s\ns=open_stream(13)",
+            );
+        }
+        let action = if turn % 2 == 0 {
+            "s.advance(True)"
+        } else {
+            "s.advance(False)"
+        };
+        exec(&mut pool, &mut world, action);
+        times.push(begin.elapsed().as_nanos());
+        let fingerprint = state(&mut pool, &mut world);
+        assert_eq!(fingerprint["sql"][0], true);
+        assert_eq!(fingerprint["stream"][0], 2);
+        let fitted = fingerprint["sql"][1][2][1]
+            .as_u64()
+            .ok_or("missing record")?;
+        if turn % 2 == 0 {
+            assert!((1..500).contains(&fitted));
+        } else {
+            assert_eq!(fitted, 500);
+        }
+        digest.update(fingerprint.to_string());
+    }
+    let (live_phys, live_rss) = memory();
+    let sha = format!("{:x}", digest.finalize());
+    println!(
+        "OMNI_RESULT [[{start_phys},{start_rss}],[{live_phys},{live_rss}],{setup},{times:?},\"{sha}\"]"
+    );
+    Ok(())
+}
