@@ -58,3 +58,53 @@ fn measure_create() -> Result<(), Error> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "run with benchmarks/wlk/pool_admission.py"]
+fn measure_admission() -> Result<(), Error> {
+    use wasmer_world::{Pool, PoolAdmission, World};
+
+    const LANES: usize = 64;
+    const STEPS: usize = 1025;
+    let guarded = std::env::var_os("WORLD_ADMISSION").is_some();
+    let start = memory();
+    let setup = Instant::now();
+    let template = World::create(include_bytes!("fixtures/episode.wat"))?;
+    let policy = PoolAdmission::new(LANES, Some(u64::MAX))?;
+    let mut pool = if guarded {
+        Pool::with_admission(&template, LANES, Some(4), policy.clone())?
+    } else {
+        Pool::new(&template, LANES, Some(4))?
+    };
+    let setup_ns = setup.elapsed().as_nanos();
+    let actions: Vec<i32> = (0..LANES).map(|i| (i % 7) as i32 + 4).collect();
+    let mut digest = Sha256::new();
+    let mut times = Vec::with_capacity(STEPS);
+    let mut warm_start = Instant::now();
+    for turn in 1..=STEPS {
+        let timer = Instant::now();
+        if turn == 2 {
+            warm_start = timer;
+        }
+        let result = pool.step_batch(&actions)?;
+        times.push(timer.elapsed().as_nanos());
+        assert_eq!(policy.outstanding(), 0);
+        assert_eq!(result.len(), LANES);
+        for (step, &action) in result.iter().zip(&actions) {
+            assert_eq!(step.observation, action * turn as i32);
+            assert_eq!(step.number, turn as u64);
+            assert_eq!(step.reward, f64::from(action));
+            assert!(!step.terminated && !step.truncated);
+            digest.update(step.observation.to_le_bytes());
+        }
+    }
+    let elapsed_ns = warm_start.elapsed().as_nanos();
+    let live = memory();
+    let sha256: [u8; 32] = digest.finalize().into();
+    let cold = times[0];
+    let warm = &times[1..];
+    println!(
+        r#"WLK_RESULT {{"guarded":{guarded},"lanes":{LANES},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
+    );
+    Ok(())
+}

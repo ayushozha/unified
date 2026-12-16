@@ -50,7 +50,8 @@ fn only_one_winner_for_last_lanes() -> Result<(), Error> {
 
 #[test]
 fn refuses_before_reset_or_charge_then_recovers() -> Result<(), Error> {
-    let mut world = World::create(EPISODE)?;
+    const PER_CALL: u64 = 1_000;
+    let mut world = World::builder(EPISODE).fuel(PER_CALL).create()?;
     let budget = AgentBudget::new(100_000, 8);
     world.attach_budget(budget.clone())?;
     let guard = PoolAdmission::new(2, None)?;
@@ -71,11 +72,15 @@ fn refuses_before_reset_or_charge_then_recovers() -> Result<(), Error> {
             .collect::<Vec<_>>(),
         [1, 4]
     );
-    assert_eq!(budget.remaining()?.1, 6);
+    let (before_trap, calls) = budget.remaining()?;
+    assert_eq!(calls, 6);
     assert!(matches!(
         pool.step_batch(&[5, -1]),
         Err(Error::Batch { lane: 1, .. })
     ));
+    let (after_trap, calls) = budget.remaining()?;
+    assert_eq!(calls, 4);
+    assert!(before_trap - after_trap >= PER_CALL);
     assert_eq!(guard.outstanding(), 0);
     assert_eq!(pool.step_batch(&[1, 1])?[0].observation, 2);
     assert_eq!(pool.reset_batch(&[None, Some(11)])?, [None, Some(11)]);
