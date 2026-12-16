@@ -1,0 +1,7 @@
+# Shared fuel and call budgets across agent branches
+
+The existing vendor/wasmer-next/lib/sdk/world/src/lib.rs::World::invoke grants the same per-call fuel on every invocation. World::fork and reset_episode intentionally stage a separate world. In the vendored engine, lib/middlewares/src/metering.rs::get_remaining_points reports remaining or exhausted fuel. The record and policy crates do not maintain aggregate spending for independent SDK calls.
+
+Use a host-owned ledger shared by branches, separate from rewindable memory. Serialize acquisition and settlement for the same agent using a [Rust mutex](https://doc.rust-lang.org/std/sync/struct.Mutex.html). Reject poisoned accounts. Bound each call by both remaining and configured fuel. A completed call charges metered work. A trap charges the granted allowance because the last basic block may trap before its accounting point. Validate signatures first. Reset exports, traces, failed batches and retries consume work. Rewind, restore, cloning and ordinary resets cannot refund that work.
+
+Preserve the existing parallel path for independent callers. For one budget shared by a batch, execute in index order to keep quota failure deterministic. Test concurrent workers racing for one remaining call, exhausted fuel, guest failure, denied replacement, state rollback after a rejected batch and sibling spending after reset. Compare identical guest outputs with and without accounting.
