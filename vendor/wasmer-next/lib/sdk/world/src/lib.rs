@@ -1,3 +1,5 @@
+#![doc = include_str!("../README.md")]
+
 //! Native Wasmer environments with isolated branches and transactional calls.
 //!
 //! Threads share compiled code and committed images. Each worker thread

@@ -128,3 +128,37 @@ fn workers_can_take_branches_without_cross_talk() {
         worker.join().unwrap();
     }
 }
+
+#[test]
+fn snapshot_bytes_outlive_branches_and_worker_switches() {
+    let mut a = program().create();
+    assert_eq!(call(&mut a, "step", 17), 18);
+    let saved = a.snapshot();
+    let bytes = saved.memory();
+    let mut b = program().create();
+    assert_eq!(call(&mut b, "step", 10), 11);
+    assert_eq!(call(&mut a, "step", 4), 23);
+    assert_eq!(call(&mut b, "step", 3), 15);
+    drop((a, b));
+    assert_eq!(&bytes[..4], &17_i32.to_le_bytes());
+    assert_eq!(bytes.len(), 65536);
+}
+
+#[test]
+fn restore_after_growth_and_trap_on_another_thread() {
+    let mut a = program().create();
+    assert_eq!(call(&mut a, "grow", 1), 1);
+    a.call("write", &[Value::I32(65536), Value::I32(77)])
+        .unwrap();
+    let snapshot = a.snapshot();
+    let mut moved = std::thread::spawn(move || {
+        let mut b = a;
+        b.reset();
+        assert!(matches!(b.call("spin", &[]), Err(Error::Exhausted)));
+        b.rewind(&snapshot).unwrap();
+        b
+    })
+    .join()
+    .unwrap();
+    assert_eq!(call(&mut moved, "read", 65536), 77);
+}
