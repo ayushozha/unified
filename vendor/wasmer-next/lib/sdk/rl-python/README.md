@@ -157,3 +157,21 @@ error and diff. A trap or invalid result yields a final error frame with
 the prior state intact. Either stop flag ends the trace after that frame.
 Tracing does a full memory comparison per step. Use plain `step` when
 diagnostics are unnecessary.
+
+## Cumulative agent budgets
+
+`budget = AgentBudget(fuel=100000, calls=20)` creates a host account.
+Attach it once with `world.attach_budget(budget)` before starting an agent.
+`budget.remaining` returns the remaining fuel and call count. A zero limit
+admits no calls. Fuel measures guest instructions, not elapsed CPU time.
+
+Every started guest invocation costs a call, including seeded resets and
+debug traces. A success charges the metered fuel. A trap consumes the full
+allowance granted to that call because the last block can fail before
+the next accounting point. Rejected arguments do not start a guest.
+
+Forks share the account. A pool with a shared budget uses one worker in
+input order. Failed batches preserve guest state but still consume work.
+Budgets are host objects outside guest checkpoints, so rewinding or restoring
+cannot replenish them. After a process restart, the host must reattach a
+budget based on its own durable usage records before running the agent.
