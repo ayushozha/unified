@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-04",
+  "timestamp_utc": "2026-12-16T21:09:02Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/engine/src/http.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/py_vm/memory.rs",
+    "benchmarks/wlk/omni_memory.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "GuestCtx",
+    "ThreadWorldPool::try_exec_python",
+    "PyWorldExecutor::exec_python"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Lifetime and memory",
+      "verification": "The compiler enforces the closure scope of each guard. Access no longer borrows the entire linear memory beyond the state lock. The new sample ended about 8.2 MB higher. Peak usage, allocation provenance and compression are unmeasured. Final physical footprint and RSS were 113,099,352 and 134,332,416 bytes, then 121,274,968 and 142,606,336 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "State isolation",
+      "verification": "The turn trace, a sibling, a rewind, both HTTP applications and a fresh executor mounting a saved slot all passed. Scalar writes retain little-endian encoding."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Input ranges",
+      "verification": "Reject invalid scalar locations, truncated buffer descriptions and invalid Python statements. Copy all vector ranges before a write so one region cannot change the next descriptor. The guest still needs independent resource limits. This is not a general audit of the virtual kernel."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Host",
+      "verification": "Release tests ran on macOS arm64 with wasm32 CPython. Other hosts are untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Engine",
+      "verification": "Clippy completes without the original error. The original 28 warnings per target remain. No lint is suppressed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Interface",
+      "verification": "GuestCtx is internal to the benchmark. Invalid memory accesses return the existing WASI invalid-argument result on the updated paths. Invalid Python source buffers fail before execution."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Timing",
+      "verification": "The same eight-episode trace had a higher median and lower 95th and 99th percentiles. Separate test sessions and concurrent host activity limit causal claims. The new memory guard adds short locks. Warm p50 / p95 / p99 were 10,125 / 238,708 / 429,042 ns, then 11,708 / 220,250 / 344,833 ns. Throughput was 14148.43 and 12853.61 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --offline --release --bin wasmer8-omniworld -- --include-ignored --skip measure_ --test-threads=1",
+      "passed": true,
+      "summary": "Nine non-timing tests passed with the Python package and bridge wheels. Three timing cases were excluded."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline --release --test fleet -- --test-threads=1",
+      "passed": true,
+      "summary": "The fleet checkpoint test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --offline --release --no-deps --tests --bin wasmer8-omniworld",
+      "passed": true,
+      "summary": "The failing borrow diagnostic cleared. The original 28 warnings per target remain."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/py_vm/memory.rs src/http.rs",
+      "passed": true,
+      "summary": "Formatting checked on the new memory module and HTTP reference."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/omni_memory.py",
+      "passed": true,
+      "summary": "Python lint passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/omni_memory.py",
+      "passed": true,
+      "summary": "Matched the original PAR-05 digest exactly."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-04",
+  "capability_ids": [
+    "PAR-05"
+  ],
+  "timestamp_utc": "2026-12-16T21:08:19Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/omni_memory.py",
+  "method": "Run on the private fixtures in benchmarks/wlk/omni_bytes.md. The baseline is the recorded PAR-05 binary candidate measured before the access guard changed. Repeat the identical eight episode release test with the guarded host. Timing includes CPython and SQLite. Reset, hashing and setup are excluded. The runs occurred at different times and are unsuitable for attributing small timing changes. Initial and final memory are process samples. Peak usage and compression are unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 430025500,
+      "p50": 430025500,
+      "p95": 430025500,
+      "p99": 430025500
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 485583,
+      "p50": 485583,
+      "p95": 485583,
+      "p99": 485583
+    },
+    "warm_step_ns": {
+      "n": 255,
+      "mean": 70679.24,
+      "p50": 10125,
+      "p95": 238708,
+      "p99": 429042
+    },
+    "verified_steps_per_second": 14148.43,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 3047424
+      },
+      "live": {
+        "ri_phys_footprint": 113099352,
+        "rss": 134332416
+      }
+    },
+    "sha256": "3ad68ae5c0db82730741a5a3cddc87140aec665f66fe2ee4eab5105797591b26"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 1862798543,
+      "p50": 1862798543,
+      "p95": 1862798543,
+      "p99": 1862798543
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1230125,
+      "p50": 1230125,
+      "p95": 1230125,
+      "p99": 1230125
+    },
+    "warm_step_ns": {
+      "n": 255,
+      "mean": 77799.16,
+      "p50": 11708,
+      "p95": 220250,
+      "p99": 344833
+    },
+    "verified_steps_per_second": 12853.61,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1737088,
+        "rss": 3047424
+      },
+      "live": {
+        "ri_phys_footprint": 121274968,
+        "rss": 142606336
+      }
+    },
+    "sha256": "3ad68ae5c0db82730741a5a3cddc87140aec665f66fe2ee4eab5105797591b26"
+  },
+  "correctness_checks": [
+    {
+      "name": "All simulation results and terminal states",
+      "passed": true,
+      "detail": "Checked 256 turns, eight fingerprints and transaction flags against PAR-05."
+    }
+  ],
+  "verdict": "PASS"
+}
