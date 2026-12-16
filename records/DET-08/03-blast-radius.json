@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DET-08",
+  "timestamp_utc": "2026-12-16T18:11:48Z",
+  "touched_crates": [
+    "wlk-record",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/callback.py",
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/socket_replay.py",
+    "vendor/wasmer-next/docs/architecture/networking.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/crates/kernel/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+    "vendor/wasmer-next/wlk/crates/record/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/record/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/network.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/network/codec.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/network/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "network::{Channel,Frame,SocketReplay}",
+    "Recorder::{send,recv,shutdown}",
+    "Event::Socket",
+    "SocketReplay::{new,send,recv,shutdown,is_finished}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The file and immutable decoded index coexist during playback. Data bytes borrow the tape. Controls are bounded separately and decoded on demand.",
+      "verification": "Median live capture used 4637056 bytes of physical footprint and 9043968 RSS. Replay used 13713816 and 15220736 bytes respectively. Limit both event count and tape size."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A channel includes the transport and a stable ID. Request capacity, timestamp and control bytes participate in the match. Every recording used the same serialized bytes.",
+      "verification": "Tested mismatches, partial reads, repeated peeks, empty datagrams, source addresses, shutdown, EOF, EAGAIN and independent branch cursors."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Tapes contain plaintext. Playback has no live socket handle. Lengths, error codes, control messages and the file digest are checked before use.",
+      "verification": "A discarded TCP read left the caller's sentinel unchanged both ways and the old bytes were absent from the recording. Malformed data with a recomputed checksum failed validation."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Address encoding preserves IPv6 scope and flow information. Only the measurement code depends on Darwin accounting.",
+      "verification": "18 recorder tests passed on macOS arm64 and x86-64 Linux. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Feature-gated Rust library code with no compiler hooks or execution-engine imports.",
+      "verification": "The dependency boundary scan passed for all 22 workspace packages."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The new event follows the previous variants. The feature is disabled by default. No change to socket dispatch or the guest ABI.",
+      "verification": "The default recorder has no normal dependency on wlk-vnet. The callback tape retained its original digest across five runs."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A step covers four operations. The baseline is live capture and the candidate is playback. There is no default network path overhead.",
+      "verification": "Live capture measured 583 ns median and 1292 ns p99 per warm step. Replay measured 42 ns and 84 ns, with 3.24 ms median setup."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record -p wlk-vnet -p wlk-vnet-switch --features network",
+      "passed": true,
+      "summary": "18 recorder, 254 network and 13 switch tests passed on macOS."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record --features network --lib (x86-64 Linux)",
+      "passed": true,
+      "summary": "All 18 recorder tests passed on x86-64 Linux."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::record:: tests::net::switch",
+      "passed": true,
+      "summary": "Three kernel regressions passed, including 1,024 connected kernels. Four measurements are opt-in."
+    },
+    {
+      "command": "python3 benchmarks/wlk/socket_replay.py",
+      "passed": true,
+      "summary": "Five identical captures and fresh independent playback with zero live operations."
+    },
+    {
+      "command": "python3 benchmarks/wlk/callback.py (measurement functions only)",
+      "passed": true,
+      "summary": "Earlier DET-11 callback records retained the exact file digest."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-record --no-default-features",
+      "passed": true,
+      "summary": "All 11 recorder tests passed without network support."
+    },
+    {
+      "command": "cargo +1.96 tree -p wlk-record --no-default-features --edges normal",
+      "passed": true,
+      "summary": "Network support remains optional."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-record -p wlk-kernel --all-targets",
+      "passed": true,
+      "summary": "Nightly checked the recorder and kernel including tests."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-record -p wlk-vnet -p wlk-vnet-switch --features network --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Recorder, virtual network and switch lint passed."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked --all-targets -p wlk-kernel -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel benchmark lint passed."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-record --features network",
+      "passed": true,
+      "summary": "Public API docs built with warnings denied."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
