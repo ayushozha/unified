@@ -1,7 +1,8 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use wlk_abi::{Errno, IpOption, MsgFlags, SocketLevel, SocketOption};
 use wlk_vnet::{
-    Backend, Domain, Network, PollMask, SendMsg, Shutdown, Socket, SocketKind, WaitQueue,
+    Backend, Domain, NamespaceQueues, Network, PollMask, SendMsg, Shutdown, Socket, SocketKind,
+    WaitQueue,
 };
 use wlk_vnet_switch::{Config, Switch};
 
@@ -15,10 +16,18 @@ fn socket(net: &dyn Network, domain: Domain, kind: SocketKind) -> Arc<dyn Socket
     net.socket(domain, kind, 0, 1).unwrap()
 }
 fn send(s: &dyn Socket, bytes: &[u8], to: Option<SocketAddr>) -> Result<usize, Errno> {
+    send_with(s, bytes, to, MsgFlags(0))
+}
+fn send_with(
+    s: &dyn Socket,
+    bytes: &[u8],
+    to: Option<SocketAddr>,
+    flags: MsgFlags,
+) -> Result<usize, Errno> {
     s.send(SendMsg {
         data: bytes,
         to,
-        flags: MsgFlags(0),
+        flags,
         control: &[],
         net_raw: false,
         now: Duration::ZERO,
@@ -400,4 +409,167 @@ fn discovery_excludes_unreachable_freebind_and_wrong_family_listeners() {
     );
 
     assert!(sw.backend("::ffff:192.0.2.10".parse().unwrap()).is_err());
+}
+
+fn namespaces() -> [Arc<wlk_vnet::Net>; 2] {
+    let sw = switch();
+    ["192.0.2.10", "192.0.2.11"].map(|ip| sw.network(ip.parse().unwrap(), 24).unwrap())
+}
+
+#[test]
+fn namespace_image_tracks_both_directions_urgent_marks_cork_and_fin() {
+    let nets = namespaces();
+    let ep = addr("192.0.2.11:8010");
+    let listener = socket(&*nets[1], Domain::Inet, SocketKind::Stream);
+    listener.bind(ep, false).unwrap();
+    listener.listen(1).unwrap();
+    let a = socket(&*nets[0], Domain::Inet, SocketKind::Stream);
+    assert!(matches!(a.connect(ep), Ok(()) | Err(Errno::EINPROGRESS)));
+    assert!(matches!(
+        NamespaceQueues::capture(&nets, 64),
+        Err(Errno::EBUSY)
+    ));
+    let b = listener.accept().unwrap().socket;
+    assert_eq!(send_with(&*a, b"abc!", None, MsgFlags::MSG_OOB), Ok(4));
+    assert_eq!(send_with(&*b, b"more", None, MsgFlags::MSG_MORE), Ok(4));
+    assert!(matches!(
+        NamespaceQueues::capture(&nets[..1], 64),
+        Err(Errno::EXDEV)
+    ));
+    assert!(matches!(
+        NamespaceQueues::capture(&nets, 7),
+        Err(Errno::ENOBUFS)
+    ));
+    let image = NamespaceQueues::capture(&nets, 8).unwrap();
+    assert_eq!(image.charged_bytes(), 8);
+    for _ in 0..3 {
+        assert_eq!(receive(&*b), b"abc");
+        assert!(b.at_mark().unwrap());
+        let mut urgent = [0];
+        assert_eq!(b.recv(&mut urgent, MsgFlags::MSG_OOB).unwrap().len, 1);
+        assert_eq!(&urgent, b"!");
+        assert_eq!(a.recv(&mut [0; 4], MsgFlags(0)), Err(Errno::EAGAIN));
+        assert_eq!(send(&*b, b"!", None), Ok(1));
+        assert_eq!(receive(&*a), b"more!");
+        a.shutdown(Shutdown::Write).unwrap();
+        assert!(receive(&*b).is_empty());
+        image.restore(&nets).unwrap();
+        assert!(!b.poll(None).contains(PollMask::RDHUP));
+    }
+    drop(b);
+    assert_eq!(image.restore(&nets), Err(Errno::ESTALE));
+}
+
+#[test]
+fn namespace_datagrams_preserve_peeks_truncation_sender_and_separate_branches() {
+    let nets = namespaces();
+    let ep = addr("192.0.2.11:8011");
+    let a = socket(&*nets[0], Domain::Inet, SocketKind::Datagram);
+    let b = socket(&*nets[1], Domain::Inet, SocketKind::Datagram);
+    b.bind(ep, false).unwrap();
+    assert_eq!(send(&*a, b"", Some(ep)), Ok(0));
+    assert_eq!(send(&*a, b"payload", Some(ep)), Ok(7));
+    // A wildcard bind retains its port while the route selects the source IP.
+    let local = a.local_addr().unwrap();
+    assert!(local.ip().is_unspecified());
+    let routed = SocketAddr::new([192, 0, 2, 10].into(), local.port());
+    assert_eq!(
+        b.recv(&mut [], MsgFlags::MSG_PEEK).unwrap().from,
+        Some(routed)
+    );
+    let before = NamespaceQueues::capture(&nets, 2048).unwrap();
+    assert_eq!(before.charged_bytes(), 2 * 768 + 7);
+    assert!(matches!(
+        NamespaceQueues::capture(&nets, before.charged_bytes() - 1),
+        Err(Errno::ENOBUFS)
+    ));
+    assert!(receive(&*b).is_empty());
+    let after = NamespaceQueues::capture(&nets, 1024).unwrap();
+    for _ in 0..3 {
+        before.restore(&nets).unwrap();
+        assert_eq!(b.recv(&mut [], MsgFlags::MSG_PEEK).unwrap().len, 0);
+        assert_eq!(receive(&*b), b"");
+        let mut buf = [0; 3];
+        let r = b.recv(&mut buf, MsgFlags(0)).unwrap();
+        assert_eq!(&buf, b"pay");
+        assert_eq!((r.len, r.full_len), (3, 7));
+        assert!(r.flags.contains(MsgFlags::MSG_TRUNC));
+        assert_eq!(r.from, Some(routed));
+        assert_eq!(b.recv(&mut [], MsgFlags(0)), Err(Errno::EAGAIN));
+        after.restore(&nets).unwrap();
+        assert_eq!(receive(&*b), b"payload");
+    }
+}
+
+#[test]
+fn namespace_restore_preflights_all_endpoints_including_rebound_ports() {
+    let nets = namespaces();
+    let [a, b] = nets
+        .each_ref()
+        .map(|net| socket(&**net, Domain::Inet, SocketKind::Datagram));
+    let to = addr("192.0.2.10:8000");
+    let from = addr("192.0.2.11:8001");
+    a.bind(to, false).unwrap();
+    b.bind(from, false).unwrap();
+    assert_eq!(send(&*b, b"past", Some(to)), Ok(4));
+    let saved = NamespaceQueues::capture(&nets, 1024).unwrap();
+    assert_eq!(receive(&*a), b"past");
+    assert_eq!(send(&*b, b"current", Some(to)), Ok(7));
+    assert_eq!(saved.restore(&namespaces()), Err(Errno::ESTALE));
+    assert!(matches!(
+        NamespaceQueues::capture(&[nets[0].clone(), nets[0].clone()], 0),
+        Err(Errno::EINVAL)
+    ));
+    drop(b);
+    let other = socket(&*nets[1], Domain::Inet, SocketKind::Datagram);
+    other.bind(from, false).unwrap();
+    assert_eq!(saved.restore(&nets), Err(Errno::ESTALE));
+    assert_eq!(receive(&*a), b"current");
+}
+
+#[test]
+fn namespace_pending_datagram_can_be_flushed_more_than_once_after_rewind() {
+    let nets = namespaces();
+    let [a, b] = nets
+        .each_ref()
+        .map(|net| socket(&**net, Domain::Inet, SocketKind::Datagram));
+    let to = addr("192.0.2.11:8018");
+    b.bind(to, false).unwrap();
+    a.bind(addr("192.0.2.10:8018"), false).unwrap();
+    assert_eq!(send_with(&*a, b"held", Some(to), MsgFlags::MSG_MORE), Ok(4));
+    let image = NamespaceQueues::capture(&nets, 4).unwrap();
+    assert_eq!(image.charged_bytes(), 4);
+    for end in [b'a', b'b'] {
+        image.restore(&nets).unwrap();
+        assert_eq!(send(&*a, &[end], None), Ok(1));
+        assert_eq!(receive(&*b), [b'h', b'e', b'l', b'd', end]);
+    }
+}
+
+#[test]
+fn namespace_quoted_errors_and_pending_errno_are_reusable() {
+    let nets = namespaces();
+    let a = socket(&*nets[0], Domain::Inet, SocketKind::Datagram);
+    a.set_option(
+        SocketLevel::SOL_IP.0,
+        IpOption::IP_RECVERR.0,
+        &1i32.to_ne_bytes(),
+    )
+    .unwrap();
+    let to = addr("192.0.2.11:8300");
+    assert_eq!(send(&*a, b"quote", Some(to)), Ok(5));
+    let image = NamespaceQueues::capture(&nets, 1024).unwrap();
+    for _ in 0..2 {
+        assert_eq!(a.take_error(), Some(Errno::ECONNREFUSED));
+        let mut bytes = [0; 5];
+        let error = a.recv(&mut bytes, MsgFlags::MSG_ERRQUEUE).unwrap();
+        assert_eq!(&bytes, b"quote");
+        assert_eq!(error.from, Some(to));
+        assert!(!error.control.is_empty());
+        assert_eq!(
+            a.recv(&mut bytes, MsgFlags::MSG_ERRQUEUE),
+            Err(Errno::EAGAIN)
+        );
+        image.restore(&nets).unwrap();
+    }
 }
