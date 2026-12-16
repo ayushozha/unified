@@ -147,3 +147,47 @@ def test_builder_validates_module_before_first_call():
         rl.World.builder('(module (import "env" "a" (func)) (memory (export "m") 1))').create()
     with pytest.raises(ValueError):
         rl.World.builder("bad input").compile()
+
+
+EPISODE = FIXTURE.with_name("episode.wat").read_text()
+
+
+def test_episode_branching_and_stop_reasons():
+    w = rl.World.create(EPISODE)
+    assert w.reset(seed=42) == (42, {})
+    assert w.step(1) == (43, 1.0, False, False, {"step": 1})
+    active = w.snapshot()
+    assert w.step(2) == (45, 2.0, True, False, {"step": 2})
+    with pytest.raises(RuntimeError, match="episode finished"):
+        w.step(1)
+    w.rewind(active)
+    assert w.step(3) == (46, 3.0, False, True, {"step": 2})
+    with pytest.raises(RuntimeError, match="episode finished"):
+        w.fork().step(1)
+    assert w.reset() == (0, {})
+    assert w.step(1) == (1, 1.0, False, False, {"step": 1})
+
+
+def test_invalid_results_and_failed_resets_leave_the_branch_unchanged():
+    w = rl.World.create(EPISODE)
+    assert w.reset(seed=5) == (5, {})
+    with pytest.raises(RuntimeError):
+        w.reset(seed=99)
+    for action in [-1, -2, -3]:
+        with pytest.raises(RuntimeError):
+            w.step(action)
+    assert w.step(1) == (6, 1.0, False, False, {"step": 1})
+    with pytest.raises(OverflowError):
+        w.reset(seed=-1)
+    assert w.step(1)[0] == 7
+    assert w.reset(seed=2**64 - 1) == (-1, {})
+
+
+def test_plain_world_reset_is_preserved():
+    w = rl.World.create(MODULE)
+    assert w.reset() is None
+    with pytest.raises(KeyError):
+        w.reset(seed=1)
+    with pytest.raises(RuntimeError):
+        w.step(7)
+    assert w.call("step", 1) == 2

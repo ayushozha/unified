@@ -202,3 +202,45 @@ fn builders_derive_independent_limits_and_preserve_defaults() {
         Err(Error::Exhausted)
     ));
 }
+
+const ENV: &[u8] = include_bytes!("fixtures/episode.wat");
+
+#[test]
+fn steps_restore_the_episode_cursor_and_both_stop_conditions() {
+    let mut w = World::create(ENV).unwrap();
+    assert_eq!(w.reset_episode(7).unwrap(), 7);
+    assert_eq!(w.step(1).unwrap().number, 1);
+    let active = w.snapshot();
+    let last = w.step(2).unwrap();
+    assert!(last.terminated && !last.truncated);
+    assert_eq!((last.observation, last.reward, last.number), (10, 2.0, 2));
+    let terminal = w.snapshot();
+    assert!(matches!(w.fork().step(0), Err(Error::ResetRequired)));
+    w.rewind(&active).unwrap();
+    let cut = w.step(3).unwrap();
+    assert_eq!((cut.observation, cut.number), (11, 2));
+    assert!(cut.truncated && !cut.terminated);
+    assert!(matches!(w.step(1), Err(Error::ResetRequired)));
+    w.reset_episode(0).unwrap();
+    assert_eq!(w.step(1).unwrap().number, 1);
+    w.rewind(&terminal).unwrap();
+    assert!(matches!(w.step(1), Err(Error::ResetRequired)));
+}
+
+#[test]
+fn invalid_transition_and_failed_reset_are_atomic() {
+    let mut w = World::create(ENV).unwrap();
+    w.reset_episode(4).unwrap();
+    let before = w.snapshot();
+    assert!(matches!(w.reset_episode(99), Err(Error::Trap(_))));
+    assert!(matches!(w.step(-1), Err(Error::Trap(_))));
+    for action in [-2, -3] {
+        assert!(matches!(w.step(action), Err(Error::Transition(_))));
+    }
+    assert_eq!(before.memory(), w.snapshot().memory());
+    let step = w.step(1).unwrap();
+    assert_eq!((step.observation, step.number), (5, 1));
+    let mut raw = program().create();
+    assert!(matches!(raw.step(10), Err(Error::Transition(_))));
+    assert_eq!(call(&mut raw, "step", 2), 3);
+}
