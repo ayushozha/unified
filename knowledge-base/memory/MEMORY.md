@@ -35,3 +35,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-029-batch.md](mem-029-batch.md) | **SDK-07** · Keep batch publication atomic and select failures by lane index. |
 | [mem-030-gymnasium.md](mem-030-gymnasium.md) | **INT-07** · Preserve Gymnasium mask semantics and isolate the returned arrays. |
 | [mem-031-persistence.md](mem-031-persistence.md) | **SDK-12** · Compare grown images against the configured page limit and module maximum. |
+| [mem-032-parity.md](mem-032-parity.md) | **INF-17** · Use an expected run count to detect truncated inputs with complete JSON lines. |

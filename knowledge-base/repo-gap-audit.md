@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:07:53Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:09:53Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `103` | `37.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `104` | `37.7%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `46` | `16.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `120` | `43.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `119` | `43.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -29,7 +29,7 @@
 | 10. Security & Isolation | **23** | 13 | 1 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 10 | 0 | 0 | 4 | 4 |
 | 12. Ecosystem Integrations | **18** | 1 | 0 | 0 | 0 | 17 |
-| 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
+| 13. Production Infrastructure & Commercialization | **18** | 1 | 0 | 0 | 4 | 13 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
 | 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
@@ -358,7 +358,7 @@
 | `INF-14` | Audit logging | `P1` | **Not Implemented** | — | Structured JSONL security & admin audit stream. |
 | `INF-15` | Rolling upgrades | `P1` | **Not Implemented** | — | Drain active episodes or checkpoint-before-restart. |
 | `INF-16` | Disaster recovery | `P1` | **Not Implemented** | — | Rehydrate durable agents from object-storage checkpoints. |
-| `INF-17` | Customer parity harness | `P0-Launch` | **Not Implemented** | — | Build wasmer-rl verify-parity CLI comparing 1,000 customer runs offline. |
+| `INF-17` | Customer parity harness | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/parity.rs`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/cli.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_parity.py` | Offline command validated with 1,000 generated episodes per trial. No customer data tested. |
 | `INF-18` | OEM runtime licensing | `P2` | **Not Implemented** | — | Embeddable OEM daemon for GPU clouds (Runpod, Prime, etc.). |
 
 ### 18. AI App Generator & Preview-to-Edge Infrastructure (Track B)

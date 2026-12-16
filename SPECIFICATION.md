@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:07:53Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-16T19:09:53Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -326,7 +326,7 @@
 | `INF-14` | **Audit logging** | Record administrative and execution activity. | `P1` | `P1` | **Not Implemented** |
 | `INF-15` | **Rolling upgrades** | Upgrade workers without unnecessary workload loss. | `P1` | `P1` | **Not Implemented** |
 | `INF-16` | **Disaster recovery** | Recover from infrastructure failures. | `P1` | `P1` | **Not Implemented** |
-| `INF-17` | **Customer parity harness** | Validate complete workload migration. | `P0` | `P0-Launch` | **Not Implemented** |
+| `INF-17` | **Customer parity harness** | Validate complete workload migration. | `P0` | `P0-Launch` | **Validated** |
 | `INF-18` | **OEM runtime licensing** | Distribute Wasmer through cloud providers. | `P2` | `P2` | **Not Implemented** |
 
 ## 18. AI App Generator & Preview-to-Edge Infrastructure (Track B)

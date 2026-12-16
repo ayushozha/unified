@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:07:53Z",
+  "updated_at_utc": "2026-12-16T19:09:53Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3849,10 +3849,17 @@
       "description": "Validate complete workload migration.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build wasmer-rl verify-parity CLI comparing 1,000 customer runs offline."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/src/parity.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/cli.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_parity.py",
+        "benchmarks/wlk/world_parity.py"
+      ],
+      "evidence": [
+        "records/INF-17/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Offline command validated with 1,000 generated episodes per trial. No customer data tested."
     },
     {
       "id": "INF-18",
