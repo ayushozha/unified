@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SDK-07",
+  "capability_ids": [
+    "SDK-07"
+  ],
+  "timestamp_utc": "2026-12-16T19:01:33Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/world_batch.py",
+  "method": "Compare 16 sequential world.step calls with a 4-worker step_batch. The unit of throughput is complete batches per second. Verify every field in lane order. Five processes per mode, 513 operations per process. Python 3.12.13, local wheel. Setup is separate. The first step is cold. Timing includes result encoding and verification. Throughput also includes hashing. Process counters include the interpreter and runtime. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 54772933.4,
+      "p50": 12625042,
+      "p95": 207340292,
+      "p99": 207340292
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 1178083.4,
+      "p50": 1110958,
+      "p95": 1508625,
+      "p99": 1508625
+    },
+    "warm_step_ns": {
+      "n": 2560,
+      "mean": 956879.53,
+      "p50": 560666,
+      "p95": 2886584,
+      "p99": 6502958
+    },
+    "verified_steps_per_second": 1039.91,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 15319568,
+        "rss": 26902528
+      },
+      "live": {
+        "ri_phys_footprint": 17138264,
+        "rss": 49463296
+      }
+    },
+    "sha256": [
+      "0d1ebaacb54c50fee27f7a7f66f0f19e5aa590f13d067aeb4f5f89c3632cf3e4"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 16013141.8,
+      "p50": 18145917,
+      "p95": 23699167,
+      "p99": 23699167
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 4720041.6,
+      "p50": 934125,
+      "p95": 19632375,
+      "p99": 19632375
+    },
+    "warm_step_ns": {
+      "n": 2560,
+      "mean": 893759.94,
+      "p50": 404833,
+      "p95": 3225750,
+      "p99": 8192041
+    },
+    "verified_steps_per_second": 1104.65,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 15188496,
+        "rss": 26771456
+      },
+      "live": {
+        "ri_phys_footprint": 17400456,
+        "rss": 49692672
+      }
+    },
+    "sha256": [
+      "0d1ebaacb54c50fee27f7a7f66f0f19e5aa590f13d067aeb4f5f89c3632cf3e4"
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Ordered result bytes",
+      "passed": true,
+      "detail": "Each of ten fresh processes must match the independent SHA-256 0d1ebaacb54c50fee27f7a7f66f0f19e5aa590f13d067aeb4f5f89c3632cf3e4."
+    }
+  ],
+  "verdict": "PASS"
+}

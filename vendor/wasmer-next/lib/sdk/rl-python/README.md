@@ -70,3 +70,16 @@ non-binary flag or trap leaves the current episode unchanged.
 
 Plain modules without a reset export still support `world.reset()`.
 Use `call` for low-level exports. It does not update the episode position.
+
+## Parallel steps
+
+`pool = Pool(world, 4, workers=2)` forks four independent copies of the
+current world. Use `pool.step_batch([1, 0, 1, 0])` for four ordered step
+tuples. Worker threads run guest calls without the Python interpreter lock.
+Each worker keeps a private Wasmer store. Worker count defaults to the smaller
+of available host threads and batch size.
+
+`pool.reset_batch([10, None, None, 13])` starts new episodes for the first
+and fourth worlds. Skipped lanes return `None`. Supply one action or seed
+entry per world. If any lane fails the whole batch stays at the previous
+step. Errors identify the first failing lane, counting from zero.
