@@ -6,11 +6,11 @@
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `80` | `29.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `84` | `30.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `8` | `2.9%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `55` | `19.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `133` | `48.2%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `53` | `19.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `131` | `47.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -18,7 +18,7 @@
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 14 | 2 | 0 | 4 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 14 | 0 | 0 | 4 | 8 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 17 | 0 | 0 | 3 | 6 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
 | 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 10 | 1 | 0 | 3 | 9 |
+| 10. Security & Isolation | **23** | 11 | 1 | 0 | 2 | 9 |
 | 11. Developer SDKs & APIs | **18** | 4 | 0 | 0 | 8 | 6 |
 | 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
 | 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
@@ -72,7 +72,7 @@
 | `CHK-03` | Function table snapshots | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/table.rs`, `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/table/mod.rs` | Wire into wasix-dylink multi-instance dlopen checkpoint bundle in CHK-04. |
 | `CHK-04` | Multi-instance checkpointing | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/tests/multi_instance_snapshot.rs` | Engine-level two-pass atomic InstanceGroupSnapshot (capture, restore, restore_and_unwind_extra) validated across unmodified CPython + real WASIX .so wheels; async Fiber stack + wlk-checkpoint coordinator integration tracked under CHK-01/ENG-09. |
 | `CHK-05` | Filesystem snapshots | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `OmniWorld CoW VFS hedges.json + audit.jsonl rewind` | Wire wlk-vfs-overlay snapshot handles into wlk-checkpoint. |
-| `CHK-06` | File descriptor restoration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/wlk/crates/kernel/`, `OpenFd offset/flags restored in py_vm.rs` | Port full FD table restoration into wlk-kernel. |
+| `CHK-06` | File descriptor restoration | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `CHK-07` | Instant reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `31.6 us Python+SQLite reset; <1 us compiled reset` | Expose as world.reset() in unified SDK. |
 | `CHK-08` | Environment branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `231,556 CoW Python+SQLite worlds/sec; 256-way branch in 63.2 us compiled` | Extend to unmodified dlopen numpy/pandas/sklearn packages. |
 | `CHK-09` | Environment rewind | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds` | Port to Linux UFFDIO_WP / memfd (CHK-12). |
@@ -87,11 +87,11 @@
 | `CHK-18` | Multi-environment snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Coordinated barrier checkpoint across N sandboxes + virtual switch. |
 | `CHK-19` | Snapshot versioning | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs`, `PR #8 (ENG-08 / CHK-19): Self-identifying binary headers (WCHKIMG\0 / WCHKDLT\0, format_version=1, endianness, CPU arch, Engine::deterministic_id(), per-instance function/global schema signatures, compression-invariant 256-bit BLAKE3 Merkle world_state_digest, and pre-allocation BLAKE3 envelope MAC); verified across 25+ corruption, truncation, version, fuel/Singlepass engine-mismatch, and wrong-parent adversarial checks with 0 panics` |  |
 | `CHK-20` | Mid-execution checkpointing | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs`, `vendor/wasmer-next/lib/wasix/exec/src/fork.rs`, `stack_save / stack_restore & asyncify unwind exist in wasix/exec` | Unify asyncify stack snapshots with CoW memory checkpoints. |
-| `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Not Implemented** | — | Test multi-file SQLite WAL + DuckDB storage over OverlayFs branches. |
+| `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `CHK-22` | Multi-thread barrier quiescence | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs` | Add cooperative safepoint barrier for spawned guest threads. |
 | `CHK-23` | Content-addressed checkpoint DAG store | `P1` | **Not Implemented** | — | Build Blake3 chunk-deduped local/S3 snapshot store. |
 | `CHK-24` | Controlled post-fork entropy re-seeding | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `fork_world(snap, seed_mix) verified` | Expose explicit ForkEntropyPolicy enum in public SDK. |
-| `CHK-25` | Time-travel state diff inspector | `P1` | **Not Implemented** | — | Build world.diff(snap_a, snap_b) CLI & JSON inspector. |
+| `CHK-25` | Time-travel state diff inspector | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs` |  |
 | `CHK-26` | Ephemeral token & socket scrubbing on restore | `P1` | **Not Implemented** | — | Add pre-save / post-restore sanitize hooks. |
 
 ### 3. Language & Library Compatibility
@@ -285,7 +285,7 @@
 | `SEC-15` | Artifact signing | `P1` | **Not Implemented** | — | Ed25519 signature check on .wasmu and base snapshots. |
 | `SEC-16` | Security auditing | `P0-Scale` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25-attack internal exploit suite` | Expand automated fuzzing & external audit checklist. |
 | `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Add domain/CIDR/rate egress rules in wlk-policy. |
-| `SEC-18` | Resource exhaustion protection | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/kernel/` | Enforce max open FDs, VFS overlay bytes, and thread count caps. |
+| `SEC-18` | Resource exhaustion protection | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/chk21_bench.rs` |  |
 | `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
 | `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |

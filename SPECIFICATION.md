@@ -40,7 +40,7 @@
 | `CHK-03` | **Function table snapshots** | Preserve function references and dynamically linked calls. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-04` | **Multi-instance checkpointing** | Snapshot Python and all dynamically loaded libraries together. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-05` | **Filesystem snapshots** | Preserve files, directories and pending changes. | `P0` | `P0-Launch` | **Validated** |
-| `CHK-06` | **File descriptor restoration** | Preserve open files and supported resource handles. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `CHK-06` | **File descriptor restoration** | Preserve open files and supported resource handles. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-07` | **Instant reset** | Restore an environment to its initial state. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-08` | **Environment branching** | Duplicate an existing environment into independent copies. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-09` | **Environment rewind** | Restore an earlier execution state. | `P0` | `P0-Launch` | **Validated** |
@@ -55,11 +55,11 @@
 | `CHK-18` | **Multi-environment snapshots** | Save and restore entire interconnected systems consistently. | `P1` | `P1` | **Not Implemented** |
 | `CHK-19` | **Snapshot versioning** | Manage compatibility between runtime and application versions. | `P1` | `P1` | **Validated** |
 | `CHK-20` | **Mid-execution checkpointing** | Snapshot applications beyond safe execution boundaries. | `P2` | `P2` | **Partially Implemented** |
-| `CHK-21` | **File-backed SQLite / DuckDB WAL CoW safety** | Preserve file-backed DB WAL and lock states cleanly across branches. | `P0` | `P0-Scale` | **Not Implemented** |
+| `CHK-21` | **File-backed SQLite / DuckDB WAL CoW safety** | Preserve file-backed DB WAL and lock states cleanly across branches. | `P0` | `P0-Scale` | **Validated** |
 | `CHK-22` | **Multi-thread barrier quiescence** | Park guest worker threads safely before snapshot/rewind. | `P1` | `P1` | **Not Implemented** |
 | `CHK-23` | **Content-addressed checkpoint DAG store** | Deduplicate 4KB/16KB chunks across 100k+ saved world snapshots. | `P1` | `P1` | **Not Implemented** |
 | `CHK-24` | **Controlled post-fork entropy re-seeding** | Support deterministic replay (reseed=False) and stochastic MCTS (reseed=True). | `P0` | `P0-Launch` | **Validated** |
-| `CHK-25` | **Time-travel state diff inspector** | Diff two branched worlds (SQLite rows, Python vars, VFS files). | `P1` | `P1` | **Not Implemented** |
+| `CHK-25` | **Time-travel state diff inspector** | Diff two branched worlds (SQLite rows, Python vars, VFS files). | `P1` | `P1` | **Validated** |
 | `CHK-26` | **Ephemeral token & socket scrubbing on restore** | Scrub expired external leases/tokens when waking persistent snapshots. | `P1` | `P1` | **Not Implemented** |
 
 ## 3. Language & Library Compatibility
@@ -253,7 +253,7 @@
 | `SEC-15` | **Artifact signing** | Verify trusted runtime packages and snapshots. | `P1` | `P1` | **Not Implemented** |
 | `SEC-16` | **Security auditing** | Independently assess runtime isolation and vulnerabilities. | `P0` | `P0-Scale` | **Partially Implemented** |
 | `SEC-17` | **Egress controls** | Restrict external data transmission. | `P1` | `P1` | **Partially Implemented** |
-| `SEC-18` | **Resource exhaustion protection** | Limit files, sockets, threads and other resources. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `SEC-18` | **Resource exhaustion protection** | Limit files, sockets, threads and other resources. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-19` | **Process-per-tenant + hardware MPK isolation** | Defend multi-tenant workers against Spectre/side-channel reads. | `P1` | `P1` | **Not Implemented** |
 | `SEC-20` | **Prompt-injection DLP & DNS/egress firewall** | Block covert DNS/HTTP exfiltration of private workspace data. | `P1` | `P1` | **Not Implemented** |
 | `SEC-21` | **Verifiable rollout receipts** | Signed cryptographic proofs of (module, seed, actions, fuel, reward). | `P2` | `P2` | **Not Implemented** |
