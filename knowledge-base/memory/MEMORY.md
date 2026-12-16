@@ -55,3 +55,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-049-offline-agent-tools.md](mem-049-offline-agent-tools.md) | **AGT-07** · The explicit agent context shares the private workspace between verified shell tools and Python. SQLite transactions control local writes from the API results. |
 | [mem-050-guest-tls.md](mem-050-guest-tls.md) | **LNG-20a** · Pass loopback=True only when a guest needs private sockets. Use a disposable server identity for TLS checks. |
 | [mem-051-verified-host-https.md](mem-051-verified-host-https.md) | **LNG-20** · The guest connects to the gateway. Limit the CLI to the actual host loopback address and port that the SDK checks after translation. |
+| [mem-052-python-binary-calls.md](mem-052-python-binary-calls.md) | **PAR-05a** · Use call_bytes for trusted one-argument Python handlers. Copy from the live guest result before releasing it. Never keep its address after a call. |

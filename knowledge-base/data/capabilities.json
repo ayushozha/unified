@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T20:42:29Z",
+  "updated_at_utc": "2026-12-16T20:50:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1556,12 +1556,17 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/omniworld/engine/src/py_vm/exchange.rs",
+        "benchmarks/omniworld/engine/src/test_world.rs",
+        "benchmarks/wlk/omni_trial.py",
+        "benchmarks/wlk/omni_bytes.py"
       ],
       "evidence": [
-        "Direct guest linear-memory cmd_buf write in py_vm.rs"
+        "Direct guest linear-memory cmd_buf write in py_vm.rs",
+        "records/PAR-05a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Replace stdout string return with binary ring buffer / Arrow struct."
+      "gaps": "Direct bounded transfers passed on unmodified CPython. The full OmniWorld step path and result ring remain to be tested."
     },
     {
       "id": "PAR-06",
