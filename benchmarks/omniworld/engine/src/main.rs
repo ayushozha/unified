@@ -7,6 +7,7 @@ mod eng17_bench;
 mod eng20_bench;
 mod py_vm;
 mod rl;
+mod step_frame;
 #[cfg(test)]
 mod test_world;
 
@@ -45,30 +46,50 @@ fn query_process_memory_bytes() -> (u64, u64) {
 }
 
 const PY_BRIDGE_SETUP: &str = r#"
+from collections import deque
+from struct import Struct
 import omniworld_core as ow
 
 _ENV = None
+_step_record = Struct("<B18d")
+_recent_steps = deque(maxlen=8)
 
 def _boot(seed, shift, hor):
     global _ENV
+    _recent_steps.clear()
     _ENV = ow.OmniWorldEnv('/world', seed, bool(shift), hor)
     o = _ENV.get_obs_list()
     c = 1 if _ENV.is_crisis_turn() else 0
     print('OK|' + str(c) + '|' + ','.join(f'{x:.5f}' for x in o), flush=True)
 
-def _step(a):
+def _advance(a):
     o, r, d, inf = _ENV.step(a)
     b = 1 if inf['bankrupt'] else 0
     dn = 1 if d else 0
     c = 0 if d else (1 if _ENV.is_crisis_turn() else 0)
-    eq = inf['net_equity']
+    return o, r, dn, b, c, inf['net_equity']
+
+def _step(a):
+    _recent_steps.clear()
+    o, r, dn, b, c, eq = _advance(a)
     print(f'ST|{r:.5f}|{dn}|{b}|{c}|{eq:.2f}|' + ','.join(f'{x:.5f}' for x in o), flush=True)
+
+def _step_bytes(request):
+    action, = request
+    obs, reward, done, bankrupt, crisis, equity = _advance(action)
+    flags = done | (bankrupt << 1) | (crisis << 2)
+    _recent_steps.append(_step_record.pack(flags, reward, equity, *obs))
+    return _recent_steps[-1]
+
+def _read_step(request):
+    age, = request
+    return _recent_steps[-1 - age]
 
 def _fp():
     print('FP|' + _ENV.state_fingerprint() + '|' + ('1' if _ENV.con.in_transaction else '0'), flush=True)
 "#;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct StepOut {
     reward: f64,
     done: bool,
@@ -108,6 +129,13 @@ fn env_boot(
 }
 
 fn env_step(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, action: usize) -> StepOut {
+    // The benchmark uses the fixed OmniWorld fixture, whose actions wrap at ACT_DIM.
+    step_frame::request(pool, world, c"_step_bytes", (action % ACT_DIM) as u8)
+        .expect("OmniWorld step failed")
+}
+
+#[cfg(test)]
+fn env_step_text(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, action: usize) -> StepOut {
     let cmd = format!("_step({action})");
     let (rc, out) = pool.exec_python(world, &cmd);
     assert_eq!(rc, 0, "_step failed: {out}");
@@ -175,6 +203,8 @@ fn run_stage1(
         let _ = env_step(&mut pool, &mut master, (t * 3 + 1) % 8);
     }
     let (fp_turn12, in_tx_12) = env_fingerprint(&mut pool, &mut master);
+    let step_turn12 = step_frame::request(&mut pool, &mut master, c"_read_step", 0)
+        .expect("missing turn 12");
     assert!(in_tx_12, "SQLite must hold an open uncommitted transaction!");
 
     let t_snap = Instant::now();
@@ -207,6 +237,11 @@ fn run_stage1(
     let (fp_a_rewound, tx_rew) = env_fingerprint(&mut pool, &mut branch_a);
     assert_eq!(fp_a_rewound, fp_turn12, "rewind must restore exact Turn-12 SHA-256");
     assert!(tx_rew);
+    assert_eq!(
+        step_frame::request(&mut pool, &mut branch_a, c"_read_step", 0)
+            .expect("missing restored turn 12"),
+        step_turn12,
+    );
     for &a in &actions_b {
         let _ = env_step(&mut pool, &mut branch_a, a);
     }
