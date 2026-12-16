@@ -1,0 +1,7 @@
+# Provide measured tail latency to the world command
+
+Main has no world subcommand. SDK-17 added vendor/wasmer-next/lib/cli/src/commands/world.rs::bench at lines 89–112 in the local feature series. It measures and verifies every rewind plus step, then computes five exact ranks. Its legacy p99_99 selects the maximum on short runs. tests/world.rs explicitly covers the old keys. None of the related PR or ticket results adds a histogram to this command.
+
+Use the same [HDR Histogram](https://docs.rs/hdrhistogram/latest/hdrhistogram/struct.Histogram.html) logic as the WLK, RL, OmniWorld and Forge reports. Put the pure Rust computation in a private SDK crate. That keeps the vendored runtime build self-contained without linking the C entry point or the CLI wrapper. Keep benchmarks/latency as the adapter for existing consumers and refresh each lockfile. Limit the CLI dependency to its existing Cranelift world feature. Preserve exact order statistics and expose a separate histogram with counts and null where a requested tail is unresolved. Keep all histogram work after the timed loop and fail cleanly on a time conversion error.
+
+Test both sides of each tail threshold on the real command and retain its input and guest failure checks. Verify seed and checkpoint runs, CLI and SDK tests, reporting accuracy and standalone locked builds. The change affects reporting after a benchmark, never guest semantics. Do not modify previous observations.
