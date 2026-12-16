@@ -140,3 +140,88 @@ impl IoBuffers {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::py_vm::{
+        BaseMemFs, CMD_BUF_CAP, KernelState, MachCowSharedMemory, MemoryType, mk_pages,
+    };
+    use std::sync::Mutex;
+
+    fn context() -> GuestCtx {
+        let ty = MemoryType::new(mk_pages(1), Some(mk_pages(2)), true).unwrap();
+        GuestCtx {
+            mem: MachCowSharedMemory::new(ty, mk_pages(2)).unwrap(),
+            table: Mutex::new(None),
+            kernel: Mutex::new(KernelState::new(BaseMemFs::empty(), 42)),
+            dylink_handles: Mutex::new(None),
+        }
+    }
+
+    #[test]
+    fn end_of_memory_and_recovery() {
+        let c = context();
+        let last = c.mem.byte_len() as u32 - 4;
+        c.write_u32(last, 0x04030201).unwrap();
+        assert!(c.write_u64(last, 0).is_none());
+        assert!(c.write_cstr(last as usize, b"full").is_none());
+        assert!(c.read_str(last, 5).is_none());
+        assert!(c.write_bytes(usize::MAX, b"x").is_none());
+        assert!(c.zero_bytes(-1, 4).is_none());
+        assert_eq!(c.read_u32(last), Some(0x04030201));
+        c.write_cstr(last as usize, b"abc").unwrap();
+        assert_eq!(c.read_u32(last), Some(u32::from_le_bytes(*b"abc\0")));
+    }
+
+    #[test]
+    fn overlapping_io_uses_original_descriptors() {
+        let c = context();
+        // The first destination overlaps the next descriptor.
+        for (i, val) in [8, 4, 32, 2].into_iter().enumerate() {
+            c.write_u32((i * 4) as u32, val).unwrap();
+        }
+        let bufs = IoBuffers::read(&c, 0, 2, 40).unwrap();
+        assert_eq!(bufs.capacity, 6);
+        assert_eq!(bufs.scatter(&c, b"abcdef"), Some(6));
+        assert_eq!(c.read_str(8, 4).as_deref(), Some("abcd"));
+        assert_eq!(c.read_str(32, 2).as_deref(), Some("ef"));
+        c.write_u32(8, 32).unwrap();
+        c.write_u32(0, 16).unwrap();
+        c.write_bytes(16, b"1234").unwrap();
+        assert_eq!(
+            IoBuffers::read(&c, 0, 2, 40).unwrap().gather(&c).unwrap(),
+            b"1234ef"
+        );
+    }
+
+    #[test]
+    fn validates_all_parts_before_io() {
+        let c = context();
+        assert!(IoBuffers::read(&c, 0, -1, 0).is_none());
+        assert!(IoBuffers::read(&c, -1, 1, 0).is_none());
+        assert!(IoBuffers::read(&c, 0, 0, -1).is_none());
+        assert_eq!(IoBuffers::read(&c, -1, 0, 0).unwrap().capacity, 0);
+        c.write_u32(8, c.mem.byte_len() as u32 - 1).unwrap();
+        c.write_u32(12, 2).unwrap();
+        assert!(IoBuffers::read(&c, 0, 2, 40).is_none());
+        c.write_u32(12, 1).unwrap();
+        assert_eq!(IoBuffers::read(&c, 0, 2, 40).unwrap().capacity, 1);
+    }
+
+    #[test]
+    #[ignore = "requires the checked OmniWorld CPython image"]
+    fn validates_commands_before_execution() {
+        let (mut pool, mut world) = crate::test_world::python_world();
+        let too_long = " ".repeat(CMD_BUF_CAP);
+        for invalid in ["marker=1\0", &too_long] {
+            assert!(pool.try_exec_python(&mut world, invalid).is_err());
+        }
+        let (rc, msg) = pool.exec_python(&mut world, "assert 'marker' not in globals()");
+        assert_eq!(rc, 0, "{msg}");
+        let mut executor = pool.into_world_executor(world);
+        assert_ne!(executor.exec_python("marker=2\0").0, 0);
+        let (rc, msg) = executor.exec_python("assert 'marker' not in globals()");
+        assert_eq!(rc, 0, "{msg}");
+    }
+}
