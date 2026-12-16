@@ -15,7 +15,7 @@ use std::{
 use wasmer::{
     Engine, Instance, MemoryStyle, Module, Pages, Store, TrapCode, WorldExecutor, WorldSlot,
     imports,
-    sys::{BaseTunables, CompilerConfig, Cranelift, EngineBuilder, NativeEngineExt},
+    sys::{BaseTunables, Cranelift, EngineBuilder, NativeEngineExt},
 };
 mod deadline;
 use deadline::Watchdog;
