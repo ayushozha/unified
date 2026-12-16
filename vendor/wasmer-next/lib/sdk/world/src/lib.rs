@@ -19,6 +19,8 @@ use wasmer_middlewares::{
     metering::{MeteringPoints, get_remaining_points, set_remaining_points},
 };
 
+mod batch;
+pub use batch::{MAX_BATCH_SIZE, Pool};
 pub use wasmer::{Type, Value};
 
 /// A failed call leaves the last committed snapshot intact.
@@ -44,6 +46,8 @@ pub enum Error {
     Trap(String),
     #[error("cannot restore a snapshot from another program")]
     ForeignSnapshot,
+    #[error("environment {lane}: {source}")]
+    Batch { lane: usize, source: Box<Error> },
     #[error("world state: {0}")]
     State(String),
 }

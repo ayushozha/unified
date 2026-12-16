@@ -14,7 +14,11 @@ use wasmer_world::{Error, Limits, Type, Value};
 
 fn exception(err: Error) -> PyErr {
     let message = err.to_string();
-    match err {
+    let mut cause = &err;
+    while let Error::Batch { source, .. } = cause {
+        cause = source;
+    }
+    match cause {
         Error::Config(_) | Error::Module(_) | Error::Unsupported(_) | Error::ForeignSnapshot => {
             PyValueError::new_err(message)
         }
@@ -208,16 +212,7 @@ impl World {
     /// Return (observation, reward, terminated, truncated, info).
     fn step(&mut self, py: Python<'_>, action: i32) -> PyResult<Py<PyAny>> {
         let step = py.detach(|| self.0.step(action)).map_err(exception)?;
-        let info = PyDict::new(py);
-        info.set_item("step", step.number)?;
-        (
-            step.observation,
-            step.reward,
-            step.terminated,
-            step.truncated,
-            info,
-        )
-            .into_py_any(py)
+        transition(py, step)
     }
 
     /// Reset an episode or rewind a plain module to its original image.
@@ -244,5 +239,64 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;
     module.add_class::<World>()?;
+    module.add_class::<Pool>()?;
     module.add_class::<Snapshot>()
+}
+
+fn transition(py: Python<'_>, step: wasmer_world::Step) -> PyResult<Py<PyAny>> {
+    let info = PyDict::new(py);
+    info.set_item("step", step.number)?;
+    (
+        step.observation,
+        step.reward,
+        step.terminated,
+        step.truncated,
+        info,
+    )
+        .into_py_any(py)
+}
+
+/// A fixed pool of branches. Each batch commits in full or leaves every lane unchanged.
+#[pyclass(module = "wasmer_rl")]
+struct Pool(wasmer_world::Pool);
+
+#[pymethods]
+impl Pool {
+    #[new]
+    #[pyo3(signature = (world, size, *, workers=None))]
+    fn new(py: Python<'_>, world: &World, size: usize, workers: Option<usize>) -> PyResult<Self> {
+        py.detach(|| wasmer_world::Pool::new(&world.0, size, workers))
+            .map(Self)
+            .map_err(exception)
+    }
+
+    fn __len__(&self) -> usize {
+        self.0.size()
+    }
+
+    #[getter]
+    fn workers(&self) -> usize {
+        self.0.workers()
+    }
+
+    /// Run one action per lane and return step tuples in input order.
+    fn step_batch(&mut self, py: Python<'_>, actions: Vec<i32>) -> PyResult<Vec<Py<PyAny>>> {
+        py.detach(|| self.0.step_batch(&actions))
+            .map_err(exception)?
+            .into_iter()
+            .map(|s| transition(py, s))
+            .collect()
+    }
+
+    /// Reset each seeded lane. None skips that lane and returns None in its place.
+    fn reset_batch(&mut self, py: Python<'_>, seeds: Vec<Option<u64>>) -> PyResult<Vec<Py<PyAny>>> {
+        py.detach(|| self.0.reset_batch(&seeds))
+            .map_err(exception)?
+            .into_iter()
+            .map(|obs| match obs {
+                Some(value) => (value, PyDict::new(py)).into_py_any(py),
+                None => Ok(py.None()),
+            })
+            .collect()
+    }
 }

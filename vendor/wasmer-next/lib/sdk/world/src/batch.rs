@@ -1,0 +1,92 @@
+use super::{Error, Step, World};
+use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
+
+/// Maximum number of independent environments in one pool.
+pub const MAX_BATCH_SIZE: usize = 65_536;
+
+/// A fixed number of independent environments on a bounded, persistent worker pool.
+/// A failed operation preserves every lane. Results and failures follow input order.
+pub struct Pool {
+    worlds: Vec<World>,
+    workers: ThreadPool,
+}
+
+impl Pool {
+    /// Fork the template at its current episode position. The template is unaffected.
+    pub fn new(template: &World, size: usize, workers: Option<usize>) -> Result<Self, Error> {
+        if !(1..=MAX_BATCH_SIZE).contains(&size) {
+            return Err(Error::Config("batch size outside the supported range"));
+        }
+        let max = size.min(std::thread::available_parallelism().map_or(1, usize::from));
+        let count = workers.unwrap_or(max);
+        if !(1..=max).contains(&count) {
+            return Err(Error::Config(
+                "workers must be positive and fit the batch and host",
+            ));
+        }
+        let workers = ThreadPoolBuilder::new()
+            .num_threads(count)
+            .build()
+            .map_err(|e| Error::State(e.to_string()))?;
+        Ok(Self {
+            workers,
+            worlds: (0..size).map(|_| template.fork()).collect(),
+        })
+    }
+
+    /// Fixed number of lanes in each call.
+    pub fn size(&self) -> usize {
+        self.worlds.len()
+    }
+
+    /// Number of threads available to this pool.
+    pub fn workers(&self) -> usize {
+        self.workers.current_num_threads()
+    }
+
+    fn apply<I: Sync, O: Send>(
+        &mut self,
+        inputs: &[I],
+        operation: impl Fn(&mut World, &I) -> Result<O, Error> + Sync,
+    ) -> Result<Vec<O>, Error> {
+        if inputs.len() != self.size() {
+            return Err(Error::Config("expected one input per environment"));
+        }
+        // Indexed collection preserves ordering even when multiple lanes fail.
+        let staged: Vec<_> = self.workers.install(|| {
+            self.worlds
+                .par_iter()
+                .zip(inputs)
+                .enumerate()
+                .map(|(lane, (world, input))| {
+                    let mut next = world.fork();
+                    operation(&mut next, input)
+                        .map(|output| (next, output))
+                        .map_err(|cause| Error::Batch {
+                            lane,
+                            source: Box::new(cause),
+                        })
+                })
+                .collect()
+        });
+        let (worlds, outputs) = staged
+            .into_iter()
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .unzip();
+        self.worlds = worlds;
+        Ok(outputs)
+    }
+
+    /// Perform exactly one transition per environment.
+    pub fn step_batch(&mut self, actions: &[i32]) -> Result<Vec<Step>, Error> {
+        self.apply(actions, |world, action| world.step(*action))
+    }
+
+    /// Reset seeded lanes. A missing seed leaves a lane untouched and returns None.
+    pub fn reset_batch(&mut self, seeds: &[Option<u64>]) -> Result<Vec<Option<i32>>, Error> {
+        self.apply(seeds, |world, seed| {
+            seed.map(|s| world.reset_episode(s)).transpose()
+        })
+    }
+}

@@ -8184,6 +8184,7 @@ name = "wasmer-world"
 version = "8.0.0-alpha.1"
 dependencies = [
  "libc",
+ "rayon",
  "sha2",
  "thiserror 2.0.21",
  "wasmer-engine",
