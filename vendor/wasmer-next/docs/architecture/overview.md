@@ -71,7 +71,8 @@ embedding API, and the CLI runs programs through it.
 | `wlk-stdio-web` | `wlk/crates/stdio-web` | Bounded browser stdio transports |
 | `wlk-trace` | `wlk/crates/trace` | Syscall tracing layer |
 | `wlk-record` | `wlk/crates/record` | Bounded syscall and trajectory recording |
-| `wlk-policy`, `wlk-checkpoint` | `wlk/crates/{policy,checkpoint}` | Reserved crate names ([abi-and-codegen.md](abi-and-codegen.md)) |
+| `wlk-policy` | `wlk/crates/policy` | Reserved crate name |
+| `wlk-checkpoint` | `wlk/crates/checkpoint` | [Coordinated machine and switch checkpoints](abi-and-codegen.md#recording-replay-and-checkpointing) |
 | `wlk-native` | `wlk/crates/native` | Experimental runner for Linux x86-64 ELF programs over WLK ([native-runner.md](native-runner.md)) |
 | `wasix-runtime` | `lib/wasix/runtime` | Embedding facade: assembles kernel, drivers, layers and exec, and boots a `Machine` |
 | `wasix-exec` | `lib/wasix/exec` | Import shims, instances, suspension, asyncify, fork, return-to-guest ([execution.md](execution.md)) |

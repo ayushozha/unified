@@ -556,3 +556,5 @@ fn measure_queues(whole: bool) {
         r#"WLK_RESULT {{"rewind":{rewind},"capture_ns":{capture_ns},"charge":{charge},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{hash:?}}}"#
     );
 }
+
+mod fleet;

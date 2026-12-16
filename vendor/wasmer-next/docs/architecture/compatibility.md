@@ -66,7 +66,8 @@ detailed in [kernel.md](kernel.md#memory); fork and signals in
 ## Recording, snapshots and journals
 
 Embedders can export syscall and application events through `wlk-record`.
-Whole-machine replay and restore remain unavailable. WASIX v2
+The `wlk-checkpoint` host API coordinates embedder-supplied world state with a paused
+virtual switch. It does not automatically checkpoint every kernel resource. WASIX v2
 has no checkpoint import, and the v1 adapter's `proc_snapshot` returns
 `NOTSUP` (see
 [Guest ABI](abi-and-codegen.md#recording-replay-and-checkpointing)). The legacy

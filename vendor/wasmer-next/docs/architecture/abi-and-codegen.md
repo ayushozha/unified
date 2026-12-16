@@ -277,6 +277,28 @@ A scalar log cannot replay arbitrary guest memory, restore a running process
 or authorize host lookups. WASIX v2 has no checkpoint import. See
 [Compatibility](compatibility.md#recording-snapshots-and-journals).
 
+### Coordinating several environments
+
+Use `wlk_checkpoint::Fleet::new` with a dedicated virtual switch and a fixed
+list of environments. Execute each complete step through `Fleet::with`. Keep
+timers, direct clients and asynchronous callbacks inside this admission rule.
+No background operation may keep mutating a participant after its step ends.
+
+Implement `Environment::state` for each paused world and provide an independent
+`fork` for that state. Include the guest memory, globals, tables and mutable
+host context that must rewind together. Keep stable kernel handles outside.
+For example, the [engine integration test](../../../../benchmarks/omniworld/engine/tests/fleet.rs)
+uses `WorldSlot::fork_cow` and remounts the current slot on each step.
+A shallow clone of mutable memory would invalidate the checkpoint.
+
+Call `checkpoint(queue_limit)` at a safe point. The switch checks the cumulative
+network budget. Apply any guest memory budget in `fork`. A busy member or an
+active step returns `Busy` immediately. Retry after all steps have ended.
+`restore` prepares all replacements, validates the switch and installs them
+before wakeups. A rejected fork or stale switch leaves the live group unchanged.
+Discard the fleet after a panic. Images cannot move to another fleet, survive
+a topology change or restore resources outside the supplied state.
+
 ## Canonical WIT and the generator
 
 `lib/wasix/codegen` (package `wasix-codegen`) defines the ABI. It is a member of

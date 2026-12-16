@@ -28,7 +28,7 @@ The workspace contains 22 crates under `crates/`:
 | [wlk-trace](crates/trace) | Syscall tracing layer that emits each call and its result. |
 | [wlk-record](crates/record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](crates/policy) | Empty placeholder (doc comment only) for syscall filtering. |
-| [wlk-checkpoint](crates/checkpoint) | Empty placeholder (doc comment only) for kernel checkpoint/restore. |
+| [wlk-checkpoint](crates/checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
 | [wlk-native](crates/native) | Linux x86_64 ELF runner with seccomp/ptrace, WLK filesystem, process, volume, and socket bridges. |
 
 The kernel uses engine-free capability traits. Host implementations provide clocks, timers, randomness, standard I/O, task execution, and platform-specific drivers. Engine-specific imports, Store and Instance ownership, guest memory access, and runtime control stay in Wasmer.
