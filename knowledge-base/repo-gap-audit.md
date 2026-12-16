@@ -1,0 +1,394 @@
+# Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
+
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T01:15:00Z`
+
+## 1. Executive Summary by Status
+
+| Status | Count | Share | Meaning |
+| --- | ---: | ---: | --- |
+| **Validated** | `63` | `22.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Implemented** | `10` | `3.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Needs Fixing** | `4` | `1.4%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
+| **Partially Implemented** | `60` | `21.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `139` | `50.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
+
+## 2. Breakdown by Subsystem Section
+
+| Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1. Core Execution Engine | **22** | 6 | 3 | 2 | 9 | 2 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 7 | 0 | 1 | 4 | 14 |
+| 3. Language & Library Compatibility | **25** | 4 | 0 | 1 | 8 | 12 |
+| 4. Deterministic Execution & Virtual Environment | **12** | 6 | 1 | 0 | 3 | 2 |
+| 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
+| 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 1 | 0 | 0 | 6 | 18 |
+| 8. Real-Time Execution Infrastructure | **15** | 2 | 1 | 0 | 2 | 10 |
+| 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
+| 10. Security & Isolation | **23** | 9 | 2 | 0 | 3 | 9 |
+| 11. Developer SDKs & APIs | **18** | 4 | 0 | 0 | 8 | 6 |
+| 12. Ecosystem Integrations | **18** | 0 | 0 | 0 | 1 | 17 |
+| 13. Production Infrastructure & Commercialization | **18** | 0 | 0 | 0 | 4 | 14 |
+| 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
+| 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
+| 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
+
+## 3. Line-by-Line Repository Evidence & Remaining Gap Register
+
+### 1. Core Execution Engine
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `ENG-01` | Dynamic memory allocation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/memory.rs`, `benchmarks/forge-1m/results/verification_summary.json` | Auto-select Dynamic style by default in C/Python SDKs for bounded <=64 MiB modules. |
+| `ENG-02` | Lightweight instances | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/vm/src/instance/allocator.rs`, `benchmarks/forge-1m (8.9 KiB/world compiled, 3.1 MB eager CPython)` | Pair with ENG-15 shared function/table metadata for large 26k-fn modules. |
+| `ENG-03` | Shared runtime memory | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/results/wasmer8_omniworld_results.json` | Unify macOS Mach CoW and Linux sealed memfd under one Engine Tunable. |
+| `ENG-04` | Hardware Copy-on-Write | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)` | Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12). |
+| `ENG-05` | Fast initialization | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `bench1_batch_stragglers.json (0.12 ms median)`, `OmniWorld Stage 1 (8.33 ms CPython Mach-O load)` | Add pre-frozen Wizer disk snapshots (ENG-08) for <3 ms cold Python CLI startup. |
+| `ENG-06` | Compiler optimization | `P0-Launch` | **Needs Fixing** | `vendor/wasmer-next/lib/cli/src/`, `bench2_real_python_cliff.json (Cranelift 7.7x faster than Singlepass)` | Fix wasmer-next CLI fallback so Cranelift is prioritized ahead of Singlepass. |
+| `ENG-07` | Precompiled artifacts | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `PR #196 (17118add9a): 8.33 ms warm deserialize_from_file` | Wrap in multi-process content-addressed disk cache (ENG-20). |
+| `ENG-08` | Pre-initialized runtime images | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory golden master snapshot working` | Persist pre-warmed Python+numpy/pandas/sklearn heap images to disk (.wasmu + mem image). |
+| `ENG-09` | Dynamic linking | `P0-Launch` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs`, `vendor/wasmer-next/lib/wasix/exec/src/abi.rs`, `bench2_real_python_cliff.json (numpy 2.5.1, scipy 1.18, sklearn 1.8)` | Extend checkpointing across dlopen side-modules (CHK-04). |
+| `ENG-10` | Instance pooling | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `ThreadWorldPool (32,768 worlds across 16 warm executors)` | Package into reusable wasmer-rl Rust & Python SDK crate. |
+| `ENG-11` | Multithreading | `P1` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs`, `bench2 live threaded HTTP+SQLite web app (110.4 ms)` | Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22). |
+| `ENG-12` | SIMD optimization | `P1` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `Forge-1M Cranelift 128-bit SIMD (159,908 eps/s, 33.7x over Singlepass)` | Benchmark NumPy/OpenBLAS WASIX SIMD kernels vs native BLAS. |
+| `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `macOS arm64 validated; Linux sys backend present in repo` | Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts. |
+| `ENG-14` | Memory reclamation | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `CowMemBuffer::drop mach_vm_deallocate verified on 32,768 worlds` | Fix StoreObjects append-only Vec retention (ENG-16). |
+| `ENG-15` | Decoupled code/table sharing (World-Slot Multiplexing) | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Stage 2B 16-executor CoW multiplexer` | Move world-slot multiplexing directly into wasmer-engine / wlk-checkpoint. |
+| `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Needs Fixing** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `EC-02 & EC-03 documented` | Implement generational freelist in StoreObjects and configurable max_table_elements. |
+| `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/middlewares/src/metering.rs`, `bench3 deterministic step-budget grading (0.0% score flips)` | Optimize block-level Cranelift fuel emission without atomic contention. |
+| `ENG-18` | Tiered compilation (Cranelift -> LLVM) | `P1` | **Not Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `vendor/wasmer-engine/lib/compiler-llvm/` | Design background function hot-swap trampoline. |
+| `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Not Implemented** | — | Build pinned host-guest shared-memory view API. |
+| `ENG-20` | Content-addressed multi-process artifact cache | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-engine/lib/cache/`, `vendor/wasmer-next/lib/module-cache/`, `PR #196 deserialize_from_file` | Add multi-process lock-free eviction and version key. |
+| `ENG-21` | 64-bit WebAssembly (Memory64) | `P2` | **Partially Implemented** | `vendor/wasmer-engine/lib/types/src/features.rs` | Validate Memory64 codegen and WASIX pointer widths. |
+| `ENG-22` | Isomorphic Browser + Server execution | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-web/`, `vendor/wasmer-next/wlk/crates/vnet-web/` | End-to-end browser-to-Edge live handoff benchmark. |
+
+### 2. Checkpointing & Time-Travel Engine
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `CHK-01` | Complete memory snapshots | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `85.7 us CoW snapshot of 22 MiB CPython+SQLite` | Promote into vendor/wasmer-next/wlk/crates/checkpoint. |
+| `CHK-02` | Internal mutable globals | `P0-Launch` | **Needs Fixing** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/instance.rs`, `EC-05: python313.wasm required exporting #24/#215` | PR #1 target: expose Instance internal mutable global snapshot/restore API. |
+| `CHK-03` | Function table snapshots | `P0-Launch` | **Not Implemented** | `vendor/wasmer-engine/lib/vm/src/table.rs` | Add VMTable snapshot & restoration for grown indirect function tables. |
+| `CHK-04` | Multi-instance checkpointing | `P0-Launch` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs` | Snapshot main Instance + all dlopen side-module Instances atomically. |
+| `CHK-05` | Filesystem snapshots | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `OmniWorld CoW VFS hedges.json + audit.jsonl rewind` | Wire wlk-vfs-overlay snapshot handles into wlk-checkpoint. |
+| `CHK-06` | File descriptor restoration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/wlk/crates/kernel/`, `OpenFd offset/flags restored in py_vm.rs` | Port full FD table restoration into wlk-kernel. |
+| `CHK-07` | Instant reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `31.6 us Python+SQLite reset; <1 us compiled reset` | Expose as world.reset() in unified SDK. |
+| `CHK-08` | Environment branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `231,556 CoW Python+SQLite worlds/sec; 256-way branch in 63.2 us compiled` | Extend to unmodified dlopen numpy/pandas/sklearn packages. |
+| `CHK-09` | Environment rewind | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds` | Port to Linux UFFDIO_WP / memfd (CHK-12). |
+| `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 nested live snapshots (6,502 branches/s)` | Validate Depth 12-16 with pandas + fitted scikit-learn models. |
+| `CHK-11` | Dirty-page tracking | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `Linux /proc/self/pagemap reader implemented in wasix/exec` | Add soft-dirty / UFFDIO_WP write-protect fast reset loop. |
+| `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `Linux sealed memfd Base implemented` | Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64. |
+| `CHK-13` | Persistent checkpoints | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs` | Serialize memory + globals + VFS overlay + FDs to portable archive. |
+| `CHK-14` | Incremental checkpoints | `P1` | **Not Implemented** | — | Emit sparse dirty-page delta frames relative to parent snapshot. |
+| `CHK-15` | Checkpoint compression | `P1` | **Not Implemented** | — | Add zstd / LZ4 streaming compression over sparse page runs. |
+| `CHK-16` | Cross-machine restoration | `P1` | **Not Implemented** | — | Restore serialized checkpoint onto compatible CPU/ABI worker node. |
+| `CHK-17` | Network snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Snapshot in-flight virtual TCP/UDP ring buffers in wlk-vnet-switch. |
+| `CHK-18` | Multi-environment snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Coordinated barrier checkpoint across N sandboxes + virtual switch. |
+| `CHK-19` | Snapshot versioning | `P1` | **Not Implemented** | — | Embed engine + artifact + ABI fingerprint header in checkpoint format. |
+| `CHK-20` | Mid-execution checkpointing | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs`, `vendor/wasmer-next/lib/wasix/exec/src/fork.rs`, `stack_save / stack_restore & asyncify unwind exist in wasix/exec` | Unify asyncify stack snapshots with CoW memory checkpoints. |
+| `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Not Implemented** | — | Test multi-file SQLite WAL + DuckDB storage over OverlayFs branches. |
+| `CHK-22` | Multi-thread barrier quiescence | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs` | Add cooperative safepoint barrier for spawned guest threads. |
+| `CHK-23` | Content-addressed checkpoint DAG store | `P1` | **Not Implemented** | — | Build Blake3 chunk-deduped local/S3 snapshot store. |
+| `CHK-24` | Controlled post-fork entropy re-seeding | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `fork_world(snap, seed_mix) verified` | Expose explicit ForkEntropyPolicy enum in public SDK. |
+| `CHK-25` | Time-travel state diff inspector | `P1` | **Not Implemented** | — | Build world.diff(snap_a, snap_b) CLI & JSON inspector. |
+| `CHK-26` | Ephemeral token & socket scrubbing on restore | `P1` | **Not Implemented** | — | Add pre-save / post-restore sanitize hooks. |
+
+### 3. Language & Library Compatibility
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `LNG-01` | Python | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/rl-bench/`, `CPython 3.13.15 (1,818 stdlib files) validated` | Keep updated with CPython 3.13/3.14 point releases. |
+| `LNG-02` | Numerical computing | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `numpy 2.5.1 & scipy 1.18.0 validated on 51 MiB CSV (631 ms)` | Validate unmodified live CoW branching with NumPy/SciPy loaded. |
+| `LNG-03` | Data processing | `P0-Launch` | **Not Implemented** | — | Build/verify WASIX pandas & DuckDB wheels and test DataFrame branching. |
+| `LNG-04` | Machine learning | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `scikit-learn 1.8.0 LogisticRegression validated (3,198 ms Cranelift)` | Validate partial_fit Cython model branching & rewind in ChronoLab. |
+| `LNG-05` | Databases | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `SQLite 3.53.3 uncommitted tx branching validated` | Package and verify SQLAlchemy 2.x on WASIX Python. |
+| `LNG-06` | Data validation | `P0-Launch` | **Not Implemented** | — | Cross-compile pydantic-core Rust PyO3 wheel to WASIX. |
+| `LNG-07` | Mathematical verification | `P0-Launch` | **Not Implemented** | — | Bundle pure-Python SymPy + mpmath in warm RLVR math grader image. |
+| `LNG-08` | Testing | `P0-Launch` | **Not Implemented** | — | Bundle pytest + Hypothesis into standard RLVR coding image. |
+| `LNG-09` | Web applications | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `HTTPServer + SQLite threaded app validated (110.4 ms)` | Verify FastAPI + Starlette + pydantic-core + ASGI bridge (LNG-21). |
+| `LNG-10` | Serialization | `P1` | **Partially Implemented** | `stdlib json/struct validated` | Compile Rust orjson/msgpack WASIX wheels. |
+| `LNG-11` | Code analysis | `P1` | **Not Implemented** | — | Compile C regex and tree-sitter grammar wheels to WASIX. |
+| `LNG-12` | JavaScript/TypeScript | `P1` | **Partially Implemented** | `QuickJS / WinterJS WASIX packages exist in ecosystem` | Add JS/TS grading & branching benchmark to unified suite. |
+| `LNG-13` | Systems languages | `P0-Launch` | **Validated** | `benchmarks/forge-1m/guest/forge_arm.c`, `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `Clang wasm32 SIMD C/C++ & Rust guests validated` | Bundle in-sandbox Wasm clang/lld for compile-and-grade coding RLVR. |
+| `LNG-14` | Additional runtimes | `P2` | **Partially Implemented** | `WASIX PHP 8.x exists in Wasmer registry` | Benchmark PHP/WordPress & Lua CoW branching. |
+| `LNG-15` | Package distribution | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-next/lib/package/` | Publish curated RL/Data Science WASIX wheel bundle. |
+| `LNG-16` | Dependency compatibility | `P0-Scale` | **Not Implemented** | — | Build automated top-50 RL requirements.txt smoke matrix. |
+| `LNG-17` | Unmodified package branching | `P0-Launch` | **Needs Fixing** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Currently requires 2-global export patch on python313.wasm` | Close via PR #1 (CHK-02) + dlopen checkpointing (CHK-04). |
+| `LNG-18` | Automated Anybuild PyPI-to-WASIX wheel farm | `P0-Scale` | **Not Implemented** | — | Build automated PyO3/Cython/CMake WASIX cross-build pipeline. |
+| `LNG-19` | Columnar dataframes (Polars, PyArrow) | `P1` | **Not Implemented** | — | Port Rust Polars PyO3 ABI to WASIX. |
+| `LNG-20` | Python HTTP & async client stack | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `urllib.request over loopback validated` | Verify httpx/aiohttp + TLS over virtual and egress sockets. |
+| `LNG-21` | Zero-socket in-memory ASGI / WSGI bridge | `P0-Launch` | **Not Implemented** | — | Build direct Python ASGI host-call harness skipping TCP stack. |
+| `LNG-22` | Enterprise Office, PDF & HTML libraries | `P1` | **Not Implemented** | — | Verify pure-Python + C-ext document wheels for finance/consulting gyms. |
+| `LNG-23` | Pure-WASIX POSIX shell & coding CLI bundle | `P0-Launch` | **Not Implemented** | — | Assemble pure-WASIX CLI toolbelt for bash-using SWE/coding agents. |
+| `LNG-24` | External DB wire drivers | `P1` | **Not Implemented** | — | Test pure-Python pg8000/psycopg & redis-py over wlk-vnet. |
+| `LNG-25` | Compiled SIMD physics & robotics engines | `P1` | **Partially Implemented** | `benchmarks/forge-1m/guest/forge_arm.c`, `7-DOF Franka Panda contact-physics guest validated at 1M scale` | Compile full MuJoCo C engine to SIMD Wasm with sub-us branching. |
+
+### 4. Deterministic Execution & Virtual Environment
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `DET-01` | Virtual clocks | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Deterministic clock_time_get verified across 1,000-turn replay` | Integrate configurable clock step policy into wlk-kernel. |
+| `DET-02` | Seeded randomness | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `SplitMix64 WASI random_get + 1M bit-exact hash parity` | Expose per-world RNG seed in unified SDK. |
+| `DET-03` | RNG state restoration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Kernel PRNG + Python Mersenne Twister restored bit-for-bit` | Include NumPy PCG64 BitGenerator state test in ChronoLab. |
+| `DET-04` | Deterministic replay | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000-step 5/5 SHA-256 replay match (37.5 ms)` | Extend replay verification across multi-sandbox virtual networks. |
+| `DET-05` | Event recording | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/record/`, `vendor/wasmer-next/wlk/crates/trace/`, `wlk-record and wlk-trace crates present` | Wire compact binary trajectory & syscall event log export. |
+| `DET-06` | Virtual filesystem | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/vfs-overlay/`, `benchmarks/omniworld/engine/src/py_vm.rs`, `Shared 1,819-file RAM base FS + per-world CoW overlay` | Benchmark large multi-thousand-file repo overlays. |
+| `DET-07` | Virtual networking | `P1` | **Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `wlk-vnet-switch in-memory network crate present` | Benchmark 1,024+ sandboxes communicating over wlk-vnet-switch. |
+| `DET-08` | Network event replay | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/record/` | Record and replay virtual socket packet streams deterministically. |
+| `DET-09` | State fingerprinting | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `SHA-256 state_fingerprint() across SQLite+gen+VFS` | Add engine-level fast Blake3 dirty-page memory hasher. |
+| `DET-10` | Deterministic scheduling | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/cooperative.rs`, `Cooperative scheduler foundation in wasix/exec` | Enforce deterministic thread turn quanta when deterministic mode is on. |
+| `DET-11` | Host callback recording | `P1` | **Not Implemented** | — | Record external_lookup / host tool return payloads into replay tape. |
+| `DET-12` | Controlled numerical determinism | `P1` | **Partially Implemented** | `benchmarks/forge-1m/`, `100% bit-identical hashes between Wasmer 7 & Wasmer 8 on arm64` | Document NaN canonicalization and BLAS thread-reduction determinism. |
+
+### 5. Parallel & Distributed Execution
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `PAR-01` | Parallel sandbox execution | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench1_batch_stragglers.py`, `4,096 fresh sandboxes in 305.2 ms across 16 cores` | Expose in unified WorldPool SDK. |
+| `PAR-02` | Vectorized environments | `P0-Launch` | **Validated** | `benchmarks/forge-1m/`, `benchmarks/omniworld/`, `1M robotic arms @ 159,908 eps/s; 32,768 Python+SQLite worlds` | Wrap in Gymnasium VectorEnv Python interface. |
+| `PAR-03` | Batch stepping | `P0-Launch` | **Validated** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Batch stepping verified across 16 threads` | Expose zero-copy batch action/obs tensors in PyO3. |
+| `PAR-04` | Batch verification | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `1,000 reward programs graded in 27.1 ms (150 crashes isolated)` | Add Python/SQL/JS polyglot batch grader API. |
+| `PAR-05` | Shared-memory communication | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Direct guest linear-memory cmd_buf write in py_vm.rs` | Replace stdout string return with binary ring buffer / Arrow struct. |
+| `PAR-06` | Work-stealing scheduler | `P1` | **Partially Implemented** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `Rayon / atomic work-stealing in Forge-1M & RL-Bench` | Build Store-affine work-stealing queue for variable-length Python turns. |
+| `PAR-07` | Asynchronous execution | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/async_.rs`, `Async call_async support in wasmer-engine` | Integrate async suspension with GPU inference batching. |
+| `PAR-08` | Priority scheduling | `P1` | **Not Implemented** | — | Add multi-queue priority admission in worker pool. |
+| `PAR-09` | Backpressure | `P1` | **Not Implemented** | — | Enforce RSS watermark & queue depth backpressure. |
+| `PAR-10` | NUMA-aware scheduling | `P1` | **Not Implemented** | — | Pin worker Stores and CoW base memfds per Linux NUMA socket. |
+| `PAR-11` | Distributed worker pools | `P1` | **Not Implemented** | — | Build gRPC distributed rollout coordinator. |
+| `PAR-12` | Autoscaling | `P1` | **Not Implemented** | — | Add K8s HPA / queue-lag autoscaler metrics. |
+| `PAR-13` | Elastic cloud bursting | `P2` | **Not Implemented** | — | Overflow local BYOC workers to Managed Cloud. |
+| `PAR-14` | Environment migration | `P1` | **Not Implemented** | — | Build on CHK-14..16 delta checkpoint transfer. |
+| `PAR-15` | Failure recovery | `P1` | **Not Implemented** | — | Retry lost rollout shards from last persisted checkpoint. |
+
+### 6. Reinforcement Learning Infrastructure
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `RL-01` | Environment lifecycle | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `OmniWorld boot / step / rewind-reset / drop lifecycle` | Standardize Rust & Python trait. |
+| `RL-02` | Observation interface | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `16-dim float vector + text/SQL outputs` | Support structured dict, tensor, and token/text observations. |
+| `RL-03` | Action interface | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `Discrete actions & arbitrary Python code execution` | Add multi-tool JSON/code action parser for ChronoLab LLM mode. |
+| `RL-04` | Stateful multi-turn execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `40-to-1,000 turn stateful SQLite+Python episodes` | Extend to pandas + online scikit-learn state in ChronoLab. |
+| `RL-05` | Parallel rollouts | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `16-core parallel rollouts & 256-way crisis fan-out` | Package for grouped GRPO prompt batches. |
+| `RL-06` | Reward execution | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `0.0% reward variance under 95%+ CPU load` | Package reusable SQL/pytest/math verifier library. |
+| `RL-07` | Private verifiers | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `Split-sandbox verifier blocked 25/25 reward-hacking attacks` | Add read-only CoW snapshot mount between agent and verifier sandboxes. |
+| `RL-08` | Trajectory collection | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `TrajStep + GAE trajectory buffers` | Export trajectories in Parquet / HuggingFace Dataset format (RL-19). |
+| `RL-09` | Infrastructure fault handling | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `150/150 fatal C traps isolated and tagged cleanly` | Standardize FaultKind enum in SDK responses. |
+| `RL-10` | Grouped rollout execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `8-way counterfactual group rollouts per state` | Wire directly into Qwen2.5 LoRA GRPO loop. |
+| `RL-11` | PPO integration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `5-seed clipped PPO + GAE bit-matched against Native Python (18.791 vs 18.791)` | Add PyTorch Recurrent PPO & CleanRL/TRL wrappers. |
+| `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `Tree-GRPO advantage math validated on neural policy` | Run actual Qwen2.5-0.5B CPU LoRA GRPO post-training on ChronoLab. |
+| `RL-13` | Tree-GRPO support | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift` | Validate Tree-GRPO on real multi-turn LLM LoRA post-training. |
+| `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
+| `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000-turn SQLite+Python episode in 37.5 ms single-core` | Stress-test 5,000-turn episodes for zero heap drift. |
+| `RL-16` | Multi-agent environments | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `4-entity market economy inside single sandbox` | Connect separate agent sandboxes over wlk-vnet-switch. |
+| `RL-17` | Branch pruning | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)` | Add configurable memory-budget & value-threshold pruners. |
+| `RL-18` | Reward parity testing | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/`, `Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)` | Package into automated customer parity CLI (INF-17). |
+| `RL-19` | Replay datasets | `P1` | **Not Implemented** | — | Export Arrow/Parquet trajectory & branch-tree archives. |
+| `RL-20` | Environment registry | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/package/` | Publish versioned .webc RL environment templates. |
+| `RL-21` | Dead-group hindsight rewind rescue | `P1` | **Not Implemented** | — | Implement rolling turn-snapshot ring buffer + automatic dead-group rewind. |
+| `RL-22` | Step-level counterfactual credit (Vine-GRPO) | `P1` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `CounterfactualNode distillation verified` | Extend to token-sequence multi-turn LLM GRPO updates. |
+| `RL-23` | Sandboxed host tool & sub-LLM RPC | `P0-Launch` | **Not Implemented** | — | Implement Monty-compatible external_lookup host callback protocol. |
+| `RL-24` | Async off-policy rollout buffer | `P0-Scale` | **Not Implemented** | — | Build policy-versioned async rollout queue for vLLM + veRL. |
+| `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-hacking attacks blocked` | Expand to 40-exploit LLM red-team suite in ChronoLab. |
+| `RL-26` | Hard-state snapshot mining (Failure Bank) | `P1` | **Not Implemented** | — | Implement prioritized snapshot replay sampler. |
+| `RL-27` | Multi-modal binary observation framing | `P2` | **Not Implemented** | — | Add binary frame channel for visual/audio gyms. |
+| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Not Implemented** | — | Package 5 standard public benchmarks on Wasmer 8. |
+
+### 7. Long-Horizon Agent Infrastructure
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `AGT-01` | Persistent agent environments | `P0-Scale` | **Not Implemented** | — | Validate 24-72h Agent Marathon soak. |
+| `AGT-02` | Durable execution | `P0-Scale` | **Not Implemented** | — | Build on CHK-13 persistent checkpoints + AGT-22 cassette proxy. |
+| `AGT-03` | Suspend and resume | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-RAM CoW snapshot/restore working` | Add disk/NVMe page-out suspend (AGT-21). |
+| `AGT-04` | Automatic checkpointing | `P0-Scale` | **Not Implemented** | — | Auto-checkpoint at every N tool turns or external side-effect boundary. |
+| `AGT-05` | Agent recovery | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `In-memory rewind after crash/bankruptcy working` | Automate supervisor crash-restart from disk checkpoint. |
+| `AGT-06` | Persistent workspaces | `P0-Scale` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-overlay/` | Persist OverlayFs upper layers across restarts. |
+| `AGT-07` | Tool execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/`, `Python + SQLite + HTTP validated` | Add pure-WASIX POSIX shell + CLI bundle (LNG-23). |
+| `AGT-08` | External tool connectivity | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Wire allow-listed egress + host RPC gateway. |
+| `AGT-09` | MCP integration | `P1` | **Not Implemented** | — | Expose MCP client/server transport over WASIX stdio/SSE. |
+| `AGT-10` | Agent branching | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Live Python+SQLite+VFS branching validated` | Expose high-level agent speculative branch API. |
+| `AGT-11` | Multi-agent orchestration | `P1` | **Not Implemented** | — | Build supervisor DAG/swarm router over WorldPool. |
+| `AGT-12` | Agent messaging | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Add low-latency in-memory pub/sub mailbox channel. |
+| `AGT-13` | Event-driven execution | `P1` | **Not Implemented** | — | Trigger <10 ms CoW wake from webhook/queue ingress. |
+| `AGT-14` | Scheduled execution | `P1` | **Not Implemented** | — | Add cron trigger waking hibernated checkpoints. |
+| `AGT-15` | Human approval gates | `P1` | **Not Implemented** | — | Checkpoint & suspend on policy-flagged external actions until approved. |
+| `AGT-16` | Idempotent tool execution | `P0-Scale` | **Not Implemented** | — | Deduplicate outbound tool calls by (agent_id, turn, call_hash). |
+| `AGT-17` | Side-effect tracking | `P0-Scale` | **Not Implemented** | — | Append irreversible external calls to tamper-evident side-effect ledger. |
+| `AGT-18` | Transaction compensation | `P1` | **Not Implemented** | — | Register saga compensation handlers for committed external calls. |
+| `AGT-19` | Agent resource budgets | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `64 MiB cap + Store::interrupter()` | Add per-agent cumulative CPU-fuel & tool-call quotas. |
+| `AGT-20` | Persistent execution history | `P1` | **Not Implemented** | — | Build timeline viewer over saved checkpoints & tool logs. |
+| `AGT-21` | Scale-to-zero hibernation (0 MB idle RAM) | `P0-Scale` | **Not Implemented** | — | Implement file-backed demand-paged checkpoint wake. |
+| `AGT-22` | Outbound HTTP cassette proxy & idempotency gateway | `P0-Scale` | **Not Implemented** | — | Build host HTTP/TLS intercepting cassette proxy. |
+| `AGT-23` | Speculative dry-run world fork | `P1` | **Not Implemented** | — | Add world.fork(dry_run=True) with outbound network blocked. |
+| `AGT-24` | Live code & schema hot-migration | `P1` | **Not Implemented** | — | Decouple code base image upgrades from persistent data overlay. |
+| `AGT-25` | Zero-secret host credential broker | `P0-Launch` | **Not Implemented** | — | Strip secrets from guest env; inject at host egress proxy. |
+
+### 8. Real-Time Execution Infrastructure
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `26,643 Python+SQLite turns/s/core; 91% bare-metal Python speed` | Eliminate remaining stdout string parsing via binary buffers. |
+| `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us` | Measure p99.9 and p99.99 under 24h sustained load. |
+| `RT-03` | Preallocated memory | `P1` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Preallocated cmd_buf_ptr & warm executor pool` | Add preallocated CowMemBuffer slab pool. |
+| `RT-04` | CPU affinity | `P1` | **Not Implemented** | — | Add Linux pthread_setaffinity_np / macOS QoS pinning. |
+| `RT-05` | Priority execution queues | `P1` | **Not Implemented** | — | Add real-time vs batch lane scheduler. |
+| `RT-06` | Deadline-aware scheduling | `P1` | **Not Implemented** | — | Attach per-call deadline budget to Store::interrupter(). |
+| `RT-07` | Low-overhead event processing | `P1` | **Not Implemented** | — | Benchmark 1M+ msg/s ring-buffer event ingestion. |
+| `RT-08` | Shared-memory ring buffers | `P1` | **Not Implemented** | — | Implement lock-free SPSC/MPMC host-guest ring buffers. |
+| `RT-09` | Binary messaging | `P1` | **Not Implemented** | — | Replace text protocols with zero-copy flat/rkyv frames. |
+| `RT-10` | High-precision timestamps | `P1` | **Implemented** | `ns-resolution monotonic timers used across benchmarks` | Expose cycle-counter / monotonic ns telemetry headers. |
+| `RT-11` | Streaming interfaces | `P1` | **Not Implemented** | — | Add bidirectional streaming host-guest channel. |
+| `RT-12` | Real-time resource reservation | `P2` | **Not Implemented** | — | Dedicated pinned-core reservation pools. |
+| `RT-13` | Lock-free data structures | `P2` | **Not Implemented** | — | Remove GuestCtx Mutexes on single-threaded turn hot path. |
+| `RT-14` | Kernel-bypass networking | `P2` | **Not Implemented** | — | Evaluate io_uring / AF_XDP host ingress. |
+| `RT-15` | Latency observability | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `p50/p95/p99 recorded today` | Add HDRHistogram p99.9 & p99.99 to all benchmark runners. |
+
+### 9. Financial, Trading & HFT Infrastructure
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `FIN-01` | Historical market replay | `P1` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `1.9M-row financial trade ledger processed in 631 ms` | Build tick-level limit-order-book replay gym. |
+| `FIN-02` | Parallel strategy backtesting | `P1` | **Not Implemented** | — | Run 1,000 isolated Python/Rust strategies over shared read-only tick mmap. |
+| `FIN-03` | Market-state snapshots | `P1` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `Market regime, rival prices, debt & ledger snapshotted` | Extend to full limit-order-book depth snapshots. |
+| `FIN-04` | Counterfactual simulations | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `256-way counterfactual shock fan-out in 50.4 ms` | Benchmark shock counterfactuals on real market tick data. |
+| `FIN-05` | Strategy isolation | `P1` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `Full Wasm memory/network isolation` | Add deterministic fuel budget per tick callback. |
+| `FIN-06` | Risk calculation engine | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `Covenant/VaR balance-sheet checks` | Add vectorized Monte-Carlo VaR benchmark. |
+| `FIN-07` | Order-book simulation | `P1` | **Not Implemented** | — | Implement deterministic price-time priority matching guest. |
+| `FIN-08` | Event ordering | `P1` | **Implemented** | `benchmarks/omniworld/omniworld_core.py`, `Strict monotonic sequence ledger` | Verify multi-venue timestamp tie-breaking. |
+| `FIN-09` | Fixed-point arithmetic | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `GAAP debit==credit assertion` | Switch monetary ledgers to exact i64 micro-cents / Decimal. |
+| `FIN-10` | Market data adapters | `P2` | **Not Implemented** | — | Parquet/Arrow/ITCH historical feed readers. |
+| `FIN-11` | Trading execution adapters | `P2` | **Not Implemented** | — | FIX / REST simulated & gated execution sink. |
+| `FIN-12` | Pre-trade risk controls | `P2` | **Not Implemented** | — | Host-enforced max position & drawdown circuit breaker. |
+| `FIN-13` | Emergency kill switches | `P2` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `Store::interrupter() immediate trap` | Benchmark <10 us kill-switch latency across 1,000 sandboxes. |
+| `FIN-14` | Financial audit trails | `P1` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `CoW audit.jsonl + SQLite double-entry ledger` | Add cryptographic hash-chained audit export. |
+| `FIN-15` | Ultra-low-latency execution | `P2` | **Not Implemented** | — | Benchmark Wasm vs native C++ tick-to-trade nanoseconds. |
+
+### 10. Security & Isolation
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `SEC-01` | Memory isolation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/memory.rs`, `bench4: 150 OOB/crash injections, 0 neighbor canary bytes touched` | Maintain across shared-buffer views. |
+| `SEC-02` | Filesystem isolation | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `Blocked /etc, parent dir traversal, and host FS reads` | Audit symlink escape edge cases in wlk-vfs. |
+| `SEC-03` | Network isolation | `P0-Launch` | **Validated** | `vendor/wasmer-next/wlk/crates/policy/`, `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `0 unauthorized socket escapes` | Test L7 DNS/HTTP policy rules (SEC-20). |
+| `SEC-04` | CPU execution limits | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `Blocked while True: pass bombs where Monty default hung` | Combine Cranelift fuel metering (ENG-17) + Store::interrupter(). |
+| `SEC-05` | Memory limits | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Hard 64 MiB PY_MAX_PAGES cap in LinearMemory::grow` | Test 10GB allocation bomb inside NumPy/pandas. |
+| `SEC-06` | Execution interruption | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `Store::interrupter() + poll page in wasmer-engine` | Enable CompilerConfig::enable_host_interrupts in ChronoLab fault storm. |
+| `SEC-07` | Crash containment | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `850/850 valid tasks completed alongside 150 fatal C traps in 27.1 ms` | Test Cython/C-extension segfault containment under dlopen. |
+| `SEC-08` | Capability-based permissions | `P0-Launch` | **Implemented** | `vendor/wasmer-next/wlk/crates/policy/`, `wlk-policy capability crate` | Expose declarative capability manifest in Python SDK. |
+| `SEC-09` | Secrets management | `P1` | **Not Implemented** | — | Implement via Zero-Secret Host Credential Broker (AGT-25). |
+| `SEC-10` | Private verifier isolation | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-tampering exploits blocked` | Formalize Split-Memory Verifier Vault API. |
+| `SEC-11` | Cross-branch isolation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `32,768 diverged branches + COMMIT vs ROLLBACK zero cross-talk (vs os.fork file corruption!)` | Verify across dlopen side-module globals & WAL files. |
+| `SEC-12` | Unprivileged execution | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `4,096 sandboxes ran in 326.7 ms inside OS non-root network-denied sandbox-exec where Docker & Firecracker failed` | Validate inside Linux Apptainer/Slurm and K8s restricted pods. |
+| `SEC-13` | Tenant isolation | `P1` | **Not Implemented** | — | Enforce separate OS worker processes per tenant (SEC-19). |
+| `SEC-14` | Snapshot encryption | `P1` | **Not Implemented** | — | AES-256-GCM / ChaCha20-Poly1305 per-tenant snapshot encryption. |
+| `SEC-15` | Artifact signing | `P1` | **Not Implemented** | — | Ed25519 signature check on .wasmu and base snapshots. |
+| `SEC-16` | Security auditing | `P0-Scale` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25-attack internal exploit suite` | Expand automated fuzzing & external audit checklist. |
+| `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Add domain/CIDR/rate egress rules in wlk-policy. |
+| `SEC-18` | Resource exhaustion protection | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/kernel/` | Enforce max open FDs, VFS overlay bytes, and thread count caps. |
+| `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
+| `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |
+| `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
+| `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Not Implemented** | — | Add Linux Landlock + seccomp filter startup profile. |
+| `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Not Implemented** | — | Zero CoW pages before deallocation in compliance mode. |
+
+### 11. Developer SDKs & APIs
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `SDK-01` | Python SDK | `P0-Launch` | **Not Implemented** | `vendor/wasmer-next/lib/sdk/` | Build PyO3 shared-memory wasmer-rl Python package. |
+| `SDK-02` | Rust SDK | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-engine/lib/engine/`, `benchmarks/omniworld/engine/`, `Internal Rust engine crate working` | Extract clean public wasmer-world Rust crate. |
+| `SDK-03` | JavaScript SDK | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/napi/`, `vendor/wasmer-next/lib/sdk/js/`, `napi and JS bindings crates present` | Expose snapshot/fork/rewind APIs to Node/TS. |
+| `SDK-04` | Environment creation | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `boot_golden_master` | Expose ergonomic Builder API in Rust & Python. |
+| `SDK-05` | Execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `exec_python` | Support code, CLI command, and typed function calls. |
+| `SDK-06` | Environment stepping | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `env_step` | Standardize Gymnasium-compatible step signature. |
+| `SDK-07` | Batch execution | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `16-thread parallel fleet step` | Expose GIL-free parallel batch call in PyO3. |
+| `SDK-08` | Snapshot creation | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `85.7 us CoW snapshot` | Wrap in opaque SnapshotHandle in Python/Rust SDKs. |
+| `SDK-09` | Branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `231,556 worlds/sec CoW fork` | Expose world.fork(n=K, reseed=...) in SDK. |
+| `SDK-10` | Rewinding | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.6 us median rewind` | Expose world.rewind(snap_id) in SDK. |
+| `SDK-11` | Reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `env_boot via 31.6 us rewind to base_snap` | Expose world.reset(seed=...) in SDK. |
+| `SDK-12` | Persistence | `P1` | **Not Implemented** | — | Build on CHK-13..15 compressed disk snapshots. |
+| `SDK-13` | Suspend and resume | `P1` | **Not Implemented** | — | Build on AGT-21 demand-paged hibernation. |
+| `SDK-14` | Event subscription | `P1` | **Not Implemented** | — | Stream stdout, metrics, and trace events asynchronously. |
+| `SDK-15` | Resource configuration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `DynamicCowTunables 64 MiB + stack limits` | Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig. |
+| `SDK-16` | REST/gRPC APIs | `P1` | **Not Implemented** | — | Ship wasmer-rl-server with gRPC + REST endpoints. |
+| `SDK-17` | CLI | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/cli/`, `wasmer CLI builds and runs WASIX packages` | Add wasmer world {bench, snapshot, verify-parity} subcommands. |
+| `SDK-18` | Debugging tools | `P1` | **Not Implemented** | — | Pair with CHK-25 world.diff() inspector. |
+
+### 12. Ecosystem Integrations
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `INT-01` | SandboxFusion | `P0-Launch` | **Not Implemented** | — | Build drop-in POST /run_code SandboxFusion-compatible server. |
+| `INT-02` | Pydantic Monty | `P0-Launch` | **Not Implemented** | — | Build Monty external_lookup drop-in replacement shim. |
+| `INT-03` | veRL | `P0-Launch` | **Not Implemented** | — | Build veRL reward manager & branchable tool-env backend. |
+| `INT-04` | Hugging Face TRL | `P0-Launch` | **Not Implemented** | — | Build TRL GRPOTrainer Wasmer reward & multi-turn environment integration. |
+| `INT-05` | OpenEnv | `P0-Launch` | **Not Implemented** | — | Build WasmerOpenEnvProvider replacing Docker/UVProvider. |
+| `INT-06` | Prime Verifiers | `P0-Launch` | **Not Implemented** | — | Build WasmerPythonEnv & WasmerStatefulToolEnv for verifiers. |
+| `INT-07` | Gymnasium | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `step/obs/reward/done/info tuple matches Gym` | Implement full gymnasium.Env & gymnasium.vector.VectorEnv subclasses. |
+| `INT-08` | SkyRL | `P1` | **Not Implemented** | — | Test SkyRL trajectory runner against SandboxFusion/OpenEnv shim. |
+| `INT-09` | OpenRLHF | `P1` | **Not Implemented** | — | Add remote reward server adapter for OpenRLHF. |
+| `INT-10` | NVIDIA NeMo Gym | `P1` | **Not Implemented** | — | Provide NeMo Gym sandbox execution adapter. |
+| `INT-11` | Tinker | `P1` | **Not Implemented** | — | Provide low-latency local/cluster verifier hook for Tinker. |
+| `INT-12` | FastMCP | `P0-Launch` | **Not Implemented** | — | Plug Monty external_lookup shim into FastMCP CodeMode. |
+| `INT-13` | Pydantic AI | `P1` | **Not Implemented** | — | Provide Pydantic AI safe Python toolset backed by Wasmer 8. |
+| `INT-14` | LangGraph | `P1` | **Not Implemented** | — | Map LangGraph checkpointer to Wasmer CoW world snapshots. |
+| `INT-15` | Dify | `P1` | **Not Implemented** | — | Drop-in replacement for dify-sandbox HTTP code runner. |
+| `INT-16` | E2B-compatible API | `P2` | **Not Implemented** | — | Compatibility gateway for E2B Python CodeInterpreter SDK. |
+| `INT-17` | Ray | `P1` | **Not Implemented** | — | Wrap WorldPool as a NUMA-pinned Ray Actor. |
+| `INT-18` | OpenTelemetry | `P1` | **Not Implemented** | — | Emit OTel spans & Prometheus metrics from worker daemon. |
+
+### 13. Production Infrastructure & Commercialization
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `INF-01` | Kubernetes deployment | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `Non-root lockdown verified on macOS` | Ship Helm chart tested under K8s PodSecurity=restricted. |
+| `INF-02` | Slurm deployment | `P0-Launch` | **Not Implemented** | — | Ship static Linux binary + Apptainer/srun launch script. |
+| `INF-03` | Enterprise BYOC | `P0-Launch` | **Not Implemented** | — | Package offline-capable binary + license key verification. |
+| `INF-04` | Air-gapped deployment | `P1` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `Runs 100% from local pre-bundled rootfs & .wasmu` | Bundle offline WASIX wheel mirror tarball. |
+| `INF-05` | Private Registry | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/backend-api/` | Support private registry auth & local OCI/webc mirror. |
+| `INF-06` | Worker supervisor | `P1` | **Not Implemented** | — | Build crash-recovering multi-process supervisor daemon. |
+| `INF-07` | Managed Execution Cloud | `P1` | **Not Implemented** | — | Multi-tenant Wasmer Edge RL/Episode cloud API. |
+| `INF-08` | Persistent storage | `P1` | **Not Implemented** | — | S3 / GCS / local NVMe checkpoint backend. |
+| `INF-09` | Monitoring | `P0-Scale` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `phys_footprint, RSS, p50/p95/p99 logged` | Export live /metrics Prometheus endpoint. |
+| `INF-10` | Distributed tracing | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/trace/` | Propagate traceparent across rollout requests. |
+| `INF-11` | Usage metering | `P1` | **Not Implemented** | — | Meter episode-hours, completed grades, and dirty-page RAM-seconds. |
+| `INF-12` | Billing | `P1` | **Not Implemented** | — | Emit signed usage rollups for BYOC & Managed Cloud billing. |
+| `INF-13` | Enterprise access controls | `P1` | **Not Implemented** | — | Integrate org/token scopes with Wasmer backend. |
+| `INF-14` | Audit logging | `P1` | **Not Implemented** | — | Structured JSONL security & admin audit stream. |
+| `INF-15` | Rolling upgrades | `P1` | **Not Implemented** | — | Drain active episodes or checkpoint-before-restart. |
+| `INF-16` | Disaster recovery | `P1` | **Not Implemented** | — | Rehydrate durable agents from object-storage checkpoints. |
+| `INF-17` | Customer parity harness | `P0-Launch` | **Not Implemented** | — | Build wasmer-rl verify-parity CLI comparing 1,000 customer runs offline. |
+| `INF-18` | OEM runtime licensing | `P2` | **Not Implemented** | — | Embeddable OEM daemon for GPU clouds (Runpod, Prime, etc.). |
+
+### 18. AI App Generator & Preview-to-Edge Infrastructure (Track B)
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `APP-01` | <50 ms InstaBoot wake-from-sleep previews | `P0-Scale` | **Not Implemented** | — | Benchmark FastAPI/Reflex & PHP wake-from-checkpoint vs containers/Blaxel. |
+| `APP-02` | Browser-to-Edge seamless promotion | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-web/` | Build end-to-end browser Wasm -> Edge deploy flow. |
+| `APP-03` | In-sandbox HMR & file-watcher dev loop | `P0-Scale` | **Not Implemented** | — | Add virtual inotify/file-watch notifications on OverlayFs writes. |
+| `APP-04` | Coupled App + Database undo/branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `CoW VFS files + SQLite rewound together in 31.6 us` | Expose as prompt-checkpoint API for AI app builders. |
+| `APP-05` | White-label multi-tenant preview routing & TLS | `P0-Scale` | **Not Implemented** | — | Add multi-tenant Host-header sandbox router. |
+| `APP-06` | Turnkey WordPress / PHP / Laravel WASIX builder stack | `P1` | **Not Implemented** | — | Benchmark WASIX PHP + SQLite instant clone for WP AI builders. |
+| `APP-07` | Builder OEM billing & revenue-share API | `P1` | **Not Implemented** | — | Emit per-app-id request & active-ms telemetry. |
+
+### 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `WEB-01` | High-density Wasm HTML/DOM-to-Markdown & A11y parser | `P1` | **Not Implemented** | — | Compile Rust html5ever/readability Wasm extractor benchmark. |
+| `WEB-02` | Coupled Headless Browser + Wasmer Agent CoW Controller | `P1` | **Not Implemented** | — | Build CDP session state + Wasm memory coordinated snapshotter. |
+| `WEB-03` | Per-sandbox residential proxy & cookie-jar isolation | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet/` | Add per-sandbox SOCKS5/HTTP CONNECT upstream policy in vnet. |
+| `WEB-04` | Deterministic Web Time-Machine HTTP/DOM cassettes | `P1` | **Not Implemented** | — | Build HTTP/DOM cassette recorder & branchable Wasm replay server. |
+
+### 20. GPU Inference Bridge & Hardware Acceleration
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `ACC-01` | High-throughput vLLM / SGLang continuous-batching bridge | `P0-Scale` | **Not Implemented** | — | Build async batched token/tool RPC client for vLLM/SGLang. |
+| `ACC-02` | Host-accelerated tensor/ONNX/embedding callouts | `P1` | **Not Implemented** | — | Add gated host tensor/embedding inference import. |
+| `ACC-03` | Co-located GPU-node CPU governor (wasmer-rolloutd) | `P0-Scale` | **Not Implemented** | — | Add cgroup/cpuset reserve guard leaving GPU driver cores untouched. |
+| `ACC-04` | ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through | `P1` | **Partially Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `ARM64 NEON 128-bit SIMD validated in Forge-1M` | Benchmark x86_64 AVX2/AVX-512 codegen on Linux. |
+| `ACC-05` | RDMA / NVMe-oF fast remote checkpoint streaming | `P2` | **Not Implemented** | — | Evaluate zero-copy network transfer for CHK-16. |
+

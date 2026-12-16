@@ -1,0 +1,4039 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at_utc": "2026-12-16T01:15:00Z",
+  "total_capabilities": 276,
+  "capabilities": [
+    {
+      "id": "ENG-01",
+      "section": "1. Core Execution Engine",
+      "title": "Dynamic memory allocation",
+      "description": "Remove unnecessary virtual memory reservations for bounded workloads.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/memory.rs"
+      ],
+      "evidence": [
+        "benchmarks/forge-1m/results/verification_summary.json"
+      ],
+      "gaps": "Auto-select Dynamic style by default in C/Python SDKs for bounded <=64 MiB modules."
+    },
+    {
+      "id": "ENG-02",
+      "section": "1. Core Execution Engine",
+      "title": "Lightweight instances",
+      "description": "Reduce memory overhead per execution environment.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/instance/allocator.rs"
+      ],
+      "evidence": [
+        "benchmarks/forge-1m (8.9 KiB/world compiled, 3.1 MB eager CPython)"
+      ],
+      "gaps": "Pair with ENG-15 shared function/table metadata for large 26k-fn modules."
+    },
+    {
+      "id": "ENG-03",
+      "section": "1. Core Execution Engine",
+      "title": "Shared runtime memory",
+      "description": "Share unchanged runtime and library memory across environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "benchmarks/omniworld/results/wasmer8_omniworld_results.json"
+      ],
+      "gaps": "Unify macOS Mach CoW and Linux sealed memfd under one Engine Tunable."
+    },
+    {
+      "id": "ENG-04",
+      "section": "1. Core Execution Engine",
+      "title": "Hardware Copy-on-Write",
+      "description": "Copy memory pages only when environments modify them.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs"
+      ],
+      "evidence": [
+        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)"
+      ],
+      "gaps": "Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12)."
+    },
+    {
+      "id": "ENG-05",
+      "section": "1. Core Execution Engine",
+      "title": "Fast initialization",
+      "description": "Optimize cold and warm environment startup.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs"
+      ],
+      "evidence": [
+        "bench1_batch_stragglers.json (0.12 ms median)",
+        "OmniWorld Stage 1 (8.33 ms CPython Mach-O load)"
+      ],
+      "gaps": "Add pre-frozen Wizer disk snapshots (ENG-08) for <3 ms cold Python CLI startup."
+    },
+    {
+      "id": "ENG-06",
+      "section": "1. Core Execution Engine",
+      "title": "Compiler optimization",
+      "description": "Evaluate Cranelift, LLVM and Singlepass defaults by workload.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Needs Fixing",
+      "code_locations": [
+        "vendor/wasmer-next/lib/cli/src/"
+      ],
+      "evidence": [
+        "bench2_real_python_cliff.json (Cranelift 7.7x faster than Singlepass)"
+      ],
+      "gaps": "Fix wasmer-next CLI fallback so Cranelift is prioritized ahead of Singlepass."
+    },
+    {
+      "id": "ENG-07",
+      "section": "1. Core Execution Engine",
+      "title": "Precompiled artifacts",
+      "description": "Load compiled applications without recompiling them.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs"
+      ],
+      "evidence": [
+        "PR #196 (17118add9a): 8.33 ms warm deserialize_from_file"
+      ],
+      "gaps": "Wrap in multi-process content-addressed disk cache (ENG-20)."
+    },
+    {
+      "id": "ENG-08",
+      "section": "1. Core Execution Engine",
+      "title": "Pre-initialized runtime images",
+      "description": "Start Python and other runtimes with libraries already loaded.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "In-memory golden master snapshot working"
+      ],
+      "gaps": "Persist pre-warmed Python+numpy/pandas/sklearn heap images to disk (.wasmu + mem image)."
+    },
+    {
+      "id": "ENG-09",
+      "section": "1. Core Execution Engine",
+      "title": "Dynamic linking",
+      "description": "Support dynamically loaded native libraries and their dependencies.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs",
+        "vendor/wasmer-next/lib/wasix/exec/src/abi.rs"
+      ],
+      "evidence": [
+        "bench2_real_python_cliff.json (numpy 2.5.1, scipy 1.18, sklearn 1.8)"
+      ],
+      "gaps": "Extend checkpointing across dlopen side-modules (CHK-04)."
+    },
+    {
+      "id": "ENG-10",
+      "section": "1. Core Execution Engine",
+      "title": "Instance pooling",
+      "description": "Reuse execution instances across independent environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "ThreadWorldPool (32,768 worlds across 16 warm executors)"
+      ],
+      "gaps": "Package into reusable wasmer-rl Rust & Python SDK crate."
+    },
+    {
+      "id": "ENG-11",
+      "section": "1. Core Execution Engine",
+      "title": "Multithreading",
+      "description": "Support threaded applications and numerical libraries.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/thread.rs"
+      ],
+      "evidence": [
+        "bench2 live threaded HTTP+SQLite web app (110.4 ms)"
+      ],
+      "gaps": "Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22)."
+    },
+    {
+      "id": "ENG-12",
+      "section": "1. Core Execution Engine",
+      "title": "SIMD optimization",
+      "description": "Accelerate numerical calculations, simulations and data processing.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/compiler-cranelift/"
+      ],
+      "evidence": [
+        "Forge-1M Cranelift 128-bit SIMD (159,908 eps/s, 33.7x over Singlepass)"
+      ],
+      "gaps": "Benchmark NumPy/OpenBLAS WASIX SIMD kernels vs native BLAS."
+    },
+    {
+      "id": "ENG-13",
+      "section": "1. Core Execution Engine",
+      "title": "Cross-platform execution",
+      "description": "Support Linux x86-64, Linux ARM64 and macOS ARM64.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/"
+      ],
+      "evidence": [
+        "macOS arm64 validated; Linux sys backend present in repo"
+      ],
+      "gaps": "Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts."
+    },
+    {
+      "id": "ENG-14",
+      "section": "1. Core Execution Engine",
+      "title": "Memory reclamation",
+      "description": "Efficiently release unused memory and execution resources.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "CowMemBuffer::drop mach_vm_deallocate verified on 32,768 worlds"
+      ],
+      "gaps": "Fix StoreObjects append-only Vec retention (ENG-16)."
+    },
+    {
+      "id": "ENG-15",
+      "section": "1. Core Execution Engine",
+      "title": "Decoupled code/table sharing (World-Slot Multiplexing)",
+      "description": "Share immutable VMCallerCheckedAnyfunc & table metadata across worlds.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/instance/mod.rs",
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Stage 2B 16-executor CoW multiplexer"
+      ],
+      "gaps": "Move world-slot multiplexing directly into wasmer-engine / wlk-checkpoint."
+    },
+    {
+      "id": "ENG-16",
+      "section": "1. Core Execution Engine",
+      "title": "StoreObjects freelist & dynamic table budgets",
+      "description": "Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Needs Fixing",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/store.rs"
+      ],
+      "evidence": [
+        "EC-02 & EC-03 documented"
+      ],
+      "gaps": "Implement generational freelist in StoreObjects and configurable max_table_elements."
+    },
+    {
+      "id": "ENG-17",
+      "section": "1. Core Execution Engine",
+      "title": "Deterministic instruction-fuel metering",
+      "description": "Low-overhead Cranelift basic-block fuel counter (<5% overhead).",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/middlewares/src/metering.rs"
+      ],
+      "evidence": [
+        "bench3 deterministic step-budget grading (0.0% score flips)"
+      ],
+      "gaps": "Optimize block-level Cranelift fuel emission without atomic contention."
+    },
+    {
+      "id": "ENG-18",
+      "section": "1. Core Execution Engine",
+      "title": "Tiered compilation (Cranelift -> LLVM)",
+      "description": "Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/compiler-cranelift/",
+        "vendor/wasmer-engine/lib/compiler-llvm/"
+      ],
+      "evidence": [],
+      "gaps": "Design background function hot-swap trampoline."
+    },
+    {
+      "id": "ENG-19",
+      "section": "1. Core Execution Engine",
+      "title": "Zero-copy Host-Guest Arrow / DLPack buffers",
+      "description": "Pass large arrays/tensors across host-guest boundary without serialization.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build pinned host-guest shared-memory view API."
+    },
+    {
+      "id": "ENG-20",
+      "section": "1. Core Execution Engine",
+      "title": "Content-addressed multi-process artifact cache",
+      "description": "Lock-free disk cache for precompiled .wasmu Mach-O/ELF files.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/cache/",
+        "vendor/wasmer-next/lib/module-cache/"
+      ],
+      "evidence": [
+        "PR #196 deserialize_from_file"
+      ],
+      "gaps": "Add multi-process lock-free eviction and version key."
+    },
+    {
+      "id": "ENG-21",
+      "section": "1. Core Execution Engine",
+      "title": "64-bit WebAssembly (Memory64)",
+      "description": "Support single analytics/compiler sandboxes requiring >4 GiB RAM.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/types/src/features.rs"
+      ],
+      "evidence": [],
+      "gaps": "Validate Memory64 codegen and WASIX pointer widths."
+    },
+    {
+      "id": "ENG-22",
+      "section": "1. Core Execution Engine",
+      "title": "Isomorphic Browser + Server execution",
+      "description": "Run identical WASIX binaries in browser Wasm and server/Edge Wasmer 8.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vfs-web/",
+        "vendor/wasmer-next/wlk/crates/vnet-web/"
+      ],
+      "evidence": [],
+      "gaps": "End-to-end browser-to-Edge live handoff benchmark."
+    },
+    {
+      "id": "CHK-01",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Complete memory snapshots",
+      "description": "Save the entire application's memory state.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "85.7 us CoW snapshot of 22 MiB CPython+SQLite"
+      ],
+      "gaps": "Promote into vendor/wasmer-next/wlk/crates/checkpoint."
+    },
+    {
+      "id": "CHK-02",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Internal mutable globals",
+      "description": "Save and restore internal Wasm variables without modifying binaries.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Needs Fixing",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/store.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/instance.rs"
+      ],
+      "evidence": [
+        "EC-05: python313.wasm required exporting #24/#215"
+      ],
+      "gaps": "PR #1 target: expose Instance internal mutable global snapshot/restore API."
+    },
+    {
+      "id": "CHK-03",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Function table snapshots",
+      "description": "Preserve function references and dynamically linked calls.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/table.rs"
+      ],
+      "evidence": [],
+      "gaps": "Add VMTable snapshot & restoration for grown indirect function tables."
+    },
+    {
+      "id": "CHK-04",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Multi-instance checkpointing",
+      "description": "Snapshot Python and all dynamically loaded libraries together.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/dynamic.rs"
+      ],
+      "evidence": [],
+      "gaps": "Snapshot main Instance + all dlopen side-module Instances atomically."
+    },
+    {
+      "id": "CHK-05",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Filesystem snapshots",
+      "description": "Preserve files, directories and pending changes.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vfs-overlay/",
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "OmniWorld CoW VFS hedges.json + audit.jsonl rewind"
+      ],
+      "gaps": "Wire wlk-vfs-overlay snapshot handles into wlk-checkpoint."
+    },
+    {
+      "id": "CHK-06",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "File descriptor restoration",
+      "description": "Preserve open files and supported resource handles.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/wlk/crates/kernel/"
+      ],
+      "evidence": [
+        "OpenFd offset/flags restored in py_vm.rs"
+      ],
+      "gaps": "Port full FD table restoration into wlk-kernel."
+    },
+    {
+      "id": "CHK-07",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Instant reset",
+      "description": "Restore an environment to its initial state.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/forge-1m/"
+      ],
+      "evidence": [
+        "31.6 us Python+SQLite reset; <1 us compiled reset"
+      ],
+      "gaps": "Expose as world.reset() in unified SDK."
+    },
+    {
+      "id": "CHK-08",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Environment branching",
+      "description": "Duplicate an existing environment into independent copies.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "231,556 CoW Python+SQLite worlds/sec; 256-way branch in 63.2 us compiled"
+      ],
+      "gaps": "Extend to unmodified dlopen numpy/pandas/sklearn packages."
+    },
+    {
+      "id": "CHK-09",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Environment rewind",
+      "description": "Restore an earlier execution state.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds"
+      ],
+      "gaps": "Port to Linux UFFDIO_WP / memfd (CHK-12)."
+    },
+    {
+      "id": "CHK-10",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Recursive branching",
+      "description": "Support branches that create additional branches.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Stage 3B Depth 8 nested live snapshots (6,502 branches/s)"
+      ],
+      "gaps": "Validate Depth 12-16 with pandas + fitted scikit-learn models."
+    },
+    {
+      "id": "CHK-11",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Dirty-page tracking",
+      "description": "Identify and restore only modified memory pages.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs"
+      ],
+      "evidence": [
+        "Linux /proc/self/pagemap reader implemented in wasix/exec"
+      ],
+      "gaps": "Add soft-dirty / UFFDIO_WP write-protect fast reset loop."
+    },
+    {
+      "id": "CHK-12",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Linux-native CoW",
+      "description": "Implement efficient checkpointing on production Linux infrastructure.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
+        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs"
+      ],
+      "evidence": [
+        "Linux sealed memfd Base implemented"
+      ],
+      "gaps": "Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64."
+    },
+    {
+      "id": "CHK-13",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Persistent checkpoints",
+      "description": "Save environments to disk or object storage.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs"
+      ],
+      "evidence": [],
+      "gaps": "Serialize memory + globals + VFS overlay + FDs to portable archive."
+    },
+    {
+      "id": "CHK-14",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Incremental checkpoints",
+      "description": "Store only changes since the previous checkpoint.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Emit sparse dirty-page delta frames relative to parent snapshot."
+    },
+    {
+      "id": "CHK-15",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Checkpoint compression",
+      "description": "Reduce storage and network transfer costs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add zstd / LZ4 streaming compression over sparse page runs."
+    },
+    {
+      "id": "CHK-16",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Cross-machine restoration",
+      "description": "Move supported environments between compatible machines.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Restore serialized checkpoint onto compatible CPU/ABI worker node."
+    },
+    {
+      "id": "CHK-17",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Network snapshots",
+      "description": "Preserve virtual connections and pending messages.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+      ],
+      "evidence": [],
+      "gaps": "Snapshot in-flight virtual TCP/UDP ring buffers in wlk-vnet-switch."
+    },
+    {
+      "id": "CHK-18",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Multi-environment snapshots",
+      "description": "Save and restore entire interconnected systems consistently.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+      ],
+      "evidence": [],
+      "gaps": "Coordinated barrier checkpoint across N sandboxes + virtual switch."
+    },
+    {
+      "id": "CHK-19",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Snapshot versioning",
+      "description": "Manage compatibility between runtime and application versions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Embed engine + artifact + ABI fingerprint header in checkpoint format."
+    },
+    {
+      "id": "CHK-20",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Mid-execution checkpointing",
+      "description": "Snapshot applications beyond safe execution boundaries.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs",
+        "vendor/wasmer-next/lib/wasix/exec/src/fork.rs"
+      ],
+      "evidence": [
+        "stack_save / stack_restore & asyncify unwind exist in wasix/exec"
+      ],
+      "gaps": "Unify asyncify stack snapshots with CoW memory checkpoints."
+    },
+    {
+      "id": "CHK-21",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "File-backed SQLite / DuckDB WAL CoW safety",
+      "description": "Preserve file-backed DB WAL and lock states cleanly across branches.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Test multi-file SQLite WAL + DuckDB storage over OverlayFs branches."
+    },
+    {
+      "id": "CHK-22",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Multi-thread barrier quiescence",
+      "description": "Park guest worker threads safely before snapshot/rewind.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/thread.rs"
+      ],
+      "evidence": [],
+      "gaps": "Add cooperative safepoint barrier for spawned guest threads."
+    },
+    {
+      "id": "CHK-23",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Content-addressed checkpoint DAG store",
+      "description": "Deduplicate 4KB/16KB chunks across 100k+ saved world snapshots.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build Blake3 chunk-deduped local/S3 snapshot store."
+    },
+    {
+      "id": "CHK-24",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Controlled post-fork entropy re-seeding",
+      "description": "Support deterministic replay (reseed=False) and stochastic MCTS (reseed=True).",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "fork_world(snap, seed_mix) verified"
+      ],
+      "gaps": "Expose explicit ForkEntropyPolicy enum in public SDK."
+    },
+    {
+      "id": "CHK-25",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Time-travel state diff inspector",
+      "description": "Diff two branched worlds (SQLite rows, Python vars, VFS files).",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build world.diff(snap_a, snap_b) CLI & JSON inspector."
+    },
+    {
+      "id": "CHK-26",
+      "section": "2. Checkpointing & Time-Travel Engine",
+      "title": "Ephemeral token & socket scrubbing on restore",
+      "description": "Scrub expired external leases/tokens when waking persistent snapshots.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add pre-save / post-restore sanitize hooks."
+    },
+    {
+      "id": "LNG-01",
+      "section": "3. Language & Library Compatibility",
+      "title": "Python",
+      "description": "CPython 3.13 and standard library.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/",
+        "benchmarks/rl-bench/"
+      ],
+      "evidence": [
+        "CPython 3.13.15 (1,818 stdlib files) validated"
+      ],
+      "gaps": "Keep updated with CPython 3.13/3.14 point releases."
+    },
+    {
+      "id": "LNG-02",
+      "section": "3. Language & Library Compatibility",
+      "title": "Numerical computing",
+      "description": "NumPy, SciPy.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+      ],
+      "evidence": [
+        "numpy 2.5.1 & scipy 1.18.0 validated on 51 MiB CSV (631 ms)"
+      ],
+      "gaps": "Validate unmodified live CoW branching with NumPy/SciPy loaded."
+    },
+    {
+      "id": "LNG-03",
+      "section": "3. Language & Library Compatibility",
+      "title": "Data processing",
+      "description": "pandas, DuckDB.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build/verify WASIX pandas & DuckDB wheels and test DataFrame branching."
+    },
+    {
+      "id": "LNG-04",
+      "section": "3. Language & Library Compatibility",
+      "title": "Machine learning",
+      "description": "scikit-learn.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+      ],
+      "evidence": [
+        "scikit-learn 1.8.0 LogisticRegression validated (3,198 ms Cranelift)"
+      ],
+      "gaps": "Validate partial_fit Cython model branching & rewind in ChronoLab."
+    },
+    {
+      "id": "LNG-05",
+      "section": "3. Language & Library Compatibility",
+      "title": "Databases",
+      "description": "SQLite, SQLAlchemy.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "SQLite 3.53.3 uncommitted tx branching validated"
+      ],
+      "gaps": "Package and verify SQLAlchemy 2.x on WASIX Python."
+    },
+    {
+      "id": "LNG-06",
+      "section": "3. Language & Library Compatibility",
+      "title": "Data validation",
+      "description": "Pydantic, pydantic-core.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Cross-compile pydantic-core Rust PyO3 wheel to WASIX."
+    },
+    {
+      "id": "LNG-07",
+      "section": "3. Language & Library Compatibility",
+      "title": "Mathematical verification",
+      "description": "SymPy.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Bundle pure-Python SymPy + mpmath in warm RLVR math grader image."
+    },
+    {
+      "id": "LNG-08",
+      "section": "3. Language & Library Compatibility",
+      "title": "Testing",
+      "description": "pytest, Hypothesis.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Bundle pytest + Hypothesis into standard RLVR coding image."
+    },
+    {
+      "id": "LNG-09",
+      "section": "3. Language & Library Compatibility",
+      "title": "Web applications",
+      "description": "FastAPI, Starlette, supported ASGI execution.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+      ],
+      "evidence": [
+        "HTTPServer + SQLite threaded app validated (110.4 ms)"
+      ],
+      "gaps": "Verify FastAPI + Starlette + pydantic-core + ASGI bridge (LNG-21)."
+    },
+    {
+      "id": "LNG-10",
+      "section": "3. Language & Library Compatibility",
+      "title": "Serialization",
+      "description": "orjson, standard JSON, binary serialization.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [],
+      "evidence": [
+        "stdlib json/struct validated"
+      ],
+      "gaps": "Compile Rust orjson/msgpack WASIX wheels."
+    },
+    {
+      "id": "LNG-11",
+      "section": "3. Language & Library Compatibility",
+      "title": "Code analysis",
+      "description": "Tree-sitter, regex.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Compile C regex and tree-sitter grammar wheels to WASIX."
+    },
+    {
+      "id": "LNG-12",
+      "section": "3. Language & Library Compatibility",
+      "title": "JavaScript/TypeScript",
+      "description": "Node.js, QuickJS.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [],
+      "evidence": [
+        "QuickJS / WinterJS WASIX packages exist in ecosystem"
+      ],
+      "gaps": "Add JS/TS grading & branching benchmark to unified suite."
+    },
+    {
+      "id": "LNG-13",
+      "section": "3. Language & Library Compatibility",
+      "title": "Systems languages",
+      "description": "C, C++, Rust.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/forge-1m/guest/forge_arm.c",
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "Clang wasm32 SIMD C/C++ & Rust guests validated"
+      ],
+      "gaps": "Bundle in-sandbox Wasm clang/lld for compile-and-grade coding RLVR."
+    },
+    {
+      "id": "LNG-14",
+      "section": "3. Language & Library Compatibility",
+      "title": "Additional runtimes",
+      "description": "Go, Lua and PHP.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Partially Implemented",
+      "code_locations": [],
+      "evidence": [
+        "WASIX PHP 8.x exists in Wasmer registry"
+      ],
+      "gaps": "Benchmark PHP/WordPress & Lua CoW branching."
+    },
+    {
+      "id": "LNG-15",
+      "section": "3. Language & Library Compatibility",
+      "title": "Package distribution",
+      "description": "Precompiled WASIX wheels through Anybuild and Registry.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/package/"
+      ],
+      "evidence": [],
+      "gaps": "Publish curated RL/Data Science WASIX wheel bundle."
+    },
+    {
+      "id": "LNG-16",
+      "section": "3. Language & Library Compatibility",
+      "title": "Dependency compatibility",
+      "description": "Automated testing of complete dependency trees.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build automated top-50 RL requirements.txt smoke matrix."
+    },
+    {
+      "id": "LNG-17",
+      "section": "3. Language & Library Compatibility",
+      "title": "Unmodified package branching",
+      "description": "Snapshot standard packages without binary patching.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Needs Fixing",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Currently requires 2-global export patch on python313.wasm"
+      ],
+      "gaps": "Close via PR #1 (CHK-02) + dlopen checkpointing (CHK-04)."
+    },
+    {
+      "id": "LNG-18",
+      "section": "3. Language & Library Compatibility",
+      "title": "Automated Anybuild PyPI-to-WASIX wheel farm",
+      "description": "Compile customer requirements.txt C/Cython/Fortran/PyO3 wheels into pip index.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build automated PyO3/Cython/CMake WASIX cross-build pipeline."
+    },
+    {
+      "id": "LNG-19",
+      "section": "3. Language & Library Compatibility",
+      "title": "Columnar dataframes (Polars, PyArrow)",
+      "description": "Polars and PyArrow WASIX support.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Port Rust Polars PyO3 ABI to WASIX."
+    },
+    {
+      "id": "LNG-20",
+      "section": "3. Language & Library Compatibility",
+      "title": "Python HTTP & async client stack",
+      "description": "httpx, requests, urllib3, aiohttp, websockets + TLS.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+      ],
+      "evidence": [
+        "urllib.request over loopback validated"
+      ],
+      "gaps": "Verify httpx/aiohttp + TLS over virtual and egress sockets."
+    },
+    {
+      "id": "LNG-21",
+      "section": "3. Language & Library Compatibility",
+      "title": "Zero-socket in-memory ASGI / WSGI bridge",
+      "description": "Call FastAPI/Flask endpoints via shared memory (<20 us/turn).",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build direct Python ASGI host-call harness skipping TCP stack."
+    },
+    {
+      "id": "LNG-22",
+      "section": "3. Language & Library Compatibility",
+      "title": "Enterprise Office, PDF & HTML libraries",
+      "description": "openpyxl, pypdf, python-docx, Pillow, lxml, BeautifulSoup4.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Verify pure-Python + C-ext document wheels for finance/consulting gyms."
+    },
+    {
+      "id": "LNG-23",
+      "section": "3. Language & Library Compatibility",
+      "title": "Pure-WASIX POSIX shell & coding CLI bundle",
+      "description": "dash/brush + git, ripgrep, jq, sed, awk, patch, diff, tar in WASIX.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Assemble pure-WASIX CLI toolbelt for bash-using SWE/coding agents."
+    },
+    {
+      "id": "LNG-24",
+      "section": "3. Language & Library Compatibility",
+      "title": "External DB wire drivers",
+      "description": "psycopg, redis-py, MySQL wire clients.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Test pure-Python pg8000/psycopg & redis-py over wlk-vnet."
+    },
+    {
+      "id": "LNG-25",
+      "section": "3. Language & Library Compatibility",
+      "title": "Compiled SIMD physics & robotics engines",
+      "description": "MuJoCo-C, Box2D, Rapier3D compiled to SIMD Wasm.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/forge-1m/guest/forge_arm.c"
+      ],
+      "evidence": [
+        "7-DOF Franka Panda contact-physics guest validated at 1M scale"
+      ],
+      "gaps": "Compile full MuJoCo C engine to SIMD Wasm with sub-us branching."
+    },
+    {
+      "id": "DET-01",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Virtual clocks",
+      "description": "Reproduce time-dependent behavior.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Deterministic clock_time_get verified across 1,000-turn replay"
+      ],
+      "gaps": "Integrate configurable clock step policy into wlk-kernel."
+    },
+    {
+      "id": "DET-02",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Seeded randomness",
+      "description": "Reproduce randomized environment outcomes.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "benchmarks/forge-1m/"
+      ],
+      "evidence": [
+        "SplitMix64 WASI random_get + 1M bit-exact hash parity"
+      ],
+      "gaps": "Expose per-world RNG seed in unified SDK."
+    },
+    {
+      "id": "DET-03",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "RNG state restoration",
+      "description": "Preserve randomness across snapshots and branches.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Kernel PRNG + Python Mersenne Twister restored bit-for-bit"
+      ],
+      "gaps": "Include NumPy PCG64 BitGenerator state test in ChronoLab."
+    },
+    {
+      "id": "DET-04",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Deterministic replay",
+      "description": "Reproduce previous execution using recorded actions.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "1,000-step 5/5 SHA-256 replay match (37.5 ms)"
+      ],
+      "gaps": "Extend replay verification across multi-sandbox virtual networks."
+    },
+    {
+      "id": "DET-05",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Event recording",
+      "description": "Record inputs, outputs and state changes.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/record/",
+        "vendor/wasmer-next/wlk/crates/trace/"
+      ],
+      "evidence": [
+        "wlk-record and wlk-trace crates present"
+      ],
+      "gaps": "Wire compact binary trajectory & syscall event log export."
+    },
+    {
+      "id": "DET-06",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Virtual filesystem",
+      "description": "Isolate application files and support overlays.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vfs-overlay/",
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Shared 1,819-file RAM base FS + per-world CoW overlay"
+      ],
+      "gaps": "Benchmark large multi-thousand-file repo overlays."
+    },
+    {
+      "id": "DET-07",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Virtual networking",
+      "description": "Connect environments without requiring host ports.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+      ],
+      "evidence": [
+        "wlk-vnet-switch in-memory network crate present"
+      ],
+      "gaps": "Benchmark 1,024+ sandboxes communicating over wlk-vnet-switch."
+    },
+    {
+      "id": "DET-08",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Network event replay",
+      "description": "Reproduce recorded network interactions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/record/"
+      ],
+      "evidence": [],
+      "gaps": "Record and replay virtual socket packet streams deterministically."
+    },
+    {
+      "id": "DET-09",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "State fingerprinting",
+      "description": "Verify that restored environments match their original state.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "SHA-256 state_fingerprint() across SQLite+gen+VFS"
+      ],
+      "gaps": "Add engine-level fast Blake3 dirty-page memory hasher."
+    },
+    {
+      "id": "DET-10",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Deterministic scheduling",
+      "description": "Control supported concurrency behavior for reproducibility.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/wasix/exec/src/cooperative.rs"
+      ],
+      "evidence": [
+        "Cooperative scheduler foundation in wasix/exec"
+      ],
+      "gaps": "Enforce deterministic thread turn quanta when deterministic mode is on."
+    },
+    {
+      "id": "DET-11",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Host callback recording",
+      "description": "Record external host interactions for supported replay.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Record external_lookup / host tool return payloads into replay tape."
+    },
+    {
+      "id": "DET-12",
+      "section": "4. Deterministic Execution & Virtual Environment",
+      "title": "Controlled numerical determinism",
+      "description": "Define reproducibility guarantees across architectures and libraries.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/forge-1m/"
+      ],
+      "evidence": [
+        "100% bit-identical hashes between Wasmer 7 & Wasmer 8 on arm64"
+      ],
+      "gaps": "Document NaN canonicalization and BLAS thread-reduction determinism."
+    },
+    {
+      "id": "PAR-01",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Parallel sandbox execution",
+      "description": "Run independent workloads simultaneously.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench1_batch_stragglers.py"
+      ],
+      "evidence": [
+        "4,096 fresh sandboxes in 305.2 ms across 16 cores"
+      ],
+      "gaps": "Expose in unified WorldPool SDK."
+    },
+    {
+      "id": "PAR-02",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Vectorized environments",
+      "description": "Execute groups of RL environments together.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/forge-1m/",
+        "benchmarks/omniworld/"
+      ],
+      "evidence": [
+        "1M robotic arms @ 159,908 eps/s; 32,768 Python+SQLite worlds"
+      ],
+      "gaps": "Wrap in Gymnasium VectorEnv Python interface."
+    },
+    {
+      "id": "PAR-03",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Batch stepping",
+      "description": "Execute thousands of environment actions through one API.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/forge-1m/src_shared/forge_runner.rs",
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Batch stepping verified across 16 threads"
+      ],
+      "gaps": "Expose zero-copy batch action/obs tensors in PyO3."
+    },
+    {
+      "id": "PAR-04",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Batch verification",
+      "description": "Grade large groups of AI-generated outputs.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py",
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "1,000 reward programs graded in 27.1 ms (150 crashes isolated)"
+      ],
+      "gaps": "Add Python/SQL/JS polyglot batch grader API."
+    },
+    {
+      "id": "PAR-05",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Shared-memory communication",
+      "description": "Avoid unnecessary HTTP and serialization overhead.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Direct guest linear-memory cmd_buf write in py_vm.rs"
+      ],
+      "gaps": "Replace stdout string return with binary ring buffer / Arrow struct."
+    },
+    {
+      "id": "PAR-06",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Work-stealing scheduler",
+      "description": "Distribute work efficiently across CPU cores.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/forge-1m/src_shared/forge_runner.rs"
+      ],
+      "evidence": [
+        "Rayon / atomic work-stealing in Forge-1M & RL-Bench"
+      ],
+      "gaps": "Build Store-affine work-stealing queue for variable-length Python turns."
+    },
+    {
+      "id": "PAR-07",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Asynchronous execution",
+      "description": "Avoid blocking workers while environments wait.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/store/async_.rs"
+      ],
+      "evidence": [
+        "Async call_async support in wasmer-engine"
+      ],
+      "gaps": "Integrate async suspension with GPU inference batching."
+    },
+    {
+      "id": "PAR-08",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Priority scheduling",
+      "description": "Prioritize urgent or latency-sensitive workloads.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add multi-queue priority admission in worker pool."
+    },
+    {
+      "id": "PAR-09",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Backpressure",
+      "description": "Prevent overloaded workers from accepting unlimited work.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Enforce RSS watermark & queue depth backpressure."
+    },
+    {
+      "id": "PAR-10",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "NUMA-aware scheduling",
+      "description": "Optimize execution on large production servers.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Pin worker Stores and CoW base memfds per Linux NUMA socket."
+    },
+    {
+      "id": "PAR-11",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Distributed worker pools",
+      "description": "Execute environments across multiple machines.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build gRPC distributed rollout coordinator."
+    },
+    {
+      "id": "PAR-12",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Autoscaling",
+      "description": "Adjust capacity according to workload demand.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add K8s HPA / queue-lag autoscaler metrics."
+    },
+    {
+      "id": "PAR-13",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Elastic cloud bursting",
+      "description": "Move excess workloads to additional infrastructure.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Overflow local BYOC workers to Managed Cloud."
+    },
+    {
+      "id": "PAR-14",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Environment migration",
+      "description": "Move supported environment state between workers.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build on CHK-14..16 delta checkpoint transfer."
+    },
+    {
+      "id": "PAR-15",
+      "section": "5. Parallel & Distributed Execution",
+      "title": "Failure recovery",
+      "description": "Recover workloads after worker or machine failures.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Retry lost rollout shards from last persisted checkpoint."
+    },
+    {
+      "id": "RL-01",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Environment lifecycle",
+      "description": "Create, reset, step and close environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "OmniWorld boot / step / rewind-reset / drop lifecycle"
+      ],
+      "gaps": "Standardize Rust & Python trait."
+    },
+    {
+      "id": "RL-02",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Observation interface",
+      "description": "Return environment observations to models.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "16-dim float vector + text/SQL outputs"
+      ],
+      "gaps": "Support structured dict, tensor, and token/text observations."
+    },
+    {
+      "id": "RL-03",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Action interface",
+      "description": "Execute model-generated actions.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "Discrete actions & arbitrary Python code execution"
+      ],
+      "gaps": "Add multi-tool JSON/code action parser for ChronoLab LLM mode."
+    },
+    {
+      "id": "RL-04",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Stateful multi-turn execution",
+      "description": "Maintain environment state throughout long episodes.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "40-to-1,000 turn stateful SQLite+Python episodes"
+      ],
+      "gaps": "Extend to pandas + online scikit-learn state in ChronoLab."
+    },
+    {
+      "id": "RL-05",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Parallel rollouts",
+      "description": "Run multiple attempts at the same task.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "16-core parallel rollouts & 256-way crisis fan-out"
+      ],
+      "gaps": "Package for grouped GRPO prompt batches."
+    },
+    {
+      "id": "RL-06",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Reward execution",
+      "description": "Calculate rewards using deterministic grading code.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "0.0% reward variance under 95%+ CPU load"
+      ],
+      "gaps": "Package reusable SQL/pytest/math verifier library."
+    },
+    {
+      "id": "RL-07",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Private verifiers",
+      "description": "Isolate grading rules from the agent.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "Split-sandbox verifier blocked 25/25 reward-hacking attacks"
+      ],
+      "gaps": "Add read-only CoW snapshot mount between agent and verifier sandboxes."
+    },
+    {
+      "id": "RL-08",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Trajectory collection",
+      "description": "Record actions, observations, rewards and outcomes.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/rl.rs"
+      ],
+      "evidence": [
+        "TrajStep + GAE trajectory buffers"
+      ],
+      "gaps": "Export trajectories in Parquet / HuggingFace Dataset format (RL-19)."
+    },
+    {
+      "id": "RL-09",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Infrastructure fault handling",
+      "description": "Distinguish runtime failures from incorrect AI answers.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "150/150 fatal C traps isolated and tagged cleanly"
+      ],
+      "gaps": "Standardize FaultKind enum in SDK responses."
+    },
+    {
+      "id": "RL-10",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Grouped rollout execution",
+      "description": "Support GRPO-style groups of attempts.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "8-way counterfactual group rollouts per state"
+      ],
+      "gaps": "Wire directly into Qwen2.5 LoRA GRPO loop."
+    },
+    {
+      "id": "RL-11",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "PPO integration",
+      "description": "Support policy-gradient training frameworks.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/rl.rs"
+      ],
+      "evidence": [
+        "5-seed clipped PPO + GAE bit-matched against Native Python (18.791 vs 18.791)"
+      ],
+      "gaps": "Add PyTorch Recurrent PPO & CleanRL/TRL wrappers."
+    },
+    {
+      "id": "RL-12",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "GRPO integration",
+      "description": "Support language-model post-training.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/rl.rs"
+      ],
+      "evidence": [
+        "Tree-GRPO advantage math validated on neural policy"
+      ],
+      "gaps": "Run actual Qwen2.5-0.5B CPU LoRA GRPO post-training on ChronoLab."
+    },
+    {
+      "id": "RL-13",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Tree-GRPO support",
+      "description": "Enable branching-based training algorithms.",
+      "priority": "P1",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift"
+      ],
+      "gaps": "Validate Tree-GRPO on real multi-turn LLM LoRA post-training."
+    },
+    {
+      "id": "RL-14",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "MCTS support",
+      "description": "Explore alternative decisions through tree search.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)"
+      ],
+      "gaps": "Add PUCT value/prior MCTS helper in Python SDK."
+    },
+    {
+      "id": "RL-15",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Long-horizon episodes",
+      "description": "Support thousands of sequential actions.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "1,000-turn SQLite+Python episode in 37.5 ms single-core"
+      ],
+      "gaps": "Stress-test 5,000-turn episodes for zero heap drift."
+    },
+    {
+      "id": "RL-16",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Multi-agent environments",
+      "description": "Support cooperating and competing agents.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "4-entity market economy inside single sandbox"
+      ],
+      "gaps": "Connect separate agent sandboxes over wlk-vnet-switch."
+    },
+    {
+      "id": "RL-17",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Branch pruning",
+      "description": "Limit computational growth when exploring alternatives.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)"
+      ],
+      "gaps": "Add configurable memory-budget & value-threshold pruners."
+    },
+    {
+      "id": "RL-18",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Reward parity testing",
+      "description": "Verify equivalent rewards across execution backends.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/results/"
+      ],
+      "evidence": [
+        "Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)"
+      ],
+      "gaps": "Package into automated customer parity CLI (INF-17)."
+    },
+    {
+      "id": "RL-19",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Replay datasets",
+      "description": "Export recorded trajectories for debugging and training.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Export Arrow/Parquet trajectory & branch-tree archives."
+    },
+    {
+      "id": "RL-20",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Environment registry",
+      "description": "Distribute reusable RL environments and verifiers.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/package/"
+      ],
+      "evidence": [],
+      "gaps": "Publish versioned .webc RL environment templates."
+    },
+    {
+      "id": "RL-21",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Dead-group hindsight rewind rescue",
+      "description": "Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement rolling turn-snapshot ring buffer + automatic dead-group rewind."
+    },
+    {
+      "id": "RL-22",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Step-level counterfactual credit (Vine-GRPO)",
+      "description": "Turn-local group advantages via live branching without separate PRM.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/rl.rs"
+      ],
+      "evidence": [
+        "CounterfactualNode distillation verified"
+      ],
+      "gaps": "Extend to token-sequence multi-turn LLM GRPO updates."
+    },
+    {
+      "id": "RL-23",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Sandboxed host tool & sub-LLM RPC",
+      "description": "Yield from Wasm to call host tools/LLMs with replay logging.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement Monty-compatible external_lookup host callback protocol."
+    },
+    {
+      "id": "RL-24",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Async off-policy rollout buffer",
+      "description": "Decouple CPU environment stepping from GPU token generation waves.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build policy-versioned async rollout queue for vLLM + veRL."
+    },
+    {
+      "id": "RL-25",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Anti-reward-hacking canary & monkey-patch traps",
+      "description": "Detect sys._getframe, builtins tampering, and test snooping.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "25/25 reward-hacking attacks blocked"
+      ],
+      "gaps": "Expand to 40-exploit LLM red-team suite in ChronoLab."
+    },
+    {
+      "id": "RL-26",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Hard-state snapshot mining (Failure Bank)",
+      "description": "Archive high-uncertainty mid-episode snapshots as future start states.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement prioritized snapshot replay sampler."
+    },
+    {
+      "id": "RL-27",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Multi-modal binary observation framing",
+      "description": "Zero-copy PNG/canvas/audio/chart observation buffers.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add binary frame channel for visual/audio gyms."
+    },
+    {
+      "id": "RL-28",
+      "section": "6. Reinforcement Learning Infrastructure",
+      "title": "Turnkey public leaderboard adapters",
+      "description": "Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Package 5 standard public benchmarks on Wasmer 8."
+    },
+    {
+      "id": "AGT-01",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Persistent agent environments",
+      "description": "Run agents continuously for hours, days or weeks.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Validate 24-72h Agent Marathon soak."
+    },
+    {
+      "id": "AGT-02",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Durable execution",
+      "description": "Resume agents after interruptions.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build on CHK-13 persistent checkpoints + AGT-22 cassette proxy."
+    },
+    {
+      "id": "AGT-03",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Suspend and resume",
+      "description": "Pause inactive agents without losing their state.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "In-RAM CoW snapshot/restore working"
+      ],
+      "gaps": "Add disk/NVMe page-out suspend (AGT-21)."
+    },
+    {
+      "id": "AGT-04",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Automatic checkpointing",
+      "description": "Save agent progress periodically.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Auto-checkpoint at every N tool turns or external side-effect boundary."
+    },
+    {
+      "id": "AGT-05",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Agent recovery",
+      "description": "Restore the last valid checkpoint after failure.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "In-memory rewind after crash/bankruptcy working"
+      ],
+      "gaps": "Automate supervisor crash-restart from disk checkpoint."
+    },
+    {
+      "id": "AGT-06",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Persistent workspaces",
+      "description": "Preserve code, files and databases.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vfs-overlay/"
+      ],
+      "evidence": [],
+      "gaps": "Persist OverlayFs upper layers across restarts."
+    },
+    {
+      "id": "AGT-07",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Tool execution",
+      "description": "Execute Python, shell-compatible operations, SQL and APIs.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/"
+      ],
+      "evidence": [
+        "Python + SQLite + HTTP validated"
+      ],
+      "gaps": "Add pure-WASIX POSIX shell + CLI bundle (LNG-23)."
+    },
+    {
+      "id": "AGT-08",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "External tool connectivity",
+      "description": "Connect agents to approved external services.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/"
+      ],
+      "evidence": [],
+      "gaps": "Wire allow-listed egress + host RPC gateway."
+    },
+    {
+      "id": "AGT-09",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "MCP integration",
+      "description": "Provide standardized access to external tools.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Expose MCP client/server transport over WASIX stdio/SSE."
+    },
+    {
+      "id": "AGT-10",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Agent branching",
+      "description": "Explore alternative approaches without losing progress.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "Live Python+SQLite+VFS branching validated"
+      ],
+      "gaps": "Expose high-level agent speculative branch API."
+    },
+    {
+      "id": "AGT-11",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Multi-agent orchestration",
+      "description": "Coordinate multiple autonomous agents.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build supervisor DAG/swarm router over WorldPool."
+    },
+    {
+      "id": "AGT-12",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Agent messaging",
+      "description": "Allow agents to communicate and exchange results.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+      ],
+      "evidence": [],
+      "gaps": "Add low-latency in-memory pub/sub mailbox channel."
+    },
+    {
+      "id": "AGT-13",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Event-driven execution",
+      "description": "Wake agents when external events occur.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Trigger <10 ms CoW wake from webhook/queue ingress."
+    },
+    {
+      "id": "AGT-14",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Scheduled execution",
+      "description": "Run agents periodically or at specific times.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add cron trigger waking hibernated checkpoints."
+    },
+    {
+      "id": "AGT-15",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Human approval gates",
+      "description": "Pause before sensitive or irreversible actions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Checkpoint & suspend on policy-flagged external actions until approved."
+    },
+    {
+      "id": "AGT-16",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Idempotent tool execution",
+      "description": "Prevent duplicate external actions during retries.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Deduplicate outbound tool calls by (agent_id, turn, call_hash)."
+    },
+    {
+      "id": "AGT-17",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Side-effect tracking",
+      "description": "Record external actions that cannot be rewound.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Append irreversible external calls to tamper-evident side-effect ledger."
+    },
+    {
+      "id": "AGT-18",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Transaction compensation",
+      "description": "Support corrective actions when workflows fail.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Register saga compensation handlers for committed external calls."
+    },
+    {
+      "id": "AGT-19",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Agent resource budgets",
+      "description": "Limit CPU, memory, time and tool consumption.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs"
+      ],
+      "evidence": [
+        "64 MiB cap + Store::interrupter()"
+      ],
+      "gaps": "Add per-agent cumulative CPU-fuel & tool-call quotas."
+    },
+    {
+      "id": "AGT-20",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Persistent execution history",
+      "description": "Inspect and debug long-running agent activity.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build timeline viewer over saved checkpoints & tool logs."
+    },
+    {
+      "id": "AGT-21",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Scale-to-zero hibernation (0 MB idle RAM)",
+      "description": "Page inactive agents to NVMe/S3 and wake in <10 ms.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement file-backed demand-paged checkpoint wake."
+    },
+    {
+      "id": "AGT-22",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Outbound HTTP cassette proxy & idempotency gateway",
+      "description": "Record external HTTP calls and short-circuit duplicates on recovery.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build host HTTP/TLS intercepting cassette proxy."
+    },
+    {
+      "id": "AGT-23",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Speculative dry-run world fork",
+      "description": "Test risky code/SQL edits on a CoW clone before live commit.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add world.fork(dry_run=True) with outbound network blocked."
+    },
+    {
+      "id": "AGT-24",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Live code & schema hot-migration",
+      "description": "Upgrade agent code without wiping persisted workspace state.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Decouple code base image upgrades from persistent data overlay."
+    },
+    {
+      "id": "AGT-25",
+      "section": "7. Long-Horizon Agent Infrastructure",
+      "title": "Zero-secret host credential broker",
+      "description": "Inject OAuth/API headers outside guest Wasm memory.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Strip secrets from guest env; inject at host egress proxy."
+    },
+    {
+      "id": "RT-01",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Low-latency execution",
+      "description": "Minimize execution overhead.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/",
+        "benchmarks/forge-1m/"
+      ],
+      "evidence": [
+        "26,643 Python+SQLite turns/s/core; 91% bare-metal Python speed"
+      ],
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers."
+    },
+    {
+      "id": "RT-02",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Predictable tail latency",
+      "description": "Reduce unexpected latency spikes.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/results/wasmer8_omniworld_results.json"
+      ],
+      "evidence": [
+        "Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us"
+      ],
+      "gaps": "Measure p99.9 and p99.99 under 24h sustained load."
+    },
+    {
+      "id": "RT-03",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Preallocated memory",
+      "description": "Avoid expensive allocations during critical execution.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Preallocated cmd_buf_ptr & warm executor pool"
+      ],
+      "gaps": "Add preallocated CowMemBuffer slab pool."
+    },
+    {
+      "id": "RT-04",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "CPU affinity",
+      "description": "Pin workloads to dedicated CPU cores.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add Linux pthread_setaffinity_np / macOS QoS pinning."
+    },
+    {
+      "id": "RT-05",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Priority execution queues",
+      "description": "Prioritize latency-sensitive operations.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add real-time vs batch lane scheduler."
+    },
+    {
+      "id": "RT-06",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Deadline-aware scheduling",
+      "description": "Detect and handle missed execution deadlines.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Attach per-call deadline budget to Store::interrupter()."
+    },
+    {
+      "id": "RT-07",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Low-overhead event processing",
+      "description": "Process continuous streams of events.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Benchmark 1M+ msg/s ring-buffer event ingestion."
+    },
+    {
+      "id": "RT-08",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Shared-memory ring buffers",
+      "description": "Transfer data between components efficiently.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement lock-free SPSC/MPMC host-guest ring buffers."
+    },
+    {
+      "id": "RT-09",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Binary messaging",
+      "description": "Reduce serialization and parsing costs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Replace text protocols with zero-copy flat/rkyv frames."
+    },
+    {
+      "id": "RT-10",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "High-precision timestamps",
+      "description": "Accurately measure and order events.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Implemented",
+      "code_locations": [],
+      "evidence": [
+        "ns-resolution monotonic timers used across benchmarks"
+      ],
+      "gaps": "Expose cycle-counter / monotonic ns telemetry headers."
+    },
+    {
+      "id": "RT-11",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Streaming interfaces",
+      "description": "Support continuous audio, financial and application data.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add bidirectional streaming host-guest channel."
+    },
+    {
+      "id": "RT-12",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Real-time resource reservation",
+      "description": "Reserve resources for latency-critical workloads.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Dedicated pinned-core reservation pools."
+    },
+    {
+      "id": "RT-13",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Lock-free data structures",
+      "description": "Reduce synchronization overhead where appropriate.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Remove GuestCtx Mutexes on single-threaded turn hot path."
+    },
+    {
+      "id": "RT-14",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Kernel-bypass networking",
+      "description": "Explore specialized ultra-low-latency networking.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Evaluate io_uring / AF_XDP host ingress."
+    },
+    {
+      "id": "RT-15",
+      "section": "8. Real-Time Execution Infrastructure",
+      "title": "Latency observability",
+      "description": "Measure p50, p95, p99, p99.9 and p99.99 latency.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "p50/p95/p99 recorded today"
+      ],
+      "gaps": "Add HDRHistogram p99.9 & p99.99 to all benchmark runners."
+    },
+    {
+      "id": "FIN-01",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Historical market replay",
+      "description": "Reproduce historical trading sessions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench2_real_python_cliff.py"
+      ],
+      "evidence": [
+        "1.9M-row financial trade ledger processed in 631 ms"
+      ],
+      "gaps": "Build tick-level limit-order-book replay gym."
+    },
+    {
+      "id": "FIN-02",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Parallel strategy backtesting",
+      "description": "Test thousands of trading strategies simultaneously.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Run 1,000 isolated Python/Rust strategies over shared read-only tick mmap."
+    },
+    {
+      "id": "FIN-03",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Market-state snapshots",
+      "description": "Save and restore simulated market conditions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "Market regime, rival prices, debt & ledger snapshotted"
+      ],
+      "gaps": "Extend to full limit-order-book depth snapshots."
+    },
+    {
+      "id": "FIN-04",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Counterfactual simulations",
+      "description": "Explore alternative market scenarios.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "256-way counterfactual shock fan-out in 50.4 ms"
+      ],
+      "gaps": "Benchmark shock counterfactuals on real market tick data."
+    },
+    {
+      "id": "FIN-05",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Strategy isolation",
+      "description": "Execute customer-defined trading strategies securely.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "Full Wasm memory/network isolation"
+      ],
+      "gaps": "Add deterministic fuel budget per tick callback."
+    },
+    {
+      "id": "FIN-06",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Risk calculation engine",
+      "description": "Run isolated financial risk models.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "Covenant/VaR balance-sheet checks"
+      ],
+      "gaps": "Add vectorized Monte-Carlo VaR benchmark."
+    },
+    {
+      "id": "FIN-07",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Order-book simulation",
+      "description": "Reproduce market liquidity and order matching.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement deterministic price-time priority matching guest."
+    },
+    {
+      "id": "FIN-08",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Event ordering",
+      "description": "Preserve the sequence of market events.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "Strict monotonic sequence ledger"
+      ],
+      "gaps": "Verify multi-venue timestamp tie-breaking."
+    },
+    {
+      "id": "FIN-09",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Fixed-point arithmetic",
+      "description": "Support precise monetary calculations.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "GAAP debit==credit assertion"
+      ],
+      "gaps": "Switch monetary ledgers to exact i64 micro-cents / Decimal."
+    },
+    {
+      "id": "FIN-10",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Market data adapters",
+      "description": "Connect to supported financial data feeds.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Parquet/Arrow/ITCH historical feed readers."
+    },
+    {
+      "id": "FIN-11",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Trading execution adapters",
+      "description": "Connect strategies to approved execution systems.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "FIX / REST simulated & gated execution sink."
+    },
+    {
+      "id": "FIN-12",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Pre-trade risk controls",
+      "description": "Validate orders before submission.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Host-enforced max position & drawdown circuit breaker."
+    },
+    {
+      "id": "FIN-13",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Emergency kill switches",
+      "description": "Immediately stop faulty trading strategies.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs"
+      ],
+      "evidence": [
+        "Store::interrupter() immediate trap"
+      ],
+      "gaps": "Benchmark <10 us kill-switch latency across 1,000 sandboxes."
+    },
+    {
+      "id": "FIN-14",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Financial audit trails",
+      "description": "Record decisions, events and transactions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "CoW audit.jsonl + SQLite double-entry ledger"
+      ],
+      "gaps": "Add cryptographic hash-chained audit export."
+    },
+    {
+      "id": "FIN-15",
+      "section": "9. Financial, Trading & HFT Infrastructure",
+      "title": "Ultra-low-latency execution",
+      "description": "Evaluate Wasmer for live HFT critical paths.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Benchmark Wasm vs native C++ tick-to-trade nanoseconds."
+    },
+    {
+      "id": "SEC-01",
+      "section": "10. Security & Isolation",
+      "title": "Memory isolation",
+      "description": "Prevent workloads from accessing each other's memory.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/memory.rs"
+      ],
+      "evidence": [
+        "bench4: 150 OOB/crash injections, 0 neighbor canary bytes touched"
+      ],
+      "gaps": "Maintain across shared-buffer views."
+    },
+    {
+      "id": "SEC-02",
+      "section": "10. Security & Isolation",
+      "title": "Filesystem isolation",
+      "description": "Prevent unauthorized file access.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "Blocked /etc, parent dir traversal, and host FS reads"
+      ],
+      "gaps": "Audit symlink escape edge cases in wlk-vfs."
+    },
+    {
+      "id": "SEC-03",
+      "section": "10. Security & Isolation",
+      "title": "Network isolation",
+      "description": "Restrict unauthorized network connections.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/",
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "0 unauthorized socket escapes"
+      ],
+      "gaps": "Test L7 DNS/HTTP policy rules (SEC-20)."
+    },
+    {
+      "id": "SEC-04",
+      "section": "10. Security & Isolation",
+      "title": "CPU execution limits",
+      "description": "Stop runaway computations.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "Blocked while True: pass bombs where Monty default hung"
+      ],
+      "gaps": "Combine Cranelift fuel metering (ENG-17) + Store::interrupter()."
+    },
+    {
+      "id": "SEC-05",
+      "section": "10. Security & Isolation",
+      "title": "Memory limits",
+      "description": "Prevent workloads from exhausting host memory.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Hard 64 MiB PY_MAX_PAGES cap in LinearMemory::grow"
+      ],
+      "gaps": "Test 10GB allocation bomb inside NumPy/pandas."
+    },
+    {
+      "id": "SEC-06",
+      "section": "10. Security & Isolation",
+      "title": "Execution interruption",
+      "description": "Terminate infinite loops and stalled workloads.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs"
+      ],
+      "evidence": [
+        "Store::interrupter() + poll page in wasmer-engine"
+      ],
+      "gaps": "Enable CompilerConfig::enable_host_interrupts in ChronoLab fault storm."
+    },
+    {
+      "id": "SEC-07",
+      "section": "10. Security & Isolation",
+      "title": "Crash containment",
+      "description": "Prevent individual workload failures from crashing workers.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "850/850 valid tasks completed alongside 150 fatal C traps in 27.1 ms"
+      ],
+      "gaps": "Test Cython/C-extension segfault containment under dlopen."
+    },
+    {
+      "id": "SEC-08",
+      "section": "10. Security & Isolation",
+      "title": "Capability-based permissions",
+      "description": "Explicitly control what each environment can access.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/"
+      ],
+      "evidence": [
+        "wlk-policy capability crate"
+      ],
+      "gaps": "Expose declarative capability manifest in Python SDK."
+    },
+    {
+      "id": "SEC-09",
+      "section": "10. Security & Isolation",
+      "title": "Secrets management",
+      "description": "Protect credentials and sensitive information.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Implement via Zero-Secret Host Credential Broker (AGT-25)."
+    },
+    {
+      "id": "SEC-10",
+      "section": "10. Security & Isolation",
+      "title": "Private verifier isolation",
+      "description": "Prevent agents from accessing grading information.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "25/25 reward-tampering exploits blocked"
+      ],
+      "gaps": "Formalize Split-Memory Verifier Vault API."
+    },
+    {
+      "id": "SEC-11",
+      "section": "10. Security & Isolation",
+      "title": "Cross-branch isolation",
+      "description": "Prevent branches from corrupting one another.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "32,768 diverged branches + COMMIT vs ROLLBACK zero cross-talk (vs os.fork file corruption!)"
+      ],
+      "gaps": "Verify across dlopen side-module globals & WAL files."
+    },
+    {
+      "id": "SEC-12",
+      "section": "10. Security & Isolation",
+      "title": "Unprivileged execution",
+      "description": "Operate without root, privileged Docker or KVM.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "4,096 sandboxes ran in 326.7 ms inside OS non-root network-denied sandbox-exec where Docker & Firecracker failed"
+      ],
+      "gaps": "Validate inside Linux Apptainer/Slurm and K8s restricted pods."
+    },
+    {
+      "id": "SEC-13",
+      "section": "10. Security & Isolation",
+      "title": "Tenant isolation",
+      "description": "Securely separate different customers.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Enforce separate OS worker processes per tenant (SEC-19)."
+    },
+    {
+      "id": "SEC-14",
+      "section": "10. Security & Isolation",
+      "title": "Snapshot encryption",
+      "description": "Protect persisted environment state.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AES-256-GCM / ChaCha20-Poly1305 per-tenant snapshot encryption."
+    },
+    {
+      "id": "SEC-15",
+      "section": "10. Security & Isolation",
+      "title": "Artifact signing",
+      "description": "Verify trusted runtime packages and snapshots.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Ed25519 signature check on .wasmu and base snapshots."
+    },
+    {
+      "id": "SEC-16",
+      "section": "10. Security & Isolation",
+      "title": "Security auditing",
+      "description": "Independently assess runtime isolation and vulnerabilities.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+      ],
+      "evidence": [
+        "25-attack internal exploit suite"
+      ],
+      "gaps": "Expand automated fuzzing & external audit checklist."
+    },
+    {
+      "id": "SEC-17",
+      "section": "10. Security & Isolation",
+      "title": "Egress controls",
+      "description": "Restrict external data transmission.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/"
+      ],
+      "evidence": [],
+      "gaps": "Add domain/CIDR/rate egress rules in wlk-policy."
+    },
+    {
+      "id": "SEC-18",
+      "section": "10. Security & Isolation",
+      "title": "Resource exhaustion protection",
+      "description": "Limit files, sockets, threads and other resources.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/kernel/"
+      ],
+      "evidence": [],
+      "gaps": "Enforce max open FDs, VFS overlay bytes, and thread count caps."
+    },
+    {
+      "id": "SEC-19",
+      "section": "10. Security & Isolation",
+      "title": "Process-per-tenant + hardware MPK isolation",
+      "description": "Defend multi-tenant workers against Spectre/side-channel reads.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Isolate tenants across separate seccomp-jailed OS worker pools."
+    },
+    {
+      "id": "SEC-20",
+      "section": "10. Security & Isolation",
+      "title": "Prompt-injection DLP & DNS/egress firewall",
+      "description": "Block covert DNS/HTTP exfiltration of private workspace data.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Inspect outbound URLs/DNS queries against workspace secret fingerprints."
+    },
+    {
+      "id": "SEC-21",
+      "section": "10. Security & Isolation",
+      "title": "Verifiable rollout receipts",
+      "description": "Signed cryptographic proofs of (module, seed, actions, fuel, reward).",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Emit Ed25519 signed execution receipts for decentralized RL & audits."
+    },
+    {
+      "id": "SEC-22",
+      "section": "10. Security & Isolation",
+      "title": "Linux host outer jail (seccomp-bpf + Landlock)",
+      "description": "Wrap Wasmer host runner in an unprivileged Linux syscall jail.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add Linux Landlock + seccomp filter startup profile."
+    },
+    {
+      "id": "SEC-23",
+      "section": "10. Security & Isolation",
+      "title": "SOC 2 / HIPAA / Zero-Data-Retention mode",
+      "description": "Ephemeral zeroed memory & compliance logging.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Zero CoW pages before deallocation in compliance mode."
+    },
+    {
+      "id": "SDK-01",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Python SDK",
+      "description": "pip install wasmer-rl or unified Wasmer SDK.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/"
+      ],
+      "evidence": [],
+      "gaps": "Build PyO3 shared-memory wasmer-rl Python package."
+    },
+    {
+      "id": "SDK-02",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Rust SDK",
+      "description": "Native runtime integration.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/engine/",
+        "benchmarks/omniworld/engine/"
+      ],
+      "evidence": [
+        "Internal Rust engine crate working"
+      ],
+      "gaps": "Extract clean public wasmer-world Rust crate."
+    },
+    {
+      "id": "SDK-03",
+      "section": "11. Developer SDKs & APIs",
+      "title": "JavaScript SDK",
+      "description": "Agent and application integrations.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/napi/",
+        "vendor/wasmer-next/lib/sdk/js/"
+      ],
+      "evidence": [
+        "napi and JS bindings crates present"
+      ],
+      "gaps": "Expose snapshot/fork/rewind APIs to Node/TS."
+    },
+    {
+      "id": "SDK-04",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Environment creation",
+      "description": "world.create()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "boot_golden_master"
+      ],
+      "gaps": "Expose ergonomic Builder API in Rust & Python."
+    },
+    {
+      "id": "SDK-05",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Execution",
+      "description": "world.exec()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "exec_python"
+      ],
+      "gaps": "Support code, CLI command, and typed function calls."
+    },
+    {
+      "id": "SDK-06",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Environment stepping",
+      "description": "world.step()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "env_step"
+      ],
+      "gaps": "Standardize Gymnasium-compatible step signature."
+    },
+    {
+      "id": "SDK-07",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Batch execution",
+      "description": "pool.step_batch()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "16-thread parallel fleet step"
+      ],
+      "gaps": "Expose GIL-free parallel batch call in PyO3."
+    },
+    {
+      "id": "SDK-08",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Snapshot creation",
+      "description": "world.snapshot()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "85.7 us CoW snapshot"
+      ],
+      "gaps": "Wrap in opaque SnapshotHandle in Python/Rust SDKs."
+    },
+    {
+      "id": "SDK-09",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Branching",
+      "description": "world.fork()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "231,556 worlds/sec CoW fork"
+      ],
+      "gaps": "Expose world.fork(n=K, reseed=...) in SDK."
+    },
+    {
+      "id": "SDK-10",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Rewinding",
+      "description": "world.rewind()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "31.6 us median rewind"
+      ],
+      "gaps": "Expose world.rewind(snap_id) in SDK."
+    },
+    {
+      "id": "SDK-11",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Reset",
+      "description": "world.reset()",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "env_boot via 31.6 us rewind to base_snap"
+      ],
+      "gaps": "Expose world.reset(seed=...) in SDK."
+    },
+    {
+      "id": "SDK-12",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Persistence",
+      "description": "world.save() / world.restore()",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build on CHK-13..15 compressed disk snapshots."
+    },
+    {
+      "id": "SDK-13",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Suspend and resume",
+      "description": "world.suspend() / world.resume()",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build on AGT-21 demand-paged hibernation."
+    },
+    {
+      "id": "SDK-14",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Event subscription",
+      "description": "world.subscribe()",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Stream stdout, metrics, and trace events asynchronously."
+    },
+    {
+      "id": "SDK-15",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Resource configuration",
+      "description": "CPU, RAM, permissions and execution limits.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "DynamicCowTunables 64 MiB + stack limits"
+      ],
+      "gaps": "Unify fuel, wall-timeout, RAM, VFS, and network limits in WorldConfig."
+    },
+    {
+      "id": "SDK-16",
+      "section": "11. Developer SDKs & APIs",
+      "title": "REST/gRPC APIs",
+      "description": "Remote execution and environment management.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Ship wasmer-rl-server with gRPC + REST endpoints."
+    },
+    {
+      "id": "SDK-17",
+      "section": "11. Developer SDKs & APIs",
+      "title": "CLI",
+      "description": "Create, execute, inspect and benchmark environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/cli/"
+      ],
+      "evidence": [
+        "wasmer CLI builds and runs WASIX packages"
+      ],
+      "gaps": "Add wasmer world {bench, snapshot, verify-parity} subcommands."
+    },
+    {
+      "id": "SDK-18",
+      "section": "11. Developer SDKs & APIs",
+      "title": "Debugging tools",
+      "description": "Inspect snapshots, trajectories and execution failures.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Pair with CHK-25 world.diff() inspector."
+    },
+    {
+      "id": "INT-01",
+      "section": "12. Ecosystem Integrations",
+      "title": "SandboxFusion",
+      "description": "RLVR and code verification.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build drop-in POST /run_code SandboxFusion-compatible server."
+    },
+    {
+      "id": "INT-02",
+      "section": "12. Ecosystem Integrations",
+      "title": "Pydantic Monty",
+      "description": "Python code-mode agents.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build Monty external_lookup drop-in replacement shim."
+    },
+    {
+      "id": "INT-03",
+      "section": "12. Ecosystem Integrations",
+      "title": "veRL",
+      "description": "Large-scale RL post-training.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build veRL reward manager & branchable tool-env backend."
+    },
+    {
+      "id": "INT-04",
+      "section": "12. Ecosystem Integrations",
+      "title": "Hugging Face TRL",
+      "description": "PPO and GRPO training.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build TRL GRPOTrainer Wasmer reward & multi-turn environment integration."
+    },
+    {
+      "id": "INT-05",
+      "section": "12. Ecosystem Integrations",
+      "title": "OpenEnv",
+      "description": "Stateful RL environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build WasmerOpenEnvProvider replacing Docker/UVProvider."
+    },
+    {
+      "id": "INT-06",
+      "section": "12. Ecosystem Integrations",
+      "title": "Prime Verifiers",
+      "description": "Reward verification and RL environments.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build WasmerPythonEnv & WasmerStatefulToolEnv for verifiers."
+    },
+    {
+      "id": "INT-07",
+      "section": "12. Ecosystem Integrations",
+      "title": "Gymnasium",
+      "description": "Standard RL environment interfaces.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/omniworld_core.py"
+      ],
+      "evidence": [
+        "step/obs/reward/done/info tuple matches Gym"
+      ],
+      "gaps": "Implement full gymnasium.Env & gymnasium.vector.VectorEnv subclasses."
+    },
+    {
+      "id": "INT-08",
+      "section": "12. Ecosystem Integrations",
+      "title": "SkyRL",
+      "description": "Distributed RL training.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Test SkyRL trajectory runner against SandboxFusion/OpenEnv shim."
+    },
+    {
+      "id": "INT-09",
+      "section": "12. Ecosystem Integrations",
+      "title": "OpenRLHF",
+      "description": "RLHF infrastructure.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add remote reward server adapter for OpenRLHF."
+    },
+    {
+      "id": "INT-10",
+      "section": "12. Ecosystem Integrations",
+      "title": "NVIDIA NeMo Gym",
+      "description": "RL environment infrastructure.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Provide NeMo Gym sandbox execution adapter."
+    },
+    {
+      "id": "INT-11",
+      "section": "12. Ecosystem Integrations",
+      "title": "Tinker",
+      "description": "Model post-training ecosystem.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Provide low-latency local/cluster verifier hook for Tinker."
+    },
+    {
+      "id": "INT-12",
+      "section": "12. Ecosystem Integrations",
+      "title": "FastMCP",
+      "description": "Agent code execution.",
+      "priority": "P1",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Plug Monty external_lookup shim into FastMCP CodeMode."
+    },
+    {
+      "id": "INT-13",
+      "section": "12. Ecosystem Integrations",
+      "title": "Pydantic AI",
+      "description": "Production AI agents.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Provide Pydantic AI safe Python toolset backed by Wasmer 8."
+    },
+    {
+      "id": "INT-14",
+      "section": "12. Ecosystem Integrations",
+      "title": "LangGraph",
+      "description": "Long-horizon agent workflows.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Map LangGraph checkpointer to Wasmer CoW world snapshots."
+    },
+    {
+      "id": "INT-15",
+      "section": "12. Ecosystem Integrations",
+      "title": "Dify",
+      "description": "Agent and workflow execution.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Drop-in replacement for dify-sandbox HTTP code runner."
+    },
+    {
+      "id": "INT-16",
+      "section": "12. Ecosystem Integrations",
+      "title": "E2B-compatible API",
+      "description": "Existing sandbox customers.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Compatibility gateway for E2B Python CodeInterpreter SDK."
+    },
+    {
+      "id": "INT-17",
+      "section": "12. Ecosystem Integrations",
+      "title": "Ray",
+      "description": "Distributed execution.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Wrap WorldPool as a NUMA-pinned Ray Actor."
+    },
+    {
+      "id": "INT-18",
+      "section": "12. Ecosystem Integrations",
+      "title": "OpenTelemetry",
+      "description": "Enterprise observability.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Emit OTel spans & Prometheus metrics from worker daemon."
+    },
+    {
+      "id": "INF-01",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Kubernetes deployment",
+      "description": "Restricted, unprivileged execution.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+      ],
+      "evidence": [
+        "Non-root lockdown verified on macOS"
+      ],
+      "gaps": "Ship Helm chart tested under K8s PodSecurity=restricted."
+    },
+    {
+      "id": "INF-02",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Slurm deployment",
+      "description": "Execution inside AI training clusters.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Ship static Linux binary + Apptainer/srun launch script."
+    },
+    {
+      "id": "INF-03",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Enterprise BYOC",
+      "description": "Deploy Wasmer inside customer infrastructure.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Package offline-capable binary + license key verification."
+    },
+    {
+      "id": "INF-04",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Air-gapped deployment",
+      "description": "Operate without public internet access.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/py_vm.rs"
+      ],
+      "evidence": [
+        "Runs 100% from local pre-bundled rootfs & .wasmu"
+      ],
+      "gaps": "Bundle offline WASIX wheel mirror tarball."
+    },
+    {
+      "id": "INF-05",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Private Registry",
+      "description": "Distribute private applications and runtime images.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/backend-api/"
+      ],
+      "evidence": [],
+      "gaps": "Support private registry auth & local OCI/webc mirror."
+    },
+    {
+      "id": "INF-06",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Worker supervisor",
+      "description": "Manage execution workers and recovery.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build crash-recovering multi-process supervisor daemon."
+    },
+    {
+      "id": "INF-07",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Managed Execution Cloud",
+      "description": "Fully hosted execution infrastructure.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Multi-tenant Wasmer Edge RL/Episode cloud API."
+    },
+    {
+      "id": "INF-08",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Persistent storage",
+      "description": "Store snapshots, logs and artifacts.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "S3 / GCS / local NVMe checkpoint backend."
+    },
+    {
+      "id": "INF-09",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Monitoring",
+      "description": "CPU, memory, latency and failure metrics.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "phys_footprint, RSS, p50/p95/p99 logged"
+      ],
+      "gaps": "Export live /metrics Prometheus endpoint."
+    },
+    {
+      "id": "INF-10",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Distributed tracing",
+      "description": "Trace requests across environments and workers.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/trace/"
+      ],
+      "evidence": [],
+      "gaps": "Propagate traceparent across rollout requests."
+    },
+    {
+      "id": "INF-11",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Usage metering",
+      "description": "Measure execution, storage and resource consumption.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Meter episode-hours, completed grades, and dirty-page RAM-seconds."
+    },
+    {
+      "id": "INF-12",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Billing",
+      "description": "Support usage-based and enterprise pricing.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Emit signed usage rollups for BYOC & Managed Cloud billing."
+    },
+    {
+      "id": "INF-13",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Enterprise access controls",
+      "description": "RBAC, SSO and organizational permissions.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Integrate org/token scopes with Wasmer backend."
+    },
+    {
+      "id": "INF-14",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Audit logging",
+      "description": "Record administrative and execution activity.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Structured JSONL security & admin audit stream."
+    },
+    {
+      "id": "INF-15",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Rolling upgrades",
+      "description": "Upgrade workers without unnecessary workload loss.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Drain active episodes or checkpoint-before-restart."
+    },
+    {
+      "id": "INF-16",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Disaster recovery",
+      "description": "Recover from infrastructure failures.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Rehydrate durable agents from object-storage checkpoints."
+    },
+    {
+      "id": "INF-17",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "Customer parity harness",
+      "description": "Validate complete workload migration.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build wasmer-rl verify-parity CLI comparing 1,000 customer runs offline."
+    },
+    {
+      "id": "INF-18",
+      "section": "13. Production Infrastructure & Commercialization",
+      "title": "OEM runtime licensing",
+      "description": "Distribute Wasmer through cloud providers.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Embeddable OEM daemon for GPU clouds (Runpod, Prime, etc.)."
+    },
+    {
+      "id": "APP-01",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "<50 ms InstaBoot wake-from-sleep previews",
+      "description": "Wake sleeping Python/Node/PHP AI-generated preview apps in <50 ms.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Benchmark FastAPI/Reflex & PHP wake-from-checkpoint vs containers/Blaxel."
+    },
+    {
+      "id": "APP-02",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "Browser-to-Edge seamless promotion",
+      "description": "Preview in browser Wasm and publish identical WASIX app to Edge in <1s.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vfs-web/"
+      ],
+      "evidence": [],
+      "gaps": "Build end-to-end browser Wasm -> Edge deploy flow."
+    },
+    {
+      "id": "APP-03",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "In-sandbox HMR & file-watcher dev loop",
+      "description": "Fast hot-reload inside OverlayFs as AI coding agents stream file edits.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add virtual inotify/file-watch notifications on OverlayFs writes."
+    },
+    {
+      "id": "APP-04",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "Coupled App + Database undo/branching",
+      "description": "Rewind both code files and SQLite/embedded DB together on prompt undo.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/main.rs"
+      ],
+      "evidence": [
+        "CoW VFS files + SQLite rewound together in 31.6 us"
+      ],
+      "gaps": "Expose as prompt-checkpoint API for AI app builders."
+    },
+    {
+      "id": "APP-05",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "White-label multi-tenant preview routing & TLS",
+      "description": "Custom wildcard preview domains, iframe auth, and rate limits.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add multi-tenant Host-header sandbox router."
+    },
+    {
+      "id": "APP-06",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "Turnkey WordPress / PHP / Laravel WASIX builder stack",
+      "description": "1-second PHP + SQLite/MySQL preview-to-live stack.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Benchmark WASIX PHP + SQLite instant clone for WP AI builders."
+    },
+    {
+      "id": "APP-07",
+      "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
+      "title": "Builder OEM billing & revenue-share API",
+      "description": "Per-generated-app usage metering for white-label AI app platforms.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Emit per-app-id request & active-ms telemetry."
+    },
+    {
+      "id": "WEB-01",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "High-density Wasm HTML/DOM-to-Markdown & A11y parser",
+      "description": "Extract clean Markdown/JSON at 10k+ pages/s/node without booting Chrome.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Compile Rust html5ever/readability Wasm extractor benchmark."
+    },
+    {
+      "id": "WEB-02",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "Coupled Headless Browser + Wasmer Agent CoW Controller",
+      "description": "Snapshot cookies, localStorage, and Wasm agent state together.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build CDP session state + Wasm memory coordinated snapshotter."
+    },
+    {
+      "id": "WEB-03",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "Per-sandbox residential proxy & cookie-jar isolation",
+      "description": "Route crawler sandboxes through isolated proxy tunnels.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/vnet/"
+      ],
+      "evidence": [],
+      "gaps": "Add per-sandbox SOCKS5/HTTP CONNECT upstream policy in vnet."
+    },
+    {
+      "id": "WEB-04",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "Deterministic Web Time-Machine HTTP/DOM cassettes",
+      "description": "Record live websites into branchable deterministic Wasm worlds for Web-Agent RL.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build HTTP/DOM cassette recorder & branchable Wasm replay server."
+    },
+    {
+      "id": "ACC-01",
+      "section": "20. GPU Inference Bridge & Hardware Acceleration",
+      "title": "High-throughput vLLM / SGLang continuous-batching bridge",
+      "description": "Multiplex 30k+ paused CPU worlds into GPU inference servers.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Build async batched token/tool RPC client for vLLM/SGLang."
+    },
+    {
+      "id": "ACC-02",
+      "section": "20. GPU Inference Bridge & Hardware Acceleration",
+      "title": "Host-accelerated tensor/ONNX/embedding callouts",
+      "description": "Allow environments/verifiers to invoke host AMX/GPU embedding or judge models.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add gated host tensor/embedding inference import."
+    },
+    {
+      "id": "ACC-03",
+      "section": "20. GPU Inference Bridge & Hardware Acceleration",
+      "title": "Co-located GPU-node CPU governor (wasmer-rolloutd)",
+      "description": "Isolate spare CPU cores/RAM on 8xH100 nodes without starving NCCL/GPU drivers.",
+      "priority": "P0",
+      "tier": "P0-Scale",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Add cgroup/cpuset reserve guard leaving GPU driver cores untouched."
+    },
+    {
+      "id": "ACC-04",
+      "section": "20. GPU Inference Bridge & Hardware Acceleration",
+      "title": "ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through",
+      "description": "Maximize vector throughput for NumPy, DuckDB, and physics engines.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/compiler-cranelift/"
+      ],
+      "evidence": [
+        "ARM64 NEON 128-bit SIMD validated in Forge-1M"
+      ],
+      "gaps": "Benchmark x86_64 AVX2/AVX-512 codegen on Linux."
+    },
+    {
+      "id": "ACC-05",
+      "section": "20. GPU Inference Bridge & Hardware Acceleration",
+      "title": "RDMA / NVMe-oF fast remote checkpoint streaming",
+      "description": "Stream compressed checkpoints across multi-rack training clusters.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Evaluate zero-copy network transfer for CHK-16."
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "BENCH-01",
+      "name": "Forge-1M",
+      "proves": "1,000,000 live compiled 3D robotics sandboxes in <9.4 GiB RAM & deterministic SIMD RL",
+      "competitors": "Wasmer 7, Singlepass, Native C, Docker",
+      "status": "Validated",
+      "path": "benchmarks/forge-1m/"
+    },
+    {
+      "id": "BENCH-02",
+      "name": "Python Time Machine",
+      "proves": "32,768 live CPython 3.13 + uncommitted SQLite worlds in 141.5 ms, 31.6 us rewind, 1,000-step SHA-256 parity",
+      "competitors": "Native Python os.fork, pickle/deepcopy, Monty 1.7, Pyodide",
+      "status": "Validated",
+      "path": "benchmarks/omniworld/"
+    },
+    {
+      "id": "BENCH-03",
+      "name": "ChronoLab (OmniWorld V2)",
+      "proves": "Unmodified WASIX Python + NumPy, pandas, and online scikit-learn branching across 12+ recursive levels",
+      "competitors": "Native Python, Docker, Pyodide",
+      "status": "Partially Implemented",
+      "path": "benchmarks/omniworld/Wasmer-8-OmniWorld-v2-Frontier-Design.md"
+    },
+    {
+      "id": "BENCH-04",
+      "name": "RLVR Bench",
+      "proves": "4,096 parallel tasks in 305 ms, 0.0% busy-server score flips, 25/25 reward hacks blocked",
+      "competitors": "Pydantic Monty 1.7, Server Pyodide, Subprocesses, SandboxFusion",
+      "status": "Validated",
+      "path": "benchmarks/rl-bench/"
+    },
+    {
+      "id": "BENCH-05",
+      "name": "RL Training Bench",
+      "proves": "5-seed controlled 2x2 PPO AND real Qwen2.5-0.5B CPU LoRA GRPO convergence & OOD generalization",
+      "competitors": "Native Python Pool, Native os.fork, Stateless Replay",
+      "status": "Partially Implemented",
+      "path": "benchmarks/omniworld/"
+    },
+    {
+      "id": "BENCH-06",
+      "name": "Tree-RL Bench",
+      "proves": "Multi-level recursive branching (Depth 8-16), dead-group rewind rescue, and learning efficiency",
+      "competitors": "Native os.fork branching, Turn-0 replay execution",
+      "status": "Partially Implemented",
+      "path": "benchmarks/omniworld/"
+    },
+    {
+      "id": "BENCH-07",
+      "name": "Agent Marathon",
+      "proves": "Persistent agents running 24-72 hours with scale-to-zero hibernation and crash recovery",
+      "competitors": "Process-based agents, durable execution platforms",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-08",
+      "name": "Agent Swarm Bench",
+      "proves": "1,024-16,384 cooperating agents communicating over in-memory wlk-vnet-switch",
+      "competitors": "Native worker pools, Docker Compose networks",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-09",
+      "name": "Durable Execution Bench",
+      "proves": "Checkpointing, HTTP cassette idempotency, and crash recovery without duplicate external effects",
+      "competitors": "Temporal, Restate, DBOS",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-10",
+      "name": "Market Replay Bench",
+      "proves": "1,000+ parallel isolated financial strategies & counterfactual market shock branches",
+      "competitors": "Native Python, C++, Rust",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-11",
+      "name": "Real-Time Bench",
+      "proves": "Predictable p50/p99/p99.99 tail latency under sustained 95%+ load",
+      "competitors": "Native Rust/C++, Wasmtime",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-12",
+      "name": "Restricted Cluster Bench",
+      "proves": "Zero-root execution inside non-root OS lockdowns, Slurm Apptainer, and K8s restricted pods",
+      "competitors": "nsjail, Docker, Firecracker",
+      "status": "Partially Implemented",
+      "path": "benchmarks/rl-bench/bench4_locked_servers_and_crashes.py"
+    },
+    {
+      "id": "BENCH-13",
+      "name": "Security Bench",
+      "proves": "Memory/FS/network isolation, OOM/loop containment, and 40-attack anti-reward-hacking resistance",
+      "competitors": "Monty, Subprocesses, Docker, gVisor",
+      "status": "Validated",
+      "path": "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+    },
+    {
+      "id": "BENCH-14",
+      "name": "Production Soak Bench",
+      "proves": "Multi-hour 500k+ branch/rewind soak under 20% fault storm with ~0.00 MB RSS drift",
+      "competitors": "Compatible competing runtimes",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-15",
+      "name": "O(T^2) Replay Cliff Bench",
+      "proves": "O(1) (<50 us) mid-episode branching at Turn 4..64 after heavy pandas/sklearn setup vs O(T^2) replay",
+      "competitors": "SandboxFusion, Docker, stateless cloud sandboxes",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-16",
+      "name": "8xH100 End-to-End Cluster TCO Bench",
+      "proves": "Dollar cost per 1M episodes & GPU stall reduction on Qwen2.5-7B + vLLM + veRL GRPO",
+      "competitors": "veRL + Docker/SandboxFusion, Modal, E2B, Prime Sandboxes",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-17",
+      "name": "InstaBoot App-Preview Wake Race (Track B)",
+      "proves": "<50 ms full-stack Python/PHP wake-from-sleep + coupled App+DB prompt undo",
+      "competitors": "Docker/Cloud Run, Fly.io, WebContainers, Blaxel",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-18",
+      "name": "Web Time-Machine Bench (Track C)",
+      "proves": "Deterministic branchable multi-turn Web-Agent RL over recorded HTTP/DOM cassettes",
+      "competitors": "Live headless browser pools",
+      "status": "Not Implemented",
+      "path": "benchmarks/"
+    }
+  ]
+}

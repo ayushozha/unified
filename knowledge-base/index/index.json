@@ -1,0 +1,1524 @@
+{
+  "crates": [
+    {
+      "slug": "wasmer-engine__wasmer-c-api",
+      "crate": "wasmer-c-api",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/c-api",
+      "files": 46,
+      "lines": 11765,
+      "fns": 214,
+      "pub_fns": 53,
+      "flag_file_counts": {
+        "unsafe": 36,
+        "mmap-cow": 0,
+        "globals": 1,
+        "tables": 1,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 11
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-capi-examples-runner",
+      "crate": "wasmer-capi-examples-runner",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/c-api/examples/wasmer-capi-examples-runner",
+      "files": 1,
+      "lines": 493,
+      "fns": 8,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-c-api-test-runner",
+      "crate": "wasmer-c-api-test-runner",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/c-api/tests/wasmer-c-api-test-runner",
+      "files": 1,
+      "lines": 442,
+      "fns": 8,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-c-api-imports",
+      "crate": "wasmer-c-api-imports",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/c-api-imports",
+      "files": 2,
+      "lines": 3977,
+      "fns": 225,
+      "pub_fns": 19,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 0,
+        "globals": 1,
+        "tables": 1,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-cache",
+      "crate": "wasmer-cache",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/cache",
+      "files": 4,
+      "lines": 294,
+      "fns": 12,
+      "pub_fns": 4,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-compiler",
+      "crate": "wasmer-compiler",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/compiler",
+      "files": 40,
+      "lines": 10019,
+      "fns": 486,
+      "pub_fns": 219,
+      "flag_file_counts": {
+        "unsafe": 8,
+        "mmap-cow": 2,
+        "globals": 1,
+        "tables": 2,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 6,
+        "panics": 15
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-compiler-cranelift",
+      "crate": "wasmer-compiler-cranelift",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/compiler-cranelift",
+      "files": 21,
+      "lines": 10960,
+      "fns": 298,
+      "pub_fns": 138,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 1,
+        "tables": 2,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 13
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-compiler-llvm",
+      "crate": "wasmer-compiler-llvm",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/compiler-llvm",
+      "files": 10,
+      "lines": 18266,
+      "fns": 198,
+      "pub_fns": 96,
+      "flag_file_counts": {
+        "unsafe": 3,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 2,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 7
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-compiler-singlepass",
+      "crate": "wasmer-compiler-singlepass",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/compiler-singlepass",
+      "files": 20,
+      "lines": 41647,
+      "fns": 1974,
+      "pub_fns": 45,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 2,
+        "globals": 0,
+        "tables": 2,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 12
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-derive",
+      "crate": "wasmer-derive",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/derive",
+      "files": 2,
+      "lines": 119,
+      "fns": 5,
+      "pub_fns": 2,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-engine",
+      "crate": "wasmer-engine",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/engine",
+      "files": 147,
+      "lines": 36562,
+      "fns": 2103,
+      "pub_fns": 1204,
+      "flag_file_counts": {
+        "unsafe": 83,
+        "mmap-cow": 0,
+        "globals": 16,
+        "tables": 15,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 87
+      }
+    },
+    {
+      "slug": "wasmer-engine__macro-wasmer-engine-test",
+      "crate": "macro-wasmer-engine-test",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/engine/macro-wasmer-engine-test",
+      "files": 1,
+      "lines": 71,
+      "fns": 2,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-middlewares",
+      "crate": "wasmer-middlewares",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/middlewares",
+      "files": 2,
+      "lines": 686,
+      "fns": 21,
+      "pub_fns": 7,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-types",
+      "crate": "wasmer-types",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/types",
+      "files": 31,
+      "lines": 8442,
+      "fns": 556,
+      "pub_fns": 342,
+      "flag_file_counts": {
+        "unsafe": 4,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 11
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-vm",
+      "crate": "wasmer-vm",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/vm",
+      "files": 31,
+      "lines": 13831,
+      "fns": 652,
+      "pub_fns": 290,
+      "flag_file_counts": {
+        "unsafe": 25,
+        "mmap-cow": 4,
+        "globals": 5,
+        "tables": 6,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 6,
+        "panics": 18
+      }
+    },
+    {
+      "slug": "wasmer-engine__compiler-test-derive",
+      "crate": "compiler-test-derive",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/tests/lib/compiler-test-derive",
+      "files": 3,
+      "lines": 594,
+      "fns": 18,
+      "pub_fns": 4,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-engine__test-generator",
+      "crate": "test-generator",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/tests/lib/test-generator",
+      "files": 2,
+      "lines": 135,
+      "fns": 6,
+      "pub_fns": 5,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-engine__wasmer-wast",
+      "crate": "wasmer-wast",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/tests/lib/wast",
+      "files": 4,
+      "lines": 915,
+      "fns": 43,
+      "pub_fns": 10,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 1,
+        "tables": 1,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-asyncify",
+      "crate": "wasmer-asyncify",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/asyncify",
+      "files": 4,
+      "lines": 708,
+      "fns": 45,
+      "pub_fns": 21,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 4,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-backend-api",
+      "crate": "wasmer-backend-api",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/backend-api",
+      "files": 8,
+      "lines": 7139,
+      "fns": 171,
+      "pub_fns": 151,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 4
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-c-api-imports-extension",
+      "crate": "wasmer-c-api-imports-extension",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/c-api-imports-extension",
+      "files": 1,
+      "lines": 393,
+      "fns": 18,
+      "pub_fns": 2,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-c-api-wasix",
+      "crate": "wasmer-c-api-wasix",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/c-api-wasix",
+      "files": 8,
+      "lines": 4997,
+      "fns": 87,
+      "pub_fns": 29,
+      "flag_file_counts": {
+        "unsafe": 6,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 1,
+        "locks": 1,
+        "panics": 5
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-capi-examples-runner",
+      "crate": "wasmer-capi-examples-runner",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/c-api-wasix/examples/wasmer-capi-examples-runner",
+      "files": 1,
+      "lines": 501,
+      "fns": 8,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-c-api-test-runner",
+      "crate": "wasmer-c-api-test-runner",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/c-api-wasix/tests/wasmer-c-api-test-runner",
+      "files": 1,
+      "lines": 483,
+      "fns": 8,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-cli",
+      "crate": "wasmer-cli",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/cli",
+      "files": 120,
+      "lines": 22345,
+      "fns": 640,
+      "pub_fns": 191,
+      "flag_file_counts": {
+        "unsafe": 3,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 8,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 42
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-config",
+      "crate": "wasmer-config",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/config",
+      "files": 20,
+      "lines": 6548,
+      "fns": 320,
+      "pub_fns": 102,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 11
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-extension",
+      "crate": "wasmer-extension",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/extension",
+      "files": 1,
+      "lines": 299,
+      "fns": 24,
+      "pub_fns": 10,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-gui",
+      "crate": "wasmer-gui",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/gui",
+      "files": 48,
+      "lines": 28074,
+      "fns": 1308,
+      "pub_fns": 351,
+      "flag_file_counts": {
+        "unsafe": 8,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 13,
+        "panics": 20
+      }
+    },
+    {
+      "slug": "wasmer-next__winit_events",
+      "crate": "winit_events",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/gui/integrations/winit/tests/winit_events",
+      "files": 1,
+      "lines": 360,
+      "fns": 13,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-gui-surface",
+      "crate": "wasmer-gui-surface",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/gui/surface",
+      "files": 5,
+      "lines": 583,
+      "fns": 51,
+      "pub_fns": 10,
+      "flag_file_counts": {
+        "unsafe": 3,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-gui-sys",
+      "crate": "wasmer-gui-sys",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/gui/sys",
+      "files": 2,
+      "lines": 2889,
+      "fns": 65,
+      "pub_fns": 51,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-media",
+      "crate": "wasmer-media",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/media",
+      "files": 9,
+      "lines": 6319,
+      "fns": 193,
+      "pub_fns": 19,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 5
+      }
+    },
+    {
+      "slug": "wasmer-next__zero-copy",
+      "crate": "zero-copy",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/media/docs/research/wasmer-media-2026-11-11/videotoolbox/probes/zero-copy",
+      "files": 6,
+      "lines": 2291,
+      "fns": 101,
+      "pub_fns": 70,
+      "flag_file_counts": {
+        "unsafe": 5,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 6
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-module-cache",
+      "crate": "wasmer-module-cache",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/module-cache",
+      "files": 6,
+      "lines": 1013,
+      "fns": 70,
+      "pub_fns": 13,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-napi",
+      "crate": "wasmer-napi",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/napi",
+      "files": 26,
+      "lines": 39139,
+      "fns": 1566,
+      "pub_fns": 501,
+      "flag_file_counts": {
+        "unsafe": 18,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 3,
+        "dlopen": 0,
+        "asyncify": 1,
+        "locks": 9,
+        "panics": 20
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-package",
+      "crate": "wasmer-package",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/package",
+      "files": 30,
+      "lines": 16367,
+      "fns": 642,
+      "pub_fns": 158,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 1,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 5,
+        "panics": 20
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-package-sdk",
+      "crate": "wasmer-package-sdk",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/package-sdk",
+      "files": 8,
+      "lines": 1138,
+      "fns": 17,
+      "pub_fns": 5,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-sdk-js",
+      "crate": "wasmer-sdk-js",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/js/bindings",
+      "files": 24,
+      "lines": 8582,
+      "fns": 484,
+      "pub_fns": 183,
+      "flag_file_counts": {
+        "unsafe": 12,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 15
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-sdk",
+      "crate": "wasmer-sdk",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/native",
+      "files": 46,
+      "lines": 27290,
+      "fns": 1559,
+      "pub_fns": 343,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 23,
+        "panics": 29
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-sdk-uniffi",
+      "crate": "wasmer-sdk-uniffi",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/uniffi",
+      "files": 8,
+      "lines": 2873,
+      "fns": 160,
+      "pub_fns": 77,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 4,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-swift",
+      "crate": "wasmer-swift",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/swift",
+      "files": 1,
+      "lines": 594,
+      "fns": 22,
+      "pub_fns": 1,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-codegen",
+      "crate": "wasix-codegen",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/codegen",
+      "files": 13,
+      "lines": 6146,
+      "fns": 310,
+      "pub_fns": 87,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 1,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 9
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-dylink",
+      "crate": "wasix-dylink",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/dylink",
+      "files": 14,
+      "lines": 12257,
+      "fns": 431,
+      "pub_fns": 98,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 3,
+        "tables": 3,
+        "dlopen": 2,
+        "asyncify": 3,
+        "locks": 6,
+        "panics": 9
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-exec",
+      "crate": "wasix-exec",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/exec",
+      "files": 35,
+      "lines": 36346,
+      "fns": 1692,
+      "pub_fns": 395,
+      "flag_file_counts": {
+        "unsafe": 7,
+        "mmap-cow": 6,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 3,
+        "asyncify": 15,
+        "locks": 15,
+        "panics": 27
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-load",
+      "crate": "wasix-load",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/load",
+      "files": 2,
+      "lines": 809,
+      "fns": 57,
+      "pub_fns": 16,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-runtime",
+      "crate": "wasix-runtime",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/runtime",
+      "files": 12,
+      "lines": 8428,
+      "fns": 384,
+      "pub_fns": 150,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 9,
+        "panics": 10
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-v1-adapter",
+      "crate": "wasix-v1-adapter",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/v1-adapter",
+      "files": 41,
+      "lines": 17332,
+      "fns": 749,
+      "pub_fns": 324,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 1,
+        "asyncify": 5,
+        "locks": 10,
+        "panics": 28
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-v1-types",
+      "crate": "wasix-v1-types",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/wasix/v1-types",
+      "files": 8,
+      "lines": 5327,
+      "fns": 265,
+      "pub_fns": 23,
+      "flag_file_counts": {
+        "unsafe": 3,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 1,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-webgpu",
+      "crate": "wasmer-webgpu",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/webgpu",
+      "files": 59,
+      "lines": 31864,
+      "fns": 2207,
+      "pub_fns": 656,
+      "flag_file_counts": {
+        "unsafe": 20,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 2,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 20,
+        "panics": 19
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-webgpu-gui",
+      "crate": "wasmer-webgpu-gui",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/webgpu/integrations/gui",
+      "files": 1,
+      "lines": 104,
+      "fns": 4,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-integration-tests-cli",
+      "crate": "wasmer-integration-tests-cli",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/tests/integration/cli",
+      "files": 4,
+      "lines": 331,
+      "fns": 29,
+      "pub_fns": 29,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__rust-wasi-tests",
+      "crate": "rust-wasi-tests",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/tests/rust-wasi-tests",
+      "files": 9,
+      "lines": 90,
+      "fns": 9,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 6
+      }
+    },
+    {
+      "slug": "wasmer-next__wasix-tests",
+      "crate": "wasix-tests",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/tests/wasix",
+      "files": 9,
+      "lines": 5162,
+      "fns": 189,
+      "pub_fns": 44,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 4,
+        "locks": 3,
+        "panics": 9
+      }
+    },
+    {
+      "slug": "wasmer-next__wasmer-argus",
+      "crate": "wasmer-argus",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/tests/wasmer-argus",
+      "files": 7,
+      "lines": 1118,
+      "fns": 32,
+      "pub_fns": 10,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 4
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-abi",
+      "crate": "wlk-abi",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/abi",
+      "files": 2,
+      "lines": 46305,
+      "fns": 2897,
+      "pub_fns": 749,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 1,
+        "asyncify": 1,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-checkpoint",
+      "crate": "wlk-checkpoint",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/checkpoint",
+      "files": 1,
+      "lines": 4,
+      "fns": 0,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-host",
+      "crate": "wlk-host",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/host",
+      "files": 12,
+      "lines": 7146,
+      "fns": 447,
+      "pub_fns": 99,
+      "flag_file_counts": {
+        "unsafe": 4,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 10,
+        "panics": 11
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-kernel",
+      "crate": "wlk-kernel",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/kernel",
+      "files": 189,
+      "lines": 161853,
+      "fns": 7092,
+      "pub_fns": 1929,
+      "flag_file_counts": {
+        "unsafe": 7,
+        "mmap-cow": 27,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 2,
+        "asyncify": 3,
+        "locks": 101,
+        "panics": 133
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-native",
+      "crate": "wlk-native",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/native",
+      "files": 30,
+      "lines": 13599,
+      "fns": 507,
+      "pub_fns": 172,
+      "flag_file_counts": {
+        "unsafe": 19,
+        "mmap-cow": 8,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 11,
+        "panics": 10
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-pages",
+      "crate": "wlk-pages",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/pages",
+      "files": 3,
+      "lines": 1002,
+      "fns": 85,
+      "pub_fns": 7,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-policy",
+      "crate": "wlk-policy",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/policy",
+      "files": 1,
+      "lines": 4,
+      "fns": 0,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-record",
+      "crate": "wlk-record",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/record",
+      "files": 1,
+      "lines": 5,
+      "fns": 0,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-stdio-web",
+      "crate": "wlk-stdio-web",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/stdio-web",
+      "files": 3,
+      "lines": 710,
+      "fns": 44,
+      "pub_fns": 15,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-syscalls",
+      "crate": "wlk-syscalls",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/syscalls",
+      "files": 12,
+      "lines": 23720,
+      "fns": 1026,
+      "pub_fns": 135,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 4,
+        "asyncify": 2,
+        "locks": 4,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-trace",
+      "crate": "wlk-trace",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/trace",
+      "files": 1,
+      "lines": 243,
+      "fns": 23,
+      "pub_fns": 0,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs",
+      "crate": "wlk-vfs",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs",
+      "files": 22,
+      "lines": 11692,
+      "fns": 681,
+      "pub_fns": 344,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 6,
+        "panics": 9
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs-host",
+      "crate": "wlk-vfs-host",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs-host",
+      "files": 3,
+      "lines": 3087,
+      "fns": 162,
+      "pub_fns": 3,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs-mem",
+      "crate": "wlk-vfs-mem",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs-mem",
+      "files": 4,
+      "lines": 3412,
+      "fns": 198,
+      "pub_fns": 27,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 2,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs-overlay",
+      "crate": "wlk-vfs-overlay",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs-overlay",
+      "files": 3,
+      "lines": 3814,
+      "fns": 217,
+      "pub_fns": 5,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs-package",
+      "crate": "wlk-vfs-package",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs-package",
+      "files": 2,
+      "lines": 2003,
+      "fns": 116,
+      "pub_fns": 6,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 1,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 2
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vfs-web",
+      "crate": "wlk-vfs-web",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vfs-web",
+      "files": 4,
+      "lines": 2079,
+      "fns": 108,
+      "pub_fns": 9,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vnet",
+      "crate": "wlk-vnet",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vnet",
+      "files": 33,
+      "lines": 37607,
+      "fns": 1754,
+      "pub_fns": 352,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 17,
+        "panics": 26
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vnet-host",
+      "crate": "wlk-vnet-host",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vnet-host",
+      "files": 6,
+      "lines": 6589,
+      "fns": 309,
+      "pub_fns": 55,
+      "flag_file_counts": {
+        "unsafe": 4,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 4,
+        "panics": 5
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vnet-switch",
+      "crate": "wlk-vnet-switch",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vnet-switch",
+      "files": 3,
+      "lines": 768,
+      "fns": 52,
+      "pub_fns": 6,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-vnet-web",
+      "crate": "wlk-vnet-web",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/vnet-web",
+      "files": 10,
+      "lines": 7985,
+      "fns": 217,
+      "pub_fns": 53,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 4,
+        "panics": 7
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-wait",
+      "crate": "wlk-wait",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/wait",
+      "files": 7,
+      "lines": 1979,
+      "fns": 127,
+      "pub_fns": 33,
+      "flag_file_counts": {
+        "unsafe": 1,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 4,
+        "panics": 3
+      }
+    }
+  ]
+}
