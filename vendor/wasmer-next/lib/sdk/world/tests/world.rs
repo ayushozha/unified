@@ -359,3 +359,45 @@ fn checkpoint_rollback_covers_identity_corruption_and_terminal_state() {
     assert!(matches!(world.restore(&file), Err(Error::Checkpoint(_))));
     assert!(matches!(world.step(1), Err(Error::ResetRequired)));
 }
+
+#[test]
+fn parity_reports_the_first_mismatch_and_checks_subsequent_runs() {
+    let p = World::builder(ENV).compile().unwrap();
+    let row = |seed, observation, reward| {
+        serde_json::json!({
+        "seed":seed,"initial":seed,"steps":[{
+            "action":1,"observation":observation,"reward":reward,"terminated":false,"truncated":false
+        }]
+    }).to_string()
+    };
+    let text = [
+        row(2, 3, 1.0),
+        row(3, 4, 1.0000000000000002),
+        row(99, 100, 1.0),
+        row(8, 9, 1.0),
+    ]
+    .join("\n");
+    let report = p.verify_parity(text.as_bytes(), Some(4)).unwrap();
+    assert_eq!((report.matched, report.failed), (2, 2));
+    let first = report.first_mismatch.unwrap();
+    assert_eq!((first.run, first.step, first.field), (2, 1, "reward"));
+    assert!(p.verify_parity(text.as_bytes(), Some(5)).is_err());
+}
+
+#[test]
+fn parity_rejects_empty_oversize_or_ambiguous_records() {
+    let p = World::builder(ENV).compile().unwrap();
+    for bytes in [
+        b"".as_slice(),
+        b"\n",
+        br#"{"seed":1,"initial":1,"steps":[]}"#,
+        br#"{"seed":1,"seed":2,"initial":2,"steps":[]}"#,
+    ] {
+        assert!(p.verify_parity(bytes, None).is_err());
+    }
+    let long = vec![b' '; wasmer_world::MAX_EPISODE_BYTES as usize + 1];
+    assert!(matches!(
+        p.verify_parity(long.as_slice(), None),
+        Err(Error::Record { run: 1, .. })
+    ));
+}
