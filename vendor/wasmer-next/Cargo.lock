@@ -7649,10 +7649,12 @@ name = "wasmer-engine"
 version = "8.0.0-alpha.4"
 dependencies = [
  "bindgen",
+ "blake3",
  "bytes",
  "crossbeam-skiplist",
  "dashmap",
  "derive_more",
+ "flate2",
  "futures",
  "indexmap",
  "itertools 0.16.0",

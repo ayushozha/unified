@@ -2309,10 +2309,12 @@ dependencies = [
 name = "wasmer-engine"
 version = "8.0.0-alpha.4"
 dependencies = [
+ "blake3",
  "bytes",
  "crossbeam-skiplist",
  "dashmap",
  "derive_more",
+ "flate2",
  "indexmap",
  "itertools 0.16.0",
  "js-sys",
