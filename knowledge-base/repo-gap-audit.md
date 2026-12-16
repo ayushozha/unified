@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T23:34:48Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T23:37:28Z`
 
 ## 1. Executive Summary by Status
 
@@ -76,7 +76,7 @@
 | `CHK-07` | Instant reset | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/forge-1m/`, `31.6 us Python+SQLite reset; <1 us compiled reset` | Expose as world.reset() in unified SDK. |
 | `CHK-08` | Environment branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `231,556 CoW Python+SQLite worlds/sec; 256-way branch in 63.2 us compiled` | Extend to unmodified dlopen numpy/pandas/sklearn packages. |
 | `CHK-09` | Environment rewind | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds` | Port to Linux UFFDIO_WP / memfd (CHK-12). |
-| `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 nested live snapshots (6,502 branches/s)` | Validate Depth 12-16 with pandas + fitted scikit-learn models. |
+| `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/chronolab.rs`, `benchmarks/omniworld/engine/src/chronolab/branches.rs` |  |
 | `CHK-11` | Dirty-page tracking | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `Linux /proc/self/pagemap reader implemented in wasix/exec` | Add soft-dirty / UFFDIO_WP write-protect fast reset loop. |
 | `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `Linux sealed memfd Base implemented` | Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64. |
 | `CHK-13` | Persistent checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |

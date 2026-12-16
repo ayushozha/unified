@@ -85,3 +85,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-079-pool-admission.md](mem-079-pool-admission.md) | **PAR-09b** · A pool can reserve every lane at once against a shared limit. Capacity and memory refusals happen before a fork or budget charge. |
 | [mem-080-chronolab-settlement.md](mem-080-chronolab-settlement.md) | **RL-12b** · The live settlement book posts balanced integer cents and inventory changes in the same transaction as fitted-model records. |
 | [mem-081-extension-binding-lifetime.md](mem-081-extension-binding-lifetime.md) | **ENG-16a** · World-owned late bindings released all 48,832 child objects in each of five fitted fork cycles. |
+| [mem-082-chronolab-model-density.md](mem-082-chronolab-model-density.md) | **CHK-10a** · Every fitted parent and next action matched at depths 8, 12 and 16. At width 16 the per-child growth averaged 17.87 MiB fresh and 48.33 MiB after a validated update. |

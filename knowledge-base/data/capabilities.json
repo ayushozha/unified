@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:34:48Z",
+  "updated_at_utc": "2026-12-16T23:37:28Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -560,12 +560,18 @@
       "tier": "P0-Launch",
       "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/chronolab.rs",
+        "benchmarks/omniworld/engine/src/chronolab/branches.rs",
+        "benchmarks/omniworld/branch_probe.py",
+        "benchmarks/omniworld/ModelDensity.md",
+        "benchmarks/wlk/chrono_density.py"
       ],
       "evidence": [
-        "Stage 3B Depth 8 nested live snapshots (6,502 branches/s)"
+        "Stage 3B Depth 8 nested live snapshots (6,502 branches/s)",
+        "records/CHK-10a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Validate Depth 12-16 with pandas + fitted scikit-learn models."
+      "gaps": ""
     },
     {
       "id": "CHK-11",
