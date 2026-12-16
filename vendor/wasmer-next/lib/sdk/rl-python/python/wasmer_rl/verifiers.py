@@ -9,7 +9,7 @@ from time import monotonic
 from verifiers import legacy as vf
 
 from ._native import RpcCancellation
-from .monty import Monty, _check_timeout
+from .monty import MessageLimitError, Monty, _check_timeout
 
 _WORLD_KEY = "_wasmer_world"
 
@@ -124,6 +124,9 @@ class WasmerPythonEnv(vf.StatefulToolEnv):
             )
         except asyncio.CancelledError:
             worker.cancel.cancel()
+            raise
+        except MessageLimitError:
+            # The rejected request did not advance the guest.
             raise
         except Exception as exc:
             raise vf.SandboxError("Wasmer Python session failed") from exc

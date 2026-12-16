@@ -26,10 +26,14 @@ class MontySyntaxError(SyntaxError):
     """The guest rejected the Python source."""
 
 
+class MessageLimitError(ValueError):
+    """A request exceeds the bounded command channel."""
+
+
 def _encode(value):
     raw = json.dumps(value, allow_nan=False, separators=(",", ":")).encode()
     if len(raw) > MAX_MESSAGE:
-        raise ValueError("message limit")
+        raise MessageLimitError("message limit")
     return raw
 
 
