@@ -25,7 +25,15 @@ pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPytho
             include_bytes!("../../omniworld_core.py").to_vec(),
         )],
     );
-    let mut pool = ThreadWorldPool::new(&engine, &module);
+    let mut pool = if wheels.is_some() {
+        let cache =
+            wasmer_engine::ContentAddressedArtifactCache::open(&dir.join("extension-cache"), None)
+                .expect("private compiled wheel cache");
+        let extensions = crate::py_vm::SharedDylinkCache::with_artifact_cache(&engine, cache);
+        ThreadWorldPool::new_with_dylink(&engine, &module, extensions)
+    } else {
+        ThreadWorldPool::new(&engine, &module)
+    };
     let world = pool.boot_golden_master(fs, 20261215);
     (pool, world)
 }

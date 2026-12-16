@@ -19,6 +19,8 @@ mod eng16_bench;
 mod eng17_bench;
 mod eng20_bench;
 #[cfg(test)]
+mod chronolab;
+#[cfg(test)]
 mod http;
 #[cfg(test)]
 mod latency_test;
