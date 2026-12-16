@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-05",
+  "capability_ids": [
+    "LNG-05"
+  ],
+  "timestamp_utc": "2026-12-16T19:50:06Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_database.py",
+  "method": "One guest process per path. Separate private database files. One insert, read and commit per transaction. Guest timings exclude imports and account for commit. Setup includes interpreter, schema, transport and untimed work. Host memory is retained after return, not peak guest use. Compression was not tracked. Set WASMER_TEST_FILES and WASMER_RL_WHEELS as in the image guide.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 414612881,
+      "p50": 414612881,
+      "p95": 414612881,
+      "p99": 414612881
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1309208,
+      "p50": 1309208,
+      "p95": 1309208,
+      "p99": 1309208
+    },
+    "warm_step_ns": {
+      "n": 128,
+      "mean": 908140.26,
+      "p50": 816084,
+      "p95": 1377375,
+      "p99": 1526875
+    },
+    "verified_steps_per_second": 1101.15,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 432325784,
+        "rss": 673284096
+      },
+      "live": {
+        "ri_phys_footprint": 432637080,
+        "rss": 673759232
+      }
+    },
+    "sha256": "23588c577214915d1fb53258d77b0c96a5e3bfbcac53eeb68da8336d76087de4"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2713026126,
+      "p50": 2713026126,
+      "p95": 2713026126,
+      "p99": 2713026126
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 5370667,
+      "p50": 5370667,
+      "p95": 5370667,
+      "p99": 5370667
+    },
+    "warm_step_ns": {
+      "n": 128,
+      "mean": 1684114.57,
+      "p50": 1546375,
+      "p95": 2309292,
+      "p99": 2745709
+    },
+    "verified_steps_per_second": 593.78,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 432637080,
+        "rss": 673759232
+      },
+      "live": {
+        "ri_phys_footprint": 435094680,
+        "rss": 676282368
+      }
+    },
+    "sha256": "23588c577214915d1fb53258d77b0c96a5e3bfbcac53eeb68da8336d76087de4"
+  },
+  "correctness_checks": [
+    {
+      "name": "Transaction parity",
+      "passed": true,
+      "detail": "Inserted and retrieved 129 identical bound strings in each guest."
+    }
+  ],
+  "verdict": "PASS"
+}

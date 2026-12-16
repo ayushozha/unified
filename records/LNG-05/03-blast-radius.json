@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-05",
+  "timestamp_utc": "2026-12-16T19:51:47Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_database.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/database.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/database.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_database.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/python313.json",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_database_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "python_image",
+    "open_database",
+    "append_and_read"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only reviewed package bytes are loaded. The ORM closes sessions and disposes the engine after each request.",
+      "verification": "Tested guest startup and teardown across fresh and reused workspaces. Measurement reports retained host memory after each run. No peak or compression claim. Median final physical footprint and RSS were 432,637,080 and 673,759,232 bytes, then 435,094,680 and 676,282,368 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Committed data persists across commands in one workspace. A fresh environment starts with no prior observations.",
+      "verification": "Verified second-process reads through raw SQLite, whole transaction rollback on a duplicate key and nested savepoint recovery."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The guest database path is fixed under the private workspace. Values are bound across the ORM interface.",
+      "verification": "Checked Unicode, quotes and SQL punctuation, and verified all archives by digest before first use. No host directory or external network was exposed."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "This image uses a newer pinned WebC because the original fixture trapped in normal ORM use.",
+      "verification": "Tested guest Python 3.13.15 and SQLite 3.53.3 on macOS arm64 with host Python 3.12. The original fixture still serves the math workload. Linux was not tested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "All runtime modules and Python packages are stock binaries and wheels.",
+      "verification": "Tested the default compiler. The underlying cause of the original guest trap remains unconfirmed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "An optional runtime reference in a bundle manifest selects a pinned guest with its dependencies. Existing bundles retain their defaults.",
+      "verification": "Ran the math image tests again. No Python extension or WASIX ABI change."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "One warm operation is one inserted row, read and commit. Compare raw SQLite with SQLAlchemy sessions.",
+      "verification": "Measured 128 warm operations per path inside WASIX. ORM sessions add a material cost. The benchmark excludes imports and schema setup. Warm p50 / p95 / p99 were 816,084 / 1,377,375 / 1,526,875 ns, then 1,546,375 / 2,309,292 / 2,745,709 ns. Throughput was 1,101.15 and 593.78 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -m pytest -p no:cacheprovider -vv test_database_image.py",
+      "passed": true,
+      "summary": "3 installed image tests passed against the local WASIX Python package."
+    },
+    {
+      "command": "ruff check images and benchmark files",
+      "passed": true,
+      "summary": "Ruff passed on the implementation, tests and benchmark."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed for the changed Python files."
+    },
+    {
+      "command": "python -I -m pytest test_math_image.py",
+      "passed": true,
+      "summary": "The three earlier offline math image tests passed with the updated loader."
+    },
+    {
+      "command": "python wheels.py database \"$WASMER_RL_WHEELS\"",
+      "passed": true,
+      "summary": "Downloaded and checked the stock runtime and both universal wheels."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_database.py",
+      "passed": true,
+      "summary": "Both paths inserted, read and committed all 129 expected bound values in the same order."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
