@@ -61,6 +61,19 @@ const SOCKET_CALLS: [i64; 27] = [
     libc::SYS_connect,
 ];
 
+/// Descriptor operations handled before typed WLK dispatch. Keep the raw
+/// syscall number and result, and name the same operation as the translator.
+/// Legacy pipe is pipe2 with empty flags (see newfd::translate).
+pub(crate) fn trace_suffix(nr: i64) -> &'static str {
+    match nr {
+        libc::SYS_pipe | libc::SYS_pipe2 => " (Pipe2)",
+        libc::SYS_memfd_create => " (MemfdCreate)",
+        libc::SYS_fcntl => " (Fcntl64)",
+        libc::SYS_fallocate => " (Fallocate)",
+        _ => "",
+    }
+}
+
 /// Serve `request` on host objects; `None` leaves it to WLK.
 pub(crate) async fn handle(
     request: Request,

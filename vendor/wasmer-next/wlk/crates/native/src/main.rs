@@ -502,8 +502,9 @@ async fn dispatch_request(
     if let Some(raw) = hostops::handle(request, &kernel, task, mm_id, aliases.clone()).await {
         if trace {
             eprintln!(
-                "[wlk-native] {program}: host object call {} -> {raw}",
-                request.nr
+                "[wlk-native] {program}: host object call {} -> {raw}{}",
+                request.nr,
+                hostops::trace_suffix(request.nr)
             );
         }
         // A wait for a host object may have been ended by a signal WLK now delivers.
