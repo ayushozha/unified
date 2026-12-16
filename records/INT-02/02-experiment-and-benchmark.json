@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "timestamp_utc": "2026-12-16T21:28:17Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/monty_sessions.py",
+  "method": "Install pydantic-monty==1.7.0 and the release Python SDK. Set WASMER_TEST_FILES and put the Monty worker on PATH. Time synchronous feed_run including one host call and a trailing expression. Run upstream first, then the offline guest. Separate checkout from the first and later feeds. Memory covers the host process only. The Monty worker is a separate process, so the figures cannot be used to compare total memory. Peak use and compression were unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 1207555.67,
+      "p50": 539084,
+      "p95": 2544917,
+      "p99": 2544917
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 9801291.67,
+      "p50": 3720292,
+      "p95": 23094250,
+      "p99": 23094250
+    },
+    "warm_step_ns": {
+      "n": 57,
+      "mean": 55907.88,
+      "p50": 44000,
+      "p95": 115584,
+      "p99": 310500
+    },
+    "verified_steps_per_second": 17886.57,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 28525096,
+        "rss": 42483712
+      },
+      "live": {
+        "ri_phys_footprint": 28541480,
+        "rss": 42500096
+      }
+    },
+    "sha256": "113fd6a7a4101ee12dde10f97f8a1fecb8a7964b3ab59e17324ce65d86cbbeb7"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 2932385097,
+      "p50": 2488179125,
+      "p95": 4152745333,
+      "p99": 4152745333
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 3128638.67,
+      "p50": 712708,
+      "p95": 8090708,
+      "p99": 8090708
+    },
+    "warm_step_ns": {
+      "n": 57,
+      "mean": 375925.39,
+      "p50": 283000,
+      "p95": 1205750,
+      "p99": 1778500
+    },
+    "verified_steps_per_second": 2660.1,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 420594816,
+        "rss": 662601728
+      },
+      "live": {
+        "ri_phys_footprint": 474121392,
+        "rss": 741097472
+      }
+    },
+    "sha256": "113fd6a7a4101ee12dde10f97f8a1fecb8a7964b3ab59e17324ce65d86cbbeb7"
+  },
+  "correctness_checks": [
+    {
+      "name": "State and host call parity",
+      "passed": true,
+      "detail": "3 fresh sessions per runtime, 20 feeds each. Checked each keyword argument, running total, and callback count."
+    }
+  ],
+  "verdict": "PASS"
+}

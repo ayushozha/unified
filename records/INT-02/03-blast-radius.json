@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02",
+  "timestamp_utc": "2026-12-16T21:29:04Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/monty_sessions.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/monty.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.monty.Monty",
+    "wasmer_rl.monty.MontySession.feed_run",
+    "wasmer_rl.monty.MontyRuntimeError",
+    "wasmer_rl.monty.MontySyntaxError"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "One worker and command per open session. Limit requests and replies to 64 KiB each.",
+      "verification": "Tested oversized values, print limits and cleanup after a timeout. The upstream worker runs in a separate process excluded from the measurements. No total-memory comparison is possible. Final physical footprint and RSS were 28,541,480 and 42,500,096 bytes, then 474,121,392 and 741,097,472 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "One guest namespace per checkout. Previous feeds are never evaluated twice.",
+      "verification": "Compared globals, deferred names, keyword arguments, user functions and two independent sessions with Monty 1.7.0."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Only the current mapping may supply a callable. All request data is untrusted.",
+      "verification": "Rejected unavailable callbacks, omitted host error text and refused reuse of an old alias without a fresh grant. Host handlers need their own deadlines."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "This adapter uses the Python SDK without a host filesystem mount.",
+      "verification": "Tested macOS arm64 only. Linux parity remains unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Python is compiled in the supplied WASIX guest.",
+      "verification": "The native module came from the optimized RL-23 build, unchanged here. Other compiler backends are unmeasured."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The adapter adds imports under wasmer_rl.monty and no native interface changes.",
+      "verification": "Verified both implementations against identical cases including print output before errors. Monty worker controls, mounts, snapshots and arbitrary Python objects are outside the adapter."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Checkouts and warm feeds are slower with this isolated CPython path.",
+      "verification": "Median checkout was 2.49 s in WASIX. The upstream handle opened in about 0.54 ms. Cost can shift into the first request. Warm feeds were about 6.4 times slower at the median. Warm p50 / p95 / p99 were 44,000 / 115,584 / 310,500 ns, then 283,000 / 1,205,750 / 1,778,500 ns. Throughput was 17886.57 and 2660.1 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_monty.py",
+      "passed": true,
+      "summary": "20 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "one external call, two feeds, saved tape."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/monty_sessions.py",
+      "passed": true,
+      "summary": "All 60 feeds per runtime produced the same host requests, returned values and final digest across three independent sessions."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
