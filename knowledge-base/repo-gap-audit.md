@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:51:53Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T19:53:52Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `112` | `40.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `113` | `40.9%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `41` | `14.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `117` | `42.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `116` | `42.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -19,7 +19,7 @@
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
-| 3. Language & Library Compatibility | **25** | 7 | 0 | 0 | 7 | 11 |
+| 3. Language & Library Compatibility | **25** | 8 | 0 | 0 | 7 | 10 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
 | 6. Reinforcement Learning Infrastructure | **28** | 15 | 0 | 0 | 5 | 8 |
@@ -105,7 +105,7 @@
 | `LNG-05` | Databases | `P0-Launch` | **Validated** | `benchmarks/omniworld/omniworld_core.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/guest_database.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/database.json` | Verified SQLAlchemy 2.1.10 with CPython 3.13.15 and SQLite 3.53.3 on macOS arm64. Covered file durability across guest processes within one sandbox, rollback and nested transactions. |
 | `LNG-06` | Data validation | `P0-Launch` | **Not Implemented** | — | Cross-compile pydantic-core Rust PyO3 wheel to WASIX. |
 | `LNG-07` | Mathematical verification | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/grade_math.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/test_math_image.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py` | SymPy 1.14 and mpmath 1.3 verified inside the pinned CPython WebC with exact bounded polynomial equivalence. The interpreter stays warm for one batch only. |
-| `LNG-08` | Testing | `P0-Launch` | **Not Implemented** | — | Bundle pytest + Hypothesis into standard RLVR coding image. |
+| `LNG-08` | Testing | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/testing.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/test_testing_image.py` | Verified pytest and Hypothesis with pinned pure wheels inside WASIX. Covered collection, generated data, assertion failures, skips, empty runs and recovery on macOS arm64. |
 | `LNG-09` | Web applications | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench2_real_python_cliff.py`, `HTTPServer + SQLite threaded app validated (110.4 ms)` | Verify FastAPI + Starlette + pydantic-core + ASGI bridge (LNG-21). |
 | `LNG-10` | Serialization | `P1` | **Partially Implemented** | `stdlib json/struct validated` | Compile Rust orjson/msgpack WASIX wheels. |
 | `LNG-11` | Code analysis | `P1` | **Not Implemented** | — | Compile C regex and tree-sitter grammar wheels to WASIX. |

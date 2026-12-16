@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:51:53Z",
+  "updated_at_utc": "2026-12-16T19:53:52Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -969,10 +969,18 @@
       "description": "pytest, Hypothesis.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Bundle pytest + Hypothesis into standard RLVR coding image."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/testing.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_testing_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/testing.md",
+        "benchmarks/wlk/wasix_testing.py"
+      ],
+      "evidence": [
+        "records/LNG-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Verified pytest and Hypothesis with pinned pure wheels inside WASIX. Covered collection, generated data, assertion failures, skips, empty runs and recovery on macOS arm64."
     },
     {
       "id": "LNG-09",
