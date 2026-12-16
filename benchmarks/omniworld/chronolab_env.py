@@ -5,7 +5,7 @@ from collections import deque
 from struct import Struct
 
 import numpy as np
-from chronolab import BATCH, FEATURES, ROWS, observed_labels, open_stream
+from chronolab import BATCH, DEFAULT_DISPUTE_BPS, FEATURES, ROWS, observed_labels, open_stream
 from chronolab_ledger import SettlementBook
 
 ACTIONS = (
@@ -36,7 +36,17 @@ STEP_FRAME = Struct(f"<BBqd{FEATURE_COUNT}f")
 class ChronoLab:
     """Seeded rolling business state. Public operating profit excludes the private rubric."""
 
-    def __init__(self, seed, *, horizon=HORIZON, layout="store", damaged=True, crisis=2, defect_shift=0):
+    def __init__(
+        self,
+        seed,
+        *,
+        horizon=HORIZON,
+        layout="store",
+        damaged=True,
+        crisis=2,
+        defect_shift=0,
+        dispute_bps=DEFAULT_DISPUTE_BPS,
+    ):
         if type(horizon) is not int or not 1 <= horizon <= HORIZON:
             raise ValueError("invalid episode horizon")
         if (
@@ -49,7 +59,11 @@ class ChronoLab:
         if type(seed) is not int or not 0 <= seed < 2**32:
             raise ValueError("invalid episode seed")
         self.book = SettlementBook(seed, layout, damaged)
-        self.stream = open_stream(seed, self.book.db)
+        try:
+            self.stream = open_stream(seed, self.book.db, dispute_bps=dispute_bps, initial_disputes=False)
+        except Exception:
+            self.book.db.close()
+            raise
         self.horizon, self.crisis, self.defect_shift = horizon, crisis, defect_shift
         self.pending = deque([0] * CHARGEBACK_DELAY)
         self.ticks = 0

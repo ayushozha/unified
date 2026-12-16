@@ -14,6 +14,8 @@ from sklearn.tree import DecisionTreeRegressor
 PACKAGES = (np.__version__, pd.__version__, sklearn.__version__, sqlite3.sqlite_version)
 ROWS = 25_000
 BATCH = 500
+DEFAULT_DISPUTE_BPS = 8000
+BASIS_POINTS = 10_000
 FEATURES = ["order_amount", "ip_asn_entropy", "device_velocity", "supplier_defect_ppm", "api_latency_ms"]
 
 
@@ -29,11 +31,11 @@ def telemetry(rng, size):
     )
 
 
-def arrivals(rng):
+def arrivals(rng, dispute_bps=DEFAULT_DISPUTE_BPS):
     turn = 0
     while True:
         turn += 1
-        yield turn, telemetry(rng, BATCH), rng.random(BATCH) < 0.8
+        yield turn, telemetry(rng, BATCH), rng.random(BATCH) < dispute_bps / BASIS_POINTS
 
 
 def observed_labels(values):
@@ -44,11 +46,11 @@ def observed_labels(values):
 class RiskStream:
     """The database belongs to the caller so settlement and model changes can share a savepoint."""
 
-    def __init__(self, seed, db):
+    def __init__(self, seed, db, *, dispute_bps=DEFAULT_DISPUTE_BPS):
         self.db = db
         self.seed = seed
         self.rng = np.random.default_rng(seed)
-        self.events = arrivals(self.rng)
+        self.events = arrivals(self.rng, dispute_bps)
         data = telemetry(self.rng, ROWS)
         self.turn = 0
         self.frame = pd.DataFrame(data, columns=FEATURES, copy=True)
@@ -131,12 +133,14 @@ class RiskStream:
         }
 
 
-def open_stream(seed, connection=None):
+def open_stream(seed, connection=None, *, dispute_bps=DEFAULT_DISPUTE_BPS, initial_disputes=True):
+    if type(dispute_bps) is not int or not 0 <= dispute_bps <= BASIS_POINTS:
+        raise ValueError("invalid dispute basis points")
     if connection is None:
         connection = sqlite3.connect(":memory:")
     connection.execute("BEGIN")
-    stream = RiskStream(seed, connection)
-    stream.advance(clean=True)
+    stream = RiskStream(seed, connection, dispute_bps=dispute_bps)
+    stream.advance(clean=True, contaminated=initial_disputes)
     connection.execute("SAVEPOINT crisis")
     return stream
 
