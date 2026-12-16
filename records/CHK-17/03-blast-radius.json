@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-17",
+  "timestamp_utc": "2026-12-16T18:21:23Z",
+  "touched_crates": [
+    "wlk-vnet",
+    "wlk-vnet-switch",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/namespace_queues.py",
+    "benchmarks/wlk/switch_checkpoint.py",
+    "vendor/wasmer-next/docs/architecture/networking.md",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net/switch.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/checkpoint.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/datagram.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/stream.rs",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/tests/backend.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/errors.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/icmp.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/ports.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/queues.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/stream.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/tcp.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Switch::{checkpoint,restore}",
+    "SwitchCheckpoint::charged_bytes",
+    "NamespaceQueues::{capture_with_links,restore_with}",
+    "DatagramErrors::{clone,charged_bytes,same_options}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Weak ownership preserves port reuse. Account for direct datagrams, quoted errors and both TCP directions against the remaining shared budget. Fixed metadata is outside the charge.",
+      "verification": "Tested one byte below and exactly at the queue charge. One image held 1,596 charged bytes. Median live footprint and RSS were 3,260,800 and 8,241,152 bytes for sends, 3,277,184 and 8,290,304 for restore."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Port identity, TCP peer lifetime, UDP attachment generation, error subscriptions, bindings and namespace identities are checked before restore. Wakeups follow installation.",
+      "verification": "Three successive restores distinguished two TCP senders and their UDP sources. Replacing an attachment at the same address preserved the other queue and returned ESTALE without an extra wake."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only a paused, identified switch can rewind these queues. External TCP transports outside the registered links are rejected. No addresses or serialized state arrive from a file.",
+      "verification": "Unaccepted connections returned EBUSY. Missing peers, foreign owners and reattached endpoints failed. Holding a snapshot did not keep a source address reserved."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portable queue logic. Darwin counters are specific to the benchmark.",
+      "verification": "276 cases passed on both macOS arm64 and Linux x86-64. Both crates also checked for wasm32-unknown-unknown. Linux arm64 was not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The WLK crates remain engine-free. These operations copy socket state only.",
+      "verification": "All 22 workspace packages passed the boundary check."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The Rust API adds a switch-level checkpoint. No WASIX, C or host network interfaces were changed.",
+      "verification": "The CHK-17a driver retained its original digest. Public and internal documentation builds passed with warnings denied after replacing two private links."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The switch adds a weak reference to each direct link and a version per attachment. No snapshot work runs during normal transfers.",
+      "verification": "Fresh traffic measured 3,167 ns median and 5,583 ns p99. Restore measured 3,125 ns median and 4,250 ns p99. Both include the guest reads. Median capture was 11,250 ns."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "254 network tests passed."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "22 switch tests passed, including direct TCP, IPv6 UDP, queue budgets, wakeups and stale attachments."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vnet -p wlk-vnet-switch (x86-64 Linux)",
+      "passed": true,
+      "summary": "The isolated Linux guest passed all 254 network and 22 switch tests."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::net::switch",
+      "passed": true,
+      "summary": "Four focused kernel tests passed including mixed traffic and two restores on the 1,024-kernel ring. Four performance drivers were opt-in."
+    },
+    {
+      "command": "python3 benchmarks/wlk/switch_checkpoint.py",
+      "passed": true,
+      "summary": "Mixed guest and direct traffic matched every payload and charge across 40,965 restores."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-vnet -p wlk-vnet-switch --target wasm32-unknown-unknown",
+      "passed": true,
+      "summary": "The WebAssembly cross-check succeeded."
+    },
+    {
+      "command": "cargo +nightly check --locked --all-targets -p wlk-kernel",
+      "passed": true,
+      "summary": "Nightly checked the kernel including tests."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-vnet -p wlk-vnet-switch --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Network and switch lint passed."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Kernel lint passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/namespace_queues.py (measurement functions only)",
+      "passed": true,
+      "summary": "The namespace-only trial retained its prior SHA-256 digest in both modes."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-vnet -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "The public network documentation passed strict checks."
+    },
+    {
+      "command": "RUSTDOCFLAGS=\"-D warnings\" cargo +1.96 doc --locked --no-deps -p wlk-vnet -p wlk-vnet-switch --document-private-items",
+      "passed": true,
+      "summary": "The internal network documentation passed strict checks."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
