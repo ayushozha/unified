@@ -81,10 +81,14 @@ impl Data {
 
     /// Materialized blocks for `st_blocks`, including eagerly charged mapped pages.
     pub(crate) fn blocks(&self) -> u64 {
-        match &self.store {
-            Store::Heap(_) => self.alloc.total,
-            Store::Shared(pages) => self.alloc.total.max(pages.allocated().div_ceil(BLOCK)),
+        // Darwin reports resident host pages. They can cover several guest
+        // blocks and remain resident after punching. Use the charged file
+        // ranges there, including every page a live mapping can refill.
+        #[cfg(not(target_os = "macos"))]
+        if let Store::Shared(pages) = &self.store {
+            return self.alloc.total.max(pages.allocated().div_ceil(BLOCK));
         }
+        self.alloc.total
     }
 
     /// Moves the file into a shared memory object while it holds no data, so nothing needs
