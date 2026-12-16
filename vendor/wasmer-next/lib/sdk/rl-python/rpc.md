@@ -37,3 +37,9 @@ Source is limited to 65,536 UTF-8 bytes. Tool names are nonempty and at most 128
 Save the returned tape even on failure. A live call may already have caused a side effect. Never automatically retry a failed run. Replay takes no provider map. It checks each name and argument digest in sequence and rejects extra or missing calls. Replay verifies calls only. Guest state, clocks, logs and output can vary. Protect recordings as private data. They store names, request digests and reply bytes, and provide no sender authentication. Only use recordings you trust.
 
 Install a release wheel, set `WASMER_TEST_FILES` to the pinned fixtures directory and run `python -m pytest tests/test_rpc.py` here. On macOS run `python benchmarks/wlk/python_rpc.py` from the repository root to compare live and replay calls.
+
+## Stop one guest from another thread
+
+Create `stop = wasmer_rl.RpcCancellation()` and pass `cancel=stop` to `exec_rpc` or to the Monty pool's `checkout`. Calling `stop.cancel()` sets `stop.cancelled` permanently. Calls which observe the signal before launch raise `RuntimeError`. An interrupted exchange returns `reason="cancelled"`, no result and its recording. A completed command can win a race with a stop request. Create a fresh token for unrelated commands.
+
+A synchronous Python callback cannot be preempted. Arrange cancellation or a timeout in the host function too. Monty checkouts must still exit their context manager so an idle worker waiting for another feed can finish. Replay a trusted tape to inspect previously completed calls without repeating them.

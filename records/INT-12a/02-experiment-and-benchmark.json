@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-12a",
+  "capability_ids": [
+    "INT-12"
+  ],
+  "timestamp_utc": "2026-12-16T21:38:53Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/cancel_guest.py",
+  "method": "Install the optimized Python wheel and set WASMER_TEST_FILES. On macOS run a complete WASIX command per sample, first without and then with the optional cancellation token in a shared sandbox. The second series can reuse compiled artifacts. Compare warm samples as a smoke test only. Then run a separate series with a 30 s guest sleep. Wait 25 ms after the callback, signal cancellation and time through command return. Sample host memory between series. Compression and peaks are unmeasured.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 151625,
+      "p50": 151625,
+      "p95": 151625,
+      "p99": 151625
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1612605000,
+      "p50": 1612605000,
+      "p95": 1612605000,
+      "p99": 1612605000
+    },
+    "warm_step_ns": {
+      "n": 7,
+      "mean": 176872898.71,
+      "p50": 176686083,
+      "p95": 182040833,
+      "p99": 182040833
+    },
+    "verified_steps_per_second": 5.65,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 106365528,
+        "rss": 121667584
+      },
+      "live": {
+        "ri_phys_footprint": 467977368,
+        "rss": 680148992
+      }
+    },
+    "sha256": "5753d7a018bbfa8b2e76df7432800e480d5f4a9035145ec5b563ac19c865b0b6"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 171707,
+      "p50": 171707,
+      "p95": 171707,
+      "p99": 171707
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 174944792,
+      "p50": 174944792,
+      "p95": 174944792,
+      "p99": 174944792
+    },
+    "warm_step_ns": {
+      "n": 7,
+      "mean": 175099964.43,
+      "p50": 175254000,
+      "p95": 176689625,
+      "p99": 176689625
+    },
+    "verified_steps_per_second": 5.71,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 467977368,
+        "rss": 680148992
+      },
+      "live": {
+        "ri_phys_footprint": 492848328,
+        "rss": 705003520
+      }
+    },
+    "sha256": "5753d7a018bbfa8b2e76df7432800e480d5f4a9035145ec5b563ac19c865b0b6",
+    "stop_ns": {
+      "n": 8,
+      "mean": 4182625.12,
+      "p50": 4070917,
+      "p95": 4782208,
+      "p99": 4782208
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical output and recording",
+      "passed": true,
+      "detail": "8 successful commands per path. Compared result and tape bytes."
+    },
+    {
+      "name": "Interrupt and replay",
+      "passed": true,
+      "detail": "Stopped 8 guests and replayed all prior replies with no live tools."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-12a",
+  "timestamp_utc": "2026-12-16T21:39:16Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/cancel_guest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/__init__.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/rpc.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_cancel.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.RpcCancellation",
+    "CommandWorld.exec_rpc(cancel=...)",
+    "Monty.checkout(cancel=...)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A watch flag and waiting future are local to each operation.",
+      "verification": "No polling thread or timer loop was added. The signal uses Tokio watch. Process wait collects the result on each exit. Final physical footprint and RSS were 467,977,368 and 680,148,992 bytes, then 492,848,328 and 705,003,520 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "An interrupted call must preserve previous replies while releasing the guest.",
+      "verification": "Verified a stop during the first callback, ignored later calls, and successful replay of the earlier response. A separate checkout completed normally."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Cancellation cannot undo a host action or forcibly interrupt synchronous Python code.",
+      "verification": "The tests covered cancellation before launch, while waiting, and before the next request. Host work still requires its own deadline."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The change reuses the existing native process API.",
+      "verification": "Local macOS arm64 release wheel exercised. Linux remains untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No lowering, code generation or trap-handler changes.",
+      "verification": "Nightly Rust built the optimized SDK and strict Clippy passed on the binding."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Both new keyword arguments are optional. A reused signal remains cancelled.",
+      "verification": "All existing 127 Python SDK tests passed. The new five cases include duplicate cancellation and an independent guest."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Compare complete successful commands on one warmed world, then interrupt eight separate waits.",
+      "verification": "Median interruption to return was 4.07 ms across 8 waits. The slowest took 4.78 ms. Small series. The listener ran after the baseline so the startup costs are not directly comparable. Warm p50 / p95 / p99 were 176,686,083 / 182,040,833 / 182,040,833 ns, then 175,254,000 / 176,689,625 / 176,689,625 ns. Throughput was 5.65 and 5.71 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_cancel.py",
+      "passed": true,
+      "summary": "Five interruption and isolation tests passed."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests --ignore=tests/test_cancel.py",
+      "passed": true,
+      "summary": "All 127 previous SDK tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --offline --no-deps -p wasmer-rl-python --lib -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed on the binding."
+    },
+    {
+      "command": "maturin build --release --offline --locked",
+      "passed": true,
+      "summary": "The optimized wheel built successfully."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/cancel_guest.py",
+      "passed": true,
+      "summary": "All eight interrupted commands returned no final result. Each earlier response could be replayed without a live tool. Eight complete replies and recordings per path matched byte for byte."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
