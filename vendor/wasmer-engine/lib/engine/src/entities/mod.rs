@@ -57,3 +57,8 @@ pub use imports::*;
 pub(crate) mod world_slot;
 #[cfg(feature = "sys")]
 pub use world_slot::*;
+
+#[cfg(feature = "sys")]
+pub(crate) mod world_checkpoint;
+#[cfg(feature = "sys")]
+pub use world_checkpoint::*;
