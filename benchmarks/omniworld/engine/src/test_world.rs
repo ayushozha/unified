@@ -3,6 +3,10 @@ use super::{BaseMemFs, PooledPythonWorld, ThreadWorldPool, build_engine_and_modu
 use std::path::PathBuf;
 
 pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
+    with_wheels(None)
+}
+
+pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPythonWorld) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let dir = std::env::var_os("UNIFIED_OMNI_FIXTURES")
         .map(PathBuf::from)
@@ -11,8 +15,11 @@ pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
     crate::verify_unmodified_python_wasm(&wasm);
     let (engine, module, _, _) =
         build_engine_and_module(&wasm, &dir.join("python313_unmodified_wasmer8.wasmu"));
-    let fs = BaseMemFs::load_from_host_dir(
+    let wheel_path = wheels.map(|name| dir.join(name));
+    let mount = wheel_path.as_deref().map(|path| ("/wheels", path));
+    let fs = BaseMemFs::load_from_host_dir_with_mounts(
         &dir.join("python313-rootfs"),
+        mount.as_slice(),
         &[(
             "/world/omniworld_core.py",
             include_bytes!("../../omniworld_core.py").to_vec(),
