@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T18:21:26Z",
+  "updated_at_utc": "2026-12-16T18:26:53Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -697,12 +697,17 @@
       "description": "Save and restore entire interconnected systems consistently.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/wlk/crates/vnet-switch/"
+        "vendor/wasmer-next/wlk/crates/vnet-switch/",
+        "vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs",
+        "benchmarks/omniworld/engine/tests/fleet.rs",
+        "benchmarks/wlk/fleet.py"
       ],
-      "evidence": [],
-      "gaps": "Coordinated barrier checkpoint across N sandboxes + virtual switch."
+      "evidence": [
+        "records/CHK-18/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Coordinated snapshots and restores verified for a fixed group of cooperating environments and one switch. Embedders supply isolated machine state and gate all activity."
     },
     {
       "id": "CHK-19",

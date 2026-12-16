@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:21:26Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T18:26:53Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `95` | `34.4%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `96` | `34.8%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `51` | `18.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `123` | `44.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `122` | `44.2%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -18,7 +18,7 @@
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 21 | 0 | 0 | 3 | 2 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
 | 3. Language & Library Compatibility | **25** | 5 | 0 | 0 | 8 | 12 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 4 | 1 | 0 | 2 | 8 |
@@ -84,7 +84,7 @@
 | `CHK-15` | Checkpoint compression | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-16` | Cross-machine restoration | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (PortableWorkerBundle 5/5 isolated Worker B OS processes restored in 123.06 ms p50 at 100% SHA-256 parity)` | Validate cross-host Linux x86_64 <-> Linux x86_64 cluster transfer over gRPC. |
 | `CHK-17` | Network snapshots | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vendor/wasmer-next/wlk/crates/vnet/src/queues.rs`, `benchmarks/wlk/namespace_queues.py` | In-flight TCP and UDP queues verified for guest and direct traffic on paused, fixed-topology switches. Reopening closed endpoints and cross-process migration are outside the queue contract. |
-| `CHK-18` | Multi-environment snapshots | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet-switch/` | Coordinated barrier checkpoint across N sandboxes + virtual switch. |
+| `CHK-18` | Multi-environment snapshots | `P1` | **Validated** | `vendor/wasmer-next/wlk/crates/vnet-switch/`, `vendor/wasmer-next/wlk/crates/checkpoint/src/lib.rs`, `benchmarks/omniworld/engine/tests/fleet.rs` | Coordinated snapshots and restores verified for a fixed group of cooperating environments and one switch. Embedders supply isolated machine state and gate all activity. |
 | `CHK-19` | Snapshot versioning | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs`, `PR #8 (ENG-08 / CHK-19): Self-identifying binary headers (WCHKIMG\0 / WCHKDLT\0, format_version=1, endianness, CPU arch, Engine::deterministic_id(), per-instance function/global schema signatures, compression-invariant 256-bit BLAKE3 Merkle world_state_digest, and pre-allocation BLAKE3 envelope MAC); verified across 25+ corruption, truncation, version, fuel/Singlepass engine-mismatch, and wrong-parent adversarial checks with 0 panics` |  |
 | `CHK-20` | Mid-execution checkpointing | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/asyncify.rs`, `vendor/wasmer-next/lib/wasix/exec/src/fork.rs`, `stack_save / stack_restore & asyncify unwind exist in wasix/exec` | Unify asyncify stack snapshots with CoW memory checkpoints. |
 | `CHK-21` | File-backed SQLite / DuckDB WAL CoW safety | `P0-Scale` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
