@@ -46,6 +46,7 @@ else:
 
 actual = hashlib.sha256(out_path.read_bytes()).hexdigest()
 assert actual == expected_sha, f"SHA mismatch: {actual} != {expected_sha}"
+pathlib.Path(str(out_path) + ".sha256").write_text(f"{actual}  {out_path.name}\n")
 print(f"[fixtures] Verified 100% unmodified upstream python313.wasm ({out_path.stat().st_size} bytes, sha256={actual})")
 PY
 

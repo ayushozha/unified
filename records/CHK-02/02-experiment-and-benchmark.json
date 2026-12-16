@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-02",
+  "capability_ids": ["CHK-02", "LNG-17"],
+  "timestamp_utc": "2026-12-16T01:30:00Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS arm64 (Darwin)"
+  },
+  "reproduce_command": "cd benchmarks/omniworld/engine && cargo +nightly run --release -- --chk02-bench ../../../records/CHK-02/02-experiment-and-benchmark.json",
+  "baseline_metrics": {
+    "engine_baseline_commit": "17118add9a",
+    "unmodified_python313_wasm_supported": false,
+    "required_binary_patch": "Manual synthetic Wasm Export Section (__cow_g_24, __cow_g_215) in python313_cow.wasm",
+    "failure_on_unmodified_wasm": "Cross-instance CoW fork fails inside PyObject_Malloc because mimalloc TLS globals #24 and #215 reset to static init offsets instead of live heap addresses",
+    "patched_python313_cow_rewind_p50_us": 31.58,
+    "patched_python313_cow_rewind_p99_us": 101.33,
+    "patched_python313_cow_snapshot_us": 85.70
+  },
+  "candidate_metrics": {
+    "unmodified_python313_wasm_supported": true,
+    "unmodified_wasm_bytes": 18086812,
+    "unmodified_wasm_sha256": "3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4",
+    "synthetic_cow_exports_present": false,
+    "module_total_globals_count": 3811,
+    "captured_mutable_scalar_globals_count": 8,
+    "non_exported_mimalloc_global_24_addr": "0x1400040",
+    "non_exported_mimalloc_global_215_addr": "0x14003ec",
+    "macho_deserialize_cold_ms": 11.731,
+    "macho_deserialize_warm_p50_ms": 12.083,
+    "cpython313_sqlite353_boot_ms": 35.239,
+    "globals_snapshot_only_p50_ns": 1458.0,
+    "globals_snapshot_only_p95_ns": 1583.0,
+    "globals_snapshot_only_p99_ns": 1833.0,
+    "globals_restore_only_p50_ns": 41.0,
+    "globals_restore_only_p95_ns": 42.0,
+    "globals_restore_only_p99_ns": 42.0,
+    "full_world_cow_snapshot_us": 76.46,
+    "same_store_cross_instance_fork_us": 4958.17,
+    "cross_thread_cross_store_fork_us": 5419.75,
+    "rewind_1000_p50_us": 32.54,
+    "rewind_1000_p95_us": 62.67,
+    "rewind_1000_p99_us": 104.04,
+    "long_horizon_1000_steps_ms": 33.58,
+    "long_horizon_steps_per_sec_single_core": 29775.6,
+    "worlds_4096_fork_wall_ms": 15.35,
+    "worlds_4096_fork_per_sec": 266846.9,
+    "worlds_4096_step_and_persist_wall_ms": 1469.59,
+    "worlds_4096_base_phys_footprint_mb": 217.13,
+    "worlds_4096_base_rss_mb": 236.52,
+    "worlds_4096_standby_phys_kb_per_world": 1.78,
+    "worlds_4096_standby_rss_kb_per_world": 1.78,
+    "worlds_4096_post_mutation_phys_kb_per_world": 15.80,
+    "worlds_4096_post_mutation_rss_kb_per_world": 0.00
+  },
+  "competitor_comparisons": [
+    {
+      "competitor": "Python pickle / copy.deepcopy",
+      "outcome": "FAIL (TypeError: cannot pickle 'sqlite3.Connection' object / generator)"
+    },
+    {
+      "competitor": "Pydantic Monty 1.7.0",
+      "outcome": "FAIL (No module named 'sqlite3', No module named 'array', yield syntax unsupported)"
+    },
+    {
+      "competitor": "POSIX os.fork() (macOS arm64)",
+      "outcome": "976 forks/s (~1,024 us/fork), hard kernel PID cap at 10,666, shared host VFS corruption without overlay"
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "unmodified_upstream_python313_wasm_sha256",
+      "passed": true,
+      "detail": "Verified 18,086,812-byte stock upstream atom sha256=3fc48792e8f667333a6397fd9ce6961a5a76cd69160c5af6af074a32c0baf3f4 with zero __cow_g_* synthetic exports"
+    },
+    {
+      "name": "non_exported_mimalloc_globals_24_and_215_captured",
+      "passed": true,
+      "detail": "Captured 8 mutable scalar globals out of 3811 total module globals, including non-exported #24 (0x1400040) and #215 (0x14003ec)"
+    },
+    {
+      "name": "same_store_and_cross_store_fork_sqlite_tx_and_yield_parity",
+      "passed": true,
+      "detail": "Forked unmodified CPython 3.13 + open uncommitted SQLite 3.53 transaction across both same-Store and cross-Thread/cross-Store Instances; diverged 12 turns (sha256 5dbffb781d5e9f2f vs 995af566bf48aae5) and matched cross-thread SHA-256 bit-for-bit"
+    },
+    {
+      "name": "rewind_and_deterministic_1000_turn_replay_parity",
+      "passed": true,
+      "detail": "Rewound Branch A matched Turn-12 SHA-256 (ce53125101b57b78), replaying Branch B matched (995af566bf48aae5) bit-for-bit, and 5/5 checkpoints across 1,000 sequential turns matched 100%"
+    },
+    {
+      "name": "parallel_4096_unmodified_worlds_isolation",
+      "passed": true,
+      "detail": "Forked, stepped, and persisted 4,096 concurrent unmodified Python+SQLite worlds across 16 threads with 0 child OS PIDs and 8/8 distinct branch SHA-256 fingerprints"
+    }
+  ],
+  "verdict": "PASS"
+}

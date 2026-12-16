@@ -712,12 +712,7 @@ const MAIN_MEMORY_BASE: i32 = 4 * 1024 * 1024;
 pub struct PythonWorldSnapshot {
     pub mem_snap: Arc<CowMemBuffer>,
     pub kernel_snap: KernelState,
-    pub stack_ptr: i32,
-    pub stack_high: i32,
-    pub stack_low: i32,
-    pub tls_base: i32,
-    pub cow_g24: i32,
-    pub cow_g215: i32,
+    pub globals_snap: wasmer_engine::MutableGlobalsSnapshot,
     pub cmd_buf_ptr: i32,
 }
 
@@ -731,15 +726,9 @@ pub struct ThreadWorldPool {
 pub struct PooledPythonWorld {
     pub ctx_data: Arc<GuestCtx>,
     pub mem: MachCowSharedMemory,
-    pub g_stack_ptr: Global,
-    pub g_stack_high: Global,
-    pub g_stack_low: Global,
-    pub g_tls_base: Global,
-    pub g_cow_24: Global,
-    pub g_cow_215: Global,
     pub fn_py_run: TypedFunction<i32, i32>,
     pub cmd_buf_ptr: i32,
-    pub _instance: Instance,
+    pub instance: Instance,
 }
 
 pub fn build_engine_and_module(wasm_path: &Path, cache_artifact: &Path) -> (Engine, Module, f64, f64) {
@@ -758,9 +747,10 @@ pub fn build_engine_and_module(wasm_path: &Path, cache_artifact: &Path) -> (Engi
     engine.set_tunables(DynamicCowTunables::new());
 
     if !cache_artifact.exists() {
-        let wasm_bytes = fs::read(wasm_path).expect("read python313_cow.wasm");
+        let wasm_bytes = fs::read(wasm_path).expect("read python313_unmodified.wasm");
         let tmp_store = Store::new(engine.clone());
-        let compiled = Module::new(&tmp_store, &wasm_bytes).expect("compile python313_cow.wasm");
+        let compiled =
+            Module::new(&tmp_store, &wasm_bytes).expect("compile python313_unmodified.wasm");
         compiled
             .serialize_to_file(cache_artifact)
             .expect("serialize Mach-O artifact");
@@ -1632,7 +1622,7 @@ impl ThreadWorldPool {
         &mut self,
         ctx_data: &Arc<GuestCtx>,
         mem: &MachCowSharedMemory,
-    ) -> (Imports, Global, Global, Global) {
+    ) -> Imports {
         let mut imports = self.base_imports.clone();
         NEXT_HOST_COW_MEM.with(|slot| *slot.borrow_mut() = Some(mem.clone()));
         let host_mem = Memory::new(&mut self.store, mem.ty()).expect("create host MachCowSharedMemory");
@@ -1649,13 +1639,13 @@ impl ThreadWorldPool {
         let g_zth_errno = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
         let g_cxa_atexit = Global::new_mut(&mut self.store, Value::I32(0)).unwrap();
 
-        imports.define("env", "__stack_pointer", g_stack_ptr.clone());
-        imports.define("GOT.mem", "__stack_high", g_stack_high.clone());
-        imports.define("GOT.mem", "__stack_low", g_stack_low.clone());
+        imports.define("env", "__stack_pointer", g_stack_ptr);
+        imports.define("GOT.mem", "__stack_high", g_stack_high);
+        imports.define("GOT.mem", "__stack_low", g_stack_low);
         imports.define("GOT.func", "_ZTH5errno", g_zth_errno);
         imports.define("GOT.func", "__cxa_thread_atexit_impl", g_cxa_atexit);
 
-        (imports, g_stack_ptr, g_stack_high, g_stack_low)
+        imports
     }
 
     pub fn boot_golden_master(&mut self, base_fs: Arc<BaseMemFs>, seed: u64) -> PooledPythonWorld {
@@ -1667,8 +1657,7 @@ impl ThreadWorldPool {
             table: Mutex::new(None),
             kernel: Mutex::new(KernelState::new(base_fs, seed)),
         });
-        let (imports, g_stack_ptr, g_stack_high, g_stack_low) =
-            self.make_instance_imports(&ctx_data, &mem);
+        let imports = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance =
@@ -1716,48 +1705,33 @@ impl ThreadWorldPool {
             .exports
             .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
             .unwrap();
-        let g_cow_24 = instance.exports.get_global("__cow_g_24").unwrap().clone();
-        let g_cow_215 = instance.exports.get_global("__cow_g_215").unwrap().clone();
 
         PooledPythonWorld {
             ctx_data,
             mem,
-            g_stack_ptr,
-            g_stack_high,
-            g_stack_low,
-            g_tls_base,
-            g_cow_24,
-            g_cow_215,
             fn_py_run,
             cmd_buf_ptr,
-            _instance: instance,
+            instance,
         }
     }
 
     pub fn snapshot(&mut self, world: &PooledPythonWorld) -> PythonWorldSnapshot {
         let mem_snap = world.mem.snapshot_cow();
         let kernel_snap = world.ctx_data.kernel.lock().unwrap().clone();
-        let Value::I32(stack_ptr) = world.g_stack_ptr.get(&mut self.store) else { unreachable!() };
-        let Value::I32(stack_high) = world.g_stack_high.get(&mut self.store) else { unreachable!() };
-        let Value::I32(stack_low) = world.g_stack_low.get(&mut self.store) else { unreachable!() };
-        let Value::I32(tls_base) = world.g_tls_base.get(&mut self.store) else { unreachable!() };
-        let Value::I32(cow_g24) = world.g_cow_24.get(&mut self.store) else { unreachable!() };
-        let Value::I32(cow_g215) = world.g_cow_215.get(&mut self.store) else { unreachable!() };
+        let globals_snap = world
+            .instance
+            .snapshot_mutable_globals(&self.store)
+            .expect("CHK-02 snapshot_mutable_globals");
         PythonWorldSnapshot {
             mem_snap,
             kernel_snap,
-            stack_ptr,
-            stack_high,
-            stack_low,
-            tls_base,
-            cow_g24,
-            cow_g215,
+            globals_snap,
             cmd_buf_ptr: world.cmd_buf_ptr,
         }
     }
 
     /// Duplicates (`forks`) a brand-new, simultaneously resident live CPython 3.13 + SQLite 3.53 world
-    /// inside this thread's `Store` in <1 ms via Hardware Copy-on-Write (`mach_vm_remap`)!
+    /// inside this thread's `Store` in <1 ms via Hardware Copy-on-Write (`mach_vm_remap`) + `CHK-02`!
     pub fn fork_world(&mut self, snap: &PythonWorldSnapshot, seed_mix: u64) -> PooledPythonWorld {
         let mem = MachCowSharedMemory::new_fresh(
             MemoryType::new(
@@ -1776,8 +1750,7 @@ impl ThreadWorldPool {
             table: Mutex::new(None),
             kernel: Mutex::new(kclone),
         });
-        let (imports, g_stack_ptr, g_stack_high, g_stack_low) =
-            self.make_instance_imports(&ctx_data, &mem);
+        let imports = self.make_instance_imports(&ctx_data, &mem);
         let _guard = ActiveCtxGuard::set(ctx_data.clone());
 
         let instance = Instance::new(&mut self.store, &self.module, &imports)
@@ -1785,16 +1758,10 @@ impl ThreadWorldPool {
 
         // Replace data segments with exact Copy-on-Write live Python+SQLite heap (`0` bytes copied!)
         mem.rewind_from(&snap.mem_snap);
-
-        let g_tls_base = instance.exports.get_global("__tls_base").unwrap().clone();
-        let g_cow_24 = instance.exports.get_global("__cow_g_24").unwrap().clone();
-        let g_cow_215 = instance.exports.get_global("__cow_g_215").unwrap().clone();
-        let _ = g_stack_ptr.set(&mut self.store, Value::I32(snap.stack_ptr));
-        let _ = g_stack_high.set(&mut self.store, Value::I32(snap.stack_high));
-        let _ = g_stack_low.set(&mut self.store, Value::I32(snap.stack_low));
-        let _ = g_tls_base.set(&mut self.store, Value::I32(snap.tls_base));
-        let _ = g_cow_24.set(&mut self.store, Value::I32(snap.cow_g24));
-        let _ = g_cow_215.set(&mut self.store, Value::I32(snap.cow_g215));
+        // Restore ALL mutable Wasm globals (both imported and internal non-exported mimalloc TLS globals) via CHK-02!
+        instance
+            .restore_mutable_globals(&mut self.store, &snap.globals_snap)
+            .expect("CHK-02 restore_mutable_globals on fork");
 
         let fn_py_run = instance
             .exports
@@ -1804,41 +1771,21 @@ impl ThreadWorldPool {
         PooledPythonWorld {
             ctx_data,
             mem,
-            g_stack_ptr,
-            g_stack_high,
-            g_stack_low,
-            g_tls_base,
-            g_cow_24,
-            g_cow_215,
             fn_py_run,
             cmd_buf_ptr: snap.cmd_buf_ptr,
-            _instance: instance,
+            instance,
         }
     }
 
-    /// Rewinds `world` in-place to `snap` in ~40-70 microseconds!
+    /// Rewinds `world` in-place to `snap` in ~30 microseconds using `CHK-02`!
     pub fn rewind(&mut self, world: &mut PooledPythonWorld, snap: &PythonWorldSnapshot) {
         world.mem.rewind_from(&snap.mem_snap);
         *world.ctx_data.kernel.lock().unwrap() = snap.kernel_snap.clone();
         world.cmd_buf_ptr = snap.cmd_buf_ptr;
-        let _ = world
-            .g_stack_ptr
-            .set(&mut self.store, Value::I32(snap.stack_ptr));
-        let _ = world
-            .g_stack_high
-            .set(&mut self.store, Value::I32(snap.stack_high));
-        let _ = world
-            .g_stack_low
-            .set(&mut self.store, Value::I32(snap.stack_low));
-        let _ = world
-            .g_tls_base
-            .set(&mut self.store, Value::I32(snap.tls_base));
-        let _ = world
-            .g_cow_24
-            .set(&mut self.store, Value::I32(snap.cow_g24));
-        let _ = world
-            .g_cow_215
-            .set(&mut self.store, Value::I32(snap.cow_g215));
+        world
+            .instance
+            .restore_mutable_globals(&mut self.store, &snap.globals_snap)
+            .expect("CHK-02 restore_mutable_globals on rewind");
     }
 
     pub fn exec_python(&mut self, world: &mut PooledPythonWorld, code: &str) -> (i32, String) {
