@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-25",
+  "timestamp_utc": "2026-12-16T21:46:01Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/credential_broker.py",
+    "benchmarks/wlk/measure.py",
+    "benchmarks/wlk/test_measure.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/credentials.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/credentials.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/credential_service.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_credentials.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.credentials.AuthorizedGet",
+    "wasmer_rl.credentials.CredentialBroker.run"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use fresh commands, bounded replies and a new TLS connection for each call.",
+      "verification": "Rejected overlong and incomplete bodies and invalid projections. Measured the client and isolated loopback service in the same host process. Final physical footprint and RSS were 505,349,392 and 761,593,856 bytes, then 587,613,552 and 843,792,384 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Record only approved results. Credential resolution and outgoing requests must stop on replay.",
+      "verification": "Changed the service data before replay. Confirmed identical responses with no request to the service. A revoked grant prevented disclosure of a previously recorded reply."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The guest cannot choose a destination, send a body or read host credentials. The service and host projection are trusted.",
+      "verification": "Tested both header formats, rotation, denied credentials, rejected TLS identity, redirection, token reflection, host exceptions and unchanged guest isolation. A malicious trusted endpoint could encode data in another form."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Use standard Python TLS and HTTP client support.",
+      "verification": "macOS arm64 with an ephemeral local test identity. No external API accounts or live customer credentials were used. Linux was not tested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No compiler changes.",
+      "verification": "Staged Python code loaded the optimized AGT-25a extension with its existing manifest enforcement."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Two optional SDK classes and support for more than one capability identifier in a benchmark record.",
+      "verification": "The Python 3.9 metadata test covered implicit, single and multiple capability identifiers. The SDK example contacted the service once, then replayed locally."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "One verified TLS handshake per live operation. Timings measure the request through the projected result inside the guest.",
+      "verification": "The baseline is a real authenticated call. Replay uses existing bytes and performs no handshake. Neither series includes guest startup in the warm time. Warm p50 / p95 / p99 were 1,333,000 / 1,606,375 / 1,738,917 ns, then 20,292 / 37,708 / 55,709 ns. Throughput was 737.23 and 46546.41 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_credentials.py",
+      "passed": true,
+      "summary": "31 tests passed with the changed Python package and optimized native module."
+    },
+    {
+      "command": "Run the SDK example",
+      "passed": true,
+      "summary": "one TLS request and one confirmed replay."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --check --line-length 110",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/credential_broker.py",
+      "passed": true,
+      "summary": "Verified 96 host HTTPS requests and 96 matching offline replies. Checked that the synthetic token was absent from guest outputs, error streams and recordings."
+    },
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -ra --durations=5 tests/test_credentials.py -k 'current_host_permission or call_budget'",
+      "passed": true,
+      "summary": "Two additional tests passed for a newly revoked permission and the default one-call budget."
+    },
+    {
+      "command": "python3 -B -m unittest test_measure",
+      "passed": true,
+      "summary": "The record format test passed with Python 3.9.6."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/measure.py",
+      "passed": true,
+      "summary": "Ruff passed on the shared measurement helper."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
