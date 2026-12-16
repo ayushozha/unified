@@ -19,6 +19,8 @@ use wasmer::{
 };
 mod deadline;
 use deadline::Watchdog;
+mod admission;
+pub use admission::PoolAdmission;
 mod batch;
 mod budget;
 pub use budget::AgentBudget;

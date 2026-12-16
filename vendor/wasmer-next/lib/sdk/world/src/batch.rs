@@ -1,4 +1,4 @@
-use super::{Error, Step, World};
+use super::{Error, PoolAdmission, Step, World};
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
 
 /// Maximum number of independent environments in one pool.
@@ -9,11 +9,32 @@ pub const MAX_BATCH_SIZE: usize = 65_536;
 pub struct Pool {
     worlds: Vec<World>,
     workers: ThreadPool,
+    admission: Option<PoolAdmission>,
 }
 
 impl Pool {
     /// Fork the template at its current episode position. The template is unaffected.
     pub fn new(template: &World, size: usize, workers: Option<usize>) -> Result<Self, Error> {
+        Self::build(template, size, workers, None)
+    }
+
+    /// Enforce a shared limit before pool construction and each operation.
+    /// Saturation returns an I/O error of kind `WouldBlock` without waiting.
+    pub fn with_admission(
+        template: &World,
+        size: usize,
+        workers: Option<usize>,
+        admission: PoolAdmission,
+    ) -> Result<Self, Error> {
+        Self::build(template, size, workers, Some(admission))
+    }
+
+    fn build(
+        template: &World,
+        size: usize,
+        workers: Option<usize>,
+        admission: Option<PoolAdmission>,
+    ) -> Result<Self, Error> {
         if !(1..=MAX_BATCH_SIZE).contains(&size) {
             return Err(Error::Config("batch size outside the supported range"));
         }
@@ -29,13 +50,17 @@ impl Pool {
                 "workers must fit the batch, host and shared budget",
             ));
         }
+        let reservation = admission.as_ref().map(|a| a.reserve(size)).transpose()?;
         let workers = ThreadPoolBuilder::new()
             .num_threads(count)
             .build()
             .map_err(|e| Error::State(e.to_string()))?;
+        let worlds = (0..size).map(|_| template.fork()).collect();
+        drop(reservation);
         Ok(Self {
             workers,
-            worlds: (0..size).map(|_| template.fork()).collect(),
+            admission,
+            worlds,
         })
     }
 
@@ -57,6 +82,11 @@ impl Pool {
         if inputs.len() != self.size() {
             return Err(Error::Config("expected one input per environment"));
         }
+        let _reservation = self
+            .admission
+            .as_ref()
+            .map(|a| a.reserve(inputs.len()))
+            .transpose()?;
         // Indexed collection preserves ordering even when multiple lanes fail.
         let stage = |(lane, (world, input)): (usize, (&World, &I))| {
             let mut next = world.fork();
