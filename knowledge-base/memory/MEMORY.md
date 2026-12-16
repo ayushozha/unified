@@ -45,3 +45,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-039-offline-polynomial-grading.md](mem-039-offline-polynomial-grading.md) | **LNG-07** · Check universal wheels by digest and load them into guest storage. Supply bounded answer data separately from trusted grader code. |
 | [mem-040-wasix-orm.md](mem-040-wasix-orm.md) | **LNG-05** · For synchronous SQLAlchemy with SQLite, use the pinned Python 3.13.20 package and its checked Bash and coreutils dependencies. |
 | [mem-041-guest-pytest.md](mem-041-guest-pytest.md) | **LNG-08** · Use pytest importlib mode for guest paths. Disable the unavailable Python native fault-handler plugin. Check pytest counts and exit code together. |
+| [mem-042-offline-coding-tools.md](mem-042-offline-coding-tools.md) | **LNG-23a** · Combine original command modules without competing /bin mounts. Verify the new digest at preparation and load time. |

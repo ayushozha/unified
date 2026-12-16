@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T19:53:52Z",
+  "updated_at_utc": "2026-12-16T20:02:40Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1185,10 +1185,19 @@
       "description": "dash/brush + git, ripgrep, jq, sed, awk, patch, diff, tar in WASIX.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Assemble pure-WASIX CLI toolbelt for bash-using SWE/coding agents."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/shell.json",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_shell.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_shell_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/shell.md",
+        "benchmarks/wlk/wasix_shell.py"
+      ],
+      "evidence": [
+        "records/LNG-23a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Verified Bash, coreutils, ripgrep, sed, awk, jq, patch, diff and tar in one isolated WASIX workspace. Git and dash remain."
     },
     {
       "id": "LNG-24",
