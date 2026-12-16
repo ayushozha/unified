@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-02",
+  "timestamp_utc": "2026-12-16T18:42:40Z",
+  "touched_crates": [
+    "wlk-pages",
+    "wlk-vfs-mem",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/shared_pages.py",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/mapped.rs",
+    "vendor/wasmer-next/wlk/crates/pages/src/map.rs",
+    "vendor/wasmer-next/wlk/crates/pages/src/memfd.rs",
+    "vendor/wasmer-next/wlk/crates/vfs-mem/src/data.rs",
+    "vendor/wasmer-next/wlk/crates/vfs-mem/src/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "One unlinked, sparse Darwin descriptor reserves at least the wasm32 address range. A mutex protects the logical length. Bounded mincore queries skip sparse holes during clearing. Callers must retain the high-water mark of live mappings.",
+      "verification": "Both modes held 4,210,688 resident object bytes. The fixed case measured 2,310,528 bytes of process footprint and 3,768,320 RSS. Incremental growth measured 2,326,912 and 3,768,320 respectively. Process samples may omit unmapped pages."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The same descriptor survives growth. Shrinking zeroes resident and paged-out tail bytes before exposing a new size. Filesystem charges are independent of host page size.",
+      "verification": "Live aliases saw the same modifications. Sparse truncation, zero extension, a host-page boundary and the 1,024-page query boundary passed. Both measured modes produced the same SHA-256."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Logical read, write and mapping bounds protect the unused part of the reservation. Hosts with direct descriptor access remain trusted. No guest file paths or host filesystem backing were added.",
+      "verification": "Oversized writes, beyond-limit resize, empty ranges, overlapping quotas, integer overflow and unlinked mappings were checked. A subsequent change tracks failed writes in the filesystem quota path."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Darwin uses mincore and one-time sizing. Linux and Android still use their native memfd operations. Native hole seeking retains its Linux-specific test.",
+      "verification": "52 library cases passed on macOS arm64 and 53 on emulated Linux x86-64. No Linux arm64 or Android run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The host memory provider has no engine dependencies.",
+      "verification": "The boundary check passed for 22 packages and all 1,303 ordinary kernel tests passed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No signatures changed. Darwin resize returns EFBIG above the reservation and allocated reports current resident bytes. Sparse file seeking still uses the default conservative answer on Darwin.",
+      "verification": "The original kernel tests, direct mapping tests and new host-file budget cases all passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The benchmark compares a fixed object with 4,097 small growth steps on the patched Darwin provider. The old growth path failed before any data could be written.",
+      "verification": "Across 20,480 warm operations per mode, median moved from 3,167 to 3,291 ns and p99 from 7,875 to 7,125 ns. The throughput comparison includes hashing."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- tests::mapped",
+      "passed": true,
+      "summary": "All 29 original mapped cases passed on Darwin."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-pages",
+      "passed": true,
+      "summary": "17 shared-page tests passed on Darwin."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-vfs-mem",
+      "passed": true,
+      "summary": "35 memory filesystem tests passed on Darwin."
+    },
+    {
+      "command": "cargo +1.96 test --locked -p wlk-pages -p wlk-vfs-mem --lib (Linux x86-64)",
+      "passed": true,
+      "summary": "53 tests passed in the Linux guest."
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-kernel --lib -- --test-threads=1",
+      "passed": true,
+      "summary": "1,303 kernel tests passed, with eight opt-in drivers ignored."
+    },
+    {
+      "command": "cargo +nightly check --locked -p wlk-kernel --all-targets",
+      "passed": true,
+      "summary": "Nightly checked all kernel targets."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-pages -p wlk-vfs-mem --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "Both libraries passed lint."
+    },
+    {
+      "command": "cargo +1.96 clippy --locked -p wlk-kernel --all-targets -- -D clippy::all",
+      "passed": true,
+      "summary": "The kernel and measurement driver passed lint."
+    },
+    {
+      "command": "python3 benchmarks/wlk/shared_pages.py",
+      "passed": true,
+      "summary": "40,970 write/read pairs matched an independent digest in ten fresh processes."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

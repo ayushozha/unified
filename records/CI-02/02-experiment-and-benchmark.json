@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CI-02",
+  "capability_ids": [
+    "ENG-13"
+  ],
+  "timestamp_utc": "2026-12-16T18:42:12Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/shared_pages.py",
+  "method": "Five fresh release processes per mode, sequential on macOS. Compare the supported fixed-size case to resizing before each 1 KiB write on the patched host. The original grow operation failed, so there is no pre-fix growth latency. Time includes reading each chunk back. Throughput includes hashing. Process footprint and RSS exclude most unmapped shared memory, so object residency is sampled separately with mincore after timing. Compression is not tracked.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 13216.8,
+      "p50": 14125,
+      "p95": 18167,
+      "p99": 18167
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 7183,
+      "p50": 6708,
+      "p95": 9916,
+      "p99": 9916
+    },
+    "warm_step_ns": {
+      "n": 20480,
+      "mean": 3524.04,
+      "p50": 3167,
+      "p95": 5500,
+      "p99": 7875
+    },
+    "verified_steps_per_second": 248158.07,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2228608,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 2310528,
+        "rss": 3768320
+      }
+    },
+    "lengths": [
+      4195328
+    ],
+    "sha256": [
+      "d99b4c9c169c64f7854bf8f31cb8376f883e21259e3e509c3efdb5be569f8e08"
+    ],
+    "median_object_resident_bytes": 4210688
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 5,
+      "mean": 11800.2,
+      "p50": 11084,
+      "p95": 17709,
+      "p99": 17709
+    },
+    "first_step_ns": {
+      "n": 5,
+      "mean": 8508.4,
+      "p50": 8292,
+      "p95": 9292,
+      "p99": 9292
+    },
+    "warm_step_ns": {
+      "n": 20480,
+      "mean": 3502.8,
+      "p50": 3291,
+      "p95": 4666,
+      "p99": 7125
+    },
+    "verified_steps_per_second": 249200.2,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 2244992,
+        "rss": 3670016
+      },
+      "live": {
+        "ri_phys_footprint": 2326912,
+        "rss": 3768320
+      }
+    },
+    "lengths": [
+      4195328
+    ],
+    "sha256": [
+      "d99b4c9c169c64f7854bf8f31cb8376f883e21259e3e509c3efdb5be569f8e08"
+    ],
+    "median_object_resident_bytes": 4210688
+  },
+  "correctness_checks": [
+    {
+      "name": "All payloads",
+      "passed": true,
+      "detail": "Five runs per mode matched the independent SHA-256 d99b4c9c169c64f7854bf8f31cb8376f883e21259e3e509c3efdb5be569f8e08."
+    },
+    {
+      "name": "Logical size",
+      "passed": true,
+      "detail": "Each process asserted the final size of 4195328 bytes and every readback."
+    }
+  ],
+  "verdict": "PASS"
+}
