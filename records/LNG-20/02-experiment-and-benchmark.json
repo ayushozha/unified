@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-20",
+  "capability_ids": [
+    "LNG-20"
+  ],
+  "timestamp_utc": "2026-12-16T20:42:08Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/wasix_egress.py",
+  "method": "Use the Wasmer 8 CLI selected by WASMER_RL_CLI with the prepared images client bundle. Measure 33 sequential 260-byte HTTPS round trips per client. Only one local TCP port is allowed. Use a new host TLS server, identity, offline registry and CLI process per client. Read child physical footprint and RSS after launch and on the first request before replying. Setup covers all time outside the transfers. Warm timings exclude the first request. Compression and peak usage are unmeasured. The comparison measures local egress only.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 6250641501,
+      "p50": 6250641501,
+      "p95": 6250641501,
+      "p99": 6250641501
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 294745709,
+      "p50": 294745709,
+      "p95": 294745709,
+      "p99": 294745709
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 2153190.06,
+      "p50": 1701458,
+      "p95": 7409416,
+      "p99": 7877334
+    },
+    "verified_steps_per_second": 464.43,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 213088,
+        "rss": 638976
+      },
+      "live": {
+        "ri_phys_footprint": 338494544,
+        "rss": 616366080
+      }
+    },
+    "sha256": "b3b57cb9e44f966ed10e6aabd22f4c57a409ad721413750daa7794b6b165f837"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 4354784792,
+      "p50": 4354784792,
+      "p95": 4354784792,
+      "p99": 4354784792
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 8018208,
+      "p50": 8018208,
+      "p95": 8018208,
+      "p99": 8018208
+    },
+    "warm_step_ns": {
+      "n": 32,
+      "mean": 910265.62,
+      "p50": 693000,
+      "p95": 3231541,
+      "p99": 3378083
+    },
+    "verified_steps_per_second": 1098.58,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 81992,
+        "rss": 32768
+      },
+      "live": {
+        "ri_phys_footprint": 337183800,
+        "rss": 605749248
+      }
+    },
+    "sha256": "b3b57cb9e44f966ed10e6aabd22f4c57a409ad721413750daa7794b6b165f837"
+  },
+  "correctness_checks": [
+    {
+      "name": "Guest and host bytes",
+      "passed": true,
+      "detail": "Both clients and their independent echo servers verified 33 messages. The second port received no connections."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "LNG-20",
+  "timestamp_utc": "2026-12-16T20:42:28Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/wasix_egress.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/egress.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_egress.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/host_egress.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_egress_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/tls_fixture.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "host_egress.exercise",
+    "guest_egress.post",
+    "wasix_image.installer",
+    "tls_fixture.identity"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Process lifetime",
+      "verification": "A temporary CLI directory holds verified archives. Each run closes both host listeners and joins the server thread. The live sample is from the CLI process at first request, before the response. Peak memory and compression are unmeasured. Final physical footprint and RSS were 338,494,544 and 616,366,080 bytes, then 337,183,800 and 605,749,248 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Two fresh processes and private registries. Each response, the original bytes and the host record agreed, including empty and multi-record binary payloads. Port numbers and certificates vary."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Network policy",
+      "verification": "The host receives only a controlled test payload. SDK policy checks the destination after gateway translation. Permit a single TCP port on 127.0.0.1. The private test key stays on the host and a second listening port receives no connections."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portability",
+      "verification": "Verified on macOS arm64 with local host loopback only. No claim for public endpoints, Linux or container-specific networking."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "CLI builds",
+      "verification": "Used the local release CLI 8.0.0-alpha.1 and the pinned CPython 3.13 WebC. This does not compare compiler tiers."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Interface",
+      "verification": "Reuse the existing CLI policy flags and verified guest installer. The Python SDK retains its default of disabled networking. The three client tests and three database tests passed again."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Measure the full request and response in the guest after a first HTTPS call, 32 warm calls per client. The server and client share one host. Warm p50 / p95 / p99 were 1,701,458 / 7,409,416 / 7,877,334 ns, then 693,000 / 3,231,541 / 3,378,083 ns. Throughput was 464.43 and 1098.58 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -ra --durations=5 test_egress_image.py",
+      "passed": true,
+      "summary": "2 integration tests passed with the installed local SDK."
+    },
+    {
+      "command": "ruff check changed files",
+      "passed": true,
+      "summary": "Ruff passed on the changed Python files."
+    },
+    {
+      "command": "ruff format --line-length=110 --check",
+      "passed": true,
+      "summary": "Formatting passed on the changed Python files."
+    },
+    {
+      "command": "python3 benchmarks/wlk/wasix_egress.py",
+      "passed": true,
+      "summary": "All 66 payloads matched at both ends. Both processes received a permission error for the excluded port and no connection reached that listener."
+    },
+    {
+      "command": "Run the Python example in images/egress.md",
+      "passed": true,
+      "summary": "The documented example passed."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider test_clients_image.py test_database_image.py",
+      "passed": true,
+      "summary": "Private TLS and SQLite regression checks passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
