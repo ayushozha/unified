@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:51:48Z",
+  "updated_at_utc": "2026-12-16T23:57:09Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2605,14 +2605,24 @@
       "description": "Avoid expensive allocations during critical execution.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/lib.rs",
+        "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+        "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs",
+        "benchmarks/omniworld/engine/src/snapshot_pool.rs",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/SnapshotPool.md",
+        "benchmarks/wlk/snapshot_pool.py"
       ],
       "evidence": [
-        "Preallocated cmd_buf_ptr & warm executor pool"
+        "Preallocated cmd_buf_ptr & warm executor pool",
+        "records/RT-03/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add preallocated CowMemBuffer slab pool."
+      "gaps": ""
     },
     {
       "id": "RT-04",
