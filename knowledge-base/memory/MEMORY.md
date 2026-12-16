@@ -73,3 +73,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-067-verifiers-tools.md](mem-067-verifiers-tools.md) | **INT-06a** · Prime's classic StatefulToolEnv can now inject a private Wasmer world for every rollout. |
 | [mem-068-verifiers-python.md](mem-068-verifiers-python.md) | **INT-06** · Prime Verifiers now supports isolated tools and a persistent WASIX Python notebook per rollout. |
 | [mem-069-verl-rewards.md](mem-069-verl-rewards.md) | **INT-03** · veRL can fork private tool instances and replay a decoded action list to score the last valid token. |
+| [mem-070-hdr-reporting.md](mem-070-hdr-reporting.md) | **RT-15a** · WLK reports HDR p99.9 and p99.99 in nanoseconds when enough observations are available. |

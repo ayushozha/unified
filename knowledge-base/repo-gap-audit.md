@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:09:30Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-16T22:12:29Z`
 
 ## 1. Executive Summary by Status
 
@@ -242,7 +242,7 @@
 | `RT-12` | Real-time resource reservation | `P2` | **Not Implemented** | — | Dedicated pinned-core reservation pools. |
 | `RT-13` | Lock-free data structures | `P2` | **Not Implemented** | — | Remove GuestCtx Mutexes on single-threaded turn hot path. |
 | `RT-14` | Kernel-bypass networking | `P2` | **Not Implemented** | — | Evaluate io_uring / AF_XDP host ingress. |
-| `RT-15` | Latency observability | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `p50/p95/p99 recorded today` | Add HDRHistogram p99.9 & p99.99 to all benchmark runners. |
+| `RT-15` | Latency observability | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/latency/Cargo.toml`, `benchmarks/latency/Cargo.lock` | The WLK shared distribution now measures both requested tails. Integrate the standalone OmniWorld, Forge and RL runners. |
 
 ### 9. Financial, Trading & HFT Infrastructure
 

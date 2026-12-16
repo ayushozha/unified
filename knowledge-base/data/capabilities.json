@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T22:09:30Z",
+  "updated_at_utc": "2026-12-16T22:12:29Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2695,12 +2695,22 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/latency/Cargo.toml",
+        "benchmarks/latency/Cargo.lock",
+        "benchmarks/latency/src/lib.rs",
+        "benchmarks/latency/src/main.rs",
+        "benchmarks/wlk/latency.py",
+        "benchmarks/wlk/measure.py",
+        "benchmarks/wlk/test_latency.py",
+        "benchmarks/latency/README.md",
+        "benchmarks/wlk/latency_cost.py"
       ],
       "evidence": [
-        "p50/p95/p99 recorded today"
+        "p50/p95/p99 recorded today",
+        "records/RT-15a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add HDRHistogram p99.9 & p99.99 to all benchmark runners."
+      "gaps": "The WLK shared distribution now measures both requested tails. Integrate the standalone OmniWorld, Forge and RL runners."
     },
     {
       "id": "FIN-01",
