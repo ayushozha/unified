@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:36:17Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T20:06:51Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `92` | `33.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
+| 10. Security & Isolation | **23** | 15 | 1 | 0 | 2 | 5 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
@@ -289,7 +289,7 @@
 | `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
 | `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
-| `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Not Implemented** | — | Add Linux Landlock + seccomp filter startup profile. |
+| `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/outer-jail/src/lib.rs`, `vendor/wasmer-engine/lib/outer-jail/src/policy.rs`, `vendor/wasmer-engine/lib/outer-jail/src/landlock.rs` | All five gates pass and every escape attempt is blocked on ARM64 and x86-64 Linux 6.1. Not yet validated: no measured comparison with nsjail, bubblewrap, minijail, the Firecracker jailer or gVisor; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels. |
 | `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)` | Expose ZDR compliance toggle in SDK & tenant policy config. |
 
 ### 11. Developer SDKs & APIs

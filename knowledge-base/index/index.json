@@ -261,6 +261,26 @@
       }
     },
     {
+      "slug": "wasmer-engine__wasmer-outer-jail",
+      "crate": "wasmer-outer-jail",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/outer-jail",
+      "files": 7,
+      "lines": 3325,
+      "fns": 68,
+      "pub_fns": 32,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-engine__wasmer-types",
       "crate": "wasmer-types",
       "tree": "wasmer-engine",

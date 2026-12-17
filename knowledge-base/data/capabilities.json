@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:36:17Z",
+  "updated_at_utc": "2026-12-17T20:06:51Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -82,7 +82,7 @@
         "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)",
         "records/CHK-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 \u00b5s on physical Linux hosts."
+      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 µs on physical Linux hosts."
     },
     {
       "id": "ENG-05",
@@ -285,7 +285,7 @@
         "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs"
       ],
       "evidence": [
-        "PR #7 (ENG-15): records/ENG-15/02-experiment-and-benchmark.json (16,384 CPython 3.13 + SQLite 3.53 WorldSlots on 16 warm WorldExecutors at 1.75 KB/world standby ri_phys_footprint = 3,030x denser & 43.0x faster fork at 79,218.7 worlds/s than 5,314.39 KB/world eager Instance::new; 4,096 8-instance CPython + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WorldSlots = 32,768 virtual Wasm instances at 2.77 KB/world standby; 44.12 \u00b5s 1-mod and 76.08 \u00b5s 8-mod mount_slot p50; 100% SHA-256 parity)",
+        "PR #7 (ENG-15): records/ENG-15/02-experiment-and-benchmark.json (16,384 CPython 3.13 + SQLite 3.53 WorldSlots on 16 warm WorldExecutors at 1.75 KB/world standby ri_phys_footprint = 3,030x denser & 43.0x faster fork at 79,218.7 worlds/s than 5,314.39 KB/world eager Instance::new; 4,096 8-instance CPython + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WorldSlots = 32,768 virtual Wasm instances at 2.77 KB/world standby; 44.12 µs 1-mod and 76.08 µs 8-mod mount_slot p50; 100% SHA-256 parity)",
         "5/5 world_slot_multiplexer integration tests passed on both Cranelift and Singlepass"
       ],
       "gaps": ""
@@ -640,7 +640,7 @@
         "Linux sealed memfd Base implemented",
         "records/CHK-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 \u00b5s on physical x86-64 and ARM64 Linux hosts."
+      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 µs on physical x86-64 and ARM64 Linux hosts."
     },
     {
       "id": "CHK-13",
@@ -3583,10 +3583,24 @@
       "description": "Wrap Wasmer host runner in an unprivileged Linux syscall jail.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add Linux Landlock + seccomp filter startup profile."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/outer-jail/src/lib.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/policy.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/landlock.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/seccomp.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/syscalls.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/linux.rs",
+        "vendor/wasmer-engine/lib/outer-jail/tests/jail_matrix.rs",
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/sec22_bench.rs",
+        "benchmarks/security/outer_jail.py",
+        "benchmarks/security/linux_guest.py"
+      ],
+      "evidence": [
+        "records/SEC-22/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "All five gates pass and every escape attempt is blocked on ARM64 and x86-64 Linux 6.1. Not yet validated: no measured comparison with nsjail, bubblewrap, minijail, the Firecracker jailer or gVisor; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels."
     },
     {
       "id": "SEC-23",

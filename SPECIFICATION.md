@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:36:17Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T20:06:51Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -257,7 +257,7 @@
 | `SEC-19` | **Process-per-tenant + hardware MPK isolation** | Defend multi-tenant workers against Spectre/side-channel reads. | `P1` | `P1` | **Not Implemented** |
 | `SEC-20` | **Prompt-injection DLP & DNS/egress firewall** | Block covert DNS/HTTP exfiltration of private workspace data. | `P1` | `P1` | **Not Implemented** |
 | `SEC-21` | **Verifiable rollout receipts** | Signed cryptographic proofs of (module, seed, actions, fuel, reward). | `P2` | `P2` | **Not Implemented** |
-| `SEC-22` | **Linux host outer jail (seccomp-bpf + Landlock)** | Wrap Wasmer host runner in an unprivileged Linux syscall jail. | `P0` | `P0-Scale` | **Not Implemented** |
+| `SEC-22` | **Linux host outer jail (seccomp-bpf + Landlock)** | Wrap Wasmer host runner in an unprivileged Linux syscall jail. | `P0` | `P0-Scale` | **Implemented** |
 | `SEC-23` | **SOC 2 / HIPAA / Zero-Data-Retention mode** | Ephemeral zeroed memory & compliance logging. | `P1` | `P1` | **Validated** |
 
 ## 11. Developer SDKs & APIs
