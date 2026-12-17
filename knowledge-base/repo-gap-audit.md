@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:36:17Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T11:12:12Z`
 
 ## 1. Executive Summary by Status
 
@@ -320,7 +320,7 @@
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
 | `INT-01` | SandboxFusion | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/sandbox_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_fusion.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` | The local POST /run_code server passed with the official synchronous and asynchronous Python clients. Supports Python verification and workspace-relative files. Other languages and Jupyter endpoints are outside this adapter. |
-| `INT-02` | Pydantic Monty | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py` | Synchronous feed_run with inputs, lazy JSON values, external functions and print callbacks passed against 1.7.0. The WASIX session has a separate lifetime and exchange budget. Full Monty APIs are outside this integration. |
+| `INT-02` | Pydantic Monty | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py` | The extended budget is opt-in and applies to independent integer callbacks. Result-dependent loops still require the CPython guest. Full Monty API coverage is open. |
 | `INT-03` | veRL | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/verl.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_verl.py`, `vendor/wasmer-next/lib/sdk/rl-python/verl.md` | The veRL 0.10.0 loader, native tool, host branches and independent action-list replay were verified on CPU. No distributed or GPU training claim. |
 | `INT-04` | Hugging Face TRL | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/trl.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_trl.py`, `vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py` | GRPOTrainer was exercised with constrained two-turn Qwen sampling on CPU. General tool-call parsing and PPO were not measured. ChronoLab remains a separate training goal. |
 | `INT-05` | OpenEnv | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/openenv.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_openenv.py`, `vendor/wasmer-next/lib/sdk/rl-python/openenv.md` | The non-container OpenEnv provider accepts a preselected discrete Wasmer world over a private loopback connection. Only WebSockets and health are exposed. No hosted images or arbitrary project downloads. |

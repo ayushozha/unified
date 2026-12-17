@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02a",
+  "timestamp_utc": "2026-12-17T11:08:15Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/compiled_sessions.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.compiled.Monty",
+    "Session.feed_run",
+    "Session.backend",
+    "Session.tape"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "A bounded code cache and numeric locals replace eager CPython checkout. The process running the adapter used 20,857,456 bytes physical and 43,827,200 bytes RSS. Separate Monty worker memory is excluded."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "A new Wasm world runs each pure prefix. Binder state, request inputs, deadline and grants belong to one checkout. Verify state transfer, rebinding, cancellation and denial of reentry."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Reject oversized source and unknown syntax before code generation. Use generated local names, fixed fuel and checked arithmetic. Never reissue a callback or execute guest Python on the host."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Tested the ARM64 macOS release wheel, CPython 3.12 and the pinned local Python WebC. No new cross-platform claim."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Lower signed arithmetic and Python remainder rules to import-free Wasm. Trap before returning a wrapped integer. Defer unsupported cases to the existing CPython guest."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The compiled class is opt-in. Preserve the original constructor and checkout. Only JSON values migrate. The numeric transcript cannot be used as a WASIX binary tape."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "These warm feeds include the Python driver. Compiling the first call costs more than Monty in three cases. The test uses 42 warm samples per runtime per case."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -m pytest -p no:cacheprovider -q tests",
+      "passed": true,
+      "summary": "The isolated SDK copy completed the full local suite. 172 passed, 11 skipped."
+    },
+    {
+      "command": "ruff check changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/compiled_sessions.py",
+      "passed": true,
+      "summary": "Result equality, latency, throughput and host process memory were recorded in the experiment."
+    },
+    {
+      "command": "maturin build --locked --release --offline for Python 3.12 on ARM64 macOS",
+      "passed": true,
+      "summary": "Built a clean wheel and staged its native extension for the suite."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

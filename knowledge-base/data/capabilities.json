@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:36:17Z",
+  "updated_at_utc": "2026-12-17T11:12:12Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -3963,12 +3963,22 @@
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py",
         "vendor/wasmer-next/lib/sdk/rl-python/monty.md",
-        "benchmarks/wlk/monty_sessions.py"
+        "benchmarks/wlk/monty_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
+        "benchmarks/wlk/compiled_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_loops.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tool_loops.md",
+        "benchmarks/wlk/callback_streams.py"
       ],
       "evidence": [
-        "records/INT-02/02-experiment-and-benchmark.json"
+        "records/INT-02/02-experiment-and-benchmark.json",
+        "records/INT-02a/02-experiment-and-benchmark.json",
+        "records/INT-02b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Synchronous feed_run with inputs, lazy JSON values, external functions and print callbacks passed against 1.7.0. The WASIX session has a separate lifetime and exchange budget. Full Monty APIs are outside this integration."
+      "gaps": "The extended budget is opt-in and applies to independent integer callbacks. Result-dependent loops still require the CPython guest. Full Monty API coverage is open."
     },
     {
       "id": "INT-03",
