@@ -1,0 +1,69 @@
+{{- $workerID := 65532 -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.deadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ $workerID }}
+        runAsGroup: {{ $workerID }}
+        fsGroup: {{ $workerID }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: UNIFIED_OMNI_FIXTURES
+              value: /fixtures
+            - name: UNIFIED_OMNI_SCRATCH
+              value: /tmp
+            - name: UNIFIED_INCIDENT_INPUT
+              value: /input/requests.jsonl
+            - name: RAYON_NUM_THREADS
+              value: {{ .Values.cpus | quote }}
+          resources:
+            requests:
+              cpu: {{ .Values.cpus | quote }}
+              memory: {{ .Values.memory | quote }}
+            limits:
+              cpu: {{ .Values.cpus | quote }}
+              memory: {{ .Values.memory | quote }}
+          volumeMounts:
+            - name: input
+              mountPath: /input
+              readOnly: true
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: input
+          secret:
+            secretName: {{ .Values.inputSecret | quote }}
+            defaultMode: 288
+            items:
+              - key: requests.jsonl
+                path: requests.jsonl
+        - name: scratch
+          emptyDir:
+            sizeLimit: {{ .Values.scratch | quote }}

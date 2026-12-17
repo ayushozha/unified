@@ -1,0 +1,5 @@
+apiVersion: v2
+name: unified-worker
+description: Run one trusted incident transcript with a private WASIX worker
+type: application
+version: 0.1.0

@@ -172,6 +172,18 @@ fn next_line(input: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
 }
 
 pub(crate) fn serve() -> Result<(), String> {
+    let transcript = std::env::var_os("UNIFIED_INCIDENT_INPUT");
+    let batch = transcript.is_some();
+    let mut input: Box<dyn BufRead> = if let Some(path) = transcript {
+        let file = std::fs::File::open(path).map_err(|_| "cannot open request file")?;
+        let metadata = file.metadata().map_err(|_| "cannot inspect request file")?;
+        if !metadata.is_file() || metadata.len() == 0 {
+            return Err("expected a nonempty request file".into());
+        }
+        Box::new(io::BufReader::new(file))
+    } else {
+        Box::new(io::stdin().lock())
+    };
     // The active world and private verifier may share artifacts within this
     // process. In a cluster never deserialize an input directory's cache.
     let scratch = std::env::var_os("UNIFIED_OMNI_SCRATCH")
@@ -191,7 +203,6 @@ pub(crate) fn serve() -> Result<(), String> {
         .transpose()
         .map_err(|e| format!("private scratch directory: {e}"))?;
     let mut worker = Worker::new(scratch.as_ref().map(|dir| dir.path()))?;
-    let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut send = |value: Value| {
         writeln!(output, "{value}")
@@ -205,6 +216,11 @@ pub(crate) fn serve() -> Result<(), String> {
             Ok((op, arg)) => worker.handle(&op, arg)?,
             Err(_) => reject("expected a command and argument"),
         };
+        // A pipe client can handle a protocol error and continue. A batch
+        // controller must see a failed job even after earlier successful turns.
+        if batch && response.get("error").is_some() {
+            return Err("invalid batch request".into());
+        }
         send(response)?;
     }
     Ok(())
