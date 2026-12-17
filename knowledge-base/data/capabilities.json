@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T03:54:25Z",
+  "updated_at_utc": "2026-12-17T03:58:03Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2320,13 +2320,20 @@
         "benchmarks/leaderboards/test_livecodebench.py",
         "benchmarks/leaderboards/LiveCodeBench.md",
         "benchmarks/wlk/board_grading.py",
-        "benchmarks/wlk/execution_grading.py"
+        "benchmarks/wlk/execution_grading.py",
+        "benchmarks/leaderboards/bfcl.py",
+        "benchmarks/leaderboards/guest_bfcl.py",
+        "benchmarks/leaderboards/bfcl_v4.json",
+        "benchmarks/leaderboards/test_bfcl.py",
+        "benchmarks/leaderboards/BFCL.md",
+        "benchmarks/wlk/bfcl_grading.py"
       ],
       "evidence": [
         "records/RL-28a/02-experiment-and-benchmark.json",
-        "records/RL-28b/02-experiment-and-benchmark.json"
+        "records/RL-28b/02-experiment-and-benchmark.json",
+        "records/RL-28c/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Remaining adapter work includes BFCL Python and relevance, Tau-bench replay, Vending-Bench. Verify official coverage before reporting any ranking. Current adapters cover specified splits only."
+      "gaps": "Remaining adapter work includes Tau-bench replay, Vending-Bench. Verify official coverage before reporting any ranking. Current adapters cover specified splits only."
     },
     {
       "id": "AGT-01",

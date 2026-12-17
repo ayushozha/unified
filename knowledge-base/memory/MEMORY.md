@@ -108,3 +108,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-102-worker-placement.md](mem-102-worker-placement.md) | **RT-04** · The SDK can set and verify the CPU mask of each Linux worker and request a scheduling class on macOS. |
 | [mem-103-math500.md](mem-103-math500.md) | **RL-28a** · Prepare the pinned OpenAI PRM800K split and grader, export only the problems and score complete final-answer files inside a private WASIX Python guest. |
 | [mem-104-livecodebench.md](mem-104-livecodebench.md) | **RL-28b** · Read the checked Execution v2 Parquet split on the host, export only sample IDs, code and inputs, and grade literal output predictions inside a WASIX Python guest. |
+| [mem-105-bfcl.md](mem-105-bfcl.md) | **RL-28c** · Prepare eleven Python and relevance categories, export opaque IDs and score decoded calls privately with the pinned Python checker. |
