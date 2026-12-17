@@ -118,3 +118,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-112-slurm-worker.md](mem-112-slurm-worker.md) | **INF-02a** · A single Slurm task can run the offline ChronoLab worker from a staged directory or an Apptainer image. |
 | [mem-127-compiled-sessions.md](mem-127-compiled-sessions.md) | **INT-02a** · An opt-in feed adapter lowers bounded integer code to isolated, metered Wasm. It retains numeric globals and falls back to the usual WASIX Python before effects. |
 | [mem-128-bounded-tool-loops.md](mem-128-bounded-tool-loops.md) | **INT-02b** · An import-free Wasm program prepares arguments and the host calls the currently authorized function in order. The default exchange limit stays at 63. |
+| [mem-129-record-folds.md](mem-129-record-folds.md) | **INT-02c** · Fold integer fields of bounded callback records in metered Wasm. Keep the last row, batch, iteration variable and accumulator available for later feeds. |
