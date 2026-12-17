@@ -1,9 +1,7 @@
 """One real CPU GRPO update with a two-turn Wasmer environment and constrained Qwen actions."""
 
-import hashlib
 import json
 import math
-import os
 import tempfile
 from functools import partial
 from importlib.metadata import version
@@ -11,39 +9,19 @@ from pathlib import Path
 
 import torch
 from datasets import Dataset
-from peft import LoraConfig
-from transformers import AutoModelForCausalLM, AutoTokenizer
 from trl import GRPOConfig, GRPOTrainer
 from wasmer_rl import Program
 from wasmer_rl.trl import WasmerEnvironment
 
-MODEL_SHA = "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe"
+from qwen_model import MODEL_SHA, digest, load_model, lora_config
+
 EPISODE = Path(__file__).resolve().parents[2] / "world/tests/fixtures/episode.wat"
 GROUP = 8
 SEED = 17
 
 
-def digest(model, trainable):
-    checksum = hashlib.sha256()
-    for name, p in model.named_parameters():
-        if p.requires_grad == trainable:
-            checksum.update(name.encode())
-            checksum.update(p.detach().contiguous().view(torch.uint8).numpy())
-    return checksum.hexdigest()
-
-
 def run():
-    root = Path(os.environ["QWEN_ROOT"])
-    with (root / "model.safetensors").open("rb") as source:
-        if hashlib.file_digest(source, "sha256").hexdigest() != MODEL_SHA:
-            raise ValueError("unexpected Qwen weights")
-    torch.manual_seed(SEED)
-    tokenizer = AutoTokenizer.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False, padding_side="left"
-    )
-    model = AutoModelForCausalLM.from_pretrained(
-        root, local_files_only=True, trust_remote_code=False, use_safetensors=True, dtype=torch.float32
-    )
+    tokenizer, model = load_model(SEED)
     world = Program(EPISODE.read_bytes()).create()
     observed = []
     allowed = [tokenizer.encode(str(i), add_special_tokens=False) for i in range(2)]
@@ -83,12 +61,7 @@ def run():
         ]
         return {"prompt_ids": prompt_ids, "completion_ids": ids, "logprobs": logprobs}
 
-    lora = LoraConfig(
-        r=8,
-        lora_alpha=16,
-        task_type="CAUSAL_LM",
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj"],
-    )
+    lora = lora_config()
     dataset = Dataset.from_list(
         [{"prompt": [{"role": "user", "content": "Choose 0 or 1. Maximize total reward."}], "seed": 4}]
     )
