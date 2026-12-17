@@ -379,6 +379,7 @@ fn effect_hook_runs_the_provider_once_and_replay_never_reaches_it() {
     let forked = block_on(tape.external_effect(&ledger, fork, TASK, "email", b"to=a", send));
     assert!(forked.is_ok());
     assert_eq!(calls.get(), 2);
+    ledger.flush().expect("flush deferred outcome");
     let audit = verify_file(&path, Some(&KEY)).expect("audit");
     assert_eq!(audit.records.len(), 4);
     let Record::Outcome { reply_hash, .. } = &audit.records[1] else {
@@ -456,4 +457,35 @@ fn files_larger_than_one_read_window_reopen_and_trim_exactly() {
     assert_eq!(&full[..kept], &fs::read(&path).expect("read")[..]);
     assert!(recovery.dropped_bytes < (LEN + MAX_PAYLOAD + HASH) as u64);
     assert_eq!(ledger.head().expect("head").size, head.size - 1);
+}
+
+#[test]
+fn a_deferred_outcome_lost_in_a_crash_leaves_the_effect_in_doubt() {
+    let (dir, path) = temp();
+    let (ledger, _) = open(&path, None);
+    let Ok(Recorded::New(seq)) =
+        ledger.begin(EffectKey::new("a", "b", 0, "pay", b"5"), "pay", b"5")
+    else {
+        panic!("fresh key")
+    };
+    assert_eq!(ledger.finish_deferred(seq, Status::Value, b"ok"), Ok(1));
+    // In memory the effect is complete; on disk only the intent exists.
+    assert_eq!(
+        ledger.lookup(&EffectKey::new("a", "b", 0, "pay", b"5")),
+        Ok(Some((0, EffectState::Completed(Status::Value))))
+    );
+    assert_eq!(ledger.head().expect("head").size, 1);
+    let crashed = dir.path().join("crashed.wlkl");
+    fs::copy(&path, &crashed).expect("copy disk state");
+    let (_, recovery) = open(&crashed, None);
+    assert_eq!(recovery.in_doubt, vec![0]);
+    // The next append carries the outcome in the same flush.
+    ledger
+        .begin(EffectKey::new("a", "b", 1, "pay", b"5"), "pay", b"5")
+        .expect("next");
+    assert_eq!(verify_file(&path, None).expect("audit").records.len(), 3);
+    assert_eq!(ledger.finish_deferred(2, Status::Value, b""), Ok(3));
+    drop(ledger);
+    let (_, recovery) = open(&path, None);
+    assert_eq!((recovery.entries, recovery.in_doubt.len()), (4, 0));
 }

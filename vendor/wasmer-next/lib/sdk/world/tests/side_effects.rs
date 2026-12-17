@@ -71,6 +71,8 @@ fn rewind_and_fork_never_remove_or_duplicate_ledger_entries() {
         requests.push(request);
     }
     let saved = saved.unwrap();
+    // The last outcome is deferred to the next flush; force it for the check.
+    ledger.flush().unwrap();
     let after_live = ledger.head().unwrap();
     assert_eq!((after_live.size, sent.get()), (10, 5));
 
@@ -126,6 +128,7 @@ fn rewind_and_fork_never_remove_or_duplicate_ledger_entries() {
         ))
         .unwrap();
     }
+    ledger.flush().unwrap();
     let final_head = ledger.head().unwrap();
     assert_eq!((final_head.size, sent.get()), (14, 7));
     drop(ledger);

@@ -715,7 +715,8 @@ impl SideEffectLedger {
         Ok(g)
     }
 
-    fn append<'a>(
+    /// Assign the next sequence number and queue the frame for the next flush.
+    fn stage<'a>(
         &'a self,
         mut g: MutexGuard<'a, Inner>,
         record: &Record,
@@ -737,8 +738,26 @@ impl SideEffectLedger {
             .extend_from_slice(&(payload.len() as u32).to_le_bytes());
         g.pending.extend_from_slice(&payload);
         g.pending.extend_from_slice(&chain);
-        let g = self.wait_durable(g, seq)?;
         Ok((g, seq))
+    }
+
+    fn append<'a>(
+        &'a self,
+        g: MutexGuard<'a, Inner>,
+        record: &Record,
+    ) -> Result<(MutexGuard<'a, Inner>, u64), LedgerError> {
+        let (g, seq) = self.stage(g, record)?;
+        Ok((self.wait_durable(g, seq)?, seq))
+    }
+
+    /// Make every queued entry durable.
+    pub fn flush(&self) -> Result<(), LedgerError> {
+        let g = self.lock()?;
+        if g.next > g.durable {
+            let last = g.next - 1;
+            drop(self.wait_durable(g, last)?);
+        }
+        Ok(())
     }
 
     /// Durably record the intent to perform `key` before the provider runs.
@@ -771,6 +790,29 @@ impl SideEffectLedger {
 
     /// Durably close an intent with what the provider reported.
     pub fn finish(&self, intent: u64, status: Status, reply: &[u8]) -> Result<u64, LedgerError> {
+        self.close(intent, status, reply, true)
+    }
+
+    /// Queue the outcome without waiting for a flush. It becomes durable with
+    /// the next append, [`Self::flush`] or drop. A crash before then leaves
+    /// the effect in doubt, which is safe: never the reverse. Saves one device
+    /// flush per effect.
+    pub fn finish_deferred(
+        &self,
+        intent: u64,
+        status: Status,
+        reply: &[u8],
+    ) -> Result<u64, LedgerError> {
+        self.close(intent, status, reply, false)
+    }
+
+    fn close(
+        &self,
+        intent: u64,
+        status: Status,
+        reply: &[u8],
+        wait: bool,
+    ) -> Result<u64, LedgerError> {
         let g = self.lock()?;
         if g.book.intents.binary_search(&intent).is_err() {
             return Err(LedgerError::UnknownIntent);
@@ -784,7 +826,11 @@ impl SideEffectLedger {
             reply_hash: Sha256::digest(reply).into(),
             unix_nanos: now(),
         };
-        self.append(g, &record).map(|(_, seq)| seq)
+        if wait {
+            self.append(g, &record).map(|(_, seq)| seq)
+        } else {
+            self.stage(g, &record).map(|(_, seq)| seq)
+        }
     }
 
     /// Only durable entries are reported.
@@ -832,6 +878,13 @@ impl SideEffectLedger {
             leaf: g.book.tree.levels[0][index as usize],
             path,
         })
+    }
+}
+
+impl Drop for SideEffectLedger {
+    /// Best effort: write deferred outcomes. Errors leave them in doubt.
+    fn drop(&mut self) {
+        let _ = self.flush();
     }
 }
 
@@ -888,8 +941,8 @@ pub enum EffectError {
 
 impl Recorder {
     /// Run a host call that cannot be rewound. The intent is durable before
-    /// the provider runs and the outcome is durable before the reply is
-    /// returned. The DET-11 tape records the call as usual, so a replay after
+    /// the provider runs; the outcome is queued and becomes durable with the
+    /// next ledger flush (see [`SideEffectLedger::finish_deferred`]). The DET-11 tape records the call as usual, so a replay after
     /// rewind reads the tape and never reaches the provider or the ledger.
     pub async fn external_effect<F>(
         &self,
@@ -924,7 +977,11 @@ impl Recorder {
             Reply::Value(b) | Reply::Exception(b) => b,
             _ => &[],
         };
-        let recorded = ledger.finish(intent, Status::from(&reply), bytes).is_ok();
+        // The intent was synced before dispatch. The outcome rides on the next
+        // flush: a crash in between reports this effect as in doubt.
+        let recorded = ledger
+            .finish_deferred(intent, Status::from(&reply), bytes)
+            .is_ok();
         if recorded && tape.is_none() {
             Ok(reply)
         } else {
