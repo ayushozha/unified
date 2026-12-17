@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12g",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:13:18Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_grades.py",
+  "method": "Sequential release processes, each with distinct agent and verifier Stores. Time inspection and disposal of a branch from a terminal checkpoint, JSON exchange, private SQLite reconstruction, holdout AUC and guest pytest. Compare forking a fresh private interpreter and reclaiming it with rewinding a dedicated private interpreter to the same clean point before the grade. Agent setup, terminal capture and business actions are outside this timer. Final process memory includes both runtimes. Only 17 warm results per process. System compression can affect both readings.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 10609158708,
+      "p50": 10609158708,
+      "p95": 10609158708,
+      "p99": 10609158708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 273113541,
+      "p50": 273113541,
+      "p95": 273113541,
+      "p99": 273113541,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 17,
+      "mean": 250256306.29,
+      "p50": 241931625,
+      "p95": 272839542,
+      "p99": 272839542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.0,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1753472,
+        "rss": 3129344
+      },
+      "live": {
+        "ri_phys_footprint": 1010075304,
+        "rss": 1154088960
+      }
+    },
+    "sha256": "84a3c91435a84ac850fe50d95106a554895fe30a9c53ec6ac34f3f3908223cbb"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 10575117334,
+      "p50": 10575117334,
+      "p95": 10575117334,
+      "p99": 10575117334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 229441375,
+      "p50": 229441375,
+      "p95": 229441375,
+      "p99": 229441375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 17,
+      "mean": 207326676.47,
+      "p50": 204119625,
+      "p95": 230294750,
+      "p99": 230294750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.82,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3145728
+      },
+      "live": {
+        "ri_phys_footprint": 995280528,
+        "rss": 1139310592
+      }
+    },
+    "sha256": "84a3c91435a84ac850fe50d95106a554895fe30a9c53ec6ac34f3f3908223cbb"
+  },
+  "correctness_checks": [
+    {
+      "name": "Same scores, independent memory",
+      "passed": true,
+      "detail": "Each run grades nine unrepaired and nine repaired incidents. Every private service verdict matched the intended state. All score components matched across the two runs."
+    }
+  ],
+  "verdict": "PASS"
+}
