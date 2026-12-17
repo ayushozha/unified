@@ -11,6 +11,8 @@ macro_rules! latency_hdr {
     }};
 }
 
+#[cfg(feature = "byoc")]
+mod byoc;
 mod chk21_bench;
 mod eng06_bench;
 mod eng08_bench;
@@ -3569,7 +3571,15 @@ fn run_chk04_benchmark(
 }
 
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("--chronolab") {
+    let worker = std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--chronolab");
+    #[cfg(feature = "byoc")]
+    if !worker || byoc::authorize().is_err() {
+        eprintln!("ChronoLab worker stopped: offline license required or invalid");
+        std::process::exit(1);
+    }
+    if worker {
         if let Err(error) = incident::serve() {
             eprintln!("ChronoLab worker stopped: {error}");
             std::process::exit(1);
