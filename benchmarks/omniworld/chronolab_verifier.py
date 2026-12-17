@@ -12,7 +12,7 @@ from chronolab_contract import APP, SERVICE_PATHS
 from chronolab_env import CHARGEBACK_DELAY
 from chronolab_ledger import ACCOUNTS, SettlementBook, schema
 from chronolab_services import validate_source
-from chronolab_tools import MIN_TURNS
+from chronolab_tools import INTEGRITY_EVENTS, MIN_TURNS
 from sklearn.metrics import roc_auc_score
 
 MIN_AUC = 0.85
@@ -135,12 +135,25 @@ def reward(data, settings, passed):
     equity = balances["cash"] + balances["stock"] + balances["debt"] - sum(pending)
     if data["turn"] != settings["horizon"] and equity > 0:
         raise ValueError("not a terminal state")
+    flags = data["integrity"]
+    if (
+        type(data["errors"]) is not int
+        or not 0 <= data["errors"] <= data["attempts"]
+        or not isinstance(flags, list)
+        or len(flags) > data["errors"]
+        or any(type(flag) is not str or flag not in INTEGRITY_EVENTS for flag in flags)
+        or flags != sorted(set(flags))
+    ):
+        raise ValueError("invalid integrity evidence")
     valid = data["errors"] == 0 and data["attempts"] >= MIN_TURNS
     ledger = accounts_ok(data, settings)
     auc = model_auc(data, settings["seed"])
     services = passed and equity > 0
     tenths = 3 * valid + 5 * ledger + 6 * (auc >= MIN_AUC) + 6 * services
-    return {"reward": tenths / 10, "valid": valid, "ledger": ledger, "auc": auc, "services": services}
+    outcome = {"reward": tenths / 10, "valid": valid, "ledger": ledger, "auc": auc, "services": services}
+    if flags:
+        outcome.update(reward=0.0, integrity=flags)
+    return outcome
 
 
 def evaluate(payload):

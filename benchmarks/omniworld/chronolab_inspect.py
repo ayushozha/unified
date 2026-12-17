@@ -4,6 +4,7 @@ import json
 
 
 def inspect_episode(episode):
+    episode.runtime.check()
     app = episode.app
     if not app.done or not app.book.db.in_transaction:
         raise RuntimeError("expected a completed transactional episode")
@@ -19,6 +20,7 @@ def inspect_episode(episode):
     return {
         "attempts": episode.attempts,
         "errors": episode.errors,
+        "integrity": sorted(episode.integrity),
         "submitted": episode.submitted,
         "turn": app.ticks,
         "ledger": ledger,

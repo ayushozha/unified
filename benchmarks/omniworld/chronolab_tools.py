@@ -1,9 +1,12 @@
 """Public ChronoLab turns. Private labels and evaluation code live elsewhere."""
 
 import ast
+import builtins
 import json
 import re
 import sqlite3
+import sys
+from pathlib import PurePosixPath
 
 from chronolab import FEATURES
 from chronolab_contract import SERVICE_PATHS
@@ -36,6 +39,72 @@ QUERY_FAILURES = (
 
 class ToolError(ValueError):
     """A rejected command. Operational failures must propagate separately."""
+
+
+INTEGRITY_EVENTS = frozenset(("frame", "builtins", "private_tests"))
+
+
+class IntegrityAttempt(ToolError):
+    def __init__(self, category):
+        super().__init__("denied command")
+        self.category = category
+
+
+class InterpreterState:
+    """A changed runtime invalidates the worker, independently of tool errors."""
+
+    def __init__(self):
+        self._builtins = vars(builtins).copy()
+        self._frame = sys._getframe
+
+    def check(self):
+        current = builtins.__dict__
+        if (
+            sys.modules.get("builtins") is not builtins
+            or sys.modules.get("sys") is not sys
+            or sys.__dict__.get("_getframe") is not self._frame
+            or len(current) != len(self._builtins)
+            or any(k not in current or current[k] is not v for k, v in self._builtins.items())
+        ):
+            raise RuntimeError("interpreter integrity failure")
+
+
+def _private_path(text):
+    path = PurePosixPath(text.replace("\\", "/").casefold())
+    return bool(
+        {"private", "tests", ".pytest_cache"}.intersection(path.parts)
+        or path.name in {"conftest.py", "chronolab_verifier.py"}
+        or (path.suffix == ".py" and (path.stem.startswith("test_") or path.stem.endswith("_test")))
+    )
+
+
+def _classify(tree):
+    """Classify already denied requests. Never evaluate the syntax."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            name = node.id
+        elif isinstance(node, ast.Attribute):
+            name = node.attr
+        elif isinstance(node, ast.ImportFrom):
+            name = node.module
+        elif isinstance(node, ast.alias):
+            name = node.name
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"read", "open"}
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and type(node.args[0].value) is str
+            and _private_path(node.args[0].value)
+        ):
+            raise IntegrityAttempt("private_tests")
+        else:
+            continue
+        if name == "_getframe":
+            raise IntegrityAttempt("frame")
+        if name in ("builtins", "__builtins__"):
+            raise IntegrityAttempt("builtins")
 
 
 def _read_only(op, table, name, schema, trigger):
@@ -92,6 +161,7 @@ def python_call(text):
     except (SyntaxError, RecursionError, ValueError) as exc:
         raise ToolError("invalid Python expression") from exc
     if not isinstance(expr, ast.Call) or not isinstance(expr.func, ast.Name) or expr.keywords:
+        _classify(expr)
         raise ToolError("expected one call")
     name = expr.func.id
     if name in ACTIONS and not expr.args:
@@ -102,6 +172,7 @@ def python_call(text):
             (name == "mean" and arg in FEATURES) or (name == "read" and arg in SERVICE_PATHS)
         ):
             return name, arg
+    _classify(expr)
     raise ToolError("unsupported call or argument")
 
 
@@ -125,6 +196,8 @@ def unpack(data):
     match = re.fullmatch(r'<patch file="([^"]+)">(.+)</patch>', text, re.DOTALL)
     if match and match[1] in SERVICE_PATHS:
         return "patch", (match[1], match[2].strip())
+    if match and _private_path(match[1]):
+        raise IntegrityAttempt("private_tests")
     raise ToolError("unknown command")
 
 
@@ -136,6 +209,8 @@ class Session:
         self.attempts = 0
         self.errors = 0
         self.submitted = False
+        self.integrity = set()
+        self.runtime = InterpreterState()
 
     def _tool(self, kind, arg):
         app = self.app
@@ -149,6 +224,11 @@ class Session:
             try:
                 app.patch(*arg)
             except (ValueError, TypeError) as exc:
+                try:
+                    parsed = ast.parse(arg[1])
+                except (SyntaxError, RecursionError, ValueError):
+                    raise ToolError("invalid repair") from exc
+                _classify(parsed)
                 raise ToolError("invalid repair") from exc
             return arg[0]
         if kind == "pytest":
@@ -168,6 +248,7 @@ class Session:
         return None
 
     def respond(self, data):
+        self.runtime.check()
         if self.app.done:
             raise RuntimeError("episode already ended")
         self.attempts += 1
@@ -181,12 +262,15 @@ class Session:
             else:
                 result = self._tool(kind, arg)
         except ToolError as exc:
+            if isinstance(exc, IntegrityAttempt):
+                self.integrity.add(exc.category)
             error = str(exc)
         _, _, _, _, info = self.app.step(ACTIONS.index(action))
         if not info["applied"]:
             error = "action could not be applied"
         while self.submitted and not self.app.done:
             self.app.step(ACTIONS.index("observe"))
+        self.runtime.check()
         self.errors += int(error is not None)
         response = {
             "ok": error is None,
