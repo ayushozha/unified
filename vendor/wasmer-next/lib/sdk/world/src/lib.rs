@@ -28,7 +28,7 @@ mod events;
 pub use events::{Command, Event, EventQueue, EventTiming, Outcome, TimedEvent, TimedOutcome};
 mod parity;
 mod persistence;
-pub use persistence::{SuspendedWorld, TransitionError};
+pub use persistence::{Checkpointed, SuspendedWorld, TransitionError};
 mod stream;
 pub use stream::DuplexStream;
 mod ring;

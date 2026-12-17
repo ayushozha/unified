@@ -8,6 +8,8 @@ use std::{
 use tempfile::NamedTempFile;
 use wasmer::{CheckpointCompression, WorldCheckpointArchive, WorldSlot};
 
+mod periodic;
+pub use periodic::Checkpointed;
 mod suspend;
 pub use suspend::{SuspendedWorld, TransitionError};
 
