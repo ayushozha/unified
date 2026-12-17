@@ -269,8 +269,21 @@ fn write_sparse_memory(
     memory: &[u8],
     offset: u64,
 ) -> Result<([u8; 32], u64), HibernationError> {
-    let mut hasher = blake3::Hasher::new();
-    hasher.update(memory);
+    // Hash on a second thread while this one writes: the two are independent
+    // and each takes about as long as the other for a 32 MiB heap.
+    std::thread::scope(|scope| {
+        let hashing = scope.spawn(|| *blake3::hash(memory).as_bytes());
+        let non_zero = write_non_zero_runs(file, path, memory, offset)?;
+        let digest = hashing
+            .join()
+            .map_err(|_| HibernationError::Memory("memory hashing thread panicked".to_string()))?;
+        Ok((digest, non_zero))
+    })
+}
+
+/// Write the non-zero 4 KiB runs of `memory` at `offset` and make sure the
+/// zero runs of at least `MIN_HOLE_BYTES` occupy no disk blocks.
+fn write_non_zero_runs(file: &File, path: &Path, memory: &[u8], offset: u64) -> Result<u64, HibernationError> {
     let mut non_zero = 0u64;
     let mut run: Option<usize> = None;
     let flush = |start: usize, end: usize| -> Result<(), HibernationError> {
@@ -306,7 +319,7 @@ fn write_sparse_memory(
     if let Some(start) = hole {
         punch(start, memory.len())?;
     }
-    Ok((*hasher.finalize().as_bytes(), non_zero))
+    Ok(non_zero)
 }
 
 fn sync_dir(path: &Path) -> Result<(), HibernationError> {

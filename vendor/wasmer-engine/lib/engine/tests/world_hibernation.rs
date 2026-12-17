@@ -6,7 +6,7 @@ use std::path::Path;
 
 use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    Engine, Global, HibernateOptions, HibernationError, Imports, Instance, InstanceGroupMultiplexer,
+    Engine, HibernateOptions, HibernationError, Imports, Instance, InstanceGroupMultiplexer,
     Memory, MemoryStyle, MemoryType, Module, Pages, Store, Table, TableType, Type, Value,
     WakeOptions, WakeVerification, WorldExecutor, WorldSlot, verify_hibernation_image,
 };
