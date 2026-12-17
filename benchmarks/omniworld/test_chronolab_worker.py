@@ -80,7 +80,8 @@ def test_eight_live_lanes_and_cross_episode_reset():
             worker.restore(1)
         assert worker.turn("<submit/>")["ok"] is False
         stats = worker.stats()
-        assert stats["turns"] == 13 and min(stats["memory"]) > 0
+        # Five other calls plus one query per non-root slot.
+        assert stats["turns"] == 5 + (worker.slots - 1) and min(stats["memory"]) > 0
     assert worker.child.returncode == 0
 
 
