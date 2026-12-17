@@ -6,6 +6,7 @@ source in WASIX until the first external call, never after invoking a tool.
 """
 
 import ast
+import struct
 from dataclasses import dataclass
 
 from ._native import Program
@@ -13,6 +14,8 @@ from ._native import Program
 MAX_SOURCE = 2048
 MAX_NODES = 192
 MAX_VARS = 32
+MAX_EXCHANGES = 4096
+PAGE = 65536
 FUEL = 8_000_000
 I64_MIN = -(1 << 63)
 I64_MAX = (1 << 63) - 1
@@ -20,6 +23,10 @@ I64_MAX = (1 << 63) - 1
 
 class Unsupported(Exception):
     """Delegate to Python before invoking any host function."""
+
+
+class TooManyCalls(Exception):
+    """Refuse to dispatch a partially materialized stream."""
 
 
 def integer(value):
@@ -80,6 +87,7 @@ class Plan:
     keywords: tuple[str, ...]
     target: str | None
     returns: bool
+    row: struct.Struct | None = None
 
     def run(self, scope, bindings):
         if self.uses_range and ("range" in scope or "range" in bindings):
@@ -90,12 +98,21 @@ class Plan:
         if not all(map(integer, args)):
             raise Unsupported
         try:
-            result = self.program.create().call("run", *args)
+            world = self.program.create()
+            result = world.call("run", *args)
         except (RuntimeError, TimeoutError) as exc:
             # No imports or effects. CPython can handle a wider integer,
             # a longer loop or the exact exception and partial assignments.
             raise Unsupported from exc
         values = result if isinstance(result, tuple) else (() if result is None else (result,))
+        if self.row:
+            count = values[-1]
+            if not 0 <= count <= MAX_EXCHANGES:
+                raise TooManyCalls
+            view = memoryview(world.snapshot())[: count * self.row.size]
+            if len(view) != count * self.row.size:
+                raise TooManyCalls
+            return {}, view
         n = len(self.writes)
         return dict(zip(self.writes, values[:n], strict=True)), values[n:]
 
@@ -107,6 +124,7 @@ class Lower:
         self.writes = {}
         self.helpers = {}
         self.loops = 0
+        self.stream = None
         self.body = []
 
     def slot(self, key):
@@ -150,6 +168,8 @@ class Lower:
         elif isinstance(node, ast.AugAssign):
             key = name(node.target)
             self.write(key, self.binary(type(node.op), self.read(key), self.expr(node.value)))
+        elif isinstance(node, ast.Expr) and self.stream is not None:
+            self.record(node.value)
         elif isinstance(node, ast.For) and not node.orelse:
             self.for_range(node)
         else:
@@ -188,7 +208,45 @@ class Lower:
         advance = self.binary(ast.Add, f"(local.get {i})", f"(local.get {step})")
         self.body.append(f"(local.set {i} {advance}) (br_if 0 {test}))")
 
+    def call_args(self, call):
+        tool = name(call.func)
+        if tool in self.writes or any(k.arg is None for k in call.keywords):
+            raise Unsupported
+        keys = tuple(k.arg for k in call.keywords)
+        if len(set(keys)) != len(keys):
+            raise Unsupported
+        extra = [self.expr(a) for a in call.args] + [self.expr(k.value) for k in call.keywords]
+        return tool, keys, extra
+
+    def record(self, call):
+        # Store the induction variable alongside the arguments. Callers can
+        # observe its exact value after an exception or cancellation.
+        tool, keys, arguments = self.call_args(call)
+        values = [self.read(self.stream), *arguments]
+        if len(values) > MAX_VARS:
+            raise Unsupported
+        self.row = struct.Struct("<" + "q" * len(values))
+        self.call = tool, keys
+        self.body.append(f"""(if (i32.ge_u (local.get $count) (i32.const {MAX_EXCHANGES}))
+            (then (return {values[0]} (i64.const -1))))
+            (local.set $offset (i32.mul (local.get $count) (i32.const {self.row.size})))""")
+        for i, arg in enumerate(values):
+            self.body.append(f"(i64.store offset={8 * i} (local.get $offset) {arg})")
+        self.body.append("(local.set $count (i32.add (local.get $count) (i32.const 1)))")
+
     def emit(self, body):
+        # Materialize only a single call whose arguments cannot depend on a
+        # preceding reply. Every other effectful loop goes through Python.
+        if (
+            len(body) == 1
+            and isinstance(body[0], ast.For)
+            and not body[0].orelse
+            and len(body[0].body) == 1
+            and isinstance(body[0].body[0], ast.Expr)
+            and isinstance(body[0].body[0].value, ast.Call)
+        ):
+            self.stream = name(body[0].target)
+
         # A trailing lookup may consume numeric results. It always happens
         # outside the speculative region, once, on the checkout thread.
         last = body.pop().value if body and isinstance(body[-1], ast.Expr) else None
@@ -207,14 +265,11 @@ class Lower:
             last = body.pop().value
         for node in body:
             self.statement(node)
-        if isinstance(last, ast.Call):
-            tool = name(last.func)
-            if tool in self.writes or any(k.arg is None for k in last.keywords):
-                raise Unsupported
-            keys = tuple(k.arg for k in last.keywords)
-            if len(set(keys)) != len(keys):
-                raise Unsupported
-            extra = [self.expr(a) for a in last.args] + [self.expr(k.value) for k in last.keywords]
+        if self.stream is not None:
+            tool, keys = self.call
+            extra = ["(i64.extend_i32_u (local.get $count))"]
+        elif isinstance(last, ast.Call):
+            tool, keys, extra = self.call_args(last)
         elif last is not None:
             extra = [self.expr(last)]
         else:
@@ -224,12 +279,16 @@ class Lower:
         out = [f"(local.get {v})" for v in self.writes.values()] + extra
         if (self.loops and "range" in self.writes) or len(out) > MAX_VARS or not (out or tool):
             raise Unsupported
-        wat = f"""(module (memory (export "memory") 0 0)
+        pages = 0
+        if self.stream is not None:
+            pages = (MAX_EXCHANGES * self.row.size + PAGE - 1) // PAGE
+            local += " (local $count i32) (local $offset i32)"
+        wat = f"""(module (memory (export "memory") {pages} {pages})
             {" ".join(self.helpers.values())}
             (func (export "run") {params} {"(result i64)" * len(out)}
             {local} {" ".join(self.body)} {" ".join(out)}))"""
         return Plan(
-            Program(wat, pages=1, fuel=FUEL),
+            Program(wat, pages=max(pages, 1), fuel=FUEL),
             tuple(self.reads),
             tuple(self.writes),
             bool(self.loops),
@@ -237,6 +296,7 @@ class Lower:
             keys,
             target,
             returns,
+            self.row if self.stream else None,
         )
 
 
