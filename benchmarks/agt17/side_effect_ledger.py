@@ -278,7 +278,28 @@ def run(system, metric, *args):
         return run_sqlite(metric, *args)
     if system == "immudb":
         return run_immudb(metric, *args)
+    if system == "floor":
+        return run_floor(metric, *args)
     raise SystemExit(f"unknown system {system}")
+
+
+def run_floor(metric, policy):
+    """The device floor: append one 128-byte record and sync, with no hashing,
+    encoding or indexing. No durable log on this disk can be faster per write."""
+    assert metric == "latency"
+    sync = full_fsync if policy == "full" else os.fsync
+    path = fresh("floor.log")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    record, ns = b"x" * 127 + b"\n", []
+    try:
+        for _ in range(LATENCY_N[policy]):
+            start = time.perf_counter_ns()
+            os.write(fd, record)
+            sync(fd)
+            ns.append(time.perf_counter_ns() - start)
+    finally:
+        os.close(fd)
+    return {"latency": summary(ns)}
 
 
 def bench(*args):
@@ -577,6 +598,7 @@ PLAN = [
     ("wlk", "build"), ("jsonl", "build"), ("sqlite", "build"), ("immudb", "build"),
     ("wlk", "latency", "full"), ("jsonl", "latency", "full"), ("sqlite", "latency", "full"), ("immudb", "latency", "full"),
     ("wlk", "latency", "os"), ("jsonl", "latency", "os"), ("sqlite", "latency", "os"),
+    ("floor", "latency", "full"), ("floor", "latency", "os"),
     ("wlk", "effect", "full"),
     ("wlk", "overhead", "none"), ("wlk", "overhead", "os"), ("wlk", "overhead", "full"), ("wlk", "memory"),
     ("wlk", "throughput", "full"), ("jsonl", "throughput", "full"), ("sqlite", "throughput", "full"), ("immudb", "throughput", "full"),

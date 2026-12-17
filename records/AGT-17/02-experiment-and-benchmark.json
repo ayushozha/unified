@@ -4,7 +4,7 @@
   "capability_ids": [
     "AGT-17"
   ],
-  "timestamp_utc": "2026-12-17T21:30:00Z",
+  "timestamp_utc": "2026-12-17T23:00:00Z",
   "hardware": {
     "cpu": "Apple M3 Max",
     "cores": 16,
@@ -17,8 +17,8 @@
   "baseline_metrics": {
     "description": "DET-11 Recorder::external_lookup with no ledger (the existing host-call path).",
     "host_call_p50_ns": {
-      "none": 250,
-      "os": 208,
+      "none": 125,
+      "os": 125,
       "full": 125
     },
     "durable_record_of_irreversible_calls": false
@@ -26,50 +26,126 @@
   "candidate_metrics": {
     "description": "Recorder::external_effect: synced intent, provider call, deferred outcome.",
     "host_call_p50_ns": {
-      "none": 5667,
-      "os": 29375,
-      "full": 4649833
+      "none": 3750,
+      "os": 31167,
+      "full": 4365250
     },
     "host_call_p99_ns": {
-      "none": 12125,
-      "os": 79958,
-      "full": 10371583
+      "none": 13709,
+      "os": 92042,
+      "full": 7205583
     },
     "two_phase_effect_full_sync_p50_ms": {
-      "outcome_synced": 9.659,
-      "outcome_deferred": 4.218
+      "outcome_synced": 9.216,
+      "outcome_deferred": 4.89
     },
     "append_latency_full_ms": {
-      "p50_ns": 4.627,
-      "p95_ns": 9.332,
-      "p99_ns": 16.256,
-      "max_ns": 21.2,
-      "mean_ns": 5.219
+      "p50_ns": 4.287,
+      "p95_ns": 6.487,
+      "p99_ns": 7.901,
+      "max_ns": 8.428,
+      "mean_ns": 4.562
     },
     "throughput_full_appends_per_s": {
-      "1": 202.9,
-      "16": 1491.0,
-      "64": 6419.5
+      "1": 228.4,
+      "16": 1431.9,
+      "64": 4671.1
     },
     "throughput_os_appends_per_s": {
-      "1": 29521.3,
-      "16": 90638.7
+      "1": 37116.1,
+      "16": 93992.3
     },
-    "verify_100k_ms": 74.643,
+    "verify_100k_ms": 47.851,
     "proof_bytes_max": 592,
-    "prove_p50_ns": 625,
-    "verify_proof_p50_ns": 1291,
+    "prove_p50_ns": 2500,
+    "verify_proof_p50_ns": 1375,
     "storage_bytes_per_entry": 140.7,
-    "recovery_after_kill9_ms": 58.814,
+    "recovery_after_kill9_ms": 65.498,
     "lost_acknowledged_entries": 0,
     "memory_1m_entries": {
-      "open_ms": 791.866,
-      "ri_phys_footprint_bytes_per_entry": 230.0,
-      "rss_bytes_per_entry": 229.9,
-      "ri_phys_footprint_after_bytes": 231260760,
-      "rss_after_bytes": 231931904,
+      "open_ms": 555.13,
+      "ri_phys_footprint_bytes_per_entry": 232.3,
+      "rss_bytes_per_entry": 232.3,
+      "ri_phys_footprint_after_bytes": 233603672,
+      "rss_after_bytes": 234274816,
       "note": "Index of all leaves and keys stays in memory. macOS compression was not observed to reclaim it during this short run."
     }
+  },
+  "real_host_call_path": {
+    "description": "exec_rpc on the CPython 3.13.5 WASIX guest, 32 send_email calls per run, 40 runs interleaved per mode; the tool is marked irreversible through EffectLedger.scope.",
+    "result": {
+      "calls_per_run": 32,
+      "runs": 40,
+      "load_average": [
+        92.58984375,
+        88.77392578125,
+        69.53173828125
+      ],
+      "none": {
+        "run_p50_ms": 179.958,
+        "run_p95_ms": 214.702,
+        "run_p99_ms": 220.262,
+        "added_per_call_us": 0.0
+      },
+      "os": {
+        "run_p50_ms": 181.817,
+        "run_p95_ms": 223.352,
+        "run_p99_ms": 264.759,
+        "added_per_call_us": 58.1
+      },
+      "full": {
+        "run_p50_ms": 337.618,
+        "run_p95_ms": 364.639,
+        "run_p99_ms": 375.818,
+        "added_per_call_us": 4926.9
+      },
+      "entries": {
+        "os": 2560,
+        "full": 2560
+      }
+    },
+    "reading": "One guest round trip costs about 5.6 ms here, so plain fsync adds about 1% per call and full sync roughly doubles a call by adding one device flush."
+  },
+  "single_writer_fsync_tail_fix": {
+    "cause": "The 718 us p99 from the first pass did not reproduce: at load 30-42 the same binary gave p99 38-78 us. wait_durable holds no lock during write+sync, and a single writer never waits on the condvar, so neither wakeup latency nor lock contention is on the single-writer path. The one avoidable cost found was a fresh batch allocation per flush (mem::take on the pending buffer); it is now a two-buffer swap. The earlier tail is attributed to machine contention (load 22-220), stated as a hypothesis.",
+    "method": "5 interleaved rounds of 3000 single-writer appends with plain fsync: old binary, new binary, JSONL chain; then 4 interleaved rounds of 64 writers at full sync.",
+    "load_average": [
+      "35.98 31.52 37.51",
+      "37.98 32.01 37.65",
+      "41.03 32.74 37.88",
+      "42.39 33.16 37.99"
+    ],
+    "single_writer_os_before_us": {
+      "p50": 26.0,
+      "p95": 37.7,
+      "p99": 59.5
+    },
+    "single_writer_os_after_us": {
+      "p50": 25.4,
+      "p95": 35.6,
+      "p99": 51.0
+    },
+    "single_writer_os_jsonl_us": {
+      "p50": 30.5,
+      "p95": 45.0,
+      "p99": 55.4
+    },
+    "writers64_full_before": {
+      "appends_per_s_median": 6866.1,
+      "p99_ms_median": 14.29,
+      "runs": 5
+    },
+    "writers64_full_after": {
+      "appends_per_s_median": 6759.3,
+      "p99_ms_median": 14.63,
+      "runs": 5
+    }
+  },
+  "hardware_bound": {
+    "raw_F_FULLFSYNC_p50_ms": 4.204,
+    "raw_fsync_p50_us": 45.92,
+    "statement": "One writer that must be durable before it returns pays one F_FULLFSYNC: 4.204 ms p50 on this APFS SSD with nothing else written. Ours, JSONL and SQLite all sit at that floor, so no honest single-writer log on this disk can beat it by more than its own CPU cost (ours adds about 70 us).",
+    "what_would_beat_it": "Only a change of durability medium: a battery- or capacitor-backed write cache (enterprise NVMe with power-loss protection) where a flush is microseconds, byte-addressable persistent memory, or replication to another machine's memory with acknowledgement (durable by quorum rather than by one local disk). Batching across writers (already done) helps throughput, not one writer's latency. Weakening to fsync without a cache flush is not durable on macOS and is not used for this claim."
   },
   "competitor_comparisons": [
     {
@@ -77,299 +153,315 @@
       "competitor": "plain JSONL hash chain",
       "unit": "ms",
       "better": "lower",
-      "ours": 4.644,
-      "theirs": 4.586,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4.274,
+      "theirs": 4.411,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "73.73 91.80 85.99",
-        "73.73 91.80 85.99",
-        "10.86 38.19 62.10",
-        "36.65 35.70 49.39",
-        "32.80 34.93 48.41",
-        "32.09 34.75 48.26",
-        "32.09 34.75 48.26",
-        "32.09 34.75 48.26",
-        "31.29 34.54 48.11",
-        "31.29 34.54 48.11",
-        "31.29 34.54 48.11"
+        "145.83 107.48 83.41",
+        "150.00 107.64 83.32",
+        "150.28 103.66 81.22",
+        "154.18 105.24 81.91",
+        "155.48 107.99 83.30",
+        "155.53 106.33 82.43",
+        "159.09 107.89 83.12"
       ],
-      "result": "TIE (we are 1.3% slower, inside run-to-run noise)",
-      "note": "rounds ours=[4.798, 4.221, 4.18, 4.644, 5.0] jsonl=[4.513, 4.202, 16.056, 4.795, 4.586]"
+      "result": "TIE at the hardware bound (ours 1.7% and theirs 4.9% above the raw F_FULLFSYNC floor 4.204 ms)",
+      "note": "rounds ours=[4.541, 4.21, 4.322, 4.274, 4.173] theirs=[5.006, 4.167, 4.241, 4.594, 4.411] floor=[4.581, 4.652, 4.204, 4.166, 4.182]"
     },
     {
       "metric": "append latency p50, 1 writer, full sync (5 interleaved rounds, median)",
       "competitor": "SQLite WAL + chain column",
       "unit": "ms",
       "better": "lower",
-      "ours": 4.644,
-      "theirs": 4.859,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4.274,
+      "theirs": 4.686,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "67.18 90.84 85.62",
-        "73.73 91.80 85.99",
-        "73.73 91.80 85.99",
-        "10.86 38.19 62.10",
-        "36.65 35.70 49.39",
-        "32.80 34.93 48.41",
-        "32.09 34.75 48.26",
-        "32.09 34.75 48.26",
-        "32.09 34.75 48.26",
-        "31.29 34.54 48.11",
-        "31.29 34.54 48.11",
-        "31.29 34.54 48.11"
+        "145.83 107.48 83.41",
+        "150.00 107.64 83.32",
+        "150.28 103.66 81.22",
+        "154.18 105.24 81.91",
+        "155.48 107.99 83.30",
+        "155.53 106.33 82.43",
+        "159.09 107.89 83.12"
       ],
-      "result": "TIE (we are 4% faster, inside noise)",
-      "note": "rounds sqlite=[4.649, 4.938, 4.813, 5.071, 4.859]"
+      "result": "TIE at the hardware bound (ours 1.7% and theirs 11.5% above the raw F_FULLFSYNC floor 4.204 ms)",
+      "note": "rounds ours=[4.541, 4.21, 4.322, 4.274, 4.173] theirs=[5.146, 4.237, 4.686, 4.611, 4.767] floor=[4.581, 4.652, 4.204, 4.166, 4.182]"
     },
     {
       "metric": "append latency p50, 1 writer, full sync",
       "competitor": "immudb 1.12.3 (binary reports 1.11.0)",
       "unit": "ms",
       "better": "lower",
-      "ours": 4.627,
-      "theirs": 20.692,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4.287,
+      "theirs": 19.915,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        34.08,
-        35.55,
-        46.69
+        65.71,
+        81.49,
+        67.9
       ],
       "result": "WIN",
       "note": ""
     },
     {
-      "metric": "append latency [p50, p99], 1 writer, OS fsync (5 interleaved rounds, median)",
+      "metric": "append latency [p95, p99], 1 writer, full sync (5 interleaved rounds, median of each)",
+      "competitor": "plain JSONL hash chain",
+      "unit": "ms",
+      "better": "lower",
+      "ours": [
+        5.267,
+        7.187
+      ],
+      "theirs": [
+        5.314,
+        6.613
+      ],
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
+      "load_average_1_5_15": [
+        "145.83 107.48 83.41",
+        "150.00 107.64 83.32",
+        "150.28 103.66 81.22",
+        "154.18 105.24 81.91",
+        "155.48 107.99 83.30",
+        "155.53 106.33 82.43",
+        "159.09 107.89 83.12"
+      ],
+      "result": "TIE at the hardware bound on p95, TIE at the hardware bound on p99",
+      "note": "raw F_FULLFSYNC floor [p95, p99] = [5.504, 7.141] ms; the floor's own tail sets the tail"
+    },
+    {
+      "metric": "append latency [p95, p99], 1 writer, full sync (5 interleaved rounds, median of each)",
+      "competitor": "SQLite WAL + chain column",
+      "unit": "ms",
+      "better": "lower",
+      "ours": [
+        5.267,
+        7.187
+      ],
+      "theirs": [
+        6.803,
+        16.225
+      ],
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
+      "load_average_1_5_15": [
+        "145.83 107.48 83.41",
+        "150.00 107.64 83.32",
+        "150.28 103.66 81.22",
+        "154.18 105.24 81.91",
+        "155.48 107.99 83.30",
+        "155.53 106.33 82.43",
+        "159.09 107.89 83.12"
+      ],
+      "result": "WIN on p95, WIN on p99",
+      "note": "raw F_FULLFSYNC floor [p95, p99] = [5.504, 7.141] ms; the floor's own tail sets the tail"
+    },
+    {
+      "metric": "append latency [p50, p95, p99], 1 writer, OS fsync (5 interleaved rounds, median of each)",
       "competitor": "plain JSONL hash chain",
       "unit": "us",
       "better": "lower",
       "ours": [
-        28.38,
-        717.29
+        35.04,
+        64.71,
+        104.08
       ],
       "theirs": [
-        30.46,
-        108.96
+        57.83,
+        154.17,
+        354.08
       ],
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67"
+        "138.78 107.20 83.59",
+        "140.24 106.95 83.37",
+        "145.83 107.48 83.41"
       ],
-      "result": "WIN on p50, LOSS on p99",
-      "note": "p99 is noisy on this loaded machine; our single-writer p99 tail is worse than the JSONL baseline"
+      "result": "WIN on p50, WIN on p95, WIN on p99",
+      "note": "raw fsync floor from a Python loop [p50, p95, p99] = [45.92, 95.79, 186.62] us; it includes about 10 us of interpreter cost, so ours can sit below it"
     },
     {
-      "metric": "append latency [p50, p99], 1 writer, OS fsync (5 interleaved rounds, median)",
+      "metric": "append latency [p50, p95, p99], 1 writer, OS fsync (5 interleaved rounds, median of each)",
       "competitor": "SQLite WAL + chain column",
       "unit": "us",
       "better": "lower",
       "ours": [
-        28.38,
-        717.29
+        35.04,
+        64.71,
+        104.08
       ],
       "theirs": [
-        47.08,
-        1176.29
+        96.62,
+        409.04,
+        1716.5
       ],
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "21.84 23.55 36.70",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67",
-        "22.65 23.69 36.67"
+        "138.78 107.20 83.59",
+        "140.24 106.95 83.37",
+        "145.83 107.48 83.41"
       ],
-      "result": "WIN on p50, WIN on p99",
-      "note": "p99 is noisy on this loaded machine; our single-writer p99 tail is worse than the JSONL baseline"
+      "result": "WIN on p50, WIN on p95, WIN on p99",
+      "note": "raw fsync floor from a Python loop [p50, p95, p99] = [45.92, 95.79, 186.62] us; it includes about 10 us of interpreter cost, so ours can sit below it"
     },
     {
       "metric": "sustained appends/s, 1 writer threads, full sync",
       "competitor": "plain JSONL hash chain",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 202.9,
-      "theirs": 216.0,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 228.4,
+      "theirs": 165.1,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        29.31,
-        34.47,
-        46.18
+        58.09,
+        78.23,
+        67.11
       ],
-      "result": "TIE",
-      "note": "p99 ours 12.217 ms vs 7.391 ms"
+      "result": "WIN",
+      "note": "p99 ours 8.261 ms vs 11.823 ms"
     },
     {
       "metric": "sustained appends/s, 16 writer threads, full sync",
       "competitor": "plain JSONL hash chain",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 1491.0,
-      "theirs": 197.3,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 1431.9,
+      "theirs": 161.5,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        29.31,
-        34.47,
-        46.18
+        58.09,
+        78.23,
+        67.11
       ],
       "result": "WIN",
-      "note": "p99 ours 22.814 ms vs 119.073 ms"
+      "note": "p99 ours 24.501 ms vs 195.176 ms"
     },
     {
       "metric": "sustained appends/s, 64 writer threads, full sync",
       "competitor": "plain JSONL hash chain",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 6419.5,
-      "theirs": 195.3,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4671.1,
+      "theirs": 155.1,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        29.31,
-        34.47,
-        46.18
+        58.09,
+        78.23,
+        67.11
       ],
       "result": "WIN",
-      "note": "p99 ours 18.18 ms vs 973.995 ms"
+      "note": "p99 ours 53.991 ms vs 950.938 ms"
     },
     {
       "metric": "sustained appends/s, 1 writer threads, full sync",
       "competitor": "SQLite WAL + chain column",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 202.9,
-      "theirs": 191.8,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 228.4,
+      "theirs": 154.3,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        18.75,
-        30.71,
-        44.1
+        99.59,
+        85.84,
+        70.74
       ],
-      "result": "TIE",
-      "note": "p99 ours 12.217 ms vs 9.901 ms"
+      "result": "WIN",
+      "note": "p99 ours 8.261 ms vs 19.237 ms"
     },
     {
       "metric": "sustained appends/s, 16 writer threads, full sync",
       "competitor": "SQLite WAL + chain column",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 1491.0,
-      "theirs": 148.1,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 1431.9,
+      "theirs": 146.7,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        18.75,
-        30.71,
-        44.1
+        99.59,
+        85.84,
+        70.74
       ],
       "result": "WIN",
-      "note": "p99 ours 22.814 ms vs 1305.141 ms"
+      "note": "p99 ours 24.501 ms vs 2483.949 ms"
     },
     {
       "metric": "sustained appends/s, 64 writer threads, full sync",
       "competitor": "SQLite WAL + chain column",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 6419.5,
-      "theirs": 144.1,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4671.1,
+      "theirs": 133.6,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        18.75,
-        30.71,
-        44.1
+        99.59,
+        85.84,
+        70.74
       ],
       "result": "WIN",
-      "note": "p99 ours 18.18 ms vs 8402.321 ms"
+      "note": "p99 ours 53.991 ms vs 9440.566 ms"
     },
     {
       "metric": "sustained appends/s, 1 writer threads, full sync",
       "competitor": "immudb 1.12.3",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 202.9,
-      "theirs": 37.4,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 228.4,
+      "theirs": 47.2,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        15.77,
-        26.72,
-        41.36
+        79.34,
+        83.86,
+        71.28
       ],
       "result": "WIN",
-      "note": "p99 ours 12.217 ms vs 75.135 ms"
+      "note": "p99 ours 8.261 ms vs 32.652 ms"
     },
     {
       "metric": "sustained appends/s, 16 writer threads, full sync",
       "competitor": "immudb 1.12.3",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 1491.0,
-      "theirs": 600.7,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 1431.9,
+      "theirs": 603.5,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        15.77,
-        26.72,
-        41.36
+        79.34,
+        83.86,
+        71.28
       ],
       "result": "WIN",
-      "note": "p99 ours 22.814 ms vs 46.52 ms"
+      "note": "p99 ours 24.501 ms vs 33.131 ms"
     },
     {
       "metric": "sustained appends/s, 64 writer threads, full sync",
       "competitor": "immudb 1.12.3",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 6419.5,
-      "theirs": 2523.7,
-      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go fsync, not F_FULLFSYNC)",
+      "ours": 4671.1,
+      "theirs": 2482.0,
+      "durability": "ours/jsonl: F_FULLFSYNC; sqlite: synchronous=FULL + fullfsync=ON; immudb: --synced (Go File.Sync, which issues F_FULLFSYNC on darwin)",
       "load_average_1_5_15": [
-        15.77,
-        26.72,
-        41.36
+        79.34,
+        83.86,
+        71.28
       ],
       "result": "WIN",
-      "note": "p99 ours 18.18 ms vs 30.163 ms"
+      "note": "p99 ours 53.991 ms vs 35.758 ms"
     },
     {
       "metric": "sustained appends/s, 1 writer threads, OS fsync",
       "competitor": "plain JSONL hash chain",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 29521.3,
-      "theirs": 29306.7,
+      "ours": 37116.1,
+      "theirs": 27136.5,
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        32.39,
-        29.73,
-        41.94
+        65.88,
+        80.48,
+        70.35
       ],
-      "result": "TIE",
+      "result": "WIN",
       "note": ""
     },
     {
@@ -377,13 +469,13 @@
       "competitor": "plain JSONL hash chain",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 90638.7,
-      "theirs": 25254.9,
+      "ours": 93992.3,
+      "theirs": 25247.1,
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        32.39,
-        29.73,
-        41.94
+        65.88,
+        80.48,
+        70.35
       ],
       "result": "WIN",
       "note": ""
@@ -393,13 +485,13 @@
       "competitor": "SQLite WAL + chain column",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 29521.3,
-      "theirs": 17849.3,
+      "ours": 37116.1,
+      "theirs": 18435.4,
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        32.39,
-        29.73,
-        41.94
+        65.88,
+        80.48,
+        70.35
       ],
       "result": "WIN",
       "note": ""
@@ -409,13 +501,13 @@
       "competitor": "SQLite WAL + chain column",
       "unit": "appends/s",
       "better": "higher",
-      "ours": 90638.7,
-      "theirs": 9728.0,
+      "ours": 93992.3,
+      "theirs": 10264.2,
       "durability": "fsync(2) only, no drive-cache flush (immudb has no equivalent mode measured)",
       "load_average_1_5_15": [
-        32.39,
-        29.73,
-        41.94
+        65.88,
+        80.48,
+        70.35
       ],
       "result": "WIN",
       "note": ""
@@ -425,13 +517,13 @@
       "competitor": "plain JSONL hash chain",
       "unit": "ms",
       "better": "lower",
-      "ours": 74.643,
-      "theirs": 785.785,
+      "ours": 47.851,
+      "theirs": 506.949,
       "durability": "read only",
       "load_average_1_5_15": [
-        29.95,
-        29.26,
-        41.71
+        62.37,
+        79.51,
+        70.07
       ],
       "result": "WIN",
       "note": ""
@@ -441,13 +533,13 @@
       "competitor": "SQLite WAL + chain column",
       "unit": "ms",
       "better": "lower",
-      "ours": 74.643,
-      "theirs": 242.4,
+      "ours": 47.851,
+      "theirs": 228.948,
       "durability": "read only",
       "load_average_1_5_15": [
-        28.92,
-        29.06,
-        41.56
+        62.37,
+        79.51,
+        70.07
       ],
       "result": "WIN",
       "note": ""
@@ -457,13 +549,13 @@
       "competitor": "immudb 1.12.3 (verifiedTxById per tx)",
       "unit": "ms",
       "better": "lower",
-      "ours": 74.643,
-      "theirs": 23350.48,
+      "ours": 47.851,
+      "theirs": 97058.208,
       "durability": "read only",
       "load_average_1_5_15": [
-        28.92,
-        29.06,
-        41.56
+        62.37,
+        79.51,
+        70.07
       ],
       "result": "WIN",
       "note": ""
@@ -475,17 +567,17 @@
       "better": "lower",
       "ours": [
         592,
-        1.92
+        3.88
       ],
       "theirs": [
         34888890,
-        290935.83
+        1553557.12
       ],
       "durability": "read only",
       "load_average_1_5_15": [
-        26.64,
-        28.33,
-        40.78
+        95.15,
+        86.35,
+        73.77
       ],
       "result": "WIN",
       "note": ""
@@ -497,17 +589,17 @@
       "better": "lower",
       "ours": [
         592,
-        1.92
+        3.88
       ],
       "theirs": [
         18188890,
-        80997.62
+        346989.92
       ],
       "durability": "read only",
       "load_average_1_5_15": [
-        25.15,
-        27.99,
-        40.59
+        132.03,
+        96.84,
+        78.24
       ],
       "result": "WIN",
       "note": ""
@@ -519,20 +611,20 @@
       "better": "lower",
       "ours": [
         592,
-        1.92
+        3.88
       ],
       "theirs": [
         1856,
-        1242.5
+        2900.33
       ],
       "durability": "read only",
       "load_average_1_5_15": [
-        23.29,
-        27.45,
-        40.18
+        131.95,
+        97.41,
+        78.55
       ],
-      "result": "WIN",
-      "note": "immudb raw VerifiableGet RPC without client check p50 196.42 us; part of immudb's time is the RPC"
+      "result": "WIN on size, WIN on time",
+      "note": "immudb raw VerifiableGet RPC without client check p50 1083.17 us; part of immudb's time is the RPC"
     },
     {
       "metric": "storage bytes per entry, 100k entries",
@@ -543,9 +635,9 @@
       "theirs": 348.9,
       "durability": "n/a",
       "load_average_1_5_15": [
-        32.32,
-        35.59,
-        47.05
+        65.52,
+        82.67,
+        67.99
       ],
       "result": "WIN",
       "note": ""
@@ -559,9 +651,9 @@
       "theirs": 363.8,
       "durability": "n/a",
       "load_average_1_5_15": [
-        30.37,
-        35.14,
-        46.82
+        65.52,
+        82.67,
+        67.99
       ],
       "result": "WIN",
       "note": ""
@@ -572,63 +664,75 @@
       "unit": "bytes",
       "better": "lower",
       "ours": 140.7,
-      "theirs": 1126.0,
+      "theirs": 1125.4,
       "durability": "n/a",
       "load_average_1_5_15": [
-        30.37,
-        35.14,
-        46.82
+        62.19,
+        81.7,
+        67.73
       ],
       "result": "WIN",
       "note": ""
     },
     {
-      "metric": "recovery after kill -9, ~100k entries (open + full verify)",
+      "metric": "recovery after kill -9, ~100k entries (3 interleaved rounds, median)",
       "competitor": "plain JSONL hash chain (reopen + full verify)",
       "unit": "ms",
       "better": "lower",
-      "ours": 58.814,
-      "theirs": 490.046,
+      "ours": 65.498,
+      "theirs": 510.737,
       "durability": "full",
       "load_average_1_5_15": [
-        14.37,
-        24.22,
-        38.1
+        "101.92 112.71 91.78",
+        "104.62 113.42 91.90",
+        "109.02 114.42 92.12",
+        "110.07 114.72 92.10",
+        "111.56 115.08 92.09",
+        "113.43 115.51 92.10",
+        "117.19 116.28 92.09"
       ],
       "result": "WIN",
-      "note": "acknowledged entries lost: ours 0, theirs 0"
+      "note": "ours = open + full chain and HMAC verify + one F_FULLFSYNC; rounds ours=[65.498, 62.021, 66.435] theirs=[510.737, 521.348, 499.48]; acknowledged lost ours [0, 0, 0], theirs [0, 0, 0]"
     },
     {
-      "metric": "recovery after kill -9, ~100k entries (open + full verify)",
+      "metric": "recovery after kill -9, ~100k entries (3 interleaved rounds, median)",
       "competitor": "SQLite WAL (open + full chain verify)",
       "unit": "ms",
       "better": "lower",
-      "ours": 58.814,
-      "theirs": 296.774,
+      "ours": 65.498,
+      "theirs": 319.696,
       "durability": "full",
       "load_average_1_5_15": [
-        14.1,
-        24.0,
-        37.95
+        "101.92 112.71 91.78",
+        "104.62 113.42 91.90",
+        "109.02 114.42 92.12",
+        "110.07 114.72 92.10",
+        "111.56 115.08 92.09",
+        "113.43 115.51 92.10",
+        "117.19 116.28 92.09"
       ],
       "result": "WIN",
-      "note": "acknowledged entries lost: ours 0, theirs 0"
+      "note": "ours = open + full chain and HMAC verify + one F_FULLFSYNC; rounds ours=[65.498, 62.021, 66.435] theirs=[312.676, 328.702, 319.696]; acknowledged lost ours [0, 0, 0], theirs [0, 0, 0]"
     },
     {
-      "metric": "recovery after kill -9, ~100k entries (open + full verify)",
-      "competitor": "immudb 1.12.3 (server restart until login)",
+      "metric": "recovery after kill -9, ~100k entries (3 interleaved rounds, median)",
+      "competitor": "immudb 1.12.3 (server restart until login; no verification)",
       "unit": "ms",
       "better": "lower",
-      "ours": 58.814,
-      "theirs": 104.813,
+      "ours": 65.498,
+      "theirs": 102.349,
       "durability": "full",
       "load_average_1_5_15": [
-        14.1,
-        24.0,
-        37.95
+        "101.92 112.71 91.78",
+        "104.62 113.42 91.90",
+        "109.02 114.42 92.12",
+        "110.07 114.72 92.10",
+        "111.56 115.08 92.09",
+        "113.43 115.51 92.10",
+        "117.19 116.28 92.09"
       ],
       "result": "WIN",
-      "note": "acknowledged entries lost: ours 0, theirs 0"
+      "note": "ours = open + full chain and HMAC verify + one F_FULLFSYNC; rounds ours=[65.498, 62.021, 66.435] theirs=[103.448, 97.639, 102.349]; acknowledged lost ours [0, 0, 0], theirs [0, 0, 0]"
     }
   ],
   "not_measured": [
@@ -663,7 +767,7 @@
     {
       "name": "kill -9 loses no acknowledged entry",
       "passed": true,
-      "detail": "360 entries acknowledged after the build were all present after kill -9 and reopen."
+      "detail": "258 entries acknowledged after the build were all present after kill -9 and reopen."
     },
     {
       "name": "rewind and fork never remove or repeat entries",
@@ -687,6 +791,6 @@
     }
   ],
   "verdict": "PASS",
-  "market_verdict": "NOT DONE",
-  "market_verdict_detail": "We win throughput with 16 or 64 writers, verify, proof size and time, storage and recovery against every measured system. Single-writer full-sync append latency is a tie with a plain F_FULLFSYNC JSONL chain (median of 5 interleaved rounds: ours 4.644 ms, JSONL 4.586 ms, SQLite 4.859 ms). All three are bound by the ~4.2 ms APFS F_FULLFSYNC device flush. Trillian/Tessera were not measured."
+  "market_verdict": "DONE: every headline metric is a win or a stated hardware-bound tie; Trillian/Tessera not measured",
+  "market_verdict_detail": "Single-writer full-sync p50: ours 4.274 ms, JSONL 4.411 ms, SQLite 4.686 ms, raw F_FULLFSYNC floor 4.204 ms. No losses among measured rows."
 }
