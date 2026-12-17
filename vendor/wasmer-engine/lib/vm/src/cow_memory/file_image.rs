@@ -198,6 +198,51 @@ pub fn drop_file_cache(file: &File) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Start reading `[offset, offset + len)` of `file` into the page cache in the
+/// background (macOS `F_RDADVISE`, Linux `POSIX_FADV_WILLNEED`). Returns at
+/// once; nothing becomes resident in this process until a mapping touches it,
+/// and a page already cached costs nothing more.
+pub fn prefetch_file_range(file: &File, offset: u64, len: u64) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        let end = offset
+            .checked_add(len)
+            .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        let mut at = offset;
+        while at < end {
+            // `ra_count` is a C int, so advise at most 1 GiB per call.
+            let count = (end - at).min(1 << 30);
+            let arg = libc::radvisory {
+                ra_offset: libc::off_t::try_from(at)
+                    .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?,
+                ra_count: libc::c_int::try_from(count)
+                    .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?,
+            };
+            // SAFETY: valid open descriptor; `arg` is a live, properly aligned
+            // `radvisory` that the kernel only reads during the call.
+            if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_RDADVISE, &arg) } == -1 {
+                return Err(std::io::Error::last_os_error());
+            }
+            at += count;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let off = libc::off_t::try_from(offset)
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        let n = libc::off_t::try_from(len)
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
+        // SAFETY: valid open descriptor and plain integer arguments.
+        let rc = unsafe { libc::posix_fadvise(file.as_raw_fd(), off, n, libc::POSIX_FADV_WILLNEED) };
+        if rc != 0 {
+            return Err(std::io::Error::from_raw_os_error(rc));
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let _ = (file, offset, len);
+    Ok(())
+}
+
 /// Make sure `[offset, offset + len)` of a file that was extended with
 /// `set_len` occupies no disk blocks. Linux file systems already leave such
 /// ranges as holes; APFS zero-fills gaps below 16 MiB, so macOS punches them.

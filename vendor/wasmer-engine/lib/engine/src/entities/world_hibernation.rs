@@ -161,6 +161,10 @@ pub struct WakeOptions {
     pub reservation_override: Option<Pages>,
     /// Refuse images whose globals, tables and context exceed this many bytes.
     pub max_metadata_bytes: usize,
+    /// Ask the OS to start reading the memory region into the page cache in
+    /// the background when waking. It does not make pages resident in this
+    /// process; it only shortens first-touch faults when the image is cold.
+    pub prefetch: bool,
 }
 
 impl Default for WakeOptions {
@@ -170,6 +174,7 @@ impl Default for WakeOptions {
             verification: WakeVerification::Metadata,
             reservation_override: None,
             max_metadata_bytes: DEFAULT_MAX_HIBERNATION_METADATA_BYTES,
+            prefetch: true,
         }
     }
 }
@@ -626,6 +631,10 @@ impl<C> WorldSlot<C> {
             .reservation_override
             .unwrap_or(header.reservation_pages)
             .max(header.used_pages);
+        if options.prefetch {
+            // Only a hint: when it fails, pages still fault in on demand.
+            let _ = wasmer_vm::prefetch_file_range(&file, header.memory_offset, header.memory_bytes);
+        }
         let memory = CowMemoryBuffer::map_file_private(
             Arc::new(file),
             header.memory_offset,

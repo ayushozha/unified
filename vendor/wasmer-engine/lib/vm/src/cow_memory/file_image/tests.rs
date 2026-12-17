@@ -116,4 +116,6 @@ fn zero_on_drop_and_growth_drop_the_file_claim() {
 fn cache_hint_accepts_a_regular_file() {
     let (_tmp, file) = image_file(0, &patterned(4096));
     drop_file_cache(&file).expect("cache hint");
+    prefetch_file_range(&file, 0, 4096).expect("read-ahead hint");
+    assert!(prefetch_file_range(&file, u64::MAX, 2).is_err(), "overflow is refused");
 }
