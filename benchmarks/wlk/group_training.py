@@ -14,9 +14,10 @@ CASES = (0, 3, 2, 1)
 
 
 def child(mode):
-    if mode not in ("serial", "group", "replay", "tree"):
+    if mode not in ("serial", "group", "replay", "tree", "suffix", "turn"):
         raise ValueError("unknown training mode")
     serial = mode == "serial"
+    independent = mode in ("suffix", "turn")
     pages = pressure()
     start = footprint()
     begin = perf_counter_ns()
@@ -30,6 +31,10 @@ def child(mode):
 
     policy = Policy(SEED, TEMPERATURE)
     learn = Learner(policy, len(CASES))
+    if independent:
+        import torch
+
+        initial = [p.detach().clone() for p in learn.parameters]
     frozen = digest(policy.net, False)
     before = digest(policy.net, True)
     evidence = hashlib.sha256()
@@ -37,8 +42,14 @@ def child(mode):
     with IncidentWorker() as worker:
         setup = perf_counter_ns() - begin
         for case in CASES:
+            if independent:
+                # Isolate credit assignment from any previous change in policy.
+                with torch.no_grad():
+                    for p, start_weight in zip(learn.parameters, initial, strict=True):
+                        p.copy_(start_weight)
+                learn = Learner(policy, 1)
             clock = perf_counter_ns()
-            fork = 1 + case % 3 if mode in ("replay", "tree") else 0
+            fork = 1 + case % 3 if independent or mode in ("replay", "tree") else 0
             lanes = rollout(
                 worker,
                 policy,
@@ -49,7 +60,7 @@ def child(mode):
                 replay=mode == "replay",
             )
             sampled = perf_counter_ns()
-            stats = learn.train(lanes)
+            stats = learn.train_turn(lanes) if mode == "turn" else learn.train(lanes)
             end = perf_counter_ns()
             row = {
                 "case": case,
@@ -62,6 +73,8 @@ def child(mode):
                 "worker": worker.stats(),
                 "rewards": [lane.grade["reward"] for lane in lanes],
             }
+            if independent:
+                row["adapter_after"] = digest(policy.net, True)
             for lane in lanes:
                 trace = [(s.command.text, s.command.tokens, s.reply) for s in lane.steps]
                 evidence.update(json.dumps([trace, lane.grade], sort_keys=True).encode())
@@ -75,7 +88,8 @@ def child(mode):
             groups.append(row)
         live = footprint()
     after = digest(policy.net, True)
-    if before == after or frozen != digest(policy.net, False) or min(*start, *live) <= 0:
+    changed = any(g["adapter_after"] != before for g in groups) if independent else after != before
+    if not changed or frozen != digest(policy.net, False) or min(*start, *live) <= 0:
         raise RuntimeError("weight or memory invariant failed")
     print(
         json.dumps(
