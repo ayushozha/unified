@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-17",
+  "timestamp_utc": "2026-12-17T21:30:00Z",
+  "touched_crates": [
+    "wlk-record",
+    "wasmer-world (dev-dependency and test only)"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/agt17/side_effect_ledger.py",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/tests/side_effects.rs",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/crates/record/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/record/examples/ledger_bench.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/ledger.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/ledger/tests.rs",
+    "vendor/wasmer-next/wlk/crates/record/src/lib.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_record::ledger::{SideEffectLedger, SyncPolicy, LedgerError, EffectKey, call_hash, Status, Record, EffectState, Recorded, Head, Proof, Recovery, Audit, verify_inclusion, leaf_hash, verify_file, Origin, EffectError, MAX_NAME}",
+    "SideEffectLedger::{open, begin, finish, finish_deferred, flush, lookup, in_doubt, head, prove}",
+    "wlk_record::Recorder::external_effect"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The ledger is a host file plus an in-memory index; nothing maps guest memory. Open and audit stream the file in 1 MiB windows. The index keeps every leaf hash and key id in memory: about 230 bytes per entry (ri_phys_footprint and RSS both measured).",
+      "verification": "1,000,000-entry ledger opened: ri_phys_footprint 231,260,760 bytes, RSS 231,931,904 bytes. A ledger over 2 read windows reopened and trimmed exactly. Decoding is bounded at 4 KiB per record; all guest-derived input goes through Result, no unwrap or panic."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Entries are keyed by agent, branch, turn and call hash, live outside the rewindable image, and are never removed. Replay reads the DET-11 tape and never reaches the ledger or provider. Timestamps are informational and excluded from keys.",
+      "verification": "Real wasmer-world counter guest: rewind + replay leaves the head unchanged; live re-run after rewind returns AlreadyRecorded with no provider call; a fork adds only its own entries."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Any edited byte is detected. Without a key an attacker who can rewrite the whole file can recompute the chain; with an HMAC key they cannot. Deleting the newest unanchored batch (at most 1 MiB) looks like a crash, so hosts must keep a signed Head elsewhere. One writer per file via an exclusive lock.",
+      "verification": "Every single-byte flip of keyless and keyed files detected; a damaged older region is reported, not trimmed; a second writer gets Locked. EC-113 documents the truncation limit."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Unix only (feature-gated). Full sync uses File::sync_data, which is F_FULLFSYNC on Apple and fdatasync on Linux; Os uses fsync. Windows is not compiled.",
+      "verification": "macOS arm64 verified. Linux x86_64 and arm64 not tested in this session."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No compiler or codegen change; the hook sits in the host recorder.",
+      "verification": "wasmer-world test runs under the default Cranelift tier. No tier-specific code."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Additive only: new optional `ledger` feature and module in wlk-record, a new Recorder::external_effect method, a dev-dependency in wasmer-world. No C API, WASIX ABI or existing signature changed. On-disk format starts with magic WLKL v1.",
+      "verification": "wlk-record tests without the feature (11) and wasmer-world tests (15 + 1 + 4) pass unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Only host calls that opt in pay the cost. external_lookup is untouched. An opted-in call costs one device flush at full sync (intent); the outcome rides on the next flush.",
+      "verification": "external_effect p50 vs external_lookup: none 5.7 us vs 0.25 us, os 29 us vs 0.21 us, full 4.65 ms vs 0.13 us. Measured on a contended machine (load 37-48)."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "All code is new files plus a feature flag and one module line; knowledge-base edits are additive.",
+      "verification": "The full branch diff applied in reverse in a spare git index produced the base tree 6ac0b35d exactly."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test -p wlk-record --features ledger,network",
+      "passed": true,
+      "summary": "32 passed (14 ledger tests plus existing record tests)."
+    },
+    {
+      "command": "cargo +nightly test -p wlk-record",
+      "passed": true,
+      "summary": "11 passed without the feature."
+    },
+    {
+      "command": "cargo +nightly test -p wasmer-world",
+      "passed": true,
+      "summary": "15 + 1 (side_effects) + 4 passed, 1 and 4 ignored as before."
+    },
+    {
+      "command": "cargo clippy -p wlk-record --features ledger,network --all-targets -- -D warnings (1.96 toolchain)",
+      "passed": true,
+      "summary": "Clean."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check on all touched Rust files",
+      "passed": true,
+      "summary": "Clean."
+    }
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>. Verified: the full branch diff reversed in a spare index matches the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
