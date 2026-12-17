@@ -621,9 +621,30 @@ impl_context_object! {
     globals => (VMGlobal, Global),
     memories => (VMMemory, Memory),
     extern_objs => (VMExternObj, ExternObj),
-    exceptions => (VMExceptionObj, Exception),
     tags => (VMTag, Tag),
     function_environments => (VMFunctionEnvironment, FunctionEnvironment),
+}
+
+impl StoreObject for VMExceptionObj {
+    const KIND: StoreObjectKind = StoreObjectKind::Exception;
+
+    fn list(ctx: &StoreObjects) -> &StoreArena<Self> {
+        &ctx.exceptions
+    }
+
+    fn list_mut(ctx: &mut StoreObjects) -> &mut StoreArena<Self> {
+        &mut ctx.exceptions
+    }
+
+    fn on_inserted(ctx: &mut StoreObjects, handle: InternalStoreHandle<Self>, _generation: u32) {
+        // The payload needs the original signature even if the host drops
+        // its tag or the tag belongs to an otherwise unreachable instance.
+        let tag = handle.get(ctx).tag();
+        if ctx.tags.slot(tag).is_some() {
+            let owner = StoreHandle::retain_internal(ctx, tag);
+            handle.get_mut(ctx).tag_owner = Some(owner);
+        }
+    }
 }
 
 impl StoreObject for VMInstance {
@@ -2172,7 +2193,7 @@ impl StoreObjects {
         false
     }
 
-    /// A raw externref in a table or global can outlive its final host
+    /// A raw externref in a table, global or exception can outlive its final host
     /// handle. Recheck the same generation until the last root goes away.
     /// Scan the roots once for the batch, after removing dead tables.
     fn reclaim_externs(&mut self) -> usize {
@@ -2181,12 +2202,25 @@ impl StoreObjects {
         }
         self.deferred_externs.sort_unstable();
         self.deferred_externs.dedup();
-        // Exception payloads contain opaque raw values. Avoid guessing
-        // which ones are references while an exception is alive.
-        if !self.exceptions.is_empty() {
-            return 0;
-        }
         let mut roots = vec![false; self.extern_objs.capacity_slots() + 1];
+        for exception in self.exceptions.iter_mut() {
+            // Only trust a retained tag. A legacy raw payload without a
+            // signature can conservatively pin its own words, never the arena.
+            let types = exception
+                .tag_owner
+                .as_ref()
+                .and_then(|_| self.tags.get_occupied(exception.tag()))
+                .map(|tag| tag.signature.params());
+            for (i, value) in exception.payload_mut().iter().enumerate() {
+                if types
+                    .and_then(|params| params.get(i))
+                    .is_none_or(|ty| *ty == wasmer_types::Type::ExternRef)
+                    && let Some(root) = roots.get_mut(value.externref())
+                {
+                    *root = true;
+                }
+            }
+        }
         for table in self.tables.iter() {
             if table.ty().ty() == wasmer_types::Type::ExternRef {
                 for i in 0..table.size() {
