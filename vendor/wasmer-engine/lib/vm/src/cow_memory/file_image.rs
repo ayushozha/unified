@@ -233,7 +233,8 @@ pub fn prefetch_file_range(file: &File, offset: u64, len: u64) -> std::io::Resul
         let n = libc::off_t::try_from(len)
             .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
         // SAFETY: valid open descriptor and plain integer arguments.
-        let rc = unsafe { libc::posix_fadvise(file.as_raw_fd(), off, n, libc::POSIX_FADV_WILLNEED) };
+        let rc =
+            unsafe { libc::posix_fadvise(file.as_raw_fd(), off, n, libc::POSIX_FADV_WILLNEED) };
         if rc != 0 {
             return Err(std::io::Error::from_raw_os_error(rc));
         }

@@ -14,11 +14,14 @@ use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 use wasmer_engine::{
-    CheckpointCompression, Engine, HibernateOptions, HibernationReceipt, Module,
-    WakeOptions, WakeVerification, WorldCheckpointArchive, WorldSlot,
+    CheckpointCompression, Engine, HibernateOptions, HibernationReceipt, Module, WakeOptions,
+    WakeVerification, WorldCheckpointArchive, WorldSlot,
 };
 
-use crate::py_vm::{BaseMemFs, PY_MAX_PAGES, PySlotContext, PyWorldExecutor, ThreadWorldPool, build_engine_and_module, mk_pages};
+use crate::py_vm::{
+    BaseMemFs, PY_MAX_PAGES, PySlotContext, PyWorldExecutor, ThreadWorldPool,
+    build_engine_and_module, mk_pages,
+};
 use crate::query_process_memory_bytes;
 
 /// Guest and native baselines share this workload.
@@ -37,10 +40,12 @@ fn fixtures_dir() -> PathBuf {
 }
 
 fn image_dir() -> PathBuf {
-    let dir = std::env::var_os("AGT21_IMAGE_DIR").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(std::env::var_os("HOME").expect("HOME"))
-            .join(".local/share/unified-ci/agt-21-2026-12-17/images")
-    });
+    let dir = std::env::var_os("AGT21_IMAGE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").expect("HOME"))
+                .join(".local/share/unified-ci/agt-21-2026-12-17/images")
+        });
     fs::create_dir_all(&dir).expect("image directory");
     dir
 }
@@ -77,7 +82,9 @@ fn fingerprint(exec: &mut PyWorldExecutor) -> String {
 }
 
 fn request(exec: &mut PyWorldExecutor, k: usize) -> String {
-    run(exec, &format!("print(_request({k}), flush=True)")).trim().to_string()
+    run(exec, &format!("print(_request({k}), flush=True)"))
+        .trim()
+        .to_string()
 }
 
 fn hex32(d: &[u8; 32]) -> String {
@@ -119,8 +126,10 @@ fn wake(
         ..WakeOptions::default()
     };
     let fs = Arc::clone(fs);
-    WorldSlot::wake_from_file(engine, path, &options, move |b| PySlotContext::decode(fs, b))
-        .expect("wake world")
+    WorldSlot::wake_from_file(engine, path, &options, move |b| {
+        PySlotContext::decode(fs, b)
+    })
+    .expect("wake world")
 }
 
 fn load_average() -> [f64; 3] {
@@ -153,7 +162,11 @@ fn mib(b: i64) -> f64 {
 }
 
 /// Boot CPython, load the workload and return an executor plus the clean base.
-fn boot(engine: &Engine, module: &Module, fs: &Arc<BaseMemFs>) -> (PyWorldExecutor, WorldSlot<PySlotContext>, f64) {
+fn boot(
+    engine: &Engine,
+    module: &Module,
+    fs: &Arc<BaseMemFs>,
+) -> (PyWorldExecutor, WorldSlot<PySlotContext>, f64) {
     let t = Instant::now();
     let fs = Arc::clone(fs);
     let mut pool = ThreadWorldPool::new(engine, module);
@@ -167,7 +180,11 @@ fn boot(engine: &Engine, module: &Module, fs: &Arc<BaseMemFs>) -> (PyWorldExecut
     (exec, base, boot_ms)
 }
 
-fn build_world(exec: &mut PyWorldExecutor, base: &WorldSlot<PySlotContext>, seed: usize) -> WorldSlot<PySlotContext> {
+fn build_world(
+    exec: &mut PyWorldExecutor,
+    base: &WorldSlot<PySlotContext>,
+    seed: usize,
+) -> WorldSlot<PySlotContext> {
     exec.mount_slot(base);
     run(exec, &format!("_build({seed}, '{ROOT}')"));
     exec.checkpoint_slot()
@@ -217,7 +234,13 @@ pub fn child_wake(path: &Path, digest_hex: &str) {
     let executor_ms = ms(t);
     let (phys0, rss0) = query_process_memory_bytes();
     let t = Instant::now();
-    let slot = wake(&engine, &fs, path, parse_hex32(digest_hex), WakeVerification::Metadata);
+    let slot = wake(
+        &engine,
+        &fs,
+        path,
+        parse_hex32(digest_hex),
+        WakeVerification::Metadata,
+    );
     let wake_ms = ms(t);
     let t = Instant::now();
     exec.mount_slot(&slot);
@@ -229,7 +252,13 @@ pub fn child_wake(path: &Path, digest_hex: &str) {
     let total_ms = ms(t_total);
     let state = slot_state_sha(&slot);
     // Fingerprint the world as it was before the request: wake again.
-    let again = wake(&engine, &fs, path, parse_hex32(digest_hex), WakeVerification::Full);
+    let again = wake(
+        &engine,
+        &fs,
+        path,
+        parse_hex32(digest_hex),
+        WakeVerification::Full,
+    );
     exec.mount_slot(&again);
     let fp = fingerprint(&mut exec);
     println!(
@@ -266,8 +295,15 @@ fn restart_check() -> serde_json::Value {
         .output()
         .expect("spawn waking child");
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(out.status.success(), "wake child failed: {text}\n{}", String::from_utf8_lossy(&out.stderr));
-    let line = text.lines().find(|l| l.starts_with("AGT21_WOKE|")).expect("woke line");
+    assert!(
+        out.status.success(),
+        "wake child failed: {text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("AGT21_WOKE|"))
+        .expect("woke line");
     let p: Vec<&str> = line.split('|').collect();
     let f = |i: usize| p[i].parse::<f64>().expect("number");
     serde_json::json!({
@@ -339,8 +375,16 @@ pub fn run_agt21_benchmark(out: &Path) {
         hibernate_ms.push(ms(t));
         let scratch = dir.join(format!("nodurable-{i:02}.whib"));
         let t = Instant::now();
-        slot.hibernate_to_file(&engine, &scratch, HibernateOptions { durable: false, drop_page_cache: false }, encode)
-            .expect("hibernate without fsync");
+        slot.hibernate_to_file(
+            &engine,
+            &scratch,
+            HibernateOptions {
+                durable: false,
+                drop_page_cache: false,
+            },
+            encode,
+        )
+        .expect("hibernate without fsync");
         hibernate_nosync_ms.push(ms(t));
         let _ = fs::remove_file(&scratch);
     }
@@ -361,7 +405,13 @@ pub fn run_agt21_benchmark(out: &Path) {
     let mut fp_ok = true;
     let mut state_ok = true;
     for &i in &order {
-        let slot = wake(&engine, &fs, &receipts[i].path, receipts[i].world_state_digest, WakeVerification::Full);
+        let slot = wake(
+            &engine,
+            &fs,
+            &receipts[i].path,
+            receipts[i].world_state_digest,
+            WakeVerification::Full,
+        );
         state_ok &= slot_state_sha(&slot) == states[i];
         exec.mount_slot(&slot);
         fp_ok &= fingerprint(&mut exec) == fps[i];
@@ -382,7 +432,13 @@ pub fn run_agt21_benchmark(out: &Path) {
             let r = &receipts[i];
             let (p0, _) = query_process_memory_bytes();
             let t0 = Instant::now();
-            let slot = wake(&engine, &fs, &r.path, r.world_state_digest, WakeVerification::Metadata);
+            let slot = wake(
+                &engine,
+                &fs,
+                &r.path,
+                r.world_state_digest,
+                WakeVerification::Metadata,
+            );
             t_wake.push(ms(t0));
             let tm = Instant::now();
             exec.mount_slot(&slot);
@@ -399,7 +455,13 @@ pub fn run_agt21_benchmark(out: &Path) {
             drop(slot);
             if round == 0 {
                 let t = Instant::now();
-                let _ = wake(&engine, &fs, &r.path, r.world_state_digest, WakeVerification::Full);
+                let _ = wake(
+                    &engine,
+                    &fs,
+                    &r.path,
+                    r.world_state_digest,
+                    WakeVerification::Full,
+                );
                 t_wake_full.push(ms(t));
             }
         }
@@ -411,19 +473,34 @@ pub fn run_agt21_benchmark(out: &Path) {
     let mut cold_wake = Vec::new();
     for s in 0..COLD_SAMPLES {
         let i = s % WORLDS;
-        let slot = wake(&engine, &fs, &receipts[i].path, receipts[i].world_state_digest, WakeVerification::Metadata);
+        let slot = wake(
+            &engine,
+            &fs,
+            &receipts[i].path,
+            receipts[i].world_state_digest,
+            WakeVerification::Metadata,
+        );
         let cold_path = dir.join(format!("cold-{s:02}.whib"));
         let receipt = slot
             .hibernate_to_file(
                 &engine,
                 &cold_path,
-                HibernateOptions { durable: true, drop_page_cache: true },
+                HibernateOptions {
+                    durable: true,
+                    drop_page_cache: true,
+                },
                 encode,
             )
             .expect("cold hibernate");
         drop(slot);
         let t0 = Instant::now();
-        let slot = wake(&engine, &fs, &cold_path, receipt.world_state_digest, WakeVerification::Metadata);
+        let slot = wake(
+            &engine,
+            &fs,
+            &cold_path,
+            receipt.world_state_digest,
+            WakeVerification::Metadata,
+        );
         cold_wake.push(ms(t0));
         exec.mount_slot(&slot);
         request(&mut exec, 11);
@@ -434,7 +511,13 @@ pub fn run_agt21_benchmark(out: &Path) {
     }
 
     // 6. Steady state after wake vs. a world that never left RAM.
-    let probe = wake(&engine, &fs, &receipts[0].path, receipts[0].world_state_digest, WakeVerification::Metadata);
+    let probe = wake(
+        &engine,
+        &fs,
+        &receipts[0].path,
+        receipts[0].world_state_digest,
+        WakeVerification::Metadata,
+    );
     exec.mount_slot(&probe);
     request(&mut exec, 99);
     let mut after_wake = Vec::new();
@@ -457,10 +540,21 @@ pub fn run_agt21_benchmark(out: &Path) {
     drop((probe, in_ram));
 
     // 7. ENG-08 WCHK restore of the same world (reads and decompresses everything).
-    let wchk_slot = wake(&engine, &fs, &receipts[0].path, receipts[0].world_state_digest, WakeVerification::Metadata);
+    let wchk_slot = wake(
+        &engine,
+        &fs,
+        &receipts[0].path,
+        receipts[0].world_state_digest,
+        WakeVerification::Metadata,
+    );
     let wchk_path = dir.join("world-00.wchk");
-    let archive = WorldCheckpointArchive::capture(&wchk_slot, &engine, CheckpointCompression::Lz4Fast, encode)
-        .expect("capture wchk");
+    let archive = WorldCheckpointArchive::capture(
+        &wchk_slot,
+        &engine,
+        CheckpointCompression::Lz4Fast,
+        encode,
+    )
+    .expect("capture wchk");
     archive.save_to_file(&wchk_path).expect("save wchk");
     drop((wchk_slot, archive));
     let mut wchk_req = Vec::new();
@@ -469,7 +563,9 @@ pub fn run_agt21_benchmark(out: &Path) {
         let a = WorldCheckpointArchive::load_from_file(&wchk_path).expect("load wchk");
         let fsc = Arc::clone(&fs);
         let slot = a
-            .restore(&engine, Some(mk_pages(PY_MAX_PAGES)), move |b| PySlotContext::decode(fsc, b))
+            .restore(&engine, Some(mk_pages(PY_MAX_PAGES)), move |b| {
+                PySlotContext::decode(fsc, b)
+            })
             .expect("restore wchk");
         exec.mount_slot(&slot);
         request(&mut exec, 7 + k);
@@ -596,7 +692,13 @@ mod tests {
 
         for &i in &[2usize, 0, 1, 0] {
             let (r, fp, state) = &images[i];
-            let slot = wake(&engine, &fs, &r.path, r.world_state_digest, WakeVerification::Full);
+            let slot = wake(
+                &engine,
+                &fs,
+                &r.path,
+                r.world_state_digest,
+                WakeVerification::Full,
+            );
             assert_eq!(&slot_state_sha(&slot), state, "full state of world {i}");
             exec.mount_slot(&slot);
             assert_eq!(&fingerprint(&mut exec), fp, "python state of world {i}");
@@ -622,7 +724,10 @@ mod tests {
         let bad = dir.path().join("flipped.whib");
         fs::write(&bad, &flipped).expect("write flipped");
         let decode_fs = Arc::clone(&fs);
-        let options = WakeOptions { verification: WakeVerification::Full, ..WakeOptions::default() };
+        let options = WakeOptions {
+            verification: WakeVerification::Full,
+            ..WakeOptions::default()
+        };
         let err = WorldSlot::wake_from_file(&engine, &bad, &options, move |b| {
             PySlotContext::decode(Arc::clone(&decode_fs), b)
         })

@@ -89,9 +89,14 @@ pub enum HibernationError {
 impl std::fmt::Display for HibernationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Io { path, source } => write!(f, "hibernation I/O on `{}`: {source}", path.display()),
+            Self::Io { path, source } => {
+                write!(f, "hibernation I/O on `{}`: {source}", path.display())
+            }
             Self::Truncated { expected, actual } => {
-                write!(f, "hibernation image truncated: needs {expected} bytes, found {actual}")
+                write!(
+                    f,
+                    "hibernation image truncated: needs {expected} bytes, found {actual}"
+                )
             }
             Self::Corrupt(msg) => write!(f, "hibernation image corrupt: {msg}"),
             Self::Incompatible(msg) => write!(f, "hibernation image incompatible: {msg}"),
@@ -226,7 +231,12 @@ struct ParsedImage {
     context: Vec<u8>,
 }
 
-fn state_digest(used_pages: Pages, memory_digest: &[u8; 32], group: &[u8], context: &[u8]) -> [u8; 32] {
+fn state_digest(
+    used_pages: Pages,
+    memory_digest: &[u8; 32],
+    group: &[u8],
+    context: &[u8],
+) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"wasmer-world-hibernate-v1\0");
     hasher.update(&used_pages.pages().to_le_bytes());
@@ -248,9 +258,9 @@ fn corrupt(msg: impl Into<String>) -> HibernationError {
 
 fn temp_path(path: &Path) -> Result<PathBuf, HibernationError> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
-    let name = path
-        .file_name()
-        .ok_or_else(|| HibernationError::Context(format!("`{}` has no file name", path.display())))?;
+    let name = path.file_name().ok_or_else(|| {
+        HibernationError::Context(format!("`{}` has no file name", path.display()))
+    })?;
     let mut tmp = std::ffi::OsString::from(".");
     tmp.push(name);
     tmp.push(format!(
@@ -283,7 +293,12 @@ fn write_sparse_memory(
 
 /// Write the non-zero 4 KiB runs of `memory` at `offset` and make sure the
 /// zero runs of at least `MIN_HOLE_BYTES` occupy no disk blocks.
-fn write_non_zero_runs(file: &File, path: &Path, memory: &[u8], offset: u64) -> Result<u64, HibernationError> {
+fn write_non_zero_runs(
+    file: &File,
+    path: &Path,
+    memory: &[u8],
+    offset: u64,
+) -> Result<u64, HibernationError> {
     let mut non_zero = 0u64;
     let mut run: Option<usize> = None;
     let flush = |start: usize, end: usize| -> Result<(), HibernationError> {
@@ -298,7 +313,12 @@ fn write_non_zero_runs(file: &File, path: &Path, memory: &[u8], offset: u64) -> 
         wasmer_vm::ensure_hole(file, offset + start as u64, (end - start) as u64)
             .map_err(io_error(path))
     };
-    for (i, chunk) in memory.chunks_exact(CHECKPOINT_CHUNK_SIZE).enumerate() {
+    for (i, chunk) in memory
+        .as_chunks::<CHECKPOINT_CHUNK_SIZE>()
+        .0
+        .iter()
+        .enumerate()
+    {
         let at = i * CHECKPOINT_CHUNK_SIZE;
         if is_all_zero_4k(chunk) {
             if let Some(start) = run.take() {
@@ -332,7 +352,12 @@ fn sync_dir(path: &Path) -> Result<(), HibernationError> {
         .map_err(io_error(dir))
 }
 
-fn read_exact_at(file: &File, path: &Path, buf: &mut [u8], at: u64) -> Result<(), HibernationError> {
+fn read_exact_at(
+    file: &File,
+    path: &Path,
+    buf: &mut [u8],
+    at: u64,
+) -> Result<(), HibernationError> {
     file.read_exact_at(buf, at).map_err(io_error(path))
 }
 
@@ -352,7 +377,11 @@ fn parse_image(
         actual: file_len,
     };
     if buf.len() < 8 || buf[..8] != WORLD_HIBERNATION_MAGIC {
-        return Err(if buf.len() < 8 { short(8) } else { corrupt("bad magic") });
+        return Err(if buf.len() < 8 {
+            short(8)
+        } else {
+            corrupt("bad magic")
+        });
     }
     let mut r = ByteReader::new(&buf);
     let fixed = (|| -> Result<_, String> {
@@ -371,8 +400,18 @@ fn parse_image(
         let memory_digest = r.read_array_32()?;
         let world_digest = r.read_array_32()?;
         Ok((
-            version, endian, used, reserved, arch, engine, memory_offset, memory_bytes, group_len,
-            context_len, memory_digest, world_digest,
+            version,
+            endian,
+            used,
+            reserved,
+            arch,
+            engine,
+            memory_offset,
+            memory_bytes,
+            group_len,
+            context_len,
+            memory_digest,
+            world_digest,
         ))
     })();
     let (
@@ -468,7 +507,11 @@ fn parse_image(
     })
 }
 
-fn verify_memory_region(file: &File, path: &Path, header: &HibernationHeader) -> Result<(), HibernationError> {
+fn verify_memory_region(
+    file: &File,
+    path: &Path,
+    header: &HibernationHeader,
+) -> Result<(), HibernationError> {
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; VERIFY_READ_BYTES];
     let mut done = 0u64;
@@ -487,7 +530,9 @@ fn verify_memory_region(file: &File, path: &Path, header: &HibernationHeader) ->
 
 /// Fully verify a hibernation image without mapping it: header, metadata,
 /// length and a digest of every memory byte.
-pub fn verify_hibernation_image(path: impl AsRef<Path>) -> Result<HibernationHeader, HibernationError> {
+pub fn verify_hibernation_image(
+    path: impl AsRef<Path>,
+) -> Result<HibernationHeader, HibernationError> {
     let path = path.as_ref();
     let file = File::open(path).map_err(io_error(path))?;
     let parsed = parse_image(&file, path, DEFAULT_MAX_HIBERNATION_METADATA_BYTES)?;
@@ -516,7 +561,9 @@ impl<C> WorldSlot<C> {
         let reservation_pages = self.reservation_pages().max(used_pages);
         let memory = self.memory().as_slice();
         if !memory.len().is_multiple_of(CHECKPOINT_CHUNK_SIZE) {
-            return Err(HibernationError::Memory("memory length is not chunk aligned".into()));
+            return Err(HibernationError::Memory(
+                "memory length is not chunk aligned".into(),
+            ));
         }
 
         let mut header = Vec::with_capacity(256 + group.len() + context.len());
@@ -538,7 +585,8 @@ impl<C> WorldSlot<C> {
         header.extend_from_slice(&group);
         header.extend_from_slice(&context);
         let header_end = header.len() as u64 + DIGEST_LEN as u64;
-        let memory_offset = align_up(header_end).ok_or_else(|| corrupt("header length overflow"))?;
+        let memory_offset =
+            align_up(header_end).ok_or_else(|| corrupt("header length overflow"))?;
         let memory_bytes = memory.len() as u64;
 
         let tmp = temp_path(path)?;
@@ -559,7 +607,12 @@ impl<C> WorldSlot<C> {
             let world_state_digest = state_digest(used_pages, &memory_digest, &group, &context);
 
             let mut lengths = Vec::with_capacity(4 * 8 + 2 * DIGEST_LEN);
-            for v in [memory_offset as usize, memory_bytes as usize, group.len(), context.len()] {
+            for v in [
+                memory_offset as usize,
+                memory_bytes as usize,
+                group.len(),
+                context.len(),
+            ] {
                 write_u64_usize(&mut lengths, v).map_err(HibernationError::Context)?;
             }
             lengths.extend_from_slice(&memory_digest);
@@ -646,7 +699,8 @@ impl<C> WorldSlot<C> {
             .max(header.used_pages);
         if options.prefetch {
             // Only a hint: when it fails, pages still fault in on demand.
-            let _ = wasmer_vm::prefetch_file_range(&file, header.memory_offset, header.memory_bytes);
+            let _ =
+                wasmer_vm::prefetch_file_range(&file, header.memory_offset, header.memory_bytes);
         }
         let memory = CowMemoryBuffer::map_file_private(
             Arc::new(file),
@@ -655,6 +709,6 @@ impl<C> WorldSlot<C> {
             reservation,
         )
         .map_err(|e| HibernationError::Memory(e.to_string()))?;
-        Ok(WorldSlot::new(Arc::new(memory), group, context))
+        Ok(Self::new(Arc::new(memory), group, context))
     }
 }

@@ -47,12 +47,18 @@ fn maps_lazily_and_keeps_writes_private() {
     let before = resident_pages(ptr, body.len());
     assert_eq!(buf.as_slice()[100], body[100]);
     let after_one = resident_pages(ptr, body.len());
-    assert!(after_one >= 1, "touching a byte must fault at least one page");
+    assert!(
+        after_one >= 1,
+        "touching a byte must fault at least one page"
+    );
     assert!(before <= after_one);
     assert_eq!(buf.as_slice(), &body[..]);
 
     buf.write_bytes(0, b"private").expect("write");
-    assert!(!buf.is_file_backed(), "a written buffer is no longer the file");
+    assert!(
+        !buf.is_file_backed(),
+        "a written buffer is no longer the file"
+    );
     let on_disk = std::fs::read(tmp.path()).expect("read back");
     assert_eq!(&on_disk[header..header + 7], &body[..7], "file unchanged");
 }
@@ -75,7 +81,11 @@ fn rewind_and_fork_map_the_file_and_reset_the_tail() {
     assert_eq!(mem.used_pages(), pages(2));
     mem.with_slice(|s| assert_eq!(s, &body[..]));
     mem.with_slice_mut(|s| s[0] = 0xEE);
-    assert_eq!(snap.as_slice()[0], body[0], "snapshot isolated from guest writes");
+    assert_eq!(
+        snap.as_slice()[0],
+        body[0],
+        "snapshot isolated from guest writes"
+    );
     mem.grow(pages(2)).expect("regrow");
     mem.with_slice(|s| assert_eq!(s[3 * 65536], 0, "tail must be zero after rewind"));
 
@@ -89,7 +99,8 @@ fn refuses_short_files_and_unaligned_offsets() {
     let body = patterned(65536);
     let header = region::page::size();
     let (_tmp, file) = image_file(header, &body);
-    let short = CowMemoryBuffer::map_file_private(Arc::clone(&file), header as u64, pages(2), pages(2));
+    let short =
+        CowMemoryBuffer::map_file_private(Arc::clone(&file), header as u64, pages(2), pages(2));
     assert!(matches!(short, Err(MemoryError::InvalidMemory { .. })));
     let unaligned = CowMemoryBuffer::map_file_private(file, 1, pages(1), pages(1));
     assert!(matches!(unaligned, Err(MemoryError::InvalidMemory { .. })));
@@ -100,12 +111,13 @@ fn zero_on_drop_and_growth_drop_the_file_claim() {
     let body = patterned(65536);
     let header = region::page::size();
     let (_tmp, file) = image_file(header, &body);
-    let mut buf = CowMemoryBuffer::map_file_private(Arc::clone(&file), header as u64, pages(1), pages(2))
-        .expect("map");
+    let mut buf =
+        CowMemoryBuffer::map_file_private(Arc::clone(&file), header as u64, pages(1), pages(2))
+            .expect("map");
     buf.grow_to(pages(2)).expect("grow");
     assert!(!buf.is_file_backed());
-    let mut scrubbed = CowMemoryBuffer::map_file_private(file, header as u64, pages(1), pages(1))
-        .expect("map");
+    let mut scrubbed =
+        CowMemoryBuffer::map_file_private(file, header as u64, pages(1), pages(1)).expect("map");
     scrubbed.set_zero_on_drop(true);
     assert!(!scrubbed.is_file_backed());
     // A copy instead of a file mapping still gives the same bytes.
@@ -117,5 +129,8 @@ fn cache_hint_accepts_a_regular_file() {
     let (_tmp, file) = image_file(0, &patterned(4096));
     drop_file_cache(&file).expect("cache hint");
     prefetch_file_range(&file, 0, 4096).expect("read-ahead hint");
-    assert!(prefetch_file_range(&file, u64::MAX, 2).is_err(), "overflow is refused");
+    assert!(
+        prefetch_file_range(&file, u64::MAX, 2).is_err(),
+        "overflow is refused"
+    );
 }
