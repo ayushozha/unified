@@ -1,5 +1,8 @@
 //! Support for compiling with Cranelift.
 
+#[cfg(test)]
+mod loop_loads;
+
 use crate::{
     address_map::get_function_address_map,
     config::{Cranelift, CraneliftOptLevel},
