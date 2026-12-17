@@ -22,6 +22,7 @@ class Step:
 class Lane:
     steps: list[Step] = field(default_factory=list)
     grade: dict | None = None
+    prefix: int = 0
 
 
 def request(layout, horizon, files, steps):
@@ -78,14 +79,40 @@ def generate(policy, requests, rngs, serial):
     return policy.sample(requests, rngs)
 
 
-def rollout(worker, policy, case, seed, *, serial=False):
-    """Run eight complete, independently sampled episodes from the same opening."""
+def branch(worker, policy, public, seed, fork, replay):
+    """Keep the first execution in replay mode. Recreate it for the other seven lanes."""
+    steps = []
+    stream = torch.Generator().manual_seed(seed ^ (1 << 62))
+    for _ in range(fork):
+        command = policy.sample([request(*public, steps)], [stream])[0]
+        reply = worker.turn(command.text)
+        if reply["done"]:
+            raise RuntimeError("terminal branch point")
+        steps.append(Step(command, reply))
+    if replay:
+        worker.save(1)
+        for slot in range(2, GROUP + 1):
+            worker.restore(0)
+            for step in steps:
+                if worker.turn(step.command.text) != step.reply:
+                    raise RuntimeError("replayed prefix diverged")
+            worker.save(slot)
+    elif steps:
+        worker.save(0)
+    return steps
+
+
+def rollout(worker, policy, case, seed, *, serial=False, fork=0, replay=False):
+    """Fork after zero to three commands. Submission first becomes legal on turn four."""
+    if type(fork) is not int or not 0 <= fork < min(4, case.horizon) or (replay and not fork):
+        raise ValueError("invalid branch point")
     if worker.slots < GROUP + 1:
         raise ValueError("insufficient checkpoints")
     public = opening(worker, case)
-    lanes = [Lane() for _ in range(GROUP)]
+    prefix = branch(worker, policy, public, seed, fork, replay)
+    lanes = [Lane(steps=prefix.copy(), prefix=fork) for _ in range(GROUP)]
     streams = [torch.Generator().manual_seed(seed + i) for i in range(GROUP)]
-    for _ in range(case.horizon):
+    for _ in range(fork, case.horizon):
         active = [i for i, lane in enumerate(lanes) if lane.grade is None]
         if not active:
             break
@@ -94,12 +121,13 @@ def rollout(worker, policy, case, seed, *, serial=False):
         for i, command in zip(active, commands, strict=True):
             lane = lanes[i]
             slot = i + 1
-            worker.restore(slot if lane.steps else 0)
+            saved = replay or len(lane.steps) > fork
+            worker.restore(slot if saved else 0)
             report = worker.turn(command.text)
             lane.steps.append(Step(command, report))
             if report["done"]:
                 lane.grade = worker.grade()
-                if len(lane.steps) > 1:
+                if saved:
                     worker.release(slot)
             else:
                 worker.save(slot)

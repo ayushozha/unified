@@ -47,7 +47,9 @@ def objective(logps, reference, actions, behavior, credit):
 
 
 def trajectory_choices(lanes):
-    return [[choice for step in lane.steps for choice in step.command.choices] for lane in lanes]
+    return [
+        [choice for step in lane.steps[lane.prefix :] for choice in step.command.choices] for lane in lanes
+    ]
 
 
 class Learner:
