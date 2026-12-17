@@ -11,6 +11,7 @@ macro_rules! latency_hdr {
     }};
 }
 
+mod agt21_bench;
 mod chk21_bench;
 mod eng06_bench;
 mod eng08_bench;
@@ -3592,6 +3593,22 @@ fn main() {
     fs::create_dir_all(&results_dir).expect("create results dir");
 
     let early_args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = early_args.iter().position(|a| a == "--agt21-bench") {
+        let out = early_args.get(pos + 1).expect("missing output path for --agt21-bench");
+        agt21_bench::run_agt21_benchmark(Path::new(out));
+        return;
+    }
+    if let Some(pos) = early_args.iter().position(|a| a == "--agt21-child-hibernate") {
+        let path = early_args.get(pos + 1).expect("missing image path");
+        agt21_bench::child_hibernate(Path::new(path));
+        return;
+    }
+    if let Some(pos) = early_args.iter().position(|a| a == "--agt21-child-wake") {
+        let path = early_args.get(pos + 1).expect("missing image path");
+        let digest = early_args.get(pos + 2).expect("missing digest");
+        agt21_bench::child_wake(Path::new(path), digest);
+        return;
+    }
     if let Some(pos) = early_args.iter().position(|a| a == "--eng08-child-verify") {
         let wchk_arg = early_args
             .get(pos + 1)
