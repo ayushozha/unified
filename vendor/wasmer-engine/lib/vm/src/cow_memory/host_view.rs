@@ -359,3 +359,6 @@ mod platform {
         Err(HostViewError::Unsupported(WHY))
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests;
