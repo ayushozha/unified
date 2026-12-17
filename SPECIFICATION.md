@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:35:22Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:40:06Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -153,7 +153,7 @@
 | `RL-18` | **Reward parity testing** | Verify equivalent rewards across execution backends. | `P0` | `P0-Launch` | **Validated** |
 | `RL-19` | **Replay datasets** | Export recorded trajectories for debugging and training. | `P1` | `P1` | **Not Implemented** |
 | `RL-20` | **Environment registry** | Distribute reusable RL environments and verifiers. | `P1` | `P1` | **Not Implemented** |
-| `RL-21` | **Dead-group hindsight rewind rescue** | Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients. | `P1` | `P1` | **Not Implemented** |
+| `RL-21` | **Dead-group hindsight rewind rescue** | Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients. | `P1` | `P1` | **Validated** |
 | `RL-22` | **Step-level counterfactual credit (Vine-GRPO)** | Turn-local group advantages via live branching without separate PRM. | `P1` | `P1` | **Validated** |
 | `RL-23` | **Sandboxed host tool & sub-LLM RPC** | Yield from Wasm to call host tools/LLMs with replay logging. | `P0` | `P0-Launch` | **Validated** |
 | `RL-24` | **Async off-policy rollout buffer** | Decouple CPU environment stepping from GPU token generation waves. | `P0` | `P0-Scale` | **Not Implemented** |

@@ -99,3 +99,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-093-group-training.md](mem-093-group-training.md) | **RL-12j** · Four verified group updates per mode trained the real language adapter with private terminal rewards. |
 | [mem-094-live-tree.md](mem-094-live-tree.md) | **RL-13a** · Eight-way live language branches have independent continuations and identical updates to replay. |
 | [mem-095-branch-command.md](mem-095-branch-command.md) | **RL-22** · Eight continuations estimate the value of the first independent command. Only choices within that command receive credit. |
+| [mem-096-retry-groups.md](mem-096-retry-groups.md) | **RL-21** · One retry can branch up to two steps earlier when all eight grades agree below full score. |
