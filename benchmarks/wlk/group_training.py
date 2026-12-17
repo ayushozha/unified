@@ -13,7 +13,10 @@ from python_world import footprint
 CASES = (0, 3, 2, 1)
 
 
-def child(serial):
+def child(mode):
+    if mode not in ("serial", "group", "replay", "tree"):
+        raise ValueError("unknown training mode")
+    serial = mode == "serial"
     pages = pressure()
     start = footprint()
     begin = perf_counter_ns()
@@ -35,12 +38,22 @@ def child(serial):
         setup = perf_counter_ns() - begin
         for case in CASES:
             clock = perf_counter_ns()
-            lanes = rollout(worker, policy, scenario("train", case), SEED + case * GROUP, serial=serial)
+            fork = 1 + case % 3 if mode in ("replay", "tree") else 0
+            lanes = rollout(
+                worker,
+                policy,
+                scenario("train", case),
+                SEED + case * GROUP,
+                serial=serial,
+                fork=fork,
+                replay=mode == "replay",
+            )
             sampled = perf_counter_ns()
             stats = learn.train(lanes)
             end = perf_counter_ns()
             row = {
                 "case": case,
+                "prefix": fork,
                 "elapsed_ns": end - clock,
                 "sampling_ns": sampled - clock,
                 "learning_ns": end - sampled,
@@ -55,7 +68,7 @@ def child(serial):
             if row["worker"]["saved"] or len(lanes) != GROUP:
                 raise RuntimeError("unfinished batch")
             print(
-                f"serial={serial} case={case} steps={row['worker']['turns']} loss={stats['loss']:.6g} gradient={stats['gradient']:.6g}",
+                f"mode={mode} case={case} steps={row['worker']['turns']} loss={stats['loss']:.6g} gradient={stats['gradient']:.6g}",
                 file=sys.stderr,
                 flush=True,
             )
@@ -97,7 +110,7 @@ def run(kind):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        child(sys.argv[1] == "serial")
+        child(sys.argv[1])
     else:
         before, after = run("serial"), run("group")
         save(
