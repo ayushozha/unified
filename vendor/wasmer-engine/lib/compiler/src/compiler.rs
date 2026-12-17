@@ -1,6 +1,8 @@
 //! This module mainly outputs the `Compiler` trait that custom
 //! compilers will need to implement.
 
+mod buckets;
+
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::fs::File;
