@@ -25,7 +25,8 @@ fn samples(label: &str, values: &[u128]) {
 #[ignore = "requires an isolated Linux guest and host memory observer"]
 fn measure_image_sharing() {
     let mode = std::env::var("UNIFIED_IMAGE_MODE").expect("mode");
-    let private = mode == "private";
+    let dirty = mode == "dirty";
+    let private = mode == "private" || dirty;
     assert!(private || mode == "copy");
     let pages = Pages::try_from_pages(64).expect("4 MiB");
     let page = region::page::size();
@@ -78,8 +79,20 @@ fn measure_image_sharing() {
         }
     }
     writeln!(io::stdout(), "IMAGE_LIVE {:?}", resident_kib()).expect("serial output");
+    let restore = |branch: &mut CowMemoryBuffer| {
+        if dirty {
+            assert_eq!(
+                branch
+                    .overwrite_dirty_from(&parent)
+                    .expect("selective reset"),
+                Some(3)
+            );
+        } else {
+            branch.overwrite_cow_from(&parent).expect("restore");
+        }
+    };
     for branch in &mut copies {
-        branch.overwrite_cow_from(&parent).expect("initial rewind");
+        restore(branch);
         assert_eq!(ModuleHash::sha256(branch.as_slice()), hash);
     }
     const SPARSE: usize = 10001;
@@ -98,7 +111,7 @@ fn measure_image_sharing() {
             assert_ne!(branch.as_slice()[i], parent.as_slice()[i]);
         }
         let begin = Instant::now();
-        branch.overwrite_cow_from(&parent).expect("restore");
+        restore(branch);
         let reset = begin.elapsed().as_nanos();
         for i in offsets {
             assert_eq!(branch.as_slice()[i], parent.as_slice()[i]);

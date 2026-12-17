@@ -1478,6 +1478,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn selective_rewind_falls_back_for_unrelated_snapshots_and_obeys_maximum() {
+        let one = Pages::try_from_pages(1).expect("one page");
+        let two = Pages::try_from_pages(2).expect("two pages");
+        let ty = MemoryType::new(one, Some(one), false).expect("type");
+        let memory = CowLinearMemory::new(ty, one).expect("memory");
+        let mut other = CowMemoryBuffer::allocate(one, one).expect("other");
+        other.write_bytes(0, b"new").expect("write");
+        let root = other.fork_cow().expect("snapshot");
+        let ptr = memory.base_ptr();
+        assert_eq!(memory.rewind_dirty_from(&root).expect("full rewind"), None);
+        let large = CowMemoryBuffer::allocate(two, two).expect("another memory");
+        assert!(matches!(
+            memory.rewind_dirty_from(&large),
+            Err(MemoryError::CouldNotGrow { .. })
+        ));
+        assert_eq!(memory.base_ptr(), ptr);
+        memory.with_slice(|bytes| assert_eq!(bytes, root.as_slice()));
+    }
+
+    #[test]
     fn cow_memory_snapshot_fork_grow_and_shrink_rewind_zeroes_tail() {
         let min = Pages::try_from_pages(2).unwrap();
         let max = Pages::try_from_pages(8).unwrap();

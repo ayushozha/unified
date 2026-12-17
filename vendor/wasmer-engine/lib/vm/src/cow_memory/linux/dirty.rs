@@ -111,3 +111,146 @@ impl CowMemoryBuffer {
         Some(bytes / region::page::size())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::CowLinearMemory;
+    use wasmer_types::{MemoryStyle, MemoryType, ModuleHash, Pages, WASM_PAGE_SIZE};
+
+    fn snapshot(host_pages: usize) -> CowMemoryBuffer {
+        let bytes = host_pages * region::page::size();
+        let n = Pages::try_from_pages(bytes.div_ceil(WASM_PAGE_SIZE) as u32).expect("page count");
+        let mut initial = CowMemoryBuffer::allocate(n, n).expect("allocate");
+        initial.write_bytes(0, b"abc").expect("header");
+        initial
+            .write_bytes(initial.byte_len() - 1, b"z")
+            .expect("trailer");
+        initial.fork_cow().expect("image")
+    }
+
+    #[test]
+    fn swap_and_private_flags_are_conservative() {
+        assert!(!private(0));
+        assert!(!private(1 << 55)); // A newly mapped page may already be soft-dirty.
+        assert!(!private(PRESENT | FILE_OR_SHARED));
+        assert!(private(PRESENT));
+        assert!(private(SWAPPED));
+        assert!(private(SWAPPED | FILE_OR_SHARED));
+    }
+
+    #[test]
+    fn unavailable_or_inherited_reader_cannot_report_a_clean_heap() {
+        let page = region::page::size();
+        let mut reader = Reader {
+            owner: std::process::id(),
+            fd: File::open("/dev/null").expect("empty file"),
+        };
+        assert_eq!(reader.runs(page, page, &mut []), None);
+        assert_eq!(reader.runs(page, page - 1, &mut []), None);
+        assert_eq!(reader.runs(1, page, &mut []), None);
+        reader.fd = super::super::freeze(&[0; 2 * ENTRY])
+            .expect("zero file")
+            .try_clone()
+            .expect("test fd");
+        assert_eq!(reader.runs(page, page, &mut []), Some(0));
+        reader.owner = 0;
+        assert_eq!(reader.runs(page, page, &mut []), None);
+    }
+
+    #[test]
+    fn coalesce_across_read_boundaries_and_keep_other_pages_resident() {
+        let page = region::page::size();
+        let boundary = READ_BYTES / ENTRY;
+        let image = snapshot(boundary + 16);
+        let mut child = image.fork_cow().expect("child");
+        let reader =
+            Reader::current(image.original_file().expect("origin")).expect("probed pagemap");
+        let len = child.byte_len();
+        let digest = ModuleHash::sha256(image.as_slice());
+        assert_eq!(ModuleHash::sha256(child.as_slice()), digest);
+        assert_eq!(
+            child.overwrite_dirty_from(&image).expect("unchanged"),
+            Some(0)
+        );
+        let ptr = child.base_ptr();
+        for i in [0, boundary - 1, boundary, boundary + 1, len / page - 1] {
+            // SAFETY: each offset is a committed byte in this exclusively held child.
+            unsafe { ptr.add(i * page).write_volatile(77) };
+        }
+        let mut runs = [(0, 0); 3];
+        assert_eq!(reader.runs(ptr as usize, len, &mut runs), Some(3));
+        assert_eq!(
+            runs,
+            [
+                (0, page),
+                ((boundary - 1) * page, (boundary + 2) * page),
+                (len - page, len)
+            ]
+        );
+        assert_eq!(
+            child.overwrite_dirty_from(&image).expect("selective"),
+            Some(5)
+        );
+        let mut buf = [0; ENTRY];
+        reader
+            .fd
+            .read_exact_at(&mut buf, ((ptr as usize / page + 2) * ENTRY) as u64)
+            .expect("clean entry");
+        assert_ne!(u64::from_ne_bytes(buf) & PRESENT, 0);
+        assert_eq!(child.base_ptr(), ptr);
+        assert_eq!(ModuleHash::sha256(child.as_slice()), digest);
+        assert_eq!(child.overwrite_dirty_from(&image).expect("second"), Some(0));
+    }
+
+    #[test]
+    fn fragmented_ranges_fall_back_before_any_partial_reset() {
+        let page = region::page::size();
+        let image = snapshot(2 * MAX_RUNS + 2);
+        let mut child = image.fork_cow().expect("child");
+        for i in 0..=MAX_RUNS {
+            child.write_bytes(i * 2 * page, &[99]).expect("write");
+        }
+        assert_eq!(child.restore_dirty(&image), None);
+        assert_eq!(child.as_slice()[0], 99);
+        assert_eq!(child.overwrite_dirty_from(&image).expect("complete"), None);
+        assert_eq!(child.as_slice(), image.as_slice());
+        child.write_bytes(0, b"x").expect("write");
+        assert_eq!(child.overwrite_dirty_from(&image).expect("small"), Some(1));
+        child.set_zero_on_drop(true);
+        assert_eq!(child.overwrite_dirty_from(&image).expect("scrub"), None);
+        assert!(child.zero_on_drop());
+    }
+
+    #[test]
+    fn guest_writes_reset_on_their_own_branch_only() {
+        let image = snapshot(32);
+        let pages = image.used_pages();
+        let ty = MemoryType::new(pages, Some(pages), false).expect("type");
+        std::thread::scope(|scope| {
+            for id in 1..=4 {
+                let root = &image;
+                scope.spawn(move || {
+                    let memory = CowLinearMemory::from_snapshot(
+                        root,
+                        ty,
+                        pages,
+                        MemoryStyle::Dynamic {
+                            offset_guard_size: 0,
+                        },
+                    )
+                    .expect("memory");
+                    let base = memory.base_ptr();
+                    for n in 0..256 {
+                        let i = (n * 1279) % root.byte_len();
+                        memory.with_slice_mut(|bytes| bytes[i] ^= id);
+                        assert_eq!(memory.rewind_dirty_from(root).expect("rewind"), Some(1));
+                        memory.with_slice(|bytes| assert_eq!(bytes[i], root.as_slice()[i]));
+                        assert_eq!(memory.base_ptr(), base);
+                    }
+                    memory.with_slice(|bytes| assert_eq!(bytes, root.as_slice()));
+                });
+            }
+        });
+    }
+}

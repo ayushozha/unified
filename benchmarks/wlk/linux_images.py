@@ -45,7 +45,7 @@ def executable():
 
 
 def run(exe, mode):
-    if mode not in ("copy", "private"):
+    if mode not in ("copy", "private", "dirty"):
         raise ValueError("unknown image mode")
     command = f"UNIFIED_IMAGE_MODE={mode} /probe --ignored --exact {TEST} --nocapture --test-threads=1"
     output, host, events = guest(exe, command, markers=("IMAGE_START ", "IMAGE_STANDBY ", "IMAGE_LIVE "))
@@ -113,12 +113,12 @@ def summary(runs):
     return result
 
 
-def main():
+def compare(control, candidate):
     exe = executable()
     before, after = [], []
-    for mode in ("copy", "private", "private", "copy"):
+    for mode in (control, candidate, candidate, control):
         trial = run(exe, mode)
-        (before if mode == "copy" else after).append(trial)
+        (before if mode == control else after).append(trial)
         print(mode, trial["guest_live"], trial["events"], flush=True)
     trials = before + after
     checks = [
@@ -128,16 +128,23 @@ def main():
             "detail": "Independent SHA-256 on all bytes before writes, after first reset and after 11,002 more updates per run. All parent and sibling hashes must match.",
         },
         {
-            "name": "Live private pages",
-            "passed": max(r["guest_live"][1] for r in after) < min(r["guest_live"][1] for r in before),
-            "detail": "Every guest holds 32 fully read 4 MiB copies with three distinct pages changed per copy. Compare proportional memory inside Linux.",
-        },
-        {
             "name": "Host readings",
             "passed": min(n for r in trials for stage in ("start", "standby", "live") for n in r[stage]) > 0,
             "detail": "Each start, standby and live marker samples the whole hypervisor process on macOS, in bytes.",
         },
     ]
+    return before, after, checks
+
+
+def main():
+    before, after, checks = compare("copy", "private")
+    checks.append(
+        {
+            "name": "Live private pages",
+            "passed": max(r["guest_live"][1] for r in after) < min(r["guest_live"][1] for r in before),
+            "detail": "Every guest holds 32 fully read 4 MiB copies with three distinct pages changed per copy. Compare proportional memory inside Linux.",
+        }
+    )
     save(
         "CHK-12a",
         __file__,
