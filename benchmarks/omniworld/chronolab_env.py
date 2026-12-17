@@ -6,6 +6,7 @@ from struct import Struct
 
 import numpy as np
 from chronolab import BATCH, DEFAULT_DISPUTE_BPS, FEATURES, ROWS, observed_labels, open_stream
+from chronolab_contract import MARGIN_CENTS, MAX_UNIT_DEMAND
 from chronolab_ledger import SettlementBook
 
 ACTIONS = (
@@ -123,12 +124,18 @@ class ChronoLab:
             self.threshold = 0.25 if action == "tighten" else 0.75
         return True
 
+    def _accept(self, scores):
+        return scores < self.threshold
+
+    def _sale(self, cost, units):
+        return (cost + MARGIN_CENTS) * units
+
     def _arrivals(self):
         stream = self.stream
         window = self.ticks * BATCH % ROWS
         batch = stream.frame.iloc[window : window + BATCH][FEATURES].to_numpy()
         risk = stream.classifier.predict_proba(stream.scaler.transform(batch))[:, 1]
-        accepted = risk < self.threshold
+        accepted = self._accept(risk)
         fraud = observed_labels(batch).astype(bool)
         self.accepted = int(accepted.sum())
         self._post("fees", "cash", "revenue", 2 * int((accepted & ~fraud).sum()))
@@ -141,7 +148,7 @@ class ChronoLab:
     def _deliver(self):
         db = self.book.db
         forecast = db.execute("SELECT forecast FROM model_registry ORDER BY turn DESC LIMIT 1").fetchone()[0]
-        requested = 1 + int(forecast >= 10_000)
+        requested = MAX_UNIT_DEMAND if forecast >= 10_000 else 1
         lot, remaining, cost = db.execute(
             "SELECT * FROM inventory_lots ORDER BY remaining DESC,id LIMIT 1"
         ).fetchone()
@@ -149,7 +156,7 @@ class ChronoLab:
         if units:
             db.execute("UPDATE inventory_lots SET remaining=remaining-? WHERE id=?", (units, lot))
             self._post("dispatch", "cost", "stock", cost * units)
-            self._post("wholesale", "cash", "revenue", (cost + 75) * units)
+            self._post("wholesale", "cash", "revenue", self._sale(cost, units))
         self._post("lost", "expenses", "cash", 150 * (requested - units))
 
     def observe(self):

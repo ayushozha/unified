@@ -61,15 +61,15 @@ class Results:
         }
 
 
-def main():
-    module = sys.stdin.buffer.read(MAX_BYTES + 1)
+def run_suite(module, workspace="/workspace"):
+    """Run one public suite in a new directory inside an isolated WASIX guest."""
     if len(module) > MAX_BYTES:
         raise ValueError("test module exceeds 256 KiB")
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     settings.register_profile("wasix", database=None, derandomize=True, deadline=None)
     settings.load_profile("wasix")
     results = Results()
-    with tempfile.TemporaryDirectory(dir="/workspace") as work:
+    with tempfile.TemporaryDirectory(dir=workspace) as work:
         path = Path(work) / "test_candidate.py"
         path.write_text(module.decode("utf-8"), encoding="utf-8")
         status = pytest.main(
@@ -83,6 +83,8 @@ def main():
                 "no:terminal",
                 "-p",
                 "_hypothesis_pytestplugin",
+                # The in-memory interpreter has no /dev/null for pytest's log handler.
+                *(["--log-file", str(Path(work) / "pytest.log")] if not Path(os.devnull).exists() else []),
                 "--capture=sys",
                 "--import-mode=importlib",
                 "--rootdir",
@@ -91,7 +93,12 @@ def main():
             ],
             plugins=[results],
         )
-    print(json.dumps(results.render(status)))
+    return results.render(status)
+
+
+def main():
+    module = sys.stdin.buffer.read(MAX_BYTES + 1)
+    print(json.dumps(run_suite(module)))
 
 
 if __name__ == "__main__":
