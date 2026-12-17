@@ -63,3 +63,6 @@ impl SuspendedWorld {
         Ok(world)
     }
 }
+
+#[cfg(test)]
+mod tests;
