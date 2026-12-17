@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12i",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:24:29Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/qwen_tools.py",
+  "method": "Fresh sequential CPU processes, temperature 1.6, first seed 17. Each timed step produces 8 complete constrained commands. SQL batches share a prompt. Other batches have distinct observations. Setup includes imports, weight digest, CPU loading and PEFT initialization. Excludes environment execution, grading and updates. Final physical footprint and RSS are process-local. Page counters are system-wide.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 6257691416,
+      "p50": 6257691416,
+      "p95": 6257691416,
+      "p99": 6257691416,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 710811709,
+      "p50": 710811709,
+      "p95": 710811709,
+      "p99": 710811709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 24,
+      "mean": 923593623.21,
+      "p50": 804182375,
+      "p95": 1429959584,
+      "p99": 1567020000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 1.08,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 12829152,
+        "rss": 24461312
+      },
+      "live": {
+        "ri_phys_footprint": 2432535432,
+        "rss": 2496872448
+      }
+    },
+    "sha256": "d9edbb059fbb3d75dcc642421611ad11b26728916c5997c6316493c880d92690",
+    "decisions": 360,
+    "tokens": 3535,
+    "threads": 4,
+    "system_page_events": {
+      "Decompressions": 27927,
+      "Compressions": 34609,
+      "Swapins": 44,
+      "Swapouts": 0
+    },
+    "warm_commands_per_second": 8.662
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 5532121750,
+      "p50": 5532121750,
+      "p95": 5532121750,
+      "p99": 5532121750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 132189542,
+      "p50": 132189542,
+      "p95": 132189542,
+      "p99": 132189542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 24,
+      "mean": 318333545.08,
+      "p50": 197706125,
+      "p95": 577768333,
+      "p99": 578974750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 3.14,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 12960224,
+        "rss": 24592384
+      },
+      "live": {
+        "ri_phys_footprint": 2520550328,
+        "rss": 2585067520
+      }
+    },
+    "sha256": "d9edbb059fbb3d75dcc642421611ad11b26728916c5997c6316493c880d92690",
+    "decisions": 360,
+    "tokens": 3535,
+    "threads": 4,
+    "system_page_events": {
+      "Decompressions": 63719,
+      "Compressions": 126269,
+      "Swapins": 2601,
+      "Swapouts": 0
+    },
+    "warm_commands_per_second": 25.131
+  },
+  "correctness_checks": [
+    {
+      "name": "Complete generated tokens",
+      "passed": true,
+      "detail": "Checked 200 sampled commands under the same model, temperature, stream seeds and public inputs."
+    },
+    {
+      "name": "Legal action probabilities",
+      "passed": true,
+      "detail": "Maximum absolute sampled log probability difference 1.1324883e-06 over 360 decisions."
+    }
+  ],
+  "verdict": "PASS"
+}

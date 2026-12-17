@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12i",
+  "timestamp_utc": "2026-12-17T00:24:49Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/LanguagePolicy.md",
+    "benchmarks/omniworld/qwen_policy.py",
+    "benchmarks/omniworld/test_qwen_policy.py",
+    "benchmarks/wlk/qwen_tools.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/examples/qwen_model.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "qwen_policy.Policy.sample and Policy.scores",
+    "qwen_model.load_model and lora_config shared with the SDK example"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Per-instance grammar and prompt caches have fixed capacity. The CPU projection reads just the legal rows. Each run uses a fresh Python process and reports process memory before imports and after decoding. The operating system may reclaim pages. Final physical footprint and RSS were 2,432,535,432 and 2,496,872,448 bytes, then 2,520,550,328 and 2,585,067,520 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Each request has a caller-supplied random stream. Equal contexts can share a hidden state while legal tokens and samples remain per row. Full-vocabulary checks cover unequal lengths and mixed grammars."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "All model files are local. Check the model weight digest before use and disable remote model code. Only the public grammar generates command text. Trusted callers supply local tokenizer files and prompt text."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Tested on macOS arm64 with float32 on CPU. No CUDA, MPS, Linux host or inference server was tested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No engine or compiler changes. The attention mask is right-padded and the chosen hidden state is the last non-padding entry."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The existing two-action TRL example uses the same verified model factory. Its update and prior integration tests pass. No package dependency was added to the guest or SDK."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Each sample measures a group of eight tool calls, including tokenizer work and sampling. There are 24 warm groups per process. This excludes worker execution and learning. Warm p50 / p95 / p99 were 804,182,375 / 1,429,959,584 / 1,567,020,000 ns, then 197,706,125 / 577,768,333 / 578,974,750 ns. Throughput was 1.08 and 3.14 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_qwen_policy.py",
+      "passed": true,
+      "summary": "14 passed with a Transformers deprecation warning."
+    },
+    {
+      "command": "python3 -Bu examples/trl_update.py",
+      "passed": true,
+      "summary": "One real CPU update with a frozen base and changed adapter."
+    },
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q tests/test_trl.py",
+      "passed": true,
+      "summary": "18 tests passed."
+    },
+    {
+      "command": "ruff check --line-length 110 on the five changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on the five changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/qwen_tools.py",
+      "passed": true,
+      "summary": "The sampled command and probability comparison passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
