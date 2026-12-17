@@ -135,9 +135,34 @@ def test_native_and_container_plan_without_submitting(launch, tmp_path):
     assert image.returncode == 0
     actual = image.stdout.decode().split("\0")[:-1]
     assert actual[:6] == args[:6]
-    assert actual[6:10] == [str(tmp_path / "apptainer"), "exec", "--cleanenv", "--containall"]
+    assert actual[6:8] == ["/bin/sh", "-ec"]
+    assert actual[9:13] == ["unified-apptainer", str(tmp_path / "apptainer"), "--cleanenv", "--containall"]
     assert actual[-3:] == [str(sif), "/" + worker.BINARY, "--chronolab"]
     assert "omitted" not in args + actual
+
+
+@pytest.mark.parametrize("code", [0, 71])
+def test_container_workdir_is_private_on_the_compute_node_and_always_removed(launch, tmp_path, code):
+    invoke, _ = launch
+    image = tmp_path / "worker image.sif"
+    image.touch()
+    # Emulate the exact boundary between the submitter and the single task.
+    (tmp_path / "srun").write_text('#!/bin/sh\nshift 6\nexec /usr/bin/env -i PATH=/usr/bin:/bin "$@"\n')
+    (tmp_path / "apptainer").write_text(
+        f"""#!/bin/sh
+set -eu
+test "$1" = exec && test "$2" = --workdir || exit 13
+test -d "$3" || exit 14
+test "$(ls -ld "$3" | cut -c 1-10)" = drwx------ || exit 15
+mkdir "$3/tmp"
+printf '%s\\n' "$3"
+exit {code}
+"""
+    )
+    first, second = invoke(image), invoke(image)
+    assert first.returncode == second.returncode == code
+    assert first.stdout and first.stdout != second.stdout
+    assert all(not Path(row.stdout.decode().strip()).exists() for row in (first, second))
 
 
 def test_reject_bad_scheduler_arguments(launch, tmp_path):
