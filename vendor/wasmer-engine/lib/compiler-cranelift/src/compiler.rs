@@ -22,7 +22,7 @@ use cranelift_codegen::{
 use itertools::Itertools;
 use object::write::{Object, Relocation, SymbolId};
 use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use wasmer_compiler::WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE;
 use wasmer_compiler::elf::CompileOutput;
 use wasmer_compiler::elf::{add_libcall_symbol, add_undefined_symbol};
@@ -55,12 +55,16 @@ impl wasmer_compiler::CompiledFunction for CraneliftCompiledFunction {}
 #[derive(Debug)]
 pub struct CraneliftCompiler {
     config: Cranelift,
+    workers: OnceLock<Arc<rayon::ThreadPool>>,
 }
 
 impl CraneliftCompiler {
     /// Creates a new Cranelift compiler
     pub fn new(config: Cranelift) -> Self {
-        Self { config }
+        Self {
+            config,
+            workers: OnceLock::new(),
+        }
     }
 
     /// Gets the WebAssembly features for this Compiler
@@ -68,8 +72,6 @@ impl CraneliftCompiler {
         &self.config
     }
 
-    // Helper function to create an easy scope boundary for the thread pool used
-    // in [`Self::compile_module`].
     fn compile_module_internal(
         &self,
         target: &Target,
@@ -91,15 +93,11 @@ impl CraneliftCompiler {
         let memory_styles = &compile_info.memory_styles;
         let table_styles = &compile_info.table_styles;
         let module = &compile_info.module;
-        let num_threads = self.config.num_threads.get();
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(num_threads)
-            .build()
-            .unwrap();
+        let pool = self.worker_pool()?;
         let source_map = Arc::new(
             WasmSourceMap::for_debug_info_level(
                 self.config.debug_info_level,
-                &pool,
+                pool,
                 module,
                 module_translation_state,
                 &function_body_inputs,
@@ -273,7 +271,7 @@ impl CraneliftCompiler {
             tracing::debug!(buckets = buckets.len(), largest_bucket, "buckets built");
 
             translate_function_buckets(
-                &pool,
+                pool,
                 || FuncTranslator::new(self.config.allow_experimental_unaligned_memory_accesses),
                 |func_translator, i, input| compile_function(func_translator, i, input),
                 progress.clone(),
@@ -352,7 +350,7 @@ impl CraneliftCompiler {
             CompileError::Codegen(format!("cannot serialize CompileModuleInfo: {e}"))
         })?;
         let compilation = wasmer_compiler::elf::link_module(
-            &pool,
+            pool,
             target,
             &compile_info_blob,
             object_files,

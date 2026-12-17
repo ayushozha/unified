@@ -121,3 +121,15 @@ fn test_module_compilation_abort(engine: Engine) {
         }
     }
 }
+
+#[cfg(feature = "cranelift")]
+#[test]
+fn cranelift_reuses_workers_after_cancellation() {
+    let mut config = wasmer_engine::sys::Cranelift::default();
+    config.num_threads(std::num::NonZeroUsize::new(1).unwrap());
+    let engine: Engine = config.into();
+    test_module_compilation_abort(engine.clone());
+    test_module_compilation_progress(engine.clone());
+    test_module_compilation_abort(engine.clone());
+    test_module_compilation_progress(engine);
+}
