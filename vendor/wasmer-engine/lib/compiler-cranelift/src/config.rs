@@ -259,8 +259,37 @@ impl Cranelift {
         builder.finish(self.flags(target))
     }
 
+    // This is a property of the compilation policy. The engine's cache
+    // identifier must be stable across hosts, including for cross builds.
+    pub(crate) fn may_omit_leaf_frames(&self) -> bool {
+        self.debugger.is_none()
+            && !self.enable_perfmap
+            && self.debug_info_level != DebugInfoLevel::Source
+            && !self.fuel_metering
+            && !self.host_interrupts
+    }
+
+    pub(crate) fn leaf_isa(
+        &self,
+        target: &Target,
+        full: &dyn TargetIsa,
+    ) -> CodegenResult<Option<Arc<dyn TargetIsa>>> {
+        if !self.may_omit_leaf_frames()
+            || !matches!(target.triple().architecture, Architecture::Aarch64(_))
+        {
+            return Ok(None);
+        }
+        cranelift_codegen::isa::Builder::from_target_isa(full)
+            .finish(self.frame_flags(target, false))
+            .map(Some)
+    }
+
     /// Generates the flags for the compiler
     pub fn flags(&self, target: &Target) -> settings::Flags {
+        self.frame_flags(target, true)
+    }
+
+    fn frame_flags(&self, target: &Target, preserve: bool) -> settings::Flags {
         let mut flags = settings::builder();
 
         // Enable probestack
@@ -279,7 +308,10 @@ impl Cranelift {
 
         // Cranelift's tail-call lowering requires frame pointers.
         flags
-            .enable("preserve_frame_pointers")
+            .set(
+                "preserve_frame_pointers",
+                if preserve { "true" } else { "false" },
+            )
             .expect("should be a valid flag");
 
         // These trampolines are always reachable through short jumps.
