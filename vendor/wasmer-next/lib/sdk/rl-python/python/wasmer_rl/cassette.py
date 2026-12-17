@@ -160,9 +160,13 @@ class HttpCassette:
     Records are a length, a SHA-256 and a payload. Opening truncates only an
     incomplete last record and refuses any other damage. Each write is followed by
     fsync, or F_FULLFSYNC on macOS when ``full_sync`` is set.
+
+    With ``wait=True`` a standby process blocks until the current owner exits. The
+    kernel releases the lock as soon as that process dies, so a prepared standby
+    can take over without a separate failure detector.
     """
 
-    def __init__(self, path, scope, *, full_sync=False):
+    def __init__(self, path, scope, *, full_sync=False, wait=False):
         if type(scope) is not bytes or not scope or len(scope) > 1024:
             raise ValueError("invalid scope")
         self._scope = scope
@@ -172,7 +176,7 @@ class HttpCassette:
         self._fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_CLOEXEC, 0o600)
         try:
             try:
-                fcntl.flock(self._fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(self._fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 raise CassetteError("journal is open in another process") from None
             self._load(path)
