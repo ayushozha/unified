@@ -788,6 +788,16 @@
       "name": "deferred outcome lost in a crash",
       "passed": true,
       "detail": "Effect is reported in doubt, never completed."
+    },
+    {
+      "name": "real exec_rpc host tool survives rewind, fork and a killed host process",
+      "passed": true,
+      "detail": "tests/test_effects.py on the CPython 3.13.5 WASIX guest: tape replay never reaches the tool or ledger; a live repeat is refused as 'effect already recorded'; a fork records its own entries; a host killed inside the tool leaves the intent in doubt and the call is never repeated."
+    },
+    {
+      "name": "key matches the AGT-22 cassette",
+      "passed": true,
+      "detail": "EffectKey call_hash equals wasmer_rl.cassette.call_key(agent, turn, tool, request) for a fixed test vector."
     }
   ],
   "verdict": "PASS",
