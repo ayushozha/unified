@@ -5,7 +5,7 @@ use crate::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::time::Instant;
+use std::{fmt::Write, time::Instant};
 
 const SEED: u64 = 101;
 const PER_WORKER: usize = 125;
@@ -14,6 +14,7 @@ fn train_once(
     pool: &mut ThreadWorldPool,
     base: &PythonWorldSnapshot,
     branched_mode: bool,
+    parameters: &mut Vec<Vec<f64>>,
 ) -> (Value, Vec<u128>) {
     let config = Rollout {
         run_seed: SEED,
@@ -36,6 +37,7 @@ fn train_once(
         net.update_ppo_and_tree_grpo(&batch.samples, &batch.cf_nodes, 0.0028);
         elapsed.push(begin.elapsed().as_nanos());
         assert!(batch.env_steps >= PER_WORKER);
+        assert_eq!(batch.env_steps, batch.all_actions.len());
         assert!(!batch.samples.is_empty());
         assert!(batch.rewinds > 0);
         if !branched_mode {
@@ -66,6 +68,7 @@ fn train_once(
                 .all(|v| v.is_finite())
         );
         assert_ne!(net.params, previous);
+        parameters.push(net.params.clone());
         let mut weights = Sha256::new();
         for w in &net.params {
             weights.update(w.to_le_bytes());
@@ -74,6 +77,7 @@ fn train_once(
         assert!(open);
         batches.push(json!({"shifted":shifted,"steps":batch.env_steps,"samples":batch.samples.len(),
             "branches":batch.cf_nodes.len(),"rewinds":batch.rewinds,"actions":format!("{:x}",actions.finalize()),
+            "all_actions":format!("{:x}",Sha256::digest(&batch.all_actions)),
             "weights":format!("{:x}",weights.finalize()),"state":state,"updates":net.step_t}));
     }
     assert_eq!(branches > 0, branched_mode);
@@ -121,9 +125,22 @@ fn guest_and_learner() {
     let before = memory();
     let mut report = json!({});
     for (name, branched) in [("flat", false), ("branched", true)] {
-        let (trace, mut durations) = train_once(&mut pool, &base, branched);
-        let (replay, repeat) = train_once(&mut pool, &base, branched);
+        let mut values = Vec::new();
+        let (trace, mut durations) = train_once(&mut pool, &base, branched, &mut values);
+        let mut repeated = Vec::new();
+        let (replay, repeat) = train_once(&mut pool, &base, branched, &mut repeated);
         assert_eq!(trace, replay);
+        assert_eq!(values, repeated);
+        // Small lines keep the serial console usable. Print only after both runs.
+        for (index, parameters) in values.iter().enumerate() {
+            for (part, chunk) in parameters.chunks(64).enumerate() {
+                let mut encoded = String::with_capacity(chunk.len() * 16);
+                for value in chunk {
+                    write!(&mut encoded, "{:016x}", value.to_bits()).unwrap();
+                }
+                println!("WEIGHTS {name} {index} {part} {encoded}");
+            }
+        }
         durations.extend(repeat);
         assert!(durations.iter().all(|t| *t > 0));
         pool.rewind(&mut master, &parent);
