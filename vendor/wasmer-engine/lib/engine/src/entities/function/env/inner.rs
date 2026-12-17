@@ -96,12 +96,12 @@ impl<T> BackendFunctionEnv<T> {
 
     /// A `FunctionEnvMut` of this environment on `store_mut`.
     #[cfg(feature = "async")]
-    pub(crate) fn on_store<'s>(&self, store_mut: StoreMut<'s>) -> FunctionEnvMut<'s, T> {
+    pub(crate) fn on_store<'s>(&'s self, store_mut: StoreMut<'s>) -> FunctionEnvMut<'s, T> {
         match self {
             #[cfg(feature = "sys")]
             Self::Sys(func_env) => crate::backend::sys::function::env::FunctionEnvMut {
                 store_mut,
-                func_env: std::borrow::Cow::Owned(func_env.clone()),
+                func_env: std::borrow::Cow::Borrowed(func_env),
             }
             .into(),
             #[cfg(feature = "v8")]

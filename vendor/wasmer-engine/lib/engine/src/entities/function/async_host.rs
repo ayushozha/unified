@@ -1,7 +1,7 @@
 //! Async host functions: [`AsyncEnv`], [`AsyncHostFunction`] and
 //! [`AsyncDynamicHostFunction`].
 
-use std::{future::Future, marker::PhantomData};
+use std::{future::Future, rc::Rc};
 
 use wasmer_types::StoreId;
 
@@ -48,14 +48,18 @@ use crate::{
 /// [`Deferred::pending`]. No two handles have the store at once: `with`
 /// panics inside another `with`.
 pub struct AsyncEnv<T> {
-    env: FunctionEnv<T>,
+    // Like the poll scope, handles stay on the store thread. Sharing the
+    // registered owner allows a clone to outlive the callback that made it.
+    env: Rc<FunctionEnv<T>>,
     store_id: StoreId,
-    _not_send: PhantomData<*mut ()>,
 }
 
 impl<T> Clone for AsyncEnv<T> {
     fn clone(&self) -> Self {
-        Self::new(self.env.clone(), self.store_id)
+        Self {
+            env: Rc::clone(&self.env),
+            store_id: self.store_id,
+        }
     }
 }
 
@@ -81,9 +85,8 @@ pub struct ReturnsDeferred;
 impl<T> AsyncEnv<T> {
     pub(crate) fn new(env: FunctionEnv<T>, store_id: StoreId) -> Self {
         Self {
-            env,
+            env: Rc::new(env),
             store_id,
-            _not_send: PhantomData,
         }
     }
 
@@ -486,7 +489,7 @@ where
 mod tests {
     use super::*;
     use crate::{BackendFunctionEnvMut, Function, Store, Type};
-    use std::{borrow::Cow, cell::RefCell, rc::Rc};
+    use std::{borrow::Cow, cell::RefCell};
 
     #[test]
     fn async_views_borrow_only_for_the_poll_slice() {

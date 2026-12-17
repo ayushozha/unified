@@ -175,8 +175,8 @@ impl Function {
     {
         let function_type: FunctionType = ty.into();
         let func_ty = Rc::new(function_type.clone());
-        let func_env = env.clone();
         let store_id = store.objects_mut().id();
+        let func_env = AsyncEnv::new(env.clone(), store_id);
         let wrapper = move |values_vec: *mut RawValue| -> HostCallOutcome {
             // Safety: this is the trampoline of an import, which borrows the
             // active entry. The borrow goes to the caller with the future,
@@ -190,7 +190,7 @@ impl Function {
                     Value::from_raw(&mut store_mut, *ty, values_vec.add(i).read_unaligned())
                 })
                 .collect();
-            let future = func(AsyncEnv::new(func_env.clone(), store_id), args);
+            let future = func(func_env.clone(), args);
             let func_ty = Rc::clone(&func_ty);
             let future = Box::pin(async move {
                 let values = future.await?;
@@ -363,9 +363,10 @@ impl Function {
         let func_ptr = <F as AsyncHostTrampolines<T, Args, Rets, Kind>>::function_callback(&func);
         // Its future may suspend the coroutine the call came from, which it
         // must do from the native stack: it always runs there.
-        let host_data = Box::new(StaticFunction {
-            store_id: store.objects_mut().id(),
-            env: env.clone(),
+        let store_id = store.objects_mut().id();
+        let host_data = Box::new(AsyncFunction {
+            store_id,
+            env: AsyncEnv::new(env.clone(), store_id),
             func: <F as AsyncHostTrampolines<T, Args, Rets, Kind>>::into_host(func),
             on_native_stack: AtomicBool::new(true),
         });
@@ -907,7 +908,7 @@ unsafe fn write_raw_results(results: &[RawValue], values_vec: *mut RawValue) {
 /// Called on the Wasm stack, by the trampoline of `env`'s function.
 #[cfg(feature = "async")]
 pub(crate) unsafe fn call_typed_async<T, F, Args, Rets>(
-    env: &StaticFunction<AsyncHost<F>, T>,
+    env: &AsyncFunction<AsyncHost<F>, T>,
     args: impl FnOnce(&mut StoreMut<'_>) -> Args,
 ) -> Rets::CStruct
 where
@@ -930,7 +931,7 @@ where
             let mut store = unsafe { StoreContext::get_current(store_id) };
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
-            let mut cx = AsyncEnv::new(env.env.clone(), store_id);
+            let mut cx = env.env.clone();
             let func = Rc::clone(&env.func.func);
             // In the block of the last call's future, if that one was ready.
             let future = env
@@ -1044,7 +1045,7 @@ where
 /// Called on the Wasm stack, by the trampoline of `env`'s function.
 #[cfg(feature = "async")]
 pub(crate) unsafe fn call_typed_deferred<T, F, Args, Rets, R>(
-    env: &StaticFunction<F, T>,
+    env: &AsyncFunction<F, T>,
     args: impl FnOnce(&mut StoreMut<'_>) -> Args,
     call: impl FnOnce(&F, &mut AsyncEnv<T>, Args) -> Deferred<R>,
 ) -> Rets::CStruct
@@ -1068,7 +1069,7 @@ where
             let mut store = unsafe { StoreContext::get_current(store_id) };
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
-            let mut cx = AsyncEnv::new(env.env.clone(), store_id);
+            let mut cx = env.env.clone();
             let deferred = {
                 // The entry's pointer is used only in the slices the function
                 // takes, while the borrow in `store` stands.
@@ -1350,9 +1351,16 @@ pub(crate) struct AsyncHost<F> {
 /// Represents a low-level Wasm static host function. See
 /// [`crate::Function::new_typed`] and
 /// [`crate::Function::new_typed_with_env`] to learn more.
-pub(crate) struct StaticFunction<F, T> {
+pub(crate) type StaticFunction<F, T> = FunctionState<F, FunctionEnv<T>>;
+
+#[cfg(feature = "async")]
+pub(crate) type AsyncFunction<F, T> = FunctionState<F, AsyncEnv<T>>;
+
+/// The trampoline and constructor agree on the environment type. The async
+/// form keeps a single registered owner even when a call suspends.
+pub(crate) struct FunctionState<F, E> {
     pub(crate) store_id: StoreId,
-    pub(crate) env: FunctionEnv<T>,
+    pub(crate) env: E,
     pub(crate) func: F,
     /// Whether every call runs on the native stack: true unless
     /// [`crate::Function::set_calls_on_native_stack`] sets it to false (see
@@ -1699,7 +1707,7 @@ macro_rules! impl_host_function {
 
             fn function_callback(&self) -> VMFunctionCallback {
                 #[allow(unused_variables, clippy::unused_unit)]
-                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, Func>( env: &StaticFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
+                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, Func>( env: &AsyncFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
                 where
                     T: 'static,
                     $( $x: FromToNativeWasmType + 'static, )*
@@ -1743,7 +1751,7 @@ macro_rules! impl_host_function {
 
             fn function_callback(&self) -> VMFunctionCallback {
                 #[allow(unused_variables, clippy::unused_unit)]
-                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &StaticFunction<Func, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
+                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &AsyncFunction<Func, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
                 where
                     T: 'static,
                     $( $x: FromToNativeWasmType + 'static, )*
