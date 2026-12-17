@@ -52,22 +52,8 @@ use rl::{
     TrajStep, finalize_episode_gae,
 };
 
-unsafe extern "C" {
-    fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut u64) -> i32;
-}
-
-/// Queries Darwin kernel `proc_pid_rusage(RUSAGE_INFO_V2)` for `(phys_footprint_bytes, resident_rss_bytes)`.
-fn query_process_memory_bytes() -> (u64, u64) {
-    let mut buf = [0u64; 64];
-    let rc = unsafe { proc_pid_rusage(libc::getpid(), 2, buf.as_mut_ptr()) };
-    if rc == 0 {
-        let rss = buf[8];
-        let phys = buf[9];
-        (phys, rss)
-    } else {
-        (0, 0)
-    }
-}
+mod process_memory;
+use process_memory::query_process_memory_bytes;
 
 const PY_BRIDGE_SETUP: &str = r#"
 from collections import deque
@@ -3684,6 +3670,8 @@ fn main() {
         }
         return;
     }
+    #[cfg(target_os = "linux")]
+    eprintln!("Linux memory fields report PSS and RSS. Legacy footprint labels refer to PSS.");
     let t_all = Instant::now();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let proj_dir = manifest_dir.join("..");

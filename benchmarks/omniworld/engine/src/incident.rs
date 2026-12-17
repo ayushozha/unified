@@ -84,7 +84,12 @@ impl Worker {
         let result = match op {
             "stats" if arg.is_null() => {
                 let (physical, rss) = query_process_memory_bytes();
-                json!({"memory":[physical,rss],"turns":self.turns,"saved":self.saved.iter().flatten().count()})
+                json!({
+                    "memory":[physical,rss],
+                    "memory_counters":crate::process_memory::COUNTERS,
+                    "turns":self.turns,
+                    "saved":self.saved.iter().flatten().count()
+                })
             }
             "open" => {
                 let settings = &arg["settings"];
