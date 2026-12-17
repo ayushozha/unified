@@ -181,3 +181,6 @@ impl Rollout {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
