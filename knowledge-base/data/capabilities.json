@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:20:36Z",
+  "updated_at_utc": "2026-12-17T00:24:49Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1983,7 +1983,13 @@
         "benchmarks/omniworld/chronolab_worker.py",
         "benchmarks/omniworld/test_chronolab_worker.py",
         "benchmarks/omniworld/IncidentWorker.md",
-        "benchmarks/wlk/incident_worker.py"
+        "benchmarks/wlk/incident_worker.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/examples/qwen_model.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/examples/trl_update.py",
+        "benchmarks/omniworld/qwen_policy.py",
+        "benchmarks/omniworld/test_qwen_policy.py",
+        "benchmarks/omniworld/LanguagePolicy.md",
+        "benchmarks/wlk/qwen_tools.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -1994,9 +2000,10 @@
         "records/RL-12e/02-experiment-and-benchmark.json",
         "records/RL-12f/02-experiment-and-benchmark.json",
         "records/RL-12g/02-experiment-and-benchmark.json",
-        "records/RL-12h/02-experiment-and-benchmark.json"
+        "records/RL-12h/02-experiment-and-benchmark.json",
+        "records/RL-12i/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The bounded local worker and full terminal grade are live. Complete actual multi-turn Qwen LoRA post-training."
+      "gaps": "CPU generation, legal-token gradients, guest commands and private grading work separately. Complete multi-turn group training."
     },
     {
       "id": "RL-13",

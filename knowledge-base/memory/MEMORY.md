@@ -95,3 +95,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-089-chronolab-tools.md](mem-089-chronolab-tools.md) | **RL-12f** · The guest processes one bounded SQL, Python, repair, public test or submission command per turn. The same nine incidents matched across 144 tool calls. |
 | [mem-090-private-grades.md](mem-090-private-grades.md) | **RL-12g** · A private interpreter scores typed evidence from a read-only copy of a completed world. All 36 grades agreed. |
 | [mem-091-incident-worker.md](mem-091-incident-worker.md) | **RL-12h** · An optimized interpreter and independent grader support one shared prefix and eight saved continuations. |
+| [mem-092-qwen-policy.md](mem-092-qwen-policy.md) | **RL-12i** · The CPU policy can batch constrained SQL, Python and service commands with one random stream per lane. |
