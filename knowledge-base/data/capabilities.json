@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T03:19:14Z",
+  "updated_at_utc": "2026-12-17T03:41:27Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -63,15 +63,26 @@
       "description": "Copy memory pages only when environments modify them.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/py_vm.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/base.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/engine/src/py_vm/linux_forks.rs",
+        "benchmarks/omniworld/LinuxPythonForks.md",
+        "benchmarks/wlk/linux_guest.py",
+        "benchmarks/omniworld/fork_probe.py",
+        "benchmarks/wlk/linux_python_forks.py"
       ],
       "evidence": [
-        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)"
+        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)",
+        "records/CHK-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12)."
+      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 \u00b5s on physical Linux hosts."
     },
     {
       "id": "ENG-05",

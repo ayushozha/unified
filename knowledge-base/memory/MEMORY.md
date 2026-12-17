@@ -104,3 +104,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-098-linux-images.md](mem-098-linux-images.md) | **CHK-12a** · A sealed memory file can supply live private mappings to many children of the same paused Linux heap. |
 | [mem-099-dirty-page-reset.md](mem-099-dirty-page-reset.md) | **CHK-11** · An opt-in Linux rewind discards only private and swapped pages and returns the page count. |
 | [mem-100-linux-counters.md](mem-100-linux-counters.md) | **ENG-13a** · Linux OmniWorld reports process PSS and RSS separately from Darwin physical footprint and RSS. |
+| [mem-101-linux-python-forks.md](mem-101-linux-python-forks.md) | **CHK-12b** · Private images can back a new Python world without exposing its parent heap to startup code. |
