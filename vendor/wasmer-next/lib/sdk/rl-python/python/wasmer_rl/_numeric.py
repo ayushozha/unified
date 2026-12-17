@@ -9,6 +9,7 @@ import ast
 import struct
 from dataclasses import dataclass
 
+from . import _periodic
 from ._native import Program
 
 MAX_SOURCE = 2048
@@ -124,6 +125,7 @@ class Lower:
         self.writes = {}
         self.helpers = {}
         self.loops = 0
+        self.scratch = ""
         self.stream = None
         self.body = []
 
@@ -196,6 +198,7 @@ class Lower:
             args.append("(i64.const 1)")
         for slot, value in zip((i, end, step), args, strict=True):
             self.body.append(f"(local.set {slot} {value})")
+        checked = len(self.body)
         test = f"""(select (i64.lt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {step}) (i64.const 0)))"""
@@ -207,6 +210,13 @@ class Lower:
             self.statement(sub)
         advance = self.binary(ast.Add, f"(local.get {i})", f"(local.get {step})")
         self.body.append(f"(local.set {i} {advance}) (br_if 0 {test}))")
+
+        # Build the original loop first. This also validates all names,
+        # expressions and data dependencies for the optional rewrite.
+        if fast := _periodic.reduction(self, node, i, end, step):
+            self.scratch = _periodic.LOCALS
+            self.body.insert(checked, fast)
+            self.body.append("))")
 
     def call_args(self, call):
         tool = name(call.func)
@@ -286,7 +296,7 @@ class Lower:
         wat = f"""(module (memory (export "memory") {pages} {pages})
             {" ".join(self.helpers.values())}
             (func (export "run") {params} {"(result i64)" * len(out)}
-            {local} {" ".join(self.body)} {" ".join(out)}))"""
+            {local} {self.scratch} {" ".join(self.body)} {" ".join(out)}))"""
         return Plan(
             Program(wat, pages=max(pages, 1), fuel=FUEL),
             tuple(self.reads),

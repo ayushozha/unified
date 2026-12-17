@@ -19,7 +19,7 @@ def test_billion_iterations_fit_in_the_existing_fuel_budget():
     loop = lower(SQUARE)
     for start, divisor in [(0, 1), (29, 271), (481, 1009)]:
         stop = start + 1_000_000_000
-        state, values = loop.run(dict(s=-11, lo=start, hi=stop, step=1, d=divisor), {})
+        state, values = loop.run({"s": -11, "lo": start, "hi": stop, "step": 1, "d": divisor}, {})
         exact = expected(start, stop, divisor) - 11
         assert values == (exact,)
         assert state == {"i": stop - 1, "s": exact}
@@ -37,7 +37,7 @@ def test_arbitrary_boundaries_and_read_only_coefficients():
         m = rng.choice([-7, 1, 2, 13, 27, 73, 317, 1173])
         acc = rng.randrange(-200, 200)
         exact = acc - sum((j * j - factor * j + c) % m for j in range(start, stop))
-        state, values = loop.run(dict(acc=acc, a=start, b=stop, factor=factor, c=c, m=m), {})
+        state, values = loop.run({"acc": acc, "a": start, "b": stop, "factor": factor, "c": c, "m": m}, {})
         assert state == {"acc": exact, "j": stop - 1}
         assert values == (exact,)
 
@@ -50,11 +50,11 @@ def test_negative_polynomial_and_separate_nested_loops():
     with Monty() as pool, pool.checkout() as sess:
         for stop in (3, 77, 1_000_009, 55):
 
-            def sequence(x, first, d):
+            def sequence(x, first, d, stop):
                 q, r = divmod(stop - first, d)
                 return q * d * (d - 1) // 2 + sum((x - z) % d for z in range(first, first + r))
 
-            target = sum(sequence(x, 0, 11) for x in range(5)) - sequence(0, 1, 17)
+            target = sum(sequence(x, 0, 11, stop) for x in range(5)) - sequence(0, 1, 17, stop)
             assert sess.feed_run(code, inputs={"stop": stop}) == target
             assert sess.feed_run("x+i+j") == 4 + 2 * (stop - 1)
             assert sess.backend == "wasm"
@@ -72,7 +72,7 @@ def test_negative_polynomial_and_separate_nested_loops():
     ],
 )
 def test_slow_path_range_variants(lo, hi, step, d):
-    state, values = lower(SQUARE).run(dict(s=13, lo=lo, hi=hi, step=step, d=d), {})
+    state, values = lower(SQUARE).run({"s": 13, "lo": lo, "hi": hi, "step": step, "d": d}, {})
     items = range(lo, hi, step)
     assert state["i"] == items[-1]
     assert values == (13 + sum(i * i % d for i in items),)
@@ -123,7 +123,7 @@ def test_no_rewrite_of_dependencies_or_other_operators(body):
     ],
 )
 def test_failed_guards_retain_traps_without_partial_writes(change):
-    data = dict(s=0, lo=0, hi=100, step=1, d=3)
+    data = {"s": 0, "lo": 0, "hi": 100, "step": 1, "d": 3}
     data.update(change)
     before = data.copy()
     with pytest.raises(Unsupported):
