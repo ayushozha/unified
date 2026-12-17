@@ -1,4 +1,8 @@
+#[cfg(unix)]
+mod effects;
 mod rpc;
+#[cfg(unix)]
+pub(super) use effects::{EffectLedger, EffectScope};
 pub(super) use rpc::RpcCancellation;
 
 use pyo3::{
@@ -226,7 +230,10 @@ impl CommandWorld {
 
     /// Run guest Python with named byte callbacks or replay a trusted recording.
     /// Report the result and tape even when guest code fails after a host call.
-    #[pyo3(signature = (code, *, tools=None, replay=None, max_calls=32, cancel=None))]
+    /// `effects` (from `EffectLedger.scope`) records the named irreversible tools
+    /// before they run and refuses to repeat one after a rewind or restart.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (code, *, tools=None, replay=None, max_calls=32, cancel=None, effects=None))]
     fn exec_rpc(
         &self,
         py: Python<'_>,
@@ -235,12 +242,13 @@ impl CommandWorld {
         replay: Option<&[u8]>,
         max_calls: usize,
         cancel: Option<&RpcCancellation>,
+        effects: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyDict>> {
         let runner = self
             .0
             .as_ref()
             .ok_or_else(|| PyRuntimeError::new_err("sandbox is closed"))?;
-        rpc::execute(py, runner, code, tools, replay, max_calls, cancel)
+        rpc::execute(py, runner, code, tools, replay, max_calls, cancel, effects)
     }
 
     /// Run Python source through the supplied guest Python package.

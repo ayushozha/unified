@@ -21,3 +21,6 @@ semver.workspace = true
 wlk-policy = { version = "=0.0.2", path = "../../../wlk/crates/policy" }
 wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record" }
 wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }
+
+[target.'cfg(unix)'.dependencies]
+wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record", features = ["ledger"] }
