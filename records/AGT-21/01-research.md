@@ -65,3 +65,13 @@ Memory cards read: mem-005 (macOS `mach_vm_remap` vs Linux memfd), mem-011 (Worl
 - Public API: additive only.
 - Hot path: one extra `Option` check in `overwrite_cow_from`/`fork_cow`.
 - Revert: one merge commit.
+
+## Second pass (same day)
+
+What was asked: run on Linux, shrink images and hibernate time by reusing CHK-14/CHK-15, state durability plainly, and mark comparisons that cannot be won as not equivalent.
+
+- **Existing code inspected.** CHK-14 `IncrementalWorldDelta::capture` / `apply_to_parent` (`world_checkpoint.rs`) diffs a child world against its parent at 4 KiB, links to the parent's digest and applies the delta by copying chunks into a forked buffer. CHK-15 compresses the chunk stream with LZ4 or zlib. Measured on one real world: 2,578 of 8,128 4 KiB pages (709 of 2,032 16 KiB pages) differ from the base; the CHK-14 delta is 10.6 MB raw, 3.5 MB LZ4, 2.4 MB zlib.
+- **Why not reuse them as-is.** Both produce bytes that must be copied or decompressed into anonymous memory before the guest can read them, so wake would read and expand every changed page (WCHK LZ4 restore of this world: 18 to 23 ms). That breaks the demand-paged wake this feature exists for.
+- **Design chosen.** Keep the CHK-14 idea (diff against the base the world started from, bind to the base digest) but store the changed host pages uncompressed, back to back and page-aligned, and map them over a mapping of the base image. The base is a normal full `.whib` image, opened once (`HibernationBaseImage`) and shared. Per-extent compression was rejected for the reason above.
+- **Durability finding.** Rust's `File::sync_all` is `fcntl(F_FULLFSYNC)` on Apple platforms (checked in the toolchain's `library/std/src/sys/fs/unix.rs`), so the first pass's durable images were already power-loss safe on macOS; the first-pass note saying otherwise was wrong.
+- **Linux.** The guest boot copies the pattern of `benchmarks/security/linux_guest.py` on `feat/sec-22-linux-outer-jail` (read with `git show`, not checked out).

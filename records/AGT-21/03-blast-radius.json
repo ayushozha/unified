@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "subfeature_id": "AGT-21",
-  "timestamp_utc": "2026-12-17T21:00:00Z",
+  "timestamp_utc": "2026-12-17T21:35:00Z",
   "touched_crates": [
     "wasmer-vm",
     "wasmer-engine",
@@ -11,6 +11,7 @@
     "benchmarks/omniworld/agt21_workload.py",
     "benchmarks/omniworld/engine/src/agt21_bench.rs",
     "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/wlk/agt21_linux.py",
     "benchmarks/wlk/agt21_native.py",
     "records/AGT-21/01-research.md",
     "records/AGT-21/02-experiment-and-benchmark.json",
@@ -46,32 +47,41 @@
     "wasmer_engine::HibernationHeader",
     "wasmer_engine::verify_hibernation_image",
     "wasmer_engine::WorldSlot::hibernate_to_file",
-    "wasmer_engine::WorldSlot::wake_from_file"
+    "wasmer_engine::WorldSlot::wake_from_file",
+    "wasmer_vm::CowMemoryBuffer::map_file_layers",
+    "wasmer_vm::FileExtent",
+    "wasmer_vm::host_page_size",
+    "wasmer_engine::host_page_size",
+    "wasmer_engine::HibernationBase",
+    "wasmer_engine::HibernationBaseImage",
+    "wasmer_engine::WorldSlot::hibernate_delta_to_file",
+    "wasmer_engine::WorldSlot::wake_delta_from_file",
+    "wasmer_engine::HibernationHeader::base (new field)"
   ],
   "dimensions": {
     "memory_and_mmu_safety": {
       "status": "MITIGATED",
       "risk": "MEDIUM",
-      "analysis": "New MAP_PRIVATE|MAP_FIXED mappings of user files inside our own reservation. A file truncated in place after wake raises SIGBUS; a file rewritten in place changes untouched guest pages. Mitigations: exact length check before mapping, new file + rename on every hibernate (old inode stays valid for live mappings), 0600 + O_EXCL temp files, a private image directory is required. Any write, scrub, growth or escaped pointer clears the file-backed mark so a modified buffer is never re-mapped from the file. Every unsafe block has a SAFETY comment.",
-      "verification": "wasmer-vm lib 89/89 (5 new file_image tests incl. lazy residency via mincore, private writes, rewind/fork tail reset, zero_on_drop); engine world_hibernation 5/5 incl. atomic replace while an old mapping lives."
+      "analysis": "New MAP_PRIVATE|MAP_FIXED mappings of user files inside our own reservation. A file truncated in place after wake raises SIGBUS; a file rewritten in place changes untouched guest pages. Mitigations: exact length check before mapping, new file + rename on every hibernate (old inode stays valid for live mappings), 0600 + O_EXCL temp files, a private image directory is required. Any write, scrub, growth or escaped pointer clears the file-backed mark so a modified buffer is never re-mapped from the file. Every unsafe block has a SAFETY comment. Second pass: delta images map a shared base file plus one MAP_FIXED range per changed extent (35 for a typical world). Extents are checked to be host-page aligned, sorted, non-overlapping and inside memory before mapping; the base must be a full image whose world digest and memory length match the delta's record. Both files must stay unmodified while any world mapped from them lives.",
+      "verification": "wasmer-vm lib 90/90 (6 file_image tests incl. a layered base+delta mapping surviving fork and rewind); engine world_hibernation 6/6; the same tests pass in ARM64 and x86-64 Linux guests."
     },
     "determinism_and_branch_isolation": {
       "status": "SAFE",
       "risk": "LOW",
       "analysis": "Private mappings keep woken siblings isolated; images are immutable.",
-      "verification": "16/16 real CPython worlds woken in mixed order with equal full-state SHA-256; equal after SIGKILL and a fresh process; 12-world mixed-order engine test."
+      "verification": "16/16 real CPython worlds woken in mixed order with equal full-state SHA-256; equal after SIGKILL and a fresh process; 12-world mixed-order engine test. Second pass: 16/16 delta images over a shared base match too, on macOS and in the ARM64 Linux guest; a delta and a full image of the same world have the same world digest."
     },
     "security_and_escape_surface": {
       "status": "MITIGATED",
       "risk": "MEDIUM",
-      "analysis": "All lengths are bounded against the file before allocation; header+metadata BLAKE3, arch, engine id and caller digest are checked. Default Metadata wake does not hash the memory region; Full does. Digests are unkeyed (same as WCHK): untrusted storage needs SEC-14 encryption or a keyed MAC.",
-      "verification": "damaged_images_are_refused_with_typed_errors (magic, header, context, truncated, tiny, empty, trailing; memory flip caught by Full); image_from_another_engine_is_incompatible; OmniWorld truncated and damaged real images refused with Truncated and Corrupt; no panics."
+      "analysis": "All lengths are bounded against the file before allocation; header+metadata BLAKE3, arch, engine id and caller digest are checked. Default Metadata wake does not hash the memory region; Full does. Digests are unkeyed (same as WCHK): untrusted storage needs SEC-14 encryption or a keyed MAC. Delta images: the extent table is inside the header digest; a wrong base is refused with StateMismatch, a delta used as a base or woken without one with Incompatible.",
+      "verification": "damaged_images_are_refused_with_typed_errors (magic, header, context, truncated, tiny, empty, trailing; memory flip caught by Full); image_from_another_engine_is_incompatible; OmniWorld truncated and damaged real images refused with Truncated and Corrupt; no panics. delta_images_store_only_changed_pages_and_wake_over_their_base (wrong base, cut file, flipped extent table, flipped stored byte)."
     },
     "cross_platform_parity": {
       "status": "MITIGATED",
       "risk": "MEDIUM",
-      "analysis": "Unix only (macOS + Linux share mmap/fadvise paths; Linux drops its sealed-memfd view before mapping a file). Non-Unix unchanged. Linux tests were not executed: no QEMU binary on this machine.",
-      "verification": "macOS arm64 tests and benchmarks; cargo build --target aarch64-unknown-linux-gnu -p wasmer-engine --tests succeeded."
+      "analysis": "Unix only. macOS arm64 (16 KiB pages) and Linux (4 KiB pages) both run the tests and the CPython benchmark. Delta extents use the writer's host page size; a delta written on a 4 KiB-page Linux host cannot be woken on a 16 KiB-page macOS host and is refused with a typed Memory error (images are not meant to move between hosts). Linux guest images were on tmpfs, so Linux fsync cost and cold-disk wake are not measured. Non-Unix unchanged.",
+      "verification": "Static aarch64 and x86_64 Linux builds; wasmer-vm cow_memory tests (28 passed, 1 ignored) and engine world_hibernation (6 passed) pass in the ARM64 (HVF) and x86-64 (TCG) Debian 6.1 guests; the CPython benchmark passes all parity checks in the ARM64 guest (PSS/RSS released per world 35,307,520 bytes)."
     },
     "compiler_tier_compatibility": {
       "status": "SAFE",
@@ -82,14 +92,14 @@
     "api_and_abi_stability": {
       "status": "SAFE",
       "risk": "LOW",
-      "analysis": "Additive APIs only; six WCHK helpers made pub(crate); tempfile dev-dependency for wasmer-vm (already in the lock).",
+      "analysis": "Additive APIs only; six WCHK helpers made pub(crate); tempfile dev-dependency for wasmer-vm (already in the lock). Second pass adds map_file_layers, FileExtent, host_page_size, HibernationBaseImage and the delta functions; HibernationHeader gained a pub `base` field (this type is new on this branch, so no released user breaks).",
       "verification": "persistent_world_images, multi_instance_snapshot, function_table_snapshot, mutable_globals_snapshot, cow_vfs_fd_quotas_and_diff, artifact_cache_dag_and_security all pass unchanged."
     },
     "hot_path_latency_impact": {
       "status": "SAFE",
       "risk": "LOW",
       "analysis": "One Option check in fork_cow and overwrite_cow_from. After wake, requests run at the same speed as a never-hibernated world.",
-      "verification": "Steady state p50 0.037 ms after wake vs 0.037 ms never hibernated (20 requests each)."
+      "verification": "Steady state p50 0.037 ms after wake vs 0.040 ms never hibernated on macOS; 0.041 vs 0.049 ms in the Linux guest (20 requests each)."
     },
     "clean_revertability": {
       "status": "SAFE",
@@ -102,27 +112,37 @@
     {
       "command": "cargo +nightly test -p wasmer-vm --lib",
       "passed": true,
-      "summary": "89 passed (includes 8 existing cow_memory/pool tests and 5 new file_image tests)"
+      "summary": "90 passed (6 file_image tests)"
     },
     {
       "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test world_hibernation --test persistent_world_images --test multi_instance_snapshot --test function_table_snapshot --test mutable_globals_snapshot --test cow_vfs_fd_quotas_and_diff --test artifact_cache_dag_and_security",
       "passed": true,
-      "summary": "5+4+2+3+2+5+6 passed"
+      "summary": "6+4+2+3+2+5+6 passed"
     },
     {
-      "command": "UNIFIED_OMNI_FIXTURES=... cargo +nightly test --release agt21 -- --ignored (benchmarks/omniworld/engine)",
+      "command": "UNIFIED_OMNI_FIXTURES=... cargo +nightly test --release cpython_worlds -- --ignored (benchmarks/omniworld/engine)",
       "passed": true,
-      "summary": "cpython_worlds_hibernate_and_wake_with_identical_state passed"
+      "summary": "full and delta images of 3 real CPython worlds wake with identical state"
     },
     {
-      "command": "cargo +nightly build --target aarch64-unknown-linux-gnu -p wasmer-engine --features sys,cranelift,wat --tests",
+      "command": "python3.14 benchmarks/wlk/agt21_linux.py tests arm64 <static aarch64 wasmer-vm lib test> <static aarch64 world_hibernation test>",
       "passed": true,
-      "summary": "compiles; tests not executed (no QEMU on this machine)"
+      "summary": "cow_memory 28 passed 1 ignored; world_hibernation 6 passed (Debian 6.1 arm64 guest, HVF)"
     },
     {
-      "command": "nightly cargo clippy -p wasmer-vm -p wasmer-engine --tests; cargo clippy --release --tests (omniworld); rustfmt --check on new files",
+      "command": "python3.14 benchmarks/wlk/agt21_linux.py tests x86_64 <static x86_64 tests>",
       "passed": true,
-      "summary": "no warnings in new or changed AGT-21 code; pre-existing warnings and unformatted files elsewhere left alone"
+      "summary": "cow_memory 28 passed 1 ignored; world_hibernation 6 passed (Debian 6.1 amd64 guest, TCG)"
+    },
+    {
+      "command": "python3.14 benchmarks/wlk/agt21_linux.py bench arm64 <static aarch64 omniworld> <fixtures> out.json",
+      "passed": true,
+      "summary": "16-world full and delta parity, SIGKILL + fresh-process parity in the guest"
+    },
+    {
+      "command": "clippy (unified-ci nightly) on wasmer-vm, wasmer-engine and omniworld; rustfmt on new files",
+      "passed": true,
+      "summary": "see second-pass lint note in 03-blast-radius.md"
     }
   ],
   "revert_strategy": "git revert -m 1 <merge_sha>. Delete any .whib files written by the feature; nothing else reads them.",

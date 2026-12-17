@@ -4,43 +4,98 @@
   "capability_ids": [
     "AGT-21"
   ],
-  "timestamp_utc": "2026-12-17T20:51:00Z",
+  "timestamp_utc": "2026-12-17T21:30:00Z",
   "hardware": {
     "cpu": "Apple M3 Max",
     "cores": 16,
     "ram_gb": 64,
-    "os": "macOS arm64 (Darwin 27.2.0, macOS 27.2.1), internal NVMe SSD, APFS"
+    "os": "macOS arm64 (Darwin 27.2.0, macOS 27.2.1), internal NVMe SSD, APFS",
+    "linux_guest": "QEMU 11.1.4 with Apple HVF, Debian 6.1.0-50-arm64 kernel, 4 vCPUs, 3 GiB, 4 KiB pages, no network; images on tmpfs (RAM), not NVMe"
   },
-  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" UNIFIED_OMNI_FIXTURES=$HOME/.local/share/unified-ci/omni-stage/fixtures && cargo +nightly build --release --manifest-path benchmarks/omniworld/engine/Cargo.toml && lockf -k ~/.local/share/unified-ci/timing.lock benchmarks/omniworld/engine/target/release/wasmer8-omniworld --agt21-bench /tmp/agt21-wasix.json && lockf -k ~/.local/share/unified-ci/timing.lock /opt/homebrew/bin/python3.14 benchmarks/wlk/agt21_native.py /tmp/agt21-native.json",
+  "reproduce_command": "export PATH=\"$HOME/.cargo/bin:$PATH\" UNIFIED_OMNI_FIXTURES=$HOME/.local/share/unified-ci/omni-stage/fixtures && cargo +nightly build --release --manifest-path benchmarks/omniworld/engine/Cargo.toml && lockf -k ~/.local/share/unified-ci/timing.lock benchmarks/omniworld/engine/target/release/wasmer8-omniworld --agt21-bench OUT-wasix.json && lockf -k ~/.local/share/unified-ci/timing.lock /opt/homebrew/bin/python3.14 benchmarks/wlk/agt21_native.py OUT-native.json && # Linux: build the same binary for aarch64-unknown-linux-gnu with +crt-static and the link-aarch64 linker, then\nlockf -k ~/.local/share/unified-ci/timing.lock /opt/homebrew/bin/python3.14 benchmarks/wlk/agt21_linux.py bench arm64 BIN FIXTURES OUT-linux.json (FIXTURES holds python313_unmodified.wasm and python313-rootfs; tests: agt21_linux.py tests arm64|x86_64 VM_TEST ENGINE_TEST)",
   "measurement_conditions": {
-    "load_average_wasix_run": {
-      "before": [
-        25.1484375,
-        27.99267578125,
-        40.58984375
-      ],
-      "after": [
-        23.923828125,
-        27.64453125,
-        40.3193359375
-      ]
-    },
-    "load_average_native_run": {
-      "before": [
-        23.2890625,
-        27.451171875,
-        40.1767578125
-      ],
-      "after": [
-        14.3671875,
-        24.22265625,
-        38.10498046875
-      ]
-    },
-    "contended": "Yes. Other agents were running on this machine (1-minute load 14 to 25 during the final runs, 30 to 90 earlier). Every timed run held ~/.local/share/unified-ci/timing.lock. Run-to-run spread is reported below.",
+    "contended": "Yes, heavily. The second-pass runs started at a 1-minute load of 60 to 122 on 16 cores from other agents. Every timed run held ~/.local/share/unified-ci/timing.lock. Medians were stable across runs; p99 tails were not (see second_pass_run_to_run_spread). Results folder: ~/.local/share/unified-ci/agt-21-2026-12-17/results/.",
     "workload": "CPython 3.13 WASIX (unmodified python313.wasm), 30,000-entry dict heap, SQLite 2,000 rows + uncommitted transaction on the guest VFS, open append-mode log file, seeded RNG. The native baselines run the same Python file (benchmarks/omniworld/agt21_workload.py) on Homebrew CPython 3.14.7; native SQLite lives in a host file, WASIX SQLite in the guest overlay VFS.",
     "cold_page_cache_method": "macOS purge needs root here, so a cold image is made by rewriting it through an F_NOCACHE descriptor; the next mapping must read every touched page from the SSD (checked separately: 64 MiB first touch 102.8 ms vs 3.6 ms cached).",
-    "s3": "Out of scope. Only local NVMe files are measured."
+    "s3": "Out of scope. Only local NVMe files are measured.",
+    "first_pass_runs": {
+      "load_average_wasix_run": {
+        "before": [
+          25.1484375,
+          27.99267578125,
+          40.58984375
+        ],
+        "after": [
+          23.923828125,
+          27.64453125,
+          40.3193359375
+        ]
+      },
+      "load_average_native_run": {
+        "before": [
+          23.2890625,
+          27.451171875,
+          40.1767578125
+        ],
+        "after": [
+          14.3671875,
+          24.22265625,
+          38.10498046875
+        ]
+      }
+    },
+    "second_pass_runs": {
+      "wasix_comparison_run (headline numbers below)": {
+        "before": [
+          121.90869140625,
+          121.20849609375,
+          99.46826171875
+        ],
+        "after": [
+          93.83251953125,
+          114.22509765625,
+          97.796875
+        ]
+      },
+      "native_run": {
+        "before": [
+          93.83251953125,
+          114.22509765625,
+          97.796875
+        ],
+        "after": [
+          75.06201171875,
+          106.59423828125,
+          95.947265625
+        ]
+      },
+      "wasix_remeasure_after_tail_misses": {
+        "before": [
+          63.1953125,
+          99.107421875,
+          93.7412109375
+        ],
+        "after": [
+          59.43798828125,
+          95.3642578125,
+          92.5478515625
+        ]
+      },
+      "wasix_development_run_13_12": {
+        "before": [
+          87.65771484375,
+          87.814453125,
+          69.3056640625
+        ],
+        "after": [
+          75.13330078125,
+          85.05810546875,
+          68.64697265625
+        ]
+      },
+      "linux_arm64_guest_run": "host 1-minute load 75 -> 68 (uptime in final2-uptime.txt); guest load 0.0 -> 0.36"
+    },
+    "linux_guest_caveat": "Inside the guest the image directory is tmpfs, so fsync is a no-op, every image already lives in RAM and the cold-cache numbers are not disk-cold. Linux numbers are for correctness, wake cost and PSS/RSS only."
   },
   "baseline_metrics": {
     "description": "Ways to idle and wake the same world without AGT-21, measured on this Mac in the same session.",
@@ -110,7 +165,7 @@
     }
   },
   "candidate_metrics": {
-    "description": "AGT-21 .whib hibernation: memory written as a sparse page-aligned file, woken by a private file mapping with lazy page faults and background read-ahead.",
+    "description": "AGT-21 .whib hibernation. Full image: memory written as a sparse page-aligned file, woken by a private file mapping with lazy page faults and background read-ahead. Delta image (second pass): only the host pages that differ from a shared base image, mapped over the base.",
     "idle_resident_bytes_per_hibernated_world": {
       "phys_footprint": 0,
       "rss": 0,
@@ -125,62 +180,62 @@
     },
     "warm_page_cache": {
       "mount_ms": {
-        "p50_ms": 0.054,
-        "p95_ms": 0.059,
-        "p99_ms": 0.074,
+        "p50_ms": 0.09,
+        "p95_ms": 0.122,
+        "p99_ms": 0.139,
         "n": 192
       },
       "wake_fully_verified_ms": {
-        "p50_ms": 18.863,
-        "p95_ms": 19.274,
-        "p99_ms": 19.322,
+        "p50_ms": 29.402,
+        "p95_ms": 159.969,
+        "p99_ms": 202.429,
         "n": 16
       },
       "wake_metadata_verified_ms": {
-        "p50_ms": 0.505,
-        "p95_ms": 0.7,
-        "p99_ms": 0.77,
+        "p50_ms": 0.92,
+        "p95_ms": 1.268,
+        "p99_ms": 1.542,
         "n": 192
       },
       "wake_to_first_completed_request_ms": {
-        "p50_ms": 0.855,
-        "p95_ms": 1.16,
-        "p99_ms": 1.249,
+        "p50_ms": 1.601,
+        "p95_ms": 2.138,
+        "p99_ms": 2.926,
         "n": 192
       },
       "wake_to_first_executed_python_statement_ms": {
-        "p50_ms": 0.69,
-        "p95_ms": 0.936,
-        "p99_ms": 1.015,
+        "p50_ms": 1.256,
+        "p95_ms": 1.631,
+        "p99_ms": 2.073,
         "n": 192
       }
     },
     "cold_page_cache": {
       "wake_metadata_verified_ms": {
-        "p50_ms": 5.427,
-        "p95_ms": 5.673,
-        "p99_ms": 5.98,
+        "p50_ms": 6.773,
+        "p95_ms": 7.578,
+        "p99_ms": 8.473,
         "n": 32
       },
       "wake_to_first_completed_request_ms": {
-        "p50_ms": 5.98,
-        "p95_ms": 6.36,
-        "p99_ms": 7.131,
+        "p50_ms": 8.09,
+        "p95_ms": 9.458,
+        "p99_ms": 10.854,
         "n": 32
       }
     },
-    "phys_footprint_growth_after_wake_and_mount_bytes": 0.0,
-    "phys_footprint_growth_after_first_request_bytes": 1268760,
+    "phys_footprint_growth_after_wake_and_mount_bytes": 85.33333333333333,
+    "phys_footprint_growth_after_first_request_bytes": 1268760.0,
     "hibernate_durable_ms": {
-      "p50_ms": 33.795,
-      "p95_ms": 35.109,
-      "p99_ms": 35.223,
+      "p50_ms": 44.321,
+      "p95_ms": 75.847,
+      "p99_ms": 110.256,
       "n": 16
     },
     "hibernate_without_fsync_ms": {
-      "p50_ms": 18.774,
-      "p95_ms": 20.435,
-      "p99_ms": 20.522,
+      "p50_ms": 29.071,
+      "p95_ms": 41.428,
+      "p99_ms": 52.834,
       "n": 16
     },
     "image_bytes": {
@@ -194,31 +249,35 @@
       "requests_after_wake_ms": {
         "p50_ms": 0.037,
         "p95_ms": 0.047,
-        "p99_ms": 0.07,
+        "p99_ms": 0.079,
         "n": 20
       },
       "requests_on_world_never_hibernated_ms": {
-        "p50_ms": 0.037,
-        "p95_ms": 0.041,
-        "p99_ms": 0.061,
+        "p50_ms": 0.04,
+        "p95_ms": 0.05,
+        "p99_ms": 0.084,
         "n": 20
       }
     },
     "fresh_process_after_sigkill": {
       "first_process_killed_with_sigkill": true,
       "first_response": "R|7|8|0.795361252911",
-      "fresh_process_blank_executor_ms": 6.938,
-      "fresh_process_first_request_ms": 0.948,
-      "fresh_process_mount_ms": 0.149,
-      "fresh_process_phys_footprint_delta_after_first_request_mib": -2.9062271118164062,
-      "fresh_process_rootfs_load_ms": 200.743,
-      "fresh_process_rss_delta_after_first_request_mib": 3.734375,
-      "fresh_process_total_ms": 308.273,
-      "fresh_process_wake_ms": 2.728,
-      "fresh_process_wake_plus_mount_plus_request_ms": 3.825,
-      "fresh_process_wasmu_load_ms": 96.756,
+      "fresh_process_blank_executor_ms": 10.159,
+      "fresh_process_first_request_ms": 1.435,
+      "fresh_process_mount_ms": 0.199,
+      "fresh_process_phys_footprint_delta_after_first_request_mib": -3.2656021118164062,
+      "fresh_process_rootfs_load_ms": 912.001,
+      "fresh_process_rss_delta_after_first_request_mib": 3.3125,
+      "fresh_process_total_ms": 1150.286,
+      "fresh_process_wake_ms": 3.764,
+      "fresh_process_wake_plus_mount_plus_request_ms": 5.398,
+      "fresh_process_wasmu_load_ms": 222.717,
       "full_state_matches": true,
-      "python_fingerprint_matches": true
+      "full_state_sha256_after_restart": "23ddd0680044196ac26afff4f88881632fb5815d87d6894cae94ee98ff9bf4df",
+      "full_state_sha256_before_kill": "23ddd0680044196ac26afff4f88881632fb5815d87d6894cae94ee98ff9bf4df",
+      "python_fingerprint_matches": true,
+      "python_fingerprint_sha256_after_restart": "899a4c62197cb8d474e6e2dc4bea3b32502229a651040e981ce721c92e8f3496",
+      "python_fingerprint_sha256_before_kill": "899a4c62197cb8d474e6e2dc4bea3b32502229a651040e981ce721c92e8f3496"
     },
     "run_to_run_spread": {
       "cold_first_request_p99_ms_by_run": {
@@ -259,83 +318,262 @@
       {
         "change": "blake3 NEON backend",
         "result": "rejected, no measurable gain (full verify 18.8 -> 21.1 ms, hibernate 17.7 -> 17.7 ms)"
+      },
+      {
+        "change": "Delta base reopened and its header re-hashed on every wake",
+        "result": "replaced by HibernationBaseImage opened once",
+        "evidence": {
+          "warm_delta_wake_to_first_request_p50_ms_before": 1.864,
+          "after": 1.252
+        }
+      },
+      {
+        "change": "A separate power_loss_safe (F_FULLFSYNC) option",
+        "result": "removed",
+        "evidence": "File::sync_all is already F_FULLFSYNC on macOS; the option measured the same as the default (33.4 vs 33.2 ms p50)"
       }
-    ]
+    ],
+    "first_pass_headline": {
+      "warm_wake_to_first_request_ms": "0.855 / 1.249 (p50/p99), load 25",
+      "cold": "5.98 / 7.131",
+      "hibernate_durable_ms": "33.8 / 35.2",
+      "image_allocated_bytes": 16943616
+    },
+    "delta_images": {
+      "what": "Only the 16 KiB host pages that differ from the image of the base world every agent started from; the base is mapped and the changed pages are mapped over it (MAP_PRIVATE|MAP_FIXED per extent, 35 extents for a typical world). Woken worlds share the base pages in the page cache.",
+      "reuse": "Follows CHK-14 IncrementalWorldDelta (diff against the parent world, linked by the parent's digest) but at host-page granularity and stored uncompressed and page-aligned so wake stays a mapping. CHK-15 compression was not applied per extent: any compressed page must be decompressed into anonymous memory before the guest can read it, which removes demand paging; the WCHK LZ4 restore of the same world already costs 18 to 23 ms here.",
+      "base_image_allocated_bytes_shared": 7417856,
+      "delta_bytes_per_world": 11950080.0,
+      "stored_4k_chunks_world_00": 2836,
+      "hibernate_durable_ms": {
+        "p50_ms": 30.757,
+        "p95_ms": 36.985,
+        "p99_ms": 42.244,
+        "n": 16
+      },
+      "hibernate_without_fsync_ms": {
+        "p50_ms": 20.222,
+        "p95_ms": 21.945,
+        "p99_ms": 28.896,
+        "n": 16
+      },
+      "warm_wake_metadata_verified_ms": {
+        "p50_ms": 1.144,
+        "p95_ms": 1.942,
+        "p99_ms": 10.21,
+        "n": 192
+      },
+      "warm_wake_to_first_completed_request_ms": {
+        "p50_ms": 1.898,
+        "p95_ms": 4.29,
+        "p99_ms": 19.734,
+        "n": 192
+      },
+      "cold_delta_warm_base_to_first_request_ms": {
+        "p50_ms": 4.07,
+        "p95_ms": 4.952,
+        "p99_ms": 10.303,
+        "n": 32
+      },
+      "cold_delta_cold_base_open_to_first_request_ms": {
+        "p50_ms": 7.787,
+        "p95_ms": 11.621,
+        "p99_ms": 15.256,
+        "n": 32
+      },
+      "full_state_parity_16_worlds": true,
+      "python_fingerprint_parity_16_worlds": true,
+      "same_world_digest_as_full_image": true
+    },
+    "image_size_before_after": {
+      "full_image_allocated_bytes": 16943616.0,
+      "delta_image_allocated_bytes": 11950080.0,
+      "change": "29% fewer bytes per world, plus one 7.42 MB base shared by all worlds",
+      "wchk_lz4_bytes": 6720825,
+      "verdict": "Still larger than the compressed WCHK image (6.72 MB). The gap is the world's own new data (about 11 MB of changed pages, 2.4 to 3.5 MB once compressed) which a mapping cannot store compressed."
+    },
+    "durability": {
+      "statement": "A durable image (the default) survives a process kill and power loss on macOS: the image and its directory are flushed with File::sync_all, which Rust's standard library implements as fcntl(F_FULLFSYNC) on Apple platforms, then renamed into place. On Linux it is fsync, which survives power loss only if the drive honours flushes. With durable=false an image survives a process kill (the data is in the page cache) but not power loss.",
+      "cost_of_flush_ms_p50": 15.25,
+      "finding": "The flush costs about the same for a 12 MB delta as for a 17 MB full image (F_FULLFSYNC flushes the whole drive cache, a fixed cost), so writing fewer bytes did not cut the flush time; it cut the write time slightly."
+    },
+    "linux_arm64_guest": {
+      "correctness": {
+        "vm_cow_memory_tests": "28 passed, 1 ignored",
+        "engine_world_hibernation_tests": "6 passed",
+        "cpython_16_worlds_full_state_parity": true,
+        "delta_16_worlds_full_state_parity": true,
+        "sigkill_then_fresh_process_parity": true
+      },
+      "counters": [
+        "pss",
+        "rss"
+      ],
+      "released_on_hibernate_per_world_bytes": {
+        "pss": 35307520,
+        "rss": 35307520
+      },
+      "live_world_per_world_bytes": {
+        "pss": 37943808,
+        "rss": 37943808
+      },
+      "first_request_makes_resident_bytes": {
+        "full": 5779456.0,
+        "delta": 3907413.3333333335,
+        "note": "Linux PSS/RSS count the clean file pages the request maps; macOS phys_footprint does not, which is why macOS shows 1.27 MB"
+      },
+      "warm_wake_metadata_verified_ms": {
+        "p50_ms": 0.387,
+        "p95_ms": 0.531,
+        "p99_ms": 0.582,
+        "n": 192
+      },
+      "warm_wake_to_first_completed_request_ms": {
+        "p50_ms": 2.033,
+        "p95_ms": 2.757,
+        "p99_ms": 3.293,
+        "n": 192
+      },
+      "delta_warm_wake_to_first_completed_request_ms": {
+        "p50_ms": 3.237,
+        "p95_ms": 4.118,
+        "p99_ms": 4.426,
+        "n": 192
+      },
+      "mount_ms": {
+        "p50_ms": 0.548,
+        "p95_ms": 0.846,
+        "p99_ms": 0.997,
+        "n": 192
+      },
+      "hibernate_ms": {
+        "p50_ms": 18.719,
+        "p95_ms": 20.494,
+        "p99_ms": 20.509,
+        "n": 16
+      },
+      "image_bytes": {
+        "full_allocated": 18591488.0,
+        "delta_allocated": 11366144.0,
+        "wchk_lz4": 7771910
+      },
+      "wchk_restore_to_first_request_ms": {
+        "p50_ms": 18.558,
+        "p95_ms": 18.994,
+        "p99_ms": 20.351,
+        "n": 16
+      },
+      "fresh_process_wake_mount_request_ms": 1.173,
+      "eager_overwrite_copy": "Not on this path. Mounting a woken world takes the file-mapping branch of overwrite_cow_from (mount p50 0.55 ms, most of it unmapping the previous world's resident pages); the generic copy branch only runs for anonymous snapshots without a Linux view."
+    },
+    "linux_x86_64_guest": {
+      "emulation": "QEMU TCG, correctness only",
+      "vm_cow_memory_tests": "28 passed, 1 ignored",
+      "engine_world_hibernation_tests": "6 passed"
+    },
+    "second_pass_run_to_run_spread": {
+      "macOS full image warm wake to first request p50/p99": {
+        "dev 13:12 load 93": "1.095 / 1.601 ms",
+        "final 13:26 load 122": "1.601 / 2.926 ms",
+        "re-measure 13:29 load 63": "1.978 / 27.510 ms"
+      },
+      "macOS full image cold wake to first request p50/p99": {
+        "dev 13:12": "6.903 / 8.804 ms",
+        "final 13:26": "8.090 / 10.854 ms",
+        "re-measure 13:29": "21.760 / 140.482 ms"
+      },
+      "macOS delta warm wake to first request p50/p99": {
+        "dev 13:12": "1.252 / 1.955 ms",
+        "final 13:26": "1.898 / 19.734 ms",
+        "re-measure 13:29": "1.475 / 2.690 ms"
+      },
+      "macOS delta cold (cold base) p50/p99": {
+        "dev 13:12": "7.563 / 11.021 ms",
+        "final 13:26": "7.787 / 15.256 ms",
+        "re-measure 13:29": "8.124 / 26.300 ms"
+      },
+      "note": "Medians held for warm wake (1.1 to 2.0 ms). p99 tails moved with machine load and disk traffic from other agents. In the development run (13:12) every warm p99 was under 10 ms and the full-image cold p99 was 8.80 ms. In the two final runs (load 60 to 122) several p99s were over 10 ms: full cold 10.85 and 140.5 ms, full warm 27.5 ms (re-measure), delta warm 19.7 ms (comparison run), delta cold 15.3 and 26.3 ms; the re-measure also had a 21.8 ms cold median, a sign of disk contention. The under-10 ms p99 is shown on a quieter machine (first pass, development run, Linux guest) but is not re-confirmed under this load."
+    }
   },
   "competitor_comparisons": [
     {
       "competitor": "Native CPython fork + SIGSTOP/SIGCONT (paused process)",
       "metric": "idle resident bytes per world",
-      "competitor_value": "33.0 MB footprint, 37.5 MB RSS",
+      "competitor_value": "33.34 MB footprint, 37.82 MB RSS",
       "agt21_value": "0 bytes (195-byte handle)",
       "result": "WIN"
     },
     {
       "competitor": "Native CPython fork + SIGSTOP/SIGCONT (paused process)",
       "metric": "wake to first completed request p50/p99",
-      "competitor_value": "0.042 / 0.543 ms",
-      "agt21_value": "0.855 / 1.249 ms warm",
-      "result": "LOSS",
-      "note": "A paused process keeps all its memory, so this is not scale-to-zero; listed because it is the fastest idle option."
+      "competitor_value": "0.048 / 0.380 ms",
+      "agt21_value": "1.601 / 2.926 ms warm",
+      "result": "NOT EQUIVALENT (slower than SIGCONT)",
+      "note": "NOT EQUIVALENT: a paused process keeps all of its memory (33 MB per world), so it is not scale-to-zero."
     },
     {
       "competitor": "Native CPython pickle + sqlite serialize, warm interpreter",
       "metric": "wake to first completed request p50/p99",
-      "competitor_value": "9.31 / 14.41 ms",
-      "agt21_value": "0.855 / 1.249 ms warm; 5.98 / 7.13 ms cold",
-      "result": "WIN"
+      "competitor_value": "11.548 / 19.927 ms",
+      "agt21_value": "1.601 / 2.926 ms warm; 8.090 / 10.854 ms cold",
+      "result": "NOT EQUIVALENT (faster than pickle)",
+      "note": "NOT EQUIVALENT: pickle loses the open SQLite transaction, so 0 of 16 restored worlds match the original state."
     },
     {
       "competitor": "Native CPython pickle, new process",
       "metric": "wake to first completed request",
-      "competitor_value": "49.8 ms p50",
-      "agt21_value": "3.83 ms in a started worker; 308 ms including worker start (.wasmu load 97 ms, stdlib VFS load 201 ms)",
-      "result": "WIN inside a running worker; LOSS if the worker process itself must start"
+      "competitor_value": "64.7 ms p50",
+      "agt21_value": "5.40 ms in a started worker; 1150 ms including worker start",
+      "result": "NOT EQUIVALENT",
+      "note": "NOT EQUIVALENT: pickle loses the open SQLite transaction, so 0 of 16 restored worlds match the original state. The worker start time belongs to feat/eng-05a-isolated-python-starts and feat/int-02a-compiled-sessions."
     },
     {
       "competitor": "Native CPython pickle",
       "metric": "state fidelity",
       "competitor_value": "0/16 worlds identical (open transaction lost)",
       "agt21_value": "16/16 worlds identical, also after SIGKILL and a fresh process",
-      "result": "WIN"
+      "result": "WIN",
+      "note": "This row is the reason the other pickle rows are not equivalent."
     },
     {
       "competitor": "Native CPython pickle",
       "metric": "hibernate time p50/p95/p99 (durable)",
-      "competitor_value": "22.8 / 173.5 / 559.6 ms",
-      "agt21_value": "33.8 / 35.1 / 35.2 ms",
-      "result": "LOSS at p50, WIN at p95/p99"
+      "competitor_value": "25.9 / 31.7 / 82.4 ms",
+      "agt21_value": "full 44.3 / 75.8 / 110.3 ms; delta 30.8 / 37.0 / 42.2 ms (durable, F_FULLFSYNC)",
+      "result": "NOT EQUIVALENT",
+      "note": "NOT EQUIVALENT: pickle loses the open SQLite transaction, so 0 of 16 restored worlds match the original state. Pickle's time also does not include any fsync."
     },
     {
       "competitor": "Native CPython pickle",
       "metric": "image bytes on disk",
       "competitor_value": "1.68 MB",
-      "agt21_value": "16.9 MB allocated (33.6 MB logical)",
-      "result": "LOSS"
+      "agt21_value": "full 16.94 MB; delta 11.95 MB + shared base",
+      "result": "NOT EQUIVALENT (larger)",
+      "note": "NOT EQUIVALENT: pickle loses the open SQLite transaction, so 0 of 16 restored worlds match the original state."
     },
     {
       "competitor": "ENG-08 WCHK LZ4 (this repo)",
       "metric": "wake to first request / image bytes",
-      "competitor_value": "17.7 ms p50 / 6.7 MB",
-      "agt21_value": "0.855 ms warm, 5.98 ms cold / 16.9 MB",
-      "result": "WIN on wake, LOSS on disk bytes"
+      "competitor_value": "20.831 / 21.714 ms / 6.72 MB",
+      "agt21_value": "full 1.601 / 2.926 ms warm, delta 1.898 / 19.734 ms warm / full 16.94 MB, delta 11.95 MB",
+      "result": "WIN on wake, LOSS on disk bytes (delta narrowed the gap from 2.5x to 1.8x)"
     },
     {
       "competitor": "Native CPython cold start",
       "metric": "start to first completed request",
-      "competitor_value": "936 ms p50",
-      "agt21_value": "5.98 ms cold wake",
+      "competitor_value": "720 ms p50",
+      "agt21_value": "8.090 / 10.854 ms cold wake",
       "result": "WIN"
     },
     {
       "competitor": "CRIU (lazy pages)",
       "result": "NOT MEASURED",
-      "note": "Linux only. Not in the cached Debian packages under ~/.local/share/unified-ci/linux*/downloads, and no QEMU binary is installed for the Linux guest. Needs owner decision to download."
+      "note": "Linux only. QEMU and an ARM64 Debian guest are available (used for the Linux runs above), but CRIU is not in the cached Debian packages under ~/.local/share/unified-ci/linux*/downloads. Needs owner decision to download."
     },
     {
       "competitor": "Firecracker snapshot restore",
       "result": "NOT MEASURABLE ON THIS MACHINE",
-      "note": "Needs /dev/kvm. The only Linux guest path here is QEMU with Apple HVF, which gives no nested KVM; no Firecracker binary is cached. Published numbers are not used."
+      "note": "Needs /dev/kvm. The Linux guest here runs under QEMU with Apple HVF, which gives no nested KVM; no Firecracker binary is cached. Published numbers are not used."
     },
     {
       "competitor": "Hosted products (Cloudflare Durable Objects, Fly suspend, Modal snapshots, E2B pause)",
@@ -347,29 +585,34 @@
     {
       "name": "Full-state SHA-256 parity, 16 real CPython worlds, mixed wake order",
       "passed": true,
-      "detail": "Python fingerprint (30,000-entry heap, all SQLite rows, open-transaction flag, log file bytes and offset, RNG state) and SHA-256 of linear memory plus encoded WASIX context matched for all 16 worlds woken in order [3, 10, 1, 8, 15, 6, 13, 4, 11, 2, 9, 0, 7, 14, 5, 12]. World 0 full state 02f4e1c2044cb8459582650e02431ebd273d797c3f04449b7b97ebd6dc14fbdc."
+      "detail": "Python fingerprint (30,000-entry heap, all SQLite rows, open-transaction flag, log file bytes and offset, RNG state) and SHA-256 of linear memory plus encoded WASIX context matched for all 16 worlds woken in order [3, 10, 1, 8, 15, 6, 13, 4, 11, 2, 9, 0, 7, 14, 5, 12]. World 0 full state 02f4e1c2044cb8459582650e02431ebd273d797c3f04449b7b97ebd6dc14fbdc. Second pass: also passed for 16 delta images over a shared base, on macOS and in the ARM64 Linux guest."
     },
     {
       "name": "Wake after SIGKILL in a fresh process",
       "passed": true,
-      "detail": "Writer process killed with SIGKILL after hibernate; a new process woke the image: full state 23ddd0680044196ac26afff4f88881632fb5815d87d6894cae94ee98ff9bf4df and Python fingerprint 899a4c62197cb8d474e6e2dc4bea3b32502229a651040e981ce721c92e8f3496 equal the values before the kill."
+      "detail": "Writer process killed with SIGKILL after hibernate; a new process woke the image: full state 23ddd0680044196ac26afff4f88881632fb5815d87d6894cae94ee98ff9bf4df and Python fingerprint 899a4c62197cb8d474e6e2dc4bea3b32502229a651040e981ce721c92e8f3496 equal the values before the kill. Second pass: passed again on macOS and in the ARM64 Linux guest (full state 51840083ddfcdffcd580217005eee09cffc7b5b22de4f0c5727aa9df5ed83550)."
     },
     {
       "name": "Idle memory released",
       "passed": true,
-      "detail": "Hibernating 16 worlds released 33423384 bytes of ri_phys_footprint and 33406976 bytes of RSS per world. Waking and mounting adds 0 bytes; the first request faults in about 1.27 MB."
+      "detail": "macOS: hibernating 16 worlds released 33424409 bytes of ri_phys_footprint and 33404928 bytes of RSS per world. Linux guest: 35307520 bytes of PSS and 35307520 bytes of RSS per world. Wake and mount add nothing; the first request makes 1.27 MB (macOS footprint) or 3.9 to 5.8 MB (Linux PSS, which counts clean file pages) resident."
     },
     {
       "name": "Damaged images refused with typed errors",
       "passed": true,
-      "detail": "Engine tests: bad magic, header, context, truncated, tiny, empty and trailing bytes return Corrupt/Truncated/Incompatible/Io/Context errors in both modes; a flipped memory byte is caught by Full verification. OmniWorld test: a truncated real CPython image returns Truncated and a damaged memory byte returns Corrupt. No panics."
+      "detail": "Engine tests: bad magic, header, context, truncated, tiny, empty and trailing bytes return Corrupt/Truncated/Incompatible/Io/Context errors in both modes; a flipped memory byte is caught by Full verification. OmniWorld test: a truncated real CPython image returns Truncated and a damaged memory byte returns Corrupt. No panics. Delta images: wrong base (StateMismatch), delta used as a base or woken without one (Incompatible), cut file (Truncated), flipped extent table or stored byte (Corrupt)."
     },
     {
-      "name": "Wake under 10 ms",
+      "name": "Wake under 10 ms (p99)",
+      "passed": false,
+      "detail": "Met in the first pass (warm 1.25, cold 7.13 ms), in the second-pass development run (warm 1.60, cold 8.80 ms; delta warm 1.96 ms) and in the ARM64 Linux guest (warm 3.29 ms, delta warm 4.43 ms). Not met in the two final macOS runs under load 60 to 122: full cold 10.85 and 140.5 ms, full warm 27.5 ms in one, delta warm 19.7 ms in the other, delta with a cold base 7.6 to 8.1 ms p50 and 11 to 26 ms p99. Marked not passed for this pass because it was not re-confirmed."
+    },
+    {
+      "name": "Linux ARM64 and x86-64 guests",
       "passed": true,
-      "detail": "Wake to first completed request p99: warm 1.249 ms, cold 7.131 ms. One earlier run under heavier load had a cold p99 of 10.56 ms (see run_to_run_spread)."
+      "detail": "Static aarch64 and x86_64 builds of the wasmer-vm cow_memory tests (28 passed, 1 ignored) and the engine world_hibernation tests (6 passed) pass in the ARM64 (HVF) and x86-64 (TCG) Debian guests; the CPython benchmark's parity checks pass in the ARM64 guest."
     }
   ],
   "verdict": "PASS",
-  "verdict_note": "The experiment passed its correctness and <10 ms checks. The capability is not marked Validated: it loses to native pickle on image bytes on disk and on median hibernate time, to a paused process on wake latency (which keeps all its RAM), and a fresh worker process takes about 300 ms to start before it can wake anything."
+  "verdict_note": "Correctness passed on macOS and in both Linux guests, and idle memory goes to zero. Status stays Implemented, not Validated, because not every equivalent headline metric is a win: images are still larger than the compressed WCHK format (11.95 MB delta vs 6.72 MB), the under-10 ms p99 was not re-confirmed under the load of the final runs, and a fresh worker needs 158 ms (Linux guest) to 1150 ms (macOS at load 122) to start before it can wake anything; that start belongs to feat/eng-05a-isolated-python-starts and feat/int-02a-compiled-sessions. The SIGCONT and pickle rows are kept but marked not equivalent."
 }
