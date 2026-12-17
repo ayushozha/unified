@@ -476,3 +476,80 @@ where
         self(env, values).into_results()
     }
 }
+
+#[cfg(all(
+    test,
+    feature = "sys",
+    feature = "cranelift",
+    not(feature = "v8-default")
+))]
+mod tests {
+    use super::*;
+    use crate::{BackendFunctionEnvMut, Function, Store, Type};
+    use std::{borrow::Cow, cell::RefCell, rc::Rc};
+
+    #[test]
+    fn async_views_borrow_only_for_the_poll_slice() {
+        let mut store = Store::default();
+        let env = FunctionEnv::new(&mut store, 10i32);
+        let callback = Function::new_typed_async(
+            &mut store,
+            &env,
+            async |cx: &mut AsyncEnv<i32>| {
+                cx.with(|mut state| {
+                *state.data_mut()+=1;
+                i32::from(matches!(&state.0, BackendFunctionEnvMut::Sys(view) if matches!(view.func_env,Cow::Borrowed(_))))
+            })
+            },
+        );
+        assert_eq!(callback.call(&mut store, &[]).unwrap()[0].unwrap_i32(), 1);
+        assert_eq!(*env.as_ref(&store), 11);
+    }
+
+    #[test]
+    fn async_imports_share_one_tracked_owner_across_calls() {
+        for kind in 0..3 {
+            let mut store = Store::default();
+            let env = FunctionEnv::new(&mut store, 0i32);
+            let saved = Rc::new(RefCell::new(Vec::new()));
+            let copies = Rc::clone(&saved);
+            let capture = move |cx: &mut AsyncEnv<i32>| {
+                copies.borrow_mut().push(cx.clone());
+                cx.with(|mut state| {
+                    *state.data_mut() += 1;
+                    *state.data()
+                })
+            };
+            let callback = match kind {
+                0 => Function::new_typed_async(
+                    &mut store,
+                    &env,
+                    async move |cx: &mut AsyncEnv<i32>| capture(cx),
+                ),
+                1 => Function::new_typed_async(&mut store, &env, move |cx: &mut AsyncEnv<i32>| {
+                    Deferred::ready(capture(cx))
+                }),
+                _ => Function::new_async(
+                    &mut store,
+                    &env,
+                    ([], [Type::I32]),
+                    async move |cx: &mut AsyncEnv<i32>, _: &[Value]| {
+                        Ok(vec![Value::I32(capture(cx))])
+                    },
+                ),
+            };
+            drop(env);
+            for n in 1..=2 {
+                assert_eq!(callback.call(&mut store, &[]).unwrap()[0].unwrap_i32(), n);
+            }
+            drop(callback);
+            store.reclaim();
+            assert_eq!(store.object_stats().live_function_environments, 1);
+            let mut copies = saved.borrow_mut();
+            assert!(std::ptr::eq(&copies[0].env.0, &copies[1].env.0));
+            copies.clear();
+            store.reclaim();
+            assert_eq!(store.object_stats().live_function_environments, 0);
+        }
+    }
+}
