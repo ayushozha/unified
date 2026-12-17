@@ -17,6 +17,8 @@ use wasmer::{
     imports,
     sys::{BaseTunables, Cranelift, EngineBuilder, NativeEngineExt},
 };
+mod reactor;
+pub use reactor::{Reactor, ReactorReply, ReactorSession};
 mod deadline;
 use deadline::Watchdog;
 mod admission;
@@ -29,6 +31,15 @@ mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
 pub use wasmer::{Type, Value};
+
+fn guest_error(trap: wasmer::RuntimeError) -> Error {
+    let message = trap.to_string();
+    match trap.to_trap() {
+        Some(TrapCode::OutOfFuel) => Error::Exhausted,
+        Some(TrapCode::HostInterrupt) => Error::Timeout,
+        _ => Error::Trap(message),
+    }
+}
 
 /// A failed call leaves the last committed snapshot intact.
 #[derive(Debug, thiserror::Error)]
@@ -475,14 +486,7 @@ impl World {
         if guard.is_some_and(|guard| guard.expired()) {
             return Err(Error::Timeout);
         }
-        let result = result.map_err(|trap| {
-            let message = trap.to_string();
-            match trap.to_trap() {
-                Some(TrapCode::OutOfFuel) => Error::Exhausted,
-                Some(TrapCode::HostInterrupt) => Error::Timeout,
-                _ => Error::Trap(message),
-            }
-        })?;
+        let result = result.map_err(guest_error)?;
         let remaining = balance
             .as_ref()
             .map(|_| store.remaining_fuel().min(granted));
