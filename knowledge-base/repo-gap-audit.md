@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:22:21Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:22:30Z`
 
 ## 1. Executive Summary by Status
 
@@ -229,7 +229,7 @@
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
 | `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `records/INF-09a/02-experiment-and-benchmark.json` | Eliminate remaining stdout string parsing via binary buffers. |
-| `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us` | Measure p99.9 and p99.99 under 24h sustained load. |
+| `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `benchmarks/omniworld/engine/src/live_load/tests.rs`, `benchmarks/omniworld/engine/src/live_load/tests/arrivals.rs` | The local rate sweep covers a finite stream. A sustained 24-hour deployment test is still required for a service objective. |
 | `RT-03` | Preallocated memory | `P1` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` |  |
 | `RT-04` | CPU affinity | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/Cargo.toml`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/batch.rs` |  |
 | `RT-05` | Priority execution queues | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` |  |

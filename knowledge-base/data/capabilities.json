@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:22:21Z",
+  "updated_at_utc": "2026-12-17T04:22:30Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2757,12 +2757,19 @@
       "tier": "P0-Launch",
       "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/results/wasmer8_omniworld_results.json"
+        "benchmarks/omniworld/results/wasmer8_omniworld_results.json",
+        "benchmarks/omniworld/engine/src/live_load/tests.rs",
+        "benchmarks/omniworld/engine/src/live_load/tests/arrivals.rs",
+        "benchmarks/wlk/live_density.py",
+        "benchmarks/wlk/test_arrival_latency.py",
+        "benchmarks/omniworld/ArrivalLatency.md",
+        "benchmarks/wlk/arrival_latency.py"
       ],
       "evidence": [
-        "Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us"
+        "Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us",
+        "records/RT-02a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Measure p99.9 and p99.99 under 24h sustained load."
+      "gaps": "The local rate sweep covers a finite stream. A sustained 24-hour deployment test is still required for a service objective."
     },
     {
       "id": "RT-03",
