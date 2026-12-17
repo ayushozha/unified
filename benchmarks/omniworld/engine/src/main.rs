@@ -30,8 +30,10 @@ mod rl;
 #[cfg(test)]
 mod snapshot_pool;
 mod step_frame;
+mod incident;
+mod world_fixture;
 #[cfg(test)]
-mod test_world;
+use world_fixture as test_world;
 
 use std::fs;
 use std::path::Path;
@@ -3675,6 +3677,13 @@ fn run_chk04_benchmark(
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--chronolab") {
+        if let Err(error) = incident::serve() {
+            eprintln!("ChronoLab worker stopped: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let t_all = Instant::now();
     let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let proj_dir = manifest_dir.join("..");

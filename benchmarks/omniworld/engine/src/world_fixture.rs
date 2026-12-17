@@ -1,11 +1,13 @@
-//! Native tests share the same verified bytecode and base filesystem as the benchmark.
+//! Shared loader for verified interpreter, service and test fixtures.
 use super::{BaseMemFs, PooledPythonWorld, ThreadWorldPool, build_engine_and_module};
 use std::path::PathBuf;
 
+#[cfg(test)]
 pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
     with_wheels(None)
 }
 
+#[cfg(test)]
 pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPythonWorld) {
     build(wheels, false)
 }
