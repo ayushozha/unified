@@ -1,0 +1,297 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-12a",
+  "capability_ids": [
+    "CHK-12"
+  ],
+  "timestamp_utc": "2026-12-17T02:57:33Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/linux_images.py",
+  "method": "Fresh 2-vCPU, 1 GiB ARM Linux guests under HVF on the same Mac, run in copy/private/private/copy order. Capture a 4 MiB heap and create 32 branches. Hold all pages resident. Measure reset alone, and three writes + reset + three checks per step, rotating branches. The final 1,001 cycles per guest also read one byte of every page. Guest counters from smaps_rollup, host from proc_pid_rusage at serial markers. No boot, serial output or hashing in warm samples. This isolates the engine memory operation, not whole requests.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 334791.5,
+      "p50": 311792,
+      "p95": 357791,
+      "p99": 357791,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 86542,
+      "p50": 84209,
+      "p95": 88875,
+      "p99": 88875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 20000,
+      "mean": 75443.38,
+      "p50": 70750,
+      "p95": 87541,
+      "p99": 98875,
+      "p99.9": 412159,
+      "p99.99": 614911,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 13254.97,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 426648740.0,
+        "rss": 456826880.0
+      },
+      "live": {
+        "ri_phys_footprint": 552625412.0,
+        "rss": 582737920.0
+      },
+      "standby": {
+        "ri_phys_footprint": 552625412.0,
+        "rss": 582737920.0
+      }
+    },
+    "fork_ns": {
+      "n": 64,
+      "mean": 558413.41,
+      "p50": 559833,
+      "p95": 680250,
+      "p99": 691958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "reset_ns": {
+      "n": 20002,
+      "mean": 75201.39,
+      "p50": 70500,
+      "p95": 87250,
+      "p99": 98625,
+      "p99.9": 410623,
+      "p99.99": 611839,
+      "hdr_significant_digits": 3
+    },
+    "walk_ns": {
+      "n": 2002,
+      "mean": 77765.4,
+      "p50": 69125,
+      "p95": 99542,
+      "p99": 153791,
+      "p99.9": 526335,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "walk_steps_per_second": 12859.19,
+    "linux_kib": [
+      {
+        "start": {
+          "rss": 6672,
+          "pss": 6670,
+          "private_dirty": 6668
+        },
+        "standby": {
+          "rss": 137748,
+          "pss": 137746,
+          "private_dirty": 137744
+        },
+        "live": {
+          "rss": 137748,
+          "pss": 137746,
+          "private_dirty": 137744
+        }
+      },
+      {
+        "start": {
+          "rss": 6676,
+          "pss": 6674,
+          "private_dirty": 6672
+        },
+        "standby": {
+          "rss": 137752,
+          "pss": 137750,
+          "private_dirty": 137748
+        },
+        "live": {
+          "rss": 137752,
+          "pss": 137750,
+          "private_dirty": 137748
+        }
+      }
+    ],
+    "host_page_events": [
+      {
+        "Decompressions": 800,
+        "Compressions": 0,
+        "Swapins": 4,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 1116,
+        "Compressions": 0,
+        "Swapins": 20,
+        "Swapouts": 0
+      }
+    ],
+    "kernel": "Linux 6.1.0-50-arm64 aarch64 GNU/Linux",
+    "linux_page_bytes": 4096,
+    "sha256": "A28CA88EF916EC8BC938054D05627B45E62918ADD4BAD2551A8E7EDF6501B769"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 603146,
+      "p50": 513792,
+      "p95": 692500,
+      "p99": 692500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 25624.5,
+      "p50": 25208,
+      "p95": 26041,
+      "p99": 26041,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 20000,
+      "mean": 6611.32,
+      "p50": 6166,
+      "p95": 9625,
+      "p99": 12667,
+      "p99.9": 35295,
+      "p99.99": 93695,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 151255.74,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 426779836.0,
+        "rss": 456941568.0
+      },
+      "live": {
+        "ri_phys_footprint": 426779836.0,
+        "rss": 456941568.0
+      },
+      "standby": {
+        "ri_phys_footprint": 426779836.0,
+        "rss": 456941568.0
+      }
+    },
+    "fork_ns": {
+      "n": 64,
+      "mean": 7207.67,
+      "p50": 6000,
+      "p95": 12333,
+      "p99": 23875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "reset_ns": {
+      "n": 20002,
+      "mean": 2394.16,
+      "p50": 2208,
+      "p95": 2959,
+      "p99": 4875,
+      "p99.9": 18223,
+      "p99.99": 50751,
+      "hdr_significant_digits": 3
+    },
+    "walk_ns": {
+      "n": 2002,
+      "mean": 69395.62,
+      "p50": 68375,
+      "p95": 77375,
+      "p99": 91584,
+      "p99.9": 171903,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "walk_steps_per_second": 14410.13,
+    "linux_kib": [
+      {
+        "start": {
+          "rss": 6672,
+          "pss": 6670,
+          "private_dirty": 6668
+        },
+        "standby": {
+          "rss": 137748,
+          "pss": 6673,
+          "private_dirty": 2576
+        },
+        "live": {
+          "rss": 137748,
+          "pss": 7057,
+          "private_dirty": 2972
+        }
+      },
+      {
+        "start": {
+          "rss": 6672,
+          "pss": 6670,
+          "private_dirty": 6668
+        },
+        "standby": {
+          "rss": 137748,
+          "pss": 6673,
+          "private_dirty": 2576
+        },
+        "live": {
+          "rss": 137748,
+          "pss": 7057,
+          "private_dirty": 2972
+        }
+      }
+    ],
+    "host_page_events": [
+      {
+        "Decompressions": 4035,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 198,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    ],
+    "kernel": "Linux 6.1.0-50-arm64 aarch64 GNU/Linux",
+    "linux_page_bytes": 4096,
+    "sha256": "A28CA88EF916EC8BC938054D05627B45E62918ADD4BAD2551A8E7EDF6501B769"
+  },
+  "correctness_checks": [
+    {
+      "name": "Image parity",
+      "passed": true,
+      "detail": "Independent SHA-256 on all bytes before writes, after first reset and after 11,002 more updates per run. All parent and sibling hashes must match."
+    },
+    {
+      "name": "Live private pages",
+      "passed": true,
+      "detail": "Every guest holds 32 fully read 4 MiB copies with three distinct pages changed per copy. Compare proportional memory inside Linux."
+    },
+    {
+      "name": "Host readings",
+      "passed": true,
+      "detail": "Each start, standby and live marker samples the whole hypervisor process on macOS, in bytes."
+    }
+  ],
+  "verdict": "PASS"
+}

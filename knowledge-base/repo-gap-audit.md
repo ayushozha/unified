@@ -1,30 +1,30 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:40:06Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:59:03Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `141` | `51.1%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `144` | `52.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `32` | `11.6%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `97` | `35.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `31` | `11.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `95` | `34.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 15 | 2 | 0 | 3 | 2 |
-| 2. Checkpointing & Time-Travel Engine | **26** | 22 | 0 | 0 | 3 | 1 |
+| 1. Core Execution Engine | **22** | 16 | 2 | 0 | 2 | 2 |
+| 2. Checkpointing & Time-Travel Engine | **26** | 23 | 0 | 0 | 2 | 1 |
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 6 | 1 | 0 | 1 | 7 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 2 | 6 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
-| 8. Real-Time Execution Infrastructure | **15** | 6 | 1 | 0 | 0 | 8 |
+| 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
@@ -43,7 +43,7 @@
 | `ENG-01` | Dynamic memory allocation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/memory.rs`, `benchmarks/forge-1m/results/verification_summary.json` | Auto-select Dynamic style by default in C/Python SDKs for bounded <=64 MiB modules. |
 | `ENG-02` | Lightweight instances | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/vm/src/instance/allocator.rs`, `vendor/wasmer-engine/lib/compiler/src/engine/tunables.rs` |  |
 | `ENG-03` | Shared runtime memory | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/results/wasmer8_omniworld_results.json` | Unify macOS Mach CoW and Linux sealed memfd under one Engine Tunable. |
-| `ENG-04` | Hardware Copy-on-Write | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)` | Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12). |
+| `ENG-04` | Hardware Copy-on-Write | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` | The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 µs on physical Linux hosts. |
 | `ENG-05` | Fast initialization | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `bench1_batch_stragglers.json (0.12 ms median)`, `OmniWorld Stage 1 (8.33 ms CPython Mach-O load)` | Add pre-frozen Wizer disk snapshots (ENG-08) for <3 ms cold Python CLI startup. |
 | `ENG-06` | Compiler optimization | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/cli/Cargo.toml`, `vendor/wasmer-next/lib/cli/src/backend.rs`, `vendor/wasmer-engine/lib/engine/src/backend/mod.rs` |  |
 | `ENG-07` | Precompiled artifacts | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs`, `PR #196 (17118add9a): 8.33 ms warm deserialize_from_file` | Wrap in multi-process content-addressed disk cache (ENG-20). |
@@ -52,7 +52,7 @@
 | `ENG-10` | Instance pooling | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `ThreadWorldPool (32,768 worlds across 16 warm executors)` | Package into reusable wasmer-rl Rust & Python SDK crate. |
 | `ENG-11` | Multithreading | `P1` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs`, `bench2 live threaded HTTP+SQLite web app (110.4 ms)` | Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22). |
 | `ENG-12` | SIMD optimization | `P1` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `Forge-1M Cranelift 128-bit SIMD (159,908 eps/s, 33.7x over Singlepass)` | Benchmark NumPy/OpenBLAS WASIX SIMD kernels vs native BLAS. |
-| `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `macOS arm64 validated; Linux sys backend present in repo` | Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts. |
+| `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/process_memory.rs` | Run the full OmniWorld and RL validation suite on Linux x86-64 and ARM64, including full guest and learner execution. |
 | `ENG-14` | Memory reclamation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `ENG-15` | Decoupled code/table sharing (World-Slot Multiplexing) | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/src/entities/memory/mod.rs` |  |
 | `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/compiler/src/constants.rs` |  |
@@ -77,8 +77,8 @@
 | `CHK-08` | Environment branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `231,556 CoW Python+SQLite worlds/sec; 256-way branch in 63.2 us compiled` | Extend to unmodified dlopen numpy/pandas/sklearn packages. |
 | `CHK-09` | Environment rewind | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds` | Port to Linux UFFDIO_WP / memfd (CHK-12). |
 | `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/chronolab.rs`, `benchmarks/omniworld/engine/src/chronolab/branches.rs` |  |
-| `CHK-11` | Dirty-page tracking | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `Linux /proc/self/pagemap reader implemented in wasix/exec` | Add soft-dirty / UFFDIO_WP write-protect fast reset loop. |
-| `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `Linux sealed memfd Base implemented` | Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64. |
+| `CHK-11` | Dirty-page tracking | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs` |  |
+| `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` | Verify full Python instance creation and turn-boundary rewind under 30 µs on physical x86-64 and ARM64 Linux hosts. |
 | `CHK-13` | Persistent checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-14` | Incremental checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-15` | Checkpoint compression | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
@@ -192,7 +192,7 @@
 | `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-hacking attacks blocked` | Expand to 40-exploit LLM red-team suite in ChronoLab. |
 | `RL-26` | Hard-state snapshot mining (Failure Bank) | `P1` | **Not Implemented** | — | Implement prioritized snapshot replay sampler. |
 | `RL-27` | Multi-modal binary observation framing | `P2` | **Not Implemented** | — | Add binary frame channel for visual/audio gyms. |
-| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Not Implemented** | — | Package 5 standard public benchmarks on Wasmer 8. |
+| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Partially Implemented** | `benchmarks/leaderboards/pinned.py`, `benchmarks/leaderboards/math500.py`, `benchmarks/leaderboards/guest_math500.py` | Remaining adapter work includes Vending-Bench. Verify official coverage before reporting any ranking. Vending-Bench needs access to the official evaluator. |
 
 ### 7. Long-Horizon Agent Infrastructure
 
@@ -231,7 +231,7 @@
 | `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `records/INF-09a/02-experiment-and-benchmark.json` | Eliminate remaining stdout string parsing via binary buffers. |
 | `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us` | Measure p99.9 and p99.99 under 24h sustained load. |
 | `RT-03` | Preallocated memory | `P1` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` |  |
-| `RT-04` | CPU affinity | `P1` | **Not Implemented** | — | Add Linux pthread_setaffinity_np / macOS QoS pinning. |
+| `RT-04` | CPU affinity | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/Cargo.toml`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/batch.rs` |  |
 | `RT-05` | Priority execution queues | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` |  |
 | `RT-06` | Deadline-aware scheduling | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/deadline.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/budget.rs` |  |
 | `RT-07` | Low-overhead event processing | `P1` | **Not Implemented** | — | Benchmark 1M+ msg/s ring-buffer event ingestion. |

@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-04",
+  "timestamp_utc": "2026-12-17T03:50:18Z",
+  "touched_crates": [
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/pool_admission.py",
+    "benchmarks/wlk/worker_placement.py",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/batch/placement.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/batch/placement/tests.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/measure.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "WorkerPlacement",
+    "WorkerPlacement::allowed_cpus",
+    "Pool::with_placement"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Allocate placement data only during worker creation. Test invalid sizes, rejected initialization and shared admission limits. Measure live memory while all guest lanes remain allocated. Final physical footprint and RSS were 4,268,572 and 13,959,168 bytes, then 4,334,096 and 13,090,816 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Only configure the current worker. Verify effective settings across multiple calls and guest traps. Check that the creating thread keeps its original configuration and output order is stable."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Validate requested CPUs against the allowed mask, reject duplicate or out-of-range IDs and do not change process-level scheduling policy. Keep the existing admission and memory checks."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Exercise actual CPU masks in x86-64 and ARM64 Linux guests. macOS has thread scheduling classes, with no guarantee of a particular core. Unsupported placement fails explicitly."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Worker setup uses existing platform bindings and Rayon. No change to module compilation, the guest import table or generated code."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Leave default pool constructors unchanged. The new constructor takes a request per native thread and an optional shared admission guard."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare the same four-worker, 64-lane batches with inherited and user-initiated scheduling. Timed calls include ordered guest results, with output checks included in throughput. Warm p50 / p95 / p99 were 267,875 / 420,958 / 585,291 ns, then 260,042 / 513,916 / 1,305,375 ns. Throughput was 3537.48 and 3047 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --release --offline --locked -p wasmer-world -- --test-threads=1",
+      "passed": true,
+      "summary": "The enabled release unit, integration and documentation tests passed on macOS."
+    },
+    {
+      "command": "cargo +nightly check --release --locked --offline -p wasmer-world",
+      "passed": true,
+      "summary": "The release library compiled."
+    },
+    {
+      "command": "cargo +nightly clippy --release --locked --offline -p wasmer-world --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "Strict Clippy passed."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check changed Rust modules",
+      "passed": true,
+      "summary": "The checked Rust modules passed rustfmt."
+    },
+    {
+      "command": "cargo +nightly test --target x86_64-unknown-linux-gnu --release --no-run --locked --offline -p wasmer-world --lib and run batch::placement:: under QEMU",
+      "passed": true,
+      "summary": "The focused tests passed under Linux x86-64 emulation."
+    },
+    {
+      "command": "Run all enabled wasmer-world library tests on x86-64 Linux under QEMU",
+      "passed": true,
+      "summary": "The Linux library tests passed."
+    },
+    {
+      "command": "cargo +nightly test --target aarch64-unknown-linux-gnu --release --no-run --locked --offline -p wasmer-world --lib and run batch::placement:: under HVF",
+      "passed": true,
+      "summary": "The focused tests passed in an ARM Linux guest."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/worker_placement.py",
+      "passed": true,
+      "summary": "All four runs matched the independently computed ordering and digest over 5,001 batches of 64 lanes per process. Each explicit request had to pass worker-side verification."
+    },
+    {
+      "command": "Check the fresh Cargo artifact, target platform, source path and SHA-256 of the Linux x86-64 test executable.",
+      "passed": true,
+      "summary": "The Linux x86-64 executable was freshly built from this checkout."
+    },
+    {
+      "command": "Check the fresh Cargo artifact, target platform, source path and SHA-256 of the Linux ARM64 test executable.",
+      "passed": true,
+      "summary": "The Linux ARM64 executable was freshly built from this checkout."
+    },
+    {
+      "command": "Check Cargo executable origin, SDK source path and SHA-256 before the macOS timing run.",
+      "passed": true,
+      "summary": "The release test executable was rebuilt from this checkout in a private target directory."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
