@@ -58,9 +58,19 @@ pub fn mk_pages(n: u32) -> Pages {
 }
 
 /// Virtual reservation per CPython 3.13 + SQLite 3.53 world: 128 MiB (2,048 Wasm pages).
-/// Physical RAM committed at fork time via `wasmer_engine::CowMemoryBuffer` (`mach_vm_remap`) = 0 bytes!
+/// Private startup pages are discarded after the module has initialized.
 pub const PY_MAX_RESERVATION_BYTES: usize = 128 * 1024 * 1024;
+const PY_INITIAL_PAGES: u32 = 320;
 pub const PY_MAX_PAGES: u32 = (PY_MAX_RESERVATION_BYTES / WASM_PAGE_SIZE) as u32;
+
+fn python_memory_type(initial: Pages) -> MemoryType {
+    let Ok(ty) = MemoryType::new(
+        initial.max(mk_pages(PY_INITIAL_PAGES)),
+        Some(Pages::max_value()),
+        true,
+    );
+    ty
+}
 
 // ============================================================================
 // Shared In-Memory Base Filesystem + Engine-Native Per-World CoW Overlay VFS
@@ -2119,7 +2129,7 @@ impl ThreadWorldPool {
     ) -> PooledPythonWorld {
         let (host_mem, mem) = Memory::new_cow(
             &mut self.store,
-            MemoryType::new(mk_pages(320), Some(mk_pages(65536)), true).unwrap(),
+            python_memory_type(mk_pages(PY_INITIAL_PAGES)),
             mk_pages(PY_MAX_PAGES),
         )
         .expect("create engine-native CowLinearMemory");
@@ -2253,6 +2263,19 @@ impl ThreadWorldPool {
         }
     }
 
+    fn fork_memory(
+        &mut self,
+        snapshot: &CowMemBuffer,
+    ) -> Result<(Memory, CowLinearMemory), String> {
+        let ty = python_memory_type(snapshot.used_pages());
+        let style = self.store.engine().tunables().memory_style(&ty);
+        let memory =
+            CowLinearMemory::new_zeroed_for_snapshot(snapshot, ty, mk_pages(PY_MAX_PAGES), style)
+                .map_err(|e| e.to_string())?;
+        let host = Memory::from_cow(&mut self.store, memory.clone()).map_err(|e| e.to_string())?;
+        Ok((host, memory))
+    }
+
     /// Fallible variant of [`Self::fork_world`] returning `Err(String)` when the store's
     /// configured `max_table_elements` budget rejects `Table::new` or `Instance::new`.
     pub fn try_fork_world(
@@ -2260,13 +2283,17 @@ impl ThreadWorldPool {
         snap: &PythonWorldSnapshot,
         seed_mix: u64,
     ) -> Result<PooledPythonWorld, String> {
-        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
-        let (wasm_mem, mem) = Memory::new_cow(
-            &mut self.store,
-            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
-            mk_pages(PY_MAX_PAGES),
-        )
-        .map_err(|e| e.to_string())?;
+        let (host, mem) = self.fork_memory(&snap.mem_snap)?;
+        self.try_fork_with_memory(snap, seed_mix, host, mem)
+    }
+
+    fn try_fork_with_memory(
+        &mut self,
+        snap: &PythonWorldSnapshot,
+        seed_mix: u64,
+        wasm_mem: Memory,
+        mem: CowLinearMemory,
+    ) -> Result<PooledPythonWorld, String> {
         let mut kclone = snap.kernel_snap.clone();
         if seed_mix != 0 {
             kclone.rng_state ^= seed_mix;
@@ -2339,81 +2366,23 @@ impl ThreadWorldPool {
         })
     }
 
-    /// Duplicates (`forks`) a brand-new, simultaneously resident live CPython 3.13 + SQLite 3.53 world
-    /// inside this thread's `Store` in <1 ms via Hardware Copy-on-Write (`mach_vm_remap`) + `CHK-02`!
+    /// Fork a new independently resident Python world in this thread's store.
     pub fn fork_world(&mut self, snap: &PythonWorldSnapshot, seed_mix: u64) -> PooledPythonWorld {
-        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
-        let (host_mem, mem) = Memory::new_cow(
-            &mut self.store,
-            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
-            mk_pages(PY_MAX_PAGES),
-        )
-        .expect("create engine-native CowLinearMemory");
-        let mut kclone = snap.kernel_snap.clone();
-        if seed_mix != 0 {
-            kclone.rng_state ^= seed_mix;
-        }
-        let ctx_data = Arc::new(GuestCtx {
-            mem: mem.clone(),
-            table: Mutex::new(None),
-            kernel: Mutex::new(kclone),
-            dylink_handles: Mutex::new(None),
-        });
-        let (imports, wasm_mem, table, stack_pointer) =
-            self.make_instance_imports(&ctx_data, host_mem);
-        let _guard = ActiveCtxGuard::set(ctx_data.clone());
-
-        let instance = Instance::new(&mut self.store, &self.module, &imports)
-            .expect("instantiate forked python");
-
-        // Replace data segments with exact Copy-on-Write live Python+SQLite heap (`0` bytes copied!)
-        mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
-        // Restore ALL mutable Wasm globals (both imported and internal non-exported mimalloc TLS globals) via CHK-02!
-        instance
-            .restore_mutable_globals(&mut self.store, &snap.globals_snap)
-            .expect("CHK-02 restore_mutable_globals on fork");
-
-        *ctx_data.dylink_handles.lock().unwrap() = Some(DylinkWorldHandles {
-            wasm_mem: wasm_mem.clone(),
-            stack_pointer: stack_pointer.clone(),
-            main_instance: instance.clone(),
-            side_instances: Vec::new(),
-            side_weak_cells: Vec::new(),
-        });
-
-        let fn_py_run = instance
-            .exports
-            .get_typed_function::<i32, i32>(&self.store, "PyRun_SimpleString")
-            .unwrap();
-
-        PooledPythonWorld {
-            ctx_data,
-            mem,
-            wasm_mem,
-            table,
-            stack_pointer,
-            fn_py_run,
-            cmd_buf_ptr: snap.cmd_buf_ptr,
-            instance,
-            side_instances: Vec::new(),
-        }
+        self.try_fork_world(snap, seed_mix)
+            .expect("fork Python world")
     }
 
     /// Forks a full multi-instance `CPython 3.13 + SQLite 3.53 + k dynamically loaded WASIX .so`
     /// world into `self.store` (even across threads or after the source `Store` was dropped!)
-    /// using Hardware Copy-on-Write (`mach_vm_remap`) + `CHK-04` [`wasmer_engine::InstanceGroupSnapshot`].
+    /// using the native memory backend and `CHK-04` [`wasmer_engine::InstanceGroupSnapshot`].
     pub fn fork_multi_instance_world(
         &mut self,
         snap: &MultiInstanceWorldSnapshot,
         seed_mix: u64,
     ) -> PooledPythonWorld {
-        let init_pages = snap.mem_snap.used_pages().max(mk_pages(320));
-        let (host_mem, mem) = Memory::new_cow(
-            &mut self.store,
-            MemoryType::new(init_pages, Some(mk_pages(65536)), true).unwrap(),
-            mk_pages(PY_MAX_PAGES),
-        )
-        .expect("create engine-native CowLinearMemory");
+        let (host_mem, mem) = self
+            .fork_memory(&snap.mem_snap)
+            .expect("allocate fork memory");
         let mut kclone = snap.kernel_snap.clone();
         if seed_mix != 0 {
             kclone.rng_state ^= seed_mix;
@@ -2552,7 +2521,7 @@ impl ThreadWorldPool {
             side_weak_cells.push(cells);
         }
 
-        // 1. Overwrite linear memory with zero-copy Mach CoW snapshot (`0` bytes copied!)
+        // Discard startup writes before restoring globals and function references.
         mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
 
         // 2. Atomically restore ALL `1 + k` Instance mutable global sets (GOT.mem, GOT.func,
@@ -2593,7 +2562,7 @@ impl ThreadWorldPool {
         }
     }
 
-    /// Rewinds `world` in-place to `snap` in ~30 microseconds using `CHK-02`!
+    /// Rewind memory and mutable globals and restore the saved kernel state.
     pub fn rewind(&mut self, world: &mut PooledPythonWorld, snap: &PythonWorldSnapshot) {
         world.mem.rewind_from(&snap.mem_snap).expect("CowLinearMemory::rewind_from");
         *world.ctx_data.kernel.lock().unwrap() = snap.kernel_snap.clone();
@@ -2713,7 +2682,7 @@ impl ThreadWorldPool {
     pub fn into_blank_world_executor(mut self, base_fs: Arc<BaseMemFs>) -> PyWorldExecutor {
         let (host_mem, mem) = Memory::new_cow(
             &mut self.store,
-            MemoryType::new(mk_pages(320), Some(mk_pages(65536)), true).unwrap(),
+            python_memory_type(mk_pages(PY_INITIAL_PAGES)),
             mk_pages(PY_MAX_PAGES),
         )
         .expect("create blank CowLinearMemory");

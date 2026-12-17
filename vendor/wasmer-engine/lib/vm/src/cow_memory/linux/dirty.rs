@@ -3,7 +3,7 @@
 //! workers' write tracking alone. Never interpret a general anonymous heap
 //! or a private view of a different file this way.
 
-use super::{Arc, CowMemoryBuffer, File, FileExt, View};
+use super::{Arc, CowMemoryBuffer, File, FileExt, Image, View};
 use std::sync::OnceLock;
 
 // Documentation/admin-guide/mm/pagemap.rst. Physical page numbers are unused.
@@ -26,12 +26,12 @@ struct Reader {
 }
 
 impl Reader {
-    fn current(origin: &Arc<File>) -> Option<&'static Self> {
+    fn current(origin: &Arc<Image>) -> Option<&'static Self> {
         static READER: OnceLock<Option<Reader>> = OnceLock::new();
         READER.get_or_init(|| Self::probe(origin)).as_ref()
     }
 
-    fn probe(origin: &Arc<File>) -> Option<Self> {
+    fn probe(origin: &Arc<Image>) -> Option<Self> {
         let fd = File::open("/proc/self/pagemap").ok()?;
         let page = region::page::size();
         let (mapped, _view) = View::map(Arc::clone(origin), page, page, page)?;
@@ -97,7 +97,7 @@ impl CowMemoryBuffer {
         if !self.shares_origin(src) {
             return None;
         }
-        let reader = Reader::current(src.original_file()?)?;
+        let reader = Reader::current(src.original_image()?)?;
         let mut runs = [(0, 0); MAX_RUNS];
         let count = reader.runs(self.region.addr, self.byte_len(), &mut runs)?;
         let mut bytes = 0;
@@ -151,6 +151,7 @@ mod tests {
         assert_eq!(reader.runs(1, page, &mut []), None);
         reader.fd = super::super::freeze(&[0; 2 * ENTRY])
             .expect("zero file")
+            .file
             .try_clone()
             .expect("test fd");
         assert_eq!(reader.runs(page, page, &mut []), Some(0));
@@ -165,7 +166,7 @@ mod tests {
         let image = snapshot(boundary + 16);
         let mut child = image.fork_cow().expect("child");
         let reader =
-            Reader::current(image.original_file().expect("origin")).expect("probed pagemap");
+            Reader::current(image.original_image().expect("origin")).expect("probed pagemap");
         let len = child.byte_len();
         let digest = ModuleHash::sha256(image.as_slice());
         assert_eq!(ModuleHash::sha256(child.as_slice()), digest);

@@ -1039,6 +1039,33 @@ impl CowLinearMemory {
         })
     }
 
+    /// Allocate zeroed memory for module initialization before restoring `snapshot`.
+    ///
+    /// On Linux a same-size sealed image can back the new private mapping.
+    /// Start functions still see a blank heap. Call [Self::rewind_from] after
+    /// instantiation to discard their writes and expose the snapshot contents.
+    pub fn new_zeroed_for_snapshot(
+        snapshot: &CowMemoryBuffer,
+        ty: MemoryType,
+        reservation_pages: Pages,
+        style: MemoryStyle,
+    ) -> Result<Self, MemoryError> {
+        let mem = Self::new_with_style(ty, reservation_pages, style)?;
+        mem.set_zero_on_drop(snapshot.zero_on_drop());
+        #[cfg(target_os = "linux")]
+        {
+            let mut state = mem
+                .inner
+                .state
+                .lock()
+                .map_err(|_| MemoryError::Region("new linear memory lock poisoned".into()))?;
+            if state.buf.start_blank(snapshot)? {
+                mem.publish_definition_locked(&state);
+            }
+        }
+        Ok(mem)
+    }
+
     /// Creates a new working [`CowLinearMemory`] initialized via Copy-on-Write from `snapshot`.
     pub fn from_snapshot(
         snapshot: &CowMemoryBuffer,

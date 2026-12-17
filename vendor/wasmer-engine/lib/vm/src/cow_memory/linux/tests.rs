@@ -17,20 +17,25 @@ fn image() -> CowMemoryBuffer {
 #[test]
 fn seals_and_lifetime_are_shared_without_sharing_private_writes() {
     let original = image();
-    let file = original.original_file().expect("memfd available");
-    let weak = Arc::downgrade(file);
-    assert!(file.write_at(b"x", 0).is_err());
-    assert!(file.set_len(0).is_err());
-    assert!(file.set_len(2 * original.byte_len() as u64).is_err());
+    let image_file = original.original_image().expect("memfd available");
+    let weak = Arc::downgrade(image_file);
+    assert!(image_file.file.write_at(b"x", 0).is_err());
+    assert!(image_file.file.set_len(0).is_err());
+    assert!(
+        image_file
+            .file
+            .set_len(2 * original.byte_len() as u64)
+            .is_err()
+    );
     let mut left = original.fork_cow().expect("left");
     let right = original.fork_cow().expect("right");
     assert!(Arc::ptr_eq(
-        file,
-        left.original_file().expect("shared file")
+        image_file,
+        left.original_image().expect("shared file")
     ));
     assert!(Arc::ptr_eq(
-        file,
-        right.original_file().expect("shared file")
+        image_file,
+        right.original_image().expect("shared file")
     ));
     left.write_bytes(0, b"xyz").expect("private header");
     left.zero_range(left.byte_len() - 1, 1)
@@ -40,8 +45,8 @@ fn seals_and_lifetime_are_shared_without_sharing_private_writes() {
     let child = left.fork_cow().expect("nested fork");
     assert_eq!(child.as_slice(), left.as_slice());
     assert!(!Arc::ptr_eq(
-        file,
-        child.original_file().expect("changed root")
+        image_file,
+        child.original_image().expect("changed root")
     ));
     drop(original);
     drop(right);
@@ -55,9 +60,9 @@ fn escaped_mutable_pointer_never_becomes_a_clean_source_again() {
     let original = image();
     let mut copy = original.fork_cow().expect("new view");
     let p = copy.base_ptr();
-    assert!(copy.original_file().is_none());
+    assert!(copy.original_image().is_none());
     copy.overwrite_cow_from(&original).expect("rewind");
-    assert!(copy.original_file().is_none());
+    assert!(copy.original_image().is_none());
     // SAFETY: the original writable mapping is pinned across the rewind.
     unsafe { p.write_volatile(9) };
     let fork = copy.fork_cow().expect("fork after raw update");
@@ -115,7 +120,7 @@ fn unrelated_parent_and_resized_children_never_reuse_stale_pages() {
         let n = resized.byte_len().min(b.byte_len());
         assert_eq!(&resized.as_slice()[..n], &b.as_slice()[..n]);
         assert!(resized.as_slice()[n..].iter().all(|&v| v == 0));
-        assert_eq!(resized.original_file().is_some(), size <= 3);
+        assert_eq!(resized.original_image().is_some(), size <= 3);
     }
 }
 

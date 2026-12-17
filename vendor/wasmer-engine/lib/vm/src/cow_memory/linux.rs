@@ -4,19 +4,28 @@
 
 use super::{Arc, CowMemoryBuffer, Pages, RawRegion};
 use std::fs::File;
+use std::ops::Range;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::FileExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+// Keep sparse startup metadata bounded even for alternating nonzero pages.
+const MAX_INITIAL_RUNS: usize = 64;
+
+struct Image {
+    file: File,
+    initialized: Box<[Range<usize>]>,
+}
+
 pub(super) struct View {
-    file: Arc<File>,
+    image: Arc<Image>,
     len: usize,
     // An escaped raw pointer can still write after a subsequent restore. This
     // bit only changes from true to false, even when the bytes agree again.
     original: AtomicBool,
 }
 
-fn freeze(bytes: &[u8]) -> Option<Arc<File>> {
+fn freeze(bytes: &[u8]) -> Option<Arc<Image>> {
     // SAFETY: a static C string, no writable shared mappings and no inherited fd.
     let fd = unsafe {
         libc::memfd_create(
@@ -33,25 +42,39 @@ fn freeze(bytes: &[u8]) -> Option<Arc<File>> {
     // Keep holes in sparse zero-filled heaps. Coalesce adjacent nonzero pages
     // into a single write without allocating a second copy of the payload.
     let page_bytes = region::page::size();
+    let mut initialized = Vec::new();
+    let mut write = |range: Range<usize>| -> Option<()> {
+        file.write_all_at(&bytes[range.clone()], range.start as u64)
+            .ok()?;
+        if initialized.len() < MAX_INITIAL_RUNS {
+            initialized.push(range);
+        } else {
+            // Include holes between excess runs in the last startup clear.
+            initialized.last_mut()?.end = range.end;
+        }
+        Some(())
+    };
     let mut start = None;
     for (i, chunk) in bytes.chunks(page_bytes).enumerate() {
         let offset = i * page_bytes;
         if chunk.iter().any(|&byte| byte != 0) {
             start.get_or_insert(offset);
         } else if let Some(first) = start.take() {
-            file.write_all_at(&bytes[first..offset], first as u64)
-                .ok()?;
+            write(first..offset)?;
         }
     }
     if let Some(first) = start {
-        file.write_all_at(&bytes[first..], first as u64).ok()?;
+        write(first..bytes.len())?;
     }
     let seals = libc::F_SEAL_GROW | libc::F_SEAL_SHRINK | libc::F_SEAL_WRITE | libc::F_SEAL_SEAL;
     // SAFETY: the fd belongs to file and the third argument is a valid seal mask.
     if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_ADD_SEALS, seals) } < 0 {
         return None;
     }
-    Some(Arc::new(file))
+    Some(Arc::new(Image {
+        file,
+        initialized: initialized.into_boxed_slice(),
+    }))
 }
 
 impl View {
@@ -60,7 +83,7 @@ impl View {
     }
 
     fn map(
-        file: Arc<File>,
+        image: Arc<Image>,
         len: usize,
         accessible: usize,
         reserved: usize,
@@ -83,7 +106,7 @@ impl View {
                 len,
                 libc::PROT_READ | libc::PROT_WRITE,
                 libc::MAP_PRIVATE | libc::MAP_FIXED,
-                file.as_raw_fd(),
+                image.file.as_raw_fd(),
                 0,
             )
         };
@@ -93,7 +116,7 @@ impl View {
         Some((
             region,
             Self {
-                file,
+                image,
                 len,
                 original: AtomicBool::new(true),
             },
@@ -102,10 +125,10 @@ impl View {
 }
 
 impl CowMemoryBuffer {
-    fn original_file(&self) -> Option<&Arc<File>> {
+    fn original_image(&self) -> Option<&Arc<Image>> {
         let view = self.view.as_ref()?;
         (!self.zero_on_drop && view.len == self.byte_len() && view.original.load(Ordering::Relaxed))
-            .then_some(&view.file)
+            .then_some(&view.image)
     }
 
     pub(super) fn linux_snapshot(&self) -> Option<Self> {
@@ -114,7 +137,7 @@ impl CowMemoryBuffer {
             return None;
         }
         let file = self
-            .original_file()
+            .original_image()
             .cloned()
             .or_else(|| freeze(self.as_slice()))?;
         let (region, view) = View::map(file, len, len, len)?;
@@ -130,7 +153,7 @@ impl CowMemoryBuffer {
 
     /// Install a private view before this buffer is handed to the guest.
     pub(super) fn share_initial(&mut self, src: &Self, used: Pages) -> bool {
-        let Some(file) = src.original_file() else {
+        let Some(file) = src.original_image() else {
             return false;
         };
         let accessible = used.bytes().0;
@@ -151,12 +174,32 @@ impl CowMemoryBuffer {
         true
     }
 
+    /// Run before the new buffer or its pointer leaves the allocator. Startup
+    /// code must see zeroes, even if the future parent contains secrets.
+    pub(super) fn start_blank(&mut self, src: &Self) -> Result<bool, super::MemoryError> {
+        let Some(image) = src.original_image() else {
+            return Ok(false);
+        };
+        if self.used_pages != src.used_pages || !self.share_initial(src, self.used_pages) {
+            return Ok(false);
+        }
+        // A truncated image can share a longer file, including its run list.
+        let len = self.byte_len();
+        for run in &image.initialized {
+            if run.start >= len {
+                break;
+            }
+            self.zero_range(run.start, run.end.min(len) - run.start)?;
+        }
+        Ok(true)
+    }
+
     fn shares_origin(&self, src: &Self) -> bool {
-        let (Some(view), Some(file)) = (&self.view, src.original_file()) else {
+        let (Some(view), Some(file)) = (&self.view, src.original_image()) else {
             return false;
         };
         !self.zero_on_drop
-            && Arc::ptr_eq(file, &view.file)
+            && Arc::ptr_eq(file, &view.image)
             && src.byte_len() == view.len
             && self.byte_len() == view.len
     }

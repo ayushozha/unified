@@ -49,7 +49,7 @@ fn measure_image_sharing() {
     .expect("capture");
     let setup = start.elapsed().as_nanos();
     drop(seed);
-    assert_eq!(parent.original_file().is_some(), private);
+    assert_eq!(parent.original_image().is_some(), private);
     assert_eq!(ModuleHash::sha256(parent.as_slice()), hash);
     const COPIES: usize = 32;
     let mut copies = Vec::with_capacity(COPIES);
@@ -58,10 +58,10 @@ fn measure_image_sharing() {
         let start = Instant::now();
         let branch = parent.fork_cow_resized(pages, pages).expect("branch");
         forks.push(start.elapsed().as_nanos());
-        if let Some(file) = parent.original_file() {
+        if let Some(file) = parent.original_image() {
             assert!(Arc::ptr_eq(
                 file,
-                branch.original_file().expect("same image")
+                branch.original_image().expect("same image")
             ));
         } else {
             assert!(branch.view.is_none());
