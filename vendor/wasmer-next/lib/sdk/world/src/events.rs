@@ -2,6 +2,9 @@
 use crate::{Error, MAX_BATCH_SIZE, Step, World};
 use crossbeam_queue::ArrayQueue;
 
+mod timing;
+pub use timing::{EventTiming, TimedEvent, TimedOutcome};
+
 /// One operation on an episode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -37,11 +40,28 @@ impl Event {
 /// Preallocated, nonblocking FIFO. Use a single consumer for one ordered episode.
 /// Producers can share the queue via a reference or an Arc. Dropping the queue
 /// discards pending work. A guest snapshot does not include the host queue.
-pub struct EventQueue(ArrayQueue<Event>);
+pub struct EventQueue<T = Event>(ArrayQueue<T>);
 
 impl EventQueue {
-    /// Reserve between one and MAX_BATCH_SIZE entries.
+    /// Reserve between one and MAX_BATCH_SIZE ordinary entries.
     pub fn new(capacity: usize) -> Result<Self, Error> {
+        Self::allocate(capacity)
+    }
+
+    /// Reserve the same number of timestamped entries as a plain queue.
+    pub fn timed(capacity: usize) -> Result<EventQueue<TimedEvent>, Error> {
+        EventQueue::allocate(capacity)
+    }
+
+    /// Consume one event without holding the queue during guest execution.
+    /// Errors consume their event but leave the episode intact.
+    pub fn process_next(&self, world: &mut World) -> Option<(u64, Result<Outcome, Error>)> {
+        self.pop().map(|event| event.apply(world))
+    }
+}
+
+impl<T> EventQueue<T> {
+    fn allocate(capacity: usize) -> Result<Self, Error> {
         if !(1..=MAX_BATCH_SIZE).contains(&capacity) {
             return Err(Error::Config("event capacity outside the supported range"));
         }
@@ -49,19 +69,13 @@ impl EventQueue {
     }
 
     /// Return the original event when full. Never evict an earlier submission.
-    pub fn push(&self, event: Event) -> Result<(), Event> {
+    pub fn push(&self, event: T) -> Result<(), T> {
         self.0.push(event)
     }
 
     /// Transfer the next event to the caller, or return None if currently empty.
-    pub fn pop(&self) -> Option<Event> {
+    pub fn pop(&self) -> Option<T> {
         self.0.pop()
-    }
-
-    /// Consume one event without holding the queue during guest execution.
-    /// Errors consume their event but leave the episode intact.
-    pub fn process_next(&self, world: &mut World) -> Option<(u64, Result<Outcome, Error>)> {
-        self.pop().map(|event| event.apply(world))
     }
 }
 

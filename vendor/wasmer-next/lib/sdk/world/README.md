@@ -201,3 +201,32 @@ is volatile host state and stays outside world snapshots. Consumers can use
 pop to take ownership without executing an event. Choose a capacity up to
 MAX_BATCH_SIZE. Allocation happens once at construction. The transport test
 measures delivery on two busy threads separately from guest execution.
+
+## Timing an event
+
+Capture arrival once, before the first attempt to submit. On a full queue
+retry the returned TimedEvent unchanged. A completion carries its identifier
+and all three timestamps, even for a failed transaction.
+
+```rust
+use wasmer_world::{Command, Error, Event, EventQueue, World};
+
+fn observe(world: &mut World) -> Result<(), Error> {
+    let queue = EventQueue::timed(32)?;
+    let event = Event { id: 3, command: Command::Step(1) }.timestamp();
+    queue.push(event).map_err(|_| Error::State("queue full".into()))?;
+    if let Some(reply) = queue.process_next(world) {
+        let span = reply.timing;
+        assert_eq!(span.wait_ns() + span.service_ns(), span.elapsed_ns());
+        println!("event {} took {} ns", reply.id, span.elapsed_ns());
+        reply.result?;
+    }
+    Ok(())
+}
+```
+
+Read arrival_ns, start_ns and finish_ns relative to one process-local
+monotonic epoch. These are elapsed nanoseconds. Consecutive readings can
+tie, and the units do not specify hardware resolution. Values saturate at
+u64::MAX. Never compare these values across processes or interpret them
+as dates. Ordinary events do not contain timestamps or read this clock.

@@ -25,7 +25,7 @@ mod batch;
 mod budget;
 pub use budget::AgentBudget;
 mod events;
-pub use events::{Command, Event, EventQueue, Outcome};
+pub use events::{Command, Event, EventQueue, EventTiming, Outcome, TimedEvent, TimedOutcome};
 mod parity;
 mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
