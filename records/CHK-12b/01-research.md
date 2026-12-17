@@ -11,3 +11,9 @@ Extend the existing pool's fork allocator, using the store's style and the exact
 ## Verification scope
 
 Test these paths with the stock digest-checked WASIX Python, SQLite, a paused generator, deterministic random values and private files. Exercise branches with different writes, a no-start import case, ordinary fallback and store cleanup. Run the same operations on the previous blank allocation and the new image, with live and changed memory readings and separate timing for fork, restore and the next verified turn. Use fresh offline Linux guests. Cross-architecture emulation is useful for behavior only. A locally virtualized result does not set the production cluster SLO.
+
+## Revised before implementation
+
+Inspecting the Wasm sections found an automatic start section in the stock interpreter and all 238 local extension binaries. Limiting sharing to modules without startup code would bypass the target workload. Instead, retain the already known nonzero runs as part of each frozen image. Zero those ranges in the new private view **before** handing memory to any module. Leave holes zero, cap the list and over-zero any excess fragmented tail. A compact child can be shorter than its backing file, so clip all ranges to the child's visible size. This first fork does pay for private writes. After instantiation discard them along with the module's initialization writes to reveal the exact original snapshot. Keep the normal allocator for unsupported platforms or unrelated sizes.
+
+This design avoids changing the address or replacing a live mapping. It also avoids a second scan or a [filesystem-dependent hole search](https://man7.org/linux/man-pages/man2/lseek.2.html). Test an actual automatic start function that records the value it saw, clipped ranges, fragmentation, zero-on-drop and cold creation time as well as restored state.
