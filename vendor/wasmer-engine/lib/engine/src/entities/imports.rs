@@ -2,9 +2,49 @@
 //! manipulate and access a wasm module's imports including memories, tables, globals, and
 //! functions.
 use crate::{Exports, Extern, Module, error::LinkError};
+use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use wasmer_types::ImportError;
+
+// Keep the map's owned keys and public iterators. Both forms compare and
+// hash as the same tuple, including the boundary between the two names.
+trait ImportName {
+    fn names(&self) -> (&str, &str);
+}
+
+impl ImportName for (String, String) {
+    fn names(&self) -> (&str, &str) {
+        (&self.0, &self.1)
+    }
+}
+
+impl ImportName for (&str, &str) {
+    fn names(&self) -> (&str, &str) {
+        *self
+    }
+}
+
+impl<'a> Borrow<dyn ImportName + 'a> for (String, String) {
+    fn borrow(&self) -> &(dyn ImportName + 'a) {
+        self
+    }
+}
+
+impl Hash for dyn ImportName + '_ {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.names().hash(state);
+    }
+}
+
+impl PartialEq for dyn ImportName + '_ {
+    fn eq(&self, other: &Self) -> bool {
+        self.names() == other.names()
+    }
+}
+
+impl Eq for dyn ImportName + '_ {}
 
 /// All of the import data used when instantiating.
 ///
@@ -53,11 +93,7 @@ impl Imports {
     /// import_object.get_export("module", "name");
     /// ```
     pub fn get_export(&self, module: &str, name: &str) -> Option<Extern> {
-        if self.exists(module, name) {
-            let ext = &self.map[&(module.to_string(), name.to_string())];
-            return Some(ext.clone());
-        }
-        None
+        self.map.get(&(module, name) as &dyn ImportName).cloned()
     }
 
     /// Returns if an export exist for a given module and name.
@@ -69,8 +105,7 @@ impl Imports {
     /// import_object.exists("module", "name");
     /// ```
     pub fn exists(&self, module: &str, name: &str) -> bool {
-        self.map
-            .contains_key(&(module.to_string(), name.to_string()))
+        self.map.contains_key(&(module, name) as &dyn ImportName)
     }
 
     /// Returns true if the Imports contains namespace with the provided name.
@@ -138,13 +173,27 @@ impl Imports {
     /// This means the returned `Vec<Extern>` might be a subset of the imports contained in `self`.
     #[allow(clippy::result_large_err)]
     pub fn imports_for_module(&self, module: &Module) -> Result<Vec<Extern>, LinkError> {
+        // The native artifact already contains the import names in source
+        // order. Build full import types only for diagnostics on a miss.
+        #[cfg(feature = "sys")]
+        if module.sys_artifact().is_some() {
+            let keys = &module.info().imports;
+            let mut resolved = Vec::with_capacity(keys.len());
+            for key in keys.keys() {
+                let Some(value) = self.get_export(&key.module, &key.field) else {
+                    break;
+                };
+                resolved.push(value);
+            }
+            if resolved.len() == keys.len() {
+                return Ok(resolved);
+            }
+        }
+
         let mut ret = vec![];
         for import in module.imports() {
-            if let Some(imp) = self
-                .map
-                .get(&(import.module().to_string(), import.name().to_string()))
-            {
-                ret.push(imp.clone());
+            if let Some(imp) = self.get_export(import.module(), import.name()) {
+                ret.push(imp);
             } else {
                 return Err(LinkError::Import(
                     import.module().to_string(),
