@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INF-04",
+  "capability_ids": [
+    "INF-04"
+  ],
+  "timestamp_utc": "2026-12-17T04:28:39Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/image_mirror.py",
+  "method": "Fresh host processes in directory, archive, archive, directory order. Both paths install the same pinned files into new private storage, including size and digest checks. Report inventory setup and separate one-time tar creation. Timed installs include writing files, with no fsync. Reopening installed bytes, process launch and cleanup excluded. Warm samples may benefit from filesystem caching. Final process memory after the last install. No network, guest execution, model calls or registry latency included.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 1531624.5,
+      "p50": 1421958,
+      "p95": 1641291,
+      "p99": 1641291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 155663395.5,
+      "p50": 154128958,
+      "p95": 157197833,
+      "p99": 157197833,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 154350052,
+      "p50": 151763750,
+      "p95": 161256250,
+      "p99": 161256250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 6.48,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 16499156.0,
+        "rss": 27484160.0
+      },
+      "live": {
+        "ri_phys_footprint": 201286292.0,
+        "rss": 212205568.0
+      }
+    },
+    "host_events": [
+      {
+        "Decompressions": 169,
+        "Compressions": 0,
+        "Swapins": 4,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 1532,
+        "Compressions": 0,
+        "Swapins": 12,
+        "Swapouts": 0
+      }
+    ],
+    "installs": 6
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 1560666.5,
+      "p50": 1517750,
+      "p95": 1603583,
+      "p99": 1603583,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 148280375,
+      "p50": 147078208,
+      "p95": 149482542,
+      "p99": 149482542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 4,
+      "mean": 151382187.5,
+      "p50": 143541333,
+      "p95": 166147917,
+      "p99": 166147917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 6.61,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 16294344.0,
+        "rss": 27287552.0
+      },
+      "live": {
+        "ri_phys_footprint": 21111264.0,
+        "rss": 32169984.0
+      }
+    },
+    "host_events": [
+      {
+        "Decompressions": 106,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 619,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    ],
+    "installs": 6,
+    "build_ns": 229065625,
+    "sha256": "f9b3146ba47f6e7b09e416673aa744a561cf8d741aa707b8b1b3e91c1022edf4",
+    "archive_bytes": 223774720,
+    "bundles": [
+      "analytics",
+      "bridge",
+      "chronolab",
+      "clients",
+      "database",
+      "math",
+      "python313",
+      "shell",
+      "testing",
+      "validation",
+      "web"
+    ],
+    "files": 70,
+    "payload_bytes": 223713266
+  },
+  "correctness_checks": [
+    {
+      "name": "Closed file set",
+      "passed": true,
+      "detail": "Reopened each of 70 members and checked its SHA-256 after every fresh installation. No unlisted files allowed."
+    },
+    {
+      "name": "Unchanged archive",
+      "passed": true,
+      "detail": "The verified input tar retained its digest after all trials."
+    }
+  ],
+  "verdict": "PASS"
+}

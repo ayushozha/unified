@@ -1,0 +1,736 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12k",
+  "capability_ids": [
+    "RL-12",
+    "RL-13",
+    "RL-21",
+    "RL-22"
+  ],
+  "timestamp_utc": "2026-12-17T02:56:04Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/training_curves.py",
+  "method": "Fresh CPU processes. Flat credit covers the complete independent trajectory. Replay and shared modes assign credit at the fork. Recovery keeps two older states and retries at most once if all grades agree below full reward. A retry at the opening uses flat credit. Timing includes command generation, every branch, grading and optimization. Setup excludes module imports. Final trainer footprint and RSS precede evaluation. Worker samples and system-wide memory pressure are separate. CSV files include every update and held-out case. One fixed seed. Paired two-sided exact tests concern the fixed adapters on these synthetic cases, with no adjustment for multiple comparisons. PASS certifies execution, not quality improvement.",
+  "baseline_metrics": {
+    "mode": "flat",
+    "seed": 17,
+    "group": 8,
+    "temperature": 1.6,
+    "updates": 120,
+    "calls": 5017,
+    "evaluation": {
+      "n": 200,
+      "solved": 99,
+      "elapsed_ns": 489821152625,
+      "commands": 1448
+    },
+    "learning_rate": 5e-05,
+    "clip": 0.2,
+    "beta": 0.04,
+    "threads": 4,
+    "start": [
+      309789752,
+      370720768
+    ],
+    "live": [
+      2646167296,
+      2468528128
+    ],
+    "setup_ns": {
+      "n": 1,
+      "mean": 15088298125,
+      "p50": 15088298125,
+      "p95": 15088298125,
+      "p99": 15088298125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "worker_end": {
+      "memory": [
+        974882496,
+        272515072
+      ],
+      "saved": 0,
+      "turns": 6465
+    },
+    "total_ns": 2253201206125,
+    "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+    "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+    "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+    "adapter_after": "df78062ab39770297c7600385f9dc4fa260243c873c79a60646c9e99ee0a4067",
+    "adapter_file": "4da24f9321dcad1f0fc7d468f54c9ebe8f35ef22ba98e7ba1ae1be51259e09c7",
+    "packages": {
+      "torch": "2.15.0",
+      "peft": "0.21.3",
+      "transformers": "5.27.1",
+      "safetensors": "0.8.0"
+    },
+    "system_page_events": {
+      "Decompressions": 30230565,
+      "Compressions": 34959500,
+      "Swapins": 69777,
+      "Swapouts": 611728
+    },
+    "held_out": {
+      "solved": 99,
+      "n": 200,
+      "mean_reward": 1.697,
+      "mean_equity_cents": 119526.62,
+      "by_tier": {
+        "orders": {
+          "solved": 50,
+          "n": 50,
+          "mean_reward": 2.0,
+          "mean_equity_cents": 125243.86
+        },
+        "reports": {
+          "solved": 49,
+          "n": 50,
+          "mean_reward": 1.988,
+          "mean_equity_cents": 121339.16
+        },
+        "service": {
+          "solved": 0,
+          "n": 50,
+          "mean_reward": 1.4,
+          "mean_equity_cents": 117600.58
+        },
+        "compound": {
+          "solved": 0,
+          "n": 50,
+          "mean_reward": 1.4,
+          "mean_equity_cents": 113922.9
+        }
+      }
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 15441184000,
+      "p50": 15441184000,
+      "p95": 15441184000,
+      "p99": 15441184000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 119,
+      "mean": 14550037387.94,
+      "p50": 13246763125,
+      "p95": 26430642209,
+      "p99": 32959289833,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.07,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 309789752,
+        "rss": 370720768
+      },
+      "live": {
+        "ri_phys_footprint": 2646167296,
+        "rss": 2468528128
+      }
+    },
+    "training_trace": "3dd8d1819f6ad9f220817b4b2dc3f5f2fb826d297a2bbff7ad739387e747f372",
+    "train_seconds": 1747.162965,
+    "optimizer_seconds": 883.272,
+    "rollout_seconds": 863.624,
+    "episodes": 960,
+    "retries": 0,
+    "recovered": 0,
+    "zero_credit": 28,
+    "first_20_reward": 1.2269,
+    "last_20_reward": 1.6175,
+    "maximum_sampled_bytes": {
+      "trainer_physical": 3404795960,
+      "trainer_rss": 2801139712,
+      "worker_physical": 1015826088,
+      "worker_rss": 661979136
+    },
+    "versus_base": {
+      "new_solves": 99,
+      "lost_solves": 0,
+      "p_two_sided": 3.1554436208840472e-30,
+      "paired_mean_equity_delta_cents": 14033.44
+    }
+  },
+  "candidate_metrics": {
+    "mode": "tree",
+    "seed": 17,
+    "group": 8,
+    "temperature": 1.6,
+    "updates": 120,
+    "calls": 3248,
+    "evaluation": {
+      "n": 200,
+      "solved": 49,
+      "elapsed_ns": 422745775750,
+      "commands": 1448
+    },
+    "learning_rate": 5e-05,
+    "clip": 0.2,
+    "beta": 0.04,
+    "threads": 4,
+    "start": [
+      317752328,
+      374603776
+    ],
+    "live": [
+      2607369648,
+      2151661568
+    ],
+    "setup_ns": {
+      "n": 1,
+      "mean": 14965158125,
+      "p50": 14965158125,
+      "p95": 14965158125,
+      "p99": 14965158125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "worker_end": {
+      "memory": [
+        968787672,
+        295813120
+      ],
+      "saved": 0,
+      "turns": 4696
+    },
+    "total_ns": 1050690058125,
+    "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+    "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+    "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+    "adapter_after": "729b88636567db7483f76f7acc77ee4bb143b1f0d32176c4f864ba5e0827d35a",
+    "adapter_file": "a929fe228f8f717dc512b92e126fa4b017f6c2f78e44926eb50565d7e12669cc",
+    "packages": {
+      "torch": "2.15.0",
+      "peft": "0.21.3",
+      "transformers": "5.27.1",
+      "safetensors": "0.8.0"
+    },
+    "system_page_events": {
+      "Decompressions": 5817369,
+      "Compressions": 6099571,
+      "Swapins": 19419,
+      "Swapouts": 0
+    },
+    "held_out": {
+      "solved": 49,
+      "n": 200,
+      "mean_reward": 1.297,
+      "mean_equity_cents": 110089.84,
+      "by_tier": {
+        "orders": {
+          "solved": 0,
+          "n": 50,
+          "mean_reward": 1.2,
+          "mean_equity_cents": 106717.1
+        },
+        "reports": {
+          "solved": 49,
+          "n": 50,
+          "mean_reward": 1.988,
+          "mean_equity_cents": 121339.16
+        },
+        "service": {
+          "solved": 0,
+          "n": 50,
+          "mean_reward": 1.4,
+          "mean_equity_cents": 117600.58
+        },
+        "compound": {
+          "solved": 0,
+          "n": 50,
+          "mean_reward": 0.6,
+          "mean_equity_cents": 94702.5
+        }
+      }
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 4966699667,
+      "p50": 4966699667,
+      "p95": 4966699667,
+      "p99": 4966699667,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 119,
+      "mean": 5099793940.42,
+      "p50": 5045371834,
+      "p95": 7099845875,
+      "p99": 8242647125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.2,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 317752328,
+        "rss": 374603776
+      },
+      "live": {
+        "ri_phys_footprint": 2607369648,
+        "rss": 2151661568
+      }
+    },
+    "training_trace": "f7f9349164a22058c30e64d98f0d6da16140281a811859af775b1c1e4adda8fe",
+    "train_seconds": 611.898603,
+    "optimizer_seconds": 58.101,
+    "rollout_seconds": 553.741,
+    "episodes": 960,
+    "retries": 0,
+    "recovered": 0,
+    "zero_credit": 55,
+    "first_20_reward": 1.105,
+    "last_20_reward": 1.4069,
+    "maximum_sampled_bytes": {
+      "trainer_physical": 3233762952,
+      "trainer_rss": 3017490432,
+      "worker_physical": 1010484928,
+      "worker_rss": 1095270400
+    },
+    "versus_base": {
+      "new_solves": 49,
+      "lost_solves": 0,
+      "p_two_sided": 3.552713678800501e-15,
+      "paired_mean_equity_delta_cents": 4596.65
+    },
+    "versus_flat": {
+      "new_solves": 0,
+      "lost_solves": 50,
+      "p_two_sided": 1.7763568394002505e-15,
+      "paired_mean_equity_delta_cents": -9436.79
+    },
+    "controls": {
+      "base": {
+        "mode": "base",
+        "seed": 17,
+        "group": 8,
+        "temperature": 1.6,
+        "updates": 0,
+        "calls": 0,
+        "evaluation": {
+          "n": 200,
+          "solved": 0,
+          "elapsed_ns": 317365285583,
+          "commands": 1123
+        },
+        "learning_rate": 5e-05,
+        "clip": 0.2,
+        "beta": 0.04,
+        "threads": 4,
+        "start": [
+          305611832,
+          371458048
+        ],
+        "live": [
+          2408729408,
+          2176237568
+        ],
+        "setup_ns": 15608839708,
+        "worker_end": {
+          "memory": [
+            960661136,
+            490373120
+          ],
+          "saved": 0,
+          "turns": 1123
+        },
+        "total_ns": 333999350417,
+        "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+        "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+        "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+        "adapter_after": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+        "adapter_file": null,
+        "packages": {
+          "torch": "2.15.0",
+          "peft": "0.21.3",
+          "transformers": "5.27.1",
+          "safetensors": "0.8.0"
+        },
+        "system_page_events": {
+          "Decompressions": 1341110,
+          "Compressions": 1438542,
+          "Swapins": 1881,
+          "Swapouts": 0
+        },
+        "held_out": {
+          "solved": 0,
+          "n": 200,
+          "mean_reward": 1.0,
+          "mean_equity_cents": 105493.18,
+          "by_tier": {
+            "orders": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.2,
+              "mean_equity_cents": 106717.5
+            },
+            "reports": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.4,
+              "mean_equity_cents": 108938.48
+            },
+            "service": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.4,
+              "mean_equity_cents": 117651.62
+            },
+            "compound": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 0.0,
+              "mean_equity_cents": 88665.14
+            }
+          }
+        }
+      },
+      "replay": {
+        "mode": "replay",
+        "seed": 17,
+        "group": 8,
+        "temperature": 1.6,
+        "updates": 120,
+        "calls": 4928,
+        "evaluation": {
+          "n": 200,
+          "solved": 49,
+          "elapsed_ns": 418449847792,
+          "commands": 1448
+        },
+        "learning_rate": 5e-05,
+        "clip": 0.2,
+        "beta": 0.04,
+        "threads": 4,
+        "start": [
+          319865888,
+          376700928
+        ],
+        "live": [
+          2720747264,
+          2397044736
+        ],
+        "setup_ns": {
+          "n": 1,
+          "mean": 13065297041,
+          "p50": 13065297041,
+          "p95": 13065297041,
+          "p99": 13065297041,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "worker_end": {
+          "memory": [
+            969230064,
+            371113984
+          ],
+          "saved": 0,
+          "turns": 6376
+        },
+        "total_ns": 1025204964708,
+        "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+        "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+        "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+        "adapter_after": "729b88636567db7483f76f7acc77ee4bb143b1f0d32176c4f864ba5e0827d35a",
+        "adapter_file": "a929fe228f8f717dc512b92e126fa4b017f6c2f78e44926eb50565d7e12669cc",
+        "packages": {
+          "torch": "2.15.0",
+          "peft": "0.21.3",
+          "transformers": "5.27.1",
+          "safetensors": "0.8.0"
+        },
+        "system_page_events": {
+          "Decompressions": 4495842,
+          "Compressions": 4890226,
+          "Swapins": 106020,
+          "Swapouts": 47013
+        },
+        "held_out": {
+          "solved": 49,
+          "n": 200,
+          "mean_reward": 1.297,
+          "mean_equity_cents": 110089.84,
+          "by_tier": {
+            "orders": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.2,
+              "mean_equity_cents": 106717.1
+            },
+            "reports": {
+              "solved": 49,
+              "n": 50,
+              "mean_reward": 1.988,
+              "mean_equity_cents": 121339.16
+            },
+            "service": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.4,
+              "mean_equity_cents": 117600.58
+            },
+            "compound": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 0.6,
+              "mean_equity_cents": 94702.5
+            }
+          }
+        },
+        "first_step_ns": {
+          "n": 1,
+          "mean": 4614970750,
+          "p50": 4614970750,
+          "p95": 4614970750,
+          "p99": 4614970750,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_step_ns": {
+          "n": 119,
+          "mean": 4940252271.02,
+          "p50": 4841872208,
+          "p95": 6783179833,
+          "p99": 7153883209,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "verified_steps_per_second": 0.2,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 319865888,
+            "rss": 376700928
+          },
+          "live": {
+            "ri_phys_footprint": 2720747264,
+            "rss": 2397044736
+          }
+        },
+        "training_trace": "f7f9349164a22058c30e64d98f0d6da16140281a811859af775b1c1e4adda8fe",
+        "train_seconds": 592.559555,
+        "optimizer_seconds": 51.256,
+        "rollout_seconds": 541.249,
+        "episodes": 960,
+        "retries": 0,
+        "recovered": 0,
+        "zero_credit": 55,
+        "first_20_reward": 1.105,
+        "last_20_reward": 1.4069,
+        "maximum_sampled_bytes": {
+          "trainer_physical": 3314912976,
+          "trainer_rss": 3385671680,
+          "worker_physical": 1015301848,
+          "worker_rss": 1160069120
+        },
+        "versus_base": {
+          "new_solves": 49,
+          "lost_solves": 0,
+          "p_two_sided": 3.552713678800501e-15,
+          "paired_mean_equity_delta_cents": 4596.65
+        },
+        "versus_flat": {
+          "new_solves": 0,
+          "lost_solves": 50,
+          "p_two_sided": 1.7763568394002505e-15,
+          "paired_mean_equity_delta_cents": -9436.79
+        }
+      },
+      "recovery": {
+        "mode": "recovery",
+        "seed": 17,
+        "group": 8,
+        "temperature": 1.6,
+        "updates": 120,
+        "calls": 4442,
+        "evaluation": {
+          "n": 200,
+          "solved": 49,
+          "elapsed_ns": 451778341625,
+          "commands": 1448
+        },
+        "learning_rate": 5e-05,
+        "clip": 0.2,
+        "beta": 0.04,
+        "threads": 4,
+        "start": [
+          309773368,
+          373882880
+        ],
+        "live": [
+          2605190672,
+          2250817536
+        ],
+        "setup_ns": {
+          "n": 1,
+          "mean": 14157138375,
+          "p50": 14157138375,
+          "p95": 14157138375,
+          "p99": 14157138375,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "worker_end": {
+          "memory": [
+            976357056,
+            372080640
+          ],
+          "saved": 0,
+          "turns": 5890
+        },
+        "total_ns": 1301626500084,
+        "model_sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+        "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+        "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+        "adapter_after": "aedbd3a11bbefe5bf2020f84783548b091fd23ae5074785c965ca78dd52c7dcc",
+        "adapter_file": "fd047c2dd6fc07a789c42c8d9aa331ee5a2759372377dff52e461b3301c850e3",
+        "packages": {
+          "torch": "2.15.0",
+          "peft": "0.21.3",
+          "transformers": "5.27.1",
+          "safetensors": "0.8.0"
+        },
+        "system_page_events": {
+          "Decompressions": 6003244,
+          "Compressions": 6443793,
+          "Swapins": 84116,
+          "Swapouts": 43409
+        },
+        "held_out": {
+          "solved": 49,
+          "n": 200,
+          "mean_reward": 1.297,
+          "mean_equity_cents": 110089.84,
+          "by_tier": {
+            "orders": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.2,
+              "mean_equity_cents": 106717.1
+            },
+            "reports": {
+              "solved": 49,
+              "n": 50,
+              "mean_reward": 1.988,
+              "mean_equity_cents": 121339.16
+            },
+            "service": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 1.4,
+              "mean_equity_cents": 117600.58
+            },
+            "compound": {
+              "solved": 0,
+              "n": 50,
+              "mean_reward": 0.6,
+              "mean_equity_cents": 94702.5
+            }
+          }
+        },
+        "first_step_ns": {
+          "n": 1,
+          "mean": 5159647625,
+          "p50": 5159647625,
+          "p95": 5159647625,
+          "p99": 5159647625,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_step_ns": {
+          "n": 119,
+          "mean": 6969564069.6,
+          "p50": 6350542167,
+          "p95": 12869608458,
+          "p99": 16037858042,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "verified_steps_per_second": 0.14,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 309773368,
+            "rss": 373882880
+          },
+          "live": {
+            "ri_phys_footprint": 2605190672,
+            "rss": 2250817536
+          }
+        },
+        "training_trace": "958bad3aa52eaffc9179714c780bb621133cf0668cb3d099b87b3723c79ba3cc",
+        "train_seconds": 834.602266,
+        "optimizer_seconds": 77.267,
+        "rollout_seconds": 757.271,
+        "episodes": 1296,
+        "retries": 42,
+        "recovered": 28,
+        "zero_credit": 24,
+        "first_20_reward": 1.1562,
+        "last_20_reward": 1.3738,
+        "maximum_sampled_bytes": {
+          "trainer_physical": 3074657976,
+          "trainer_rss": 2911092736,
+          "worker_physical": 1019528872,
+          "worker_rss": 1101873152
+        },
+        "versus_base": {
+          "new_solves": 49,
+          "lost_solves": 0,
+          "p_two_sided": 3.552713678800501e-15,
+          "paired_mean_equity_delta_cents": 4596.65
+        },
+        "versus_flat": {
+          "new_solves": 0,
+          "lost_solves": 50,
+          "p_two_sided": 1.7763568394002505e-15,
+          "paired_mean_equity_delta_cents": -9436.79
+        }
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Aligned starting state",
+      "passed": true,
+      "detail": "Check the actual frozen parameter digest, initial adapter, model file, seed, settings, CPU threads and dependencies."
+    },
+    {
+      "name": "Matched shared-state and replay training",
+      "passed": true,
+      "detail": "Compare all training trajectories, terminal grades, final learned weights and held-out greedy actions."
+    },
+    {
+      "name": "Work accounting",
+      "passed": true,
+      "detail": "All sampled commands, discarded attempts and prefix replays are included."
+    },
+    {
+      "name": "Complete holdout",
+      "passed": true,
+      "detail": "Each final model performed one greedy evaluation on each held-out case. Functional verification has no minimum learning gain."
+    }
+  ],
+  "verdict": "PASS"
+}
