@@ -736,6 +736,21 @@ impl CowMemoryBuffer {
         Ok(())
     }
 
+    /// Rewind a paused branch, preserving clean resident pages when possible.
+    ///
+    /// For a private Linux view of the same sealed snapshot, returns the number
+    /// of host pages discarded, including any swapped pages. Returns `None`
+    /// after a normal full rewind when selective tracking is unavailable.
+    /// Prefer [Self::overwrite_cow_from] if the next step reads very little.
+    pub fn overwrite_dirty_from(&mut self, snapshot: &Self) -> Result<Option<usize>, MemoryError> {
+        #[cfg(target_os = "linux")]
+        if let Some(count) = self.restore_dirty(snapshot) {
+            return Ok(Some(count));
+        }
+        self.overwrite_cow_from(snapshot)?;
+        Ok(None)
+    }
+
     /// Grows the accessible region of this working buffer up to `new_used_pages`.
     pub fn grow_to(&mut self, new_used_pages: Pages) -> Result<(), MemoryError> {
         if new_used_pages < self.used_pages {
@@ -1171,6 +1186,24 @@ impl CowLinearMemory {
     /// Rewinds this linear memory in-place to `snapshot` via Copy-on-Write remap and updates
     /// its active `VMMemoryDefinition` length atomically.
     pub fn rewind_from(&self, snapshot: &CowMemoryBuffer) -> Result<(), MemoryError> {
+        self.rewind_using(snapshot, CowMemoryBuffer::overwrite_cow_from)
+    }
+
+    /// Like [Self::rewind_from], retaining clean resident pages where supported.
+    /// Returns the number of discarded host pages, or `None` on a full reset.
+    /// See [CowMemoryBuffer::overwrite_dirty_from] for the trade-off.
+    pub fn rewind_dirty_from(
+        &self,
+        snapshot: &CowMemoryBuffer,
+    ) -> Result<Option<usize>, MemoryError> {
+        self.rewind_using(snapshot, CowMemoryBuffer::overwrite_dirty_from)
+    }
+
+    fn rewind_using<T>(
+        &self,
+        snapshot: &CowMemoryBuffer,
+        apply: fn(&mut CowMemoryBuffer, &CowMemoryBuffer) -> Result<T, MemoryError>,
+    ) -> Result<T, MemoryError> {
         if let Some(max) = self.inner.decl_ty.maximum()
             && snapshot.used_pages() > max
         {
@@ -1180,10 +1213,14 @@ impl CowLinearMemory {
                 attempted_delta: Pages::try_from_pages(diff).unwrap_or_else(|_| Pages::max_value()),
             });
         }
-        let mut g = self.inner.state.lock().unwrap();
-        g.buf.overwrite_cow_from(snapshot)?;
+        let mut g = self
+            .inner
+            .state
+            .lock()
+            .map_err(|_| MemoryError::Region("linear memory lock poisoned".into()))?;
+        let result = apply(&mut g.buf, snapshot)?;
         self.publish_definition_locked(&g);
-        Ok(())
+        Ok(result)
     }
 
     /// Currently committed size in WebAssembly [`Pages`].

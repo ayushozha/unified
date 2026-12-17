@@ -151,15 +151,22 @@ impl CowMemoryBuffer {
         true
     }
 
-    pub(super) fn restore_original(&mut self, src: &Self) -> bool {
+    fn shares_origin(&self, src: &Self) -> bool {
         let (Some(view), Some(file)) = (&self.view, src.original_file()) else {
             return false;
         };
-        if self.zero_on_drop
-            || !Arc::ptr_eq(file, &view.file)
-            || src.byte_len() != view.len
-            || self.byte_len() != view.len
-        {
+        !self.zero_on_drop
+            && Arc::ptr_eq(file, &view.file)
+            && src.byte_len() == view.len
+            && self.byte_len() == view.len
+    }
+
+    pub(super) fn restore_original(&mut self, src: &Self) -> bool {
+        self.shares_origin(src) && self.discard(0, self.byte_len())
+    }
+
+    fn discard(&mut self, start: usize, end: usize) -> bool {
+        if start >= end || end > self.byte_len() {
             return false;
         }
         // SAFETY: the entire range is still a private mapping of this exact
@@ -167,13 +174,15 @@ impl CowMemoryBuffer {
         // A failed discard falls back to a complete copy from the source.
         unsafe {
             libc::madvise(
-                self.region.addr as *mut libc::c_void,
-                view.len,
+                (self.region.addr + start) as *mut libc::c_void,
+                end - start,
                 libc::MADV_DONTNEED,
             ) == 0
         }
     }
 }
+
+mod dirty;
 
 #[cfg(test)]
 mod measurement;
