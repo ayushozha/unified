@@ -625,6 +625,31 @@ impl_context_object! {
     function_environments => (VMFunctionEnvironment, FunctionEnvironment),
 }
 
+impl VMExceptionObj {
+    /// Only a retained tag has a stable signature. For untyped legacy payloads
+    /// conservatively inspect each initialized word as a possible reference.
+    fn references<'a>(
+        &'a mut self,
+        tags: &'a StoreArena<VMTag>,
+        kind: wasmer_types::Type,
+    ) -> impl Iterator<Item = &'a wasmer_types::RawValue> {
+        let types = self
+            .tag_owner
+            .as_ref()
+            .and_then(|_| tags.get_occupied(self.tag()))
+            .map(|tag| tag.signature.params());
+        self.payload_mut()
+            .iter()
+            .enumerate()
+            .filter_map(move |(i, value)| {
+                types
+                    .and_then(|params| params.get(i))
+                    .is_none_or(|ty| *ty == kind)
+                    .then_some(value)
+            })
+    }
+}
+
 impl StoreObject for VMExceptionObj {
     const KIND: StoreObjectKind = StoreObjectKind::Exception;
 
@@ -643,6 +668,7 @@ impl StoreObject for VMExceptionObj {
         if ctx.tags.slot(tag).is_some() {
             let owner = StoreHandle::retain_internal(ctx, tag);
             handle.get_mut(ctx).tag_owner = Some(owner);
+            ctx.deferred_dirty = true;
         }
     }
 }
@@ -1017,6 +1043,7 @@ impl StoreObjects {
         if !self.deferred_instances.is_empty()
             || !self.deferred_functions.is_empty()
             || !self.deferred_externs.is_empty()
+            || !self.exceptions.is_empty()
         {
             self.deferred_dirty = true;
         }
@@ -1450,16 +1477,8 @@ impl StoreObjects {
                             }
                         }
                     }
-                    StoreObjectKind::Exception => {
-                        if let Some(slot) = self.exceptions.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
-                            && !slot.has_external_handles()
-                            && self.exceptions.remove_slot(idx).is_some()
-                        {
-                            reclaimed += 1;
-                        }
-                    }
+                    // Another exception or a global may still hold this raw index.
+                    StoreObjectKind::Exception => {}
                 }
             }
 
@@ -1513,6 +1532,7 @@ impl StoreObjects {
                 candidate_functions.extend(self.deferred_functions.drain(..));
             }
 
+            reclaimed += self.reclaim_exceptions();
             reclaimed += self.reclaim_externs();
             if !self.tracker.has_pending()
                 && candidate_instances.is_empty()
@@ -1553,7 +1573,7 @@ impl StoreObjects {
         };
 
         if escaped
-            && self.any_live_table_or_global_holds_funcref_range(
+            && self.any_live_root_holds_funcref_range(
                 &[],
                 &std::collections::HashMap::new(),
                 &std::collections::HashMap::new(),
@@ -1698,7 +1718,7 @@ impl StoreObjects {
                     if !local_funcrefs.is_empty() {
                         let base = local_funcrefs.as_ptr() as usize;
                         let end = base + std::mem::size_of_val(local_funcrefs);
-                        if self.any_live_table_or_global_holds_funcref_range(
+                        if self.any_live_root_holds_funcref_range(
                             &s_dead,
                             &dead_tbl_imps,
                             &dead_glob_imps,
@@ -2129,16 +2149,24 @@ impl StoreObjects {
         freed
     }
 
-    /// Checks whether any funcref `VMTable` or `FuncRef` `VMGlobal` that remains **live outside
+    /// Checks whether a table, global or exception that remains **live outside
     /// `s_dead`** holds a `VMFuncRef` pointing into `[base, end)`.
-    fn any_live_table_or_global_holds_funcref_range(
-        &self,
+    fn any_live_root_holds_funcref_range(
+        &mut self,
         s_dead: &[InternalStoreHandle<VMInstance>],
         dead_tbl_imps: &std::collections::HashMap<usize, u32>,
         dead_glob_imps: &std::collections::HashMap<usize, u32>,
         base: usize,
         end: usize,
     ) -> bool {
+        for exception in self.exceptions.iter_mut() {
+            if exception
+                .references(&self.tags, wasmer_types::Type::FuncRef)
+                .any(|value| (base..end).contains(&value.funcref()))
+            {
+                return true;
+            }
+        }
         for (tbl_idx, tbl_slot) in self.tables.slots.iter().enumerate() {
             let SlotState::Occupied(ref vm_tbl) = tbl_slot.state else {
                 continue;
@@ -2193,6 +2221,56 @@ impl StoreObjects {
         false
     }
 
+    /// Guest catches may never create a host handle. Trace exception
+    /// references from host handles and globals before recycling their slots.
+    /// An explicit stack handles deep or cyclic graphs without recursion.
+    fn reclaim_exceptions(&mut self) -> usize {
+        if self.exceptions.is_empty() {
+            return 0;
+        }
+        let mut live = vec![false; self.exceptions.capacity_slots()];
+        let mut pending = Vec::new();
+        for (i, slot) in self.exceptions.slots.iter().enumerate() {
+            if let SlotState::Occupied(exception) = &slot.state
+                && (slot.has_external_handles() || exception.tag_owner.is_none())
+            {
+                pending.push(i);
+            }
+        }
+        for global in self.globals.iter() {
+            if global.ty().ty == wasmer_types::Type::ExceptionRef {
+                // SAFETY: the occupied global holds an initialized exnref.
+                // The idle store is exclusively borrowed for this pass.
+                let value = unsafe { global.vmglobal().as_ref().val.exnref() };
+                if let Some(i) = value.checked_sub(1) {
+                    pending.push(i as usize);
+                }
+            }
+        }
+        while let Some(i) = pending.pop() {
+            let Some(mark) = live.get_mut(i) else {
+                continue;
+            };
+            if std::mem::replace(mark, true) {
+                continue;
+            }
+            if let SlotState::Occupied(exception) = &mut self.exceptions.slots[i].state {
+                for value in exception.references(&self.tags, wasmer_types::Type::ExceptionRef) {
+                    if let Some(index) = value.exnref().checked_sub(1) {
+                        pending.push(index as usize);
+                    }
+                }
+            }
+        }
+        let mut freed = 0;
+        for (i, marked) in live.into_iter().enumerate() {
+            if !marked && self.exceptions.remove_slot(i).is_some() {
+                freed += 1;
+            }
+        }
+        freed
+    }
+
     /// A raw externref in a table, global or exception can outlive its final host
     /// handle. Recheck the same generation until the last root goes away.
     /// Scan the roots once for the batch, after removing dead tables.
@@ -2204,19 +2282,8 @@ impl StoreObjects {
         self.deferred_externs.dedup();
         let mut roots = vec![false; self.extern_objs.capacity_slots() + 1];
         for exception in self.exceptions.iter_mut() {
-            // Only trust a retained tag. A legacy raw payload without a
-            // signature can conservatively pin its own words, never the arena.
-            let types = exception
-                .tag_owner
-                .as_ref()
-                .and_then(|_| self.tags.get_occupied(exception.tag()))
-                .map(|tag| tag.signature.params());
-            for (i, value) in exception.payload_mut().iter().enumerate() {
-                if types
-                    .and_then(|params| params.get(i))
-                    .is_none_or(|ty| *ty == wasmer_types::Type::ExternRef)
-                    && let Some(root) = roots.get_mut(value.externref())
-                {
+            for value in exception.references(&self.tags, wasmer_types::Type::ExternRef) {
+                if let Some(root) = roots.get_mut(value.externref()) {
                     *root = true;
                 }
             }
