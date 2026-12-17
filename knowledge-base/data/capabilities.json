@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:33:14Z",
+  "updated_at_utc": "2026-12-17T00:35:22Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2159,14 +2159,20 @@
       "description": "Turn-local group advantages via live branching without separate PRM.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/rl.rs"
+        "benchmarks/omniworld/engine/src/rl.rs",
+        "benchmarks/omniworld/incident_grpo.py",
+        "benchmarks/omniworld/test_turn_credit.py",
+        "benchmarks/omniworld/TurnCredit.md",
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/wlk/turn_credit.py"
       ],
       "evidence": [
-        "CounterfactualNode distillation verified"
+        "CounterfactualNode distillation verified",
+        "records/RL-22/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Extend to token-sequence multi-turn LLM GRPO updates."
+      "gaps": ""
     },
     {
       "id": "RL-23",
