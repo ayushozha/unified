@@ -28,6 +28,17 @@ impl Rollout {
             branched_mode,
             steps_per_worker,
         } = *self;
+        // In the fixture, record every real or speculative action before the
+        // guest executes it. Keep both allocation and recording out of release runs.
+        #[cfg(test)]
+        let mut all_actions = Vec::new();
+        #[cfg(test)]
+        let mut env_step =
+            |pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, action: usize| {
+                assert!(action < ACT_DIM);
+                all_actions.push(u8::try_from(action).unwrap());
+                env_step(pool, world, action)
+            };
         let mut rng = Rng64::new(
             run_seed
                 .wrapping_mul(1_000_003)
@@ -178,6 +189,8 @@ impl Rollout {
             env_steps: steps_used,
             episodes: eps_done.max(1),
             rewinds: rewinds_used,
+            #[cfg(test)]
+            all_actions,
         }
     }
 }

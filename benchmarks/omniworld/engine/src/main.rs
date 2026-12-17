@@ -920,6 +920,8 @@ enum EvalShiftMode {
 }
 
 struct WorkerBatchOut {
+    #[cfg(test)]
+    all_actions: Vec<u8>,
     samples: Vec<PpoSample>,
     cf_nodes: Vec<CounterfactualNode>,
     env_steps: usize,
