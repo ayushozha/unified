@@ -12,7 +12,7 @@ episode=Session(app)
 tool_turn=episode.respond
 "#;
 
-fn start(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, case: &Value) {
+pub(super) fn start(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, case: &Value) {
     let mut config = case["initial"].clone();
     config["settings"]["horizon"] = json!(8);
     config["settings"]["damaged"] = json!(true);
@@ -20,13 +20,13 @@ fn start(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, case: &Value
     exec(pool, world, OPEN);
 }
 
-fn patch(case: &Value) -> String {
+pub(super) fn patch(case: &Value) -> String {
     let path = case["edit"][0].as_str().expect("file");
     let body = case["edit"][1].as_str().expect("source");
     format!("<patch file=\"{path}\">{body}</patch>")
 }
 
-fn turn(
+pub(super) fn turn(
     pool: &mut ThreadWorldPool,
     world: &mut PooledPythonWorld,
     command: &str,

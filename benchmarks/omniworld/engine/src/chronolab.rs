@@ -8,6 +8,7 @@ mod branches;
 mod scenarios;
 mod services;
 mod tools;
+mod vault;
 
 fn exec(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld, code: &str) -> String {
     let (rc, log) = pool.try_exec_python(world, code).expect("guest ran");
