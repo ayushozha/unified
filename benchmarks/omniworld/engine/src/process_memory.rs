@@ -61,3 +61,6 @@ pub(super) fn query_process_memory_bytes() -> (u64, u64) {
         .or_else(|| collect("/proc/self/smaps"))
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests;

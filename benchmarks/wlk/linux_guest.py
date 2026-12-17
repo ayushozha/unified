@@ -1,5 +1,6 @@
 """Boot one disposable, network-free ARM Linux process under Apple Hypervisor."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -9,6 +10,39 @@ from pathlib import Path
 
 from live_density import pressure
 from wasix_imports import memory
+
+
+def test_executable(root, package, *, binary=False):
+    build = subprocess.run(
+        [
+            "cargo",
+            "+nightly",
+            "test",
+            "-p",
+            package,
+            *(["--bin", package] if binary else ["--lib"]),
+            "--target",
+            "aarch64-unknown-linux-gnu",
+            "--locked",
+            "--release",
+            "--no-run",
+            "--message-format=json",
+        ],
+        cwd=root,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=1800,
+    )
+    items = (json.loads(line) for line in build.stdout.splitlines())
+    [exe] = [
+        obj["executable"]
+        for obj in items
+        if obj.get("executable")
+        and obj["target"]["name"].replace("-", "_") == package.replace("-", "_")
+        and obj["profile"]["test"]
+    ]
+    return exe
 
 
 def guest(binary, command, *, markers, timeout=180):

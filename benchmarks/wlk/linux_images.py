@@ -3,45 +3,13 @@
 import hashlib
 import json
 import re
-import subprocess
 from statistics import median
 
-from linux_guest import guest
+from linux_guest import guest, test_executable
 from measure import ROOT, distribution, save, step_summary
 
 TEST = "cow_memory::linux::measurement::measure_image_sharing"
 HEAP_BYTES = 4 * 1024 * 1024
-
-
-def executable():
-    build = subprocess.run(
-        [
-            "cargo",
-            "+nightly",
-            "test",
-            "-p",
-            "wasmer-vm",
-            "--lib",
-            "--target",
-            "aarch64-unknown-linux-gnu",
-            "--locked",
-            "--release",
-            "--no-run",
-            "--message-format=json",
-        ],
-        cwd=ROOT / "vendor/wasmer-engine",
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=1800,
-    )
-    items = (json.loads(line) for line in build.stdout.splitlines())
-    [exe] = [
-        obj["executable"]
-        for obj in items
-        if obj.get("executable") and obj["target"]["name"] == "wasmer_vm" and obj["profile"]["test"]
-    ]
-    return exe
 
 
 def run(exe, mode):
@@ -114,7 +82,7 @@ def summary(runs):
 
 
 def compare(control, candidate):
-    exe = executable()
+    exe = test_executable(ROOT / "vendor/wasmer-engine", "wasmer-vm")
     before, after = [], []
     for mode in (control, candidate, candidate, control):
         trial = run(exe, mode)
