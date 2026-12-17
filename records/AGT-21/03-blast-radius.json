@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-21",
+  "timestamp_utc": "2026-12-17T21:00:00Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer-engine",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/agt21_workload.py",
+    "benchmarks/omniworld/engine/src/agt21_bench.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/wlk/agt21_native.py",
+    "records/AGT-21/01-research.md",
+    "records/AGT-21/02-experiment-and-benchmark.json",
+    "records/AGT-21/03-blast-radius.json",
+    "records/AGT-21/03-blast-radius.md",
+    "vendor/wasmer-engine/Cargo.lock",
+    "vendor/wasmer-engine/lib/engine/src/entities/mod.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/world_hibernation.rs",
+    "vendor/wasmer-engine/lib/engine/tests/world_hibernation.rs",
+    "vendor/wasmer-engine/lib/vm/Cargo.toml",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/file_image.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/file_image/tests.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+    "vendor/wasmer-engine/lib/vm/src/lib.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_vm::CowMemoryBuffer::map_file_private",
+    "wasmer_vm::CowMemoryBuffer::is_file_backed",
+    "wasmer_vm::drop_file_cache",
+    "wasmer_vm::ensure_hole",
+    "wasmer_vm::prefetch_file_range",
+    "wasmer_engine::WORLD_HIBERNATION_MAGIC",
+    "wasmer_engine::WORLD_HIBERNATION_FORMAT_VERSION",
+    "wasmer_engine::HIBERNATION_MEMORY_ALIGNMENT",
+    "wasmer_engine::DEFAULT_MAX_HIBERNATION_METADATA_BYTES",
+    "wasmer_engine::HibernationError",
+    "wasmer_engine::HibernateOptions",
+    "wasmer_engine::WakeVerification",
+    "wasmer_engine::WakeOptions",
+    "wasmer_engine::HibernationReceipt",
+    "wasmer_engine::HibernationHeader",
+    "wasmer_engine::verify_hibernation_image",
+    "wasmer_engine::WorldSlot::hibernate_to_file",
+    "wasmer_engine::WorldSlot::wake_from_file"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "New MAP_PRIVATE|MAP_FIXED mappings of user files inside our own reservation. A file truncated in place after wake raises SIGBUS; a file rewritten in place changes untouched guest pages. Mitigations: exact length check before mapping, new file + rename on every hibernate (old inode stays valid for live mappings), 0600 + O_EXCL temp files, a private image directory is required. Any write, scrub, growth or escaped pointer clears the file-backed mark so a modified buffer is never re-mapped from the file. Every unsafe block has a SAFETY comment.",
+      "verification": "wasmer-vm lib 89/89 (5 new file_image tests incl. lazy residency via mincore, private writes, rewind/fork tail reset, zero_on_drop); engine world_hibernation 5/5 incl. atomic replace while an old mapping lives."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Private mappings keep woken siblings isolated; images are immutable.",
+      "verification": "16/16 real CPython worlds woken in mixed order with equal full-state SHA-256; equal after SIGKILL and a fresh process; 12-world mixed-order engine test."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "All lengths are bounded against the file before allocation; header+metadata BLAKE3, arch, engine id and caller digest are checked. Default Metadata wake does not hash the memory region; Full does. Digests are unkeyed (same as WCHK): untrusted storage needs SEC-14 encryption or a keyed MAC.",
+      "verification": "damaged_images_are_refused_with_typed_errors (magic, header, context, truncated, tiny, empty, trailing; memory flip caught by Full); image_from_another_engine_is_incompatible; OmniWorld truncated and damaged real images refused with Truncated and Corrupt; no panics."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Unix only (macOS + Linux share mmap/fadvise paths; Linux drops its sealed-memfd view before mapping a file). Non-Unix unchanged. Linux tests were not executed: no QEMU binary on this machine.",
+      "verification": "macOS arm64 tests and benchmarks; cargo build --target aarch64-unknown-linux-gnu -p wasmer-engine --tests succeeded."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No codegen or VMContext change; images bound to Engine::deterministic_id.",
+      "verification": "image_from_another_engine_is_incompatible (fuel-metered Cranelift vs Cranelift)."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Additive APIs only; six WCHK helpers made pub(crate); tempfile dev-dependency for wasmer-vm (already in the lock).",
+      "verification": "persistent_world_images, multi_instance_snapshot, function_table_snapshot, mutable_globals_snapshot, cow_vfs_fd_quotas_and_diff, artifact_cache_dag_and_security all pass unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "One Option check in fork_cow and overwrite_cow_from. After wake, requests run at the same speed as a never-hibernated world.",
+      "verification": "Steady state p50 0.037 ms after wake vs 0.037 ms never hibernated (20 requests each)."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "New files plus small additive edits; no data migration.",
+      "verification": "git revert -m 1 <merge_sha> removes the feature; .whib files are only produced by this code."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test -p wasmer-vm --lib",
+      "passed": true,
+      "summary": "89 passed (includes 8 existing cow_memory/pool tests and 5 new file_image tests)"
+    },
+    {
+      "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test world_hibernation --test persistent_world_images --test multi_instance_snapshot --test function_table_snapshot --test mutable_globals_snapshot --test cow_vfs_fd_quotas_and_diff --test artifact_cache_dag_and_security",
+      "passed": true,
+      "summary": "5+4+2+3+2+5+6 passed"
+    },
+    {
+      "command": "UNIFIED_OMNI_FIXTURES=... cargo +nightly test --release agt21 -- --ignored (benchmarks/omniworld/engine)",
+      "passed": true,
+      "summary": "cpython_worlds_hibernate_and_wake_with_identical_state passed"
+    },
+    {
+      "command": "cargo +nightly build --target aarch64-unknown-linux-gnu -p wasmer-engine --features sys,cranelift,wat --tests",
+      "passed": true,
+      "summary": "compiles; tests not executed (no QEMU on this machine)"
+    },
+    {
+      "command": "nightly cargo clippy -p wasmer-vm -p wasmer-engine --tests; cargo clippy --release --tests (omniworld); rustfmt --check on new files",
+      "passed": true,
+      "summary": "no warnings in new or changed AGT-21 code; pre-existing warnings and unformatted files elsewhere left alone"
+    }
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>. Delete any .whib files written by the feature; nothing else reads them.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "plain_english_report": "records/AGT-21/03-blast-radius.md"
+}
