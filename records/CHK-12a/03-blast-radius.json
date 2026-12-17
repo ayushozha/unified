@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-12a",
+  "timestamp_utc": "2026-12-17T02:57:37Z",
+  "touched_crates": [
+    "wasmer-vm"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/LinuxImages.md",
+    "benchmarks/wlk/linux_guest.py",
+    "benchmarks/wlk/linux_images.py",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "CowMemoryBuffer::fork_cow",
+    "CowMemoryBuffer::fork_cow_resized",
+    "CowMemoryBuffer::overwrite_cow_from",
+    "CowLinearMemory::from_snapshot"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "MAP_FIXED stays within an unpublished page-aligned reservation. No previously exposed base is replaced. Rust ownership closes descriptors and releases the mapping. Compare Linux PSS as well as host counters for the whole virtual machine. Final physical footprint and RSS were 552,625,412 and 582,737,920 bytes, then 426,779,836 and 456,941,568 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Each private view has its own write state. Check file identity and length. Never restore the original flag after a mutable pointer escapes. Hash the entire parent and each child before and after divergent writes."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "The anonymous file is close-on-exec and sealed against writes, resizing and further seal changes. Retain scrub handling, guard pages and error fallback. A file descriptor remains private to the engine."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Linux x86-64 emulation and ARM64 hardware virtualization exercised the kernel path. macOS ARM64 kept its original implementation. The measured Linux guests use two virtual CPUs."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Only backing store management changed. Both guest architectures compiled optimized VM tests. No generated instruction or layout used by compiled Wasm changed."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Public method signatures and byte-copy behavior on unsupported platforms remain. Fallback when the source changed, no sealed file exists or the reservation differs."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Separate the one-time capture, cold branch allocation, reset, three-page cycle and read-every-page cycle. The warm counters below are three writes, a reset and three checks. Memory pressure can change timing. Warm p50 / p95 / p99 were 70,750 / 87,541 / 98,875 ns, then 6,166 / 9,625 / 12,667 ns. Throughput was 13254.97 and 151255.74 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-vm --lib -- --test-threads=1",
+      "passed": true,
+      "summary": "83 VM library tests passed on macOS ARM64."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-engine --test world_slot_multiplexer -- --test-threads=1",
+      "passed": true,
+      "summary": "Six world slot tests passed on macOS ARM64."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline -p wasmer-vm --lib --target x86_64-unknown-linux-gnu --no-run, run cow_memory:: in Linux 6.1 x86-64 under QEMU TCG",
+      "passed": true,
+      "summary": "14 memory checks passed under x86-64 emulation, one measurement ignored."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline -p wasmer-vm --lib --target aarch64-unknown-linux-gnu --no-run, run cow_memory:: in Linux 6.1 ARM64 under HVF",
+      "passed": true,
+      "summary": "14 memory checks passed with hardware virtualization, one measurement ignored."
+    },
+    {
+      "command": "cargo +nightly clippy --target x86_64-unknown-linux-gnu --release --locked --offline -p wasmer-vm --lib --tests --no-deps and compare diagnostics to changed lines",
+      "passed": true,
+      "summary": "Zero new Clippy findings, five existing locations."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check lib/vm/src/cow_memory/linux.rs",
+      "passed": true,
+      "summary": "The Linux modules passed rustfmt."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/linux_images.py benchmarks/wlk/linux_guest.py",
+      "passed": true,
+      "summary": "Both Python runners passed Ruff."
+    },
+    {
+      "command": "ruff format --check --line-length 110 benchmarks/wlk/linux_images.py benchmarks/wlk/linux_guest.py",
+      "passed": true,
+      "summary": "Both runners passed formatting."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/linux_images.py",
+      "passed": true,
+      "summary": "All four guests passed the digest and private memory checks."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
