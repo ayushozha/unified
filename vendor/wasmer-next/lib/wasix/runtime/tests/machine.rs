@@ -1369,6 +1369,7 @@ async fn copies_fault_on_pages_the_page_map_keeps_from_them() {
 // Root upper tests use the same node operations as vfs-overlay's copy-up tests.
 #[cfg(unix)]
 mod root_upper {
+    mod restart;
     use super::*;
     use wlk_vfs::{NewKind, NewNode, Node, OpenOptions};
 
