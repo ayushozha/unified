@@ -24,6 +24,7 @@ mod chronolab;
 mod http;
 #[cfg(test)]
 mod latency_test;
+mod episodes;
 mod live_load;
 mod py_vm;
 mod rl;
@@ -897,111 +898,16 @@ fn evaluate_pure_policy_parallel(
     horizon: usize,
     test_time_rewind_guard: bool,
 ) -> EvalSummary {
-    let num_threads = 16usize;
-    let chunk_sz = world_seeds.len().div_ceil(num_threads);
-    let mut handles = Vec::new();
-
-    for chunk in world_seeds.chunks(chunk_sz) {
-        let seeds_vec = chunk.to_vec();
-        let net_cl = net.clone();
-        let eng = engine.clone();
-        let modu = module.clone();
-        let bsnap = base_py_snap.clone();
-        handles.push(thread::spawn(move || {
-            let mut pool = ThreadWorldPool::new(&eng, &modu);
-            let mut world = pool.fork_world(&bsnap, 0);
-            let mut sum_r = 0.0;
-            let mut sum_eq = 0.0;
-            let mut survived = 0usize;
-
-            for &wseed in &seeds_vec {
-                let shift = match shift_mode {
-                    EvalShiftMode::Fixed(f) => f,
-                    EvalShiftMode::MixedOod => (wseed % 2) == 1,
-                };
-                let (mut crisis, mut obs) =
-                    env_boot(&mut pool, &mut world, &bsnap, wseed, shift, horizon);
-                let mut ctx = ContextTracker::from_initial_obs(&obs);
-                let mut ep_r = 0.0;
-                let mut last_eq = 380.0;
-                let mut bk = false;
-
-                for _t in 0..horizon {
-                    let x = ctx.build_input(&obs);
-                    let fc = net_cl.forward(&x);
-                    let chosen_act = if test_time_rewind_guard && crisis {
-                        // Top-4 candidate actions checked 2 turns ahead via Wasmer 8 microsecond rewind!
-                        let mut ranked: Vec<(usize, f64)> =
-                            fc.probs.iter().copied().enumerate().collect();
-                        ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-                        let snap_c = pool.snapshot(&world);
-                        let mut best_a = ranked[0].0;
-                        let mut best_q = f64::NEG_INFINITY;
-                        for &(cand_a, _) in ranked.iter().take(4) {
-                            pool.rewind(&mut world, &snap_c);
-                            let mut ctx_c = ctx;
-                            let st1 = env_step(&mut pool, &mut world, cand_a);
-                            let mut q = st1.reward;
-                            if !st1.done {
-                                ctx_c.observe(&st1.obs);
-                                let x2 = ctx_c.build_input(&st1.obs);
-                                let fc2 = net_cl.forward(&x2);
-                                let a2 = ActorCriticNet::greedy_action(&fc2.probs);
-                                let st2 = env_step(&mut pool, &mut world, a2);
-                                q += 0.97 * st2.reward;
-                                if !st2.done {
-                                    ctx_c.observe(&st2.obs);
-                                    q += 0.97 * 0.97 * net_cl.forward(&ctx_c.build_input(&st2.obs)).value;
-                                }
-                            }
-                            if q > best_q {
-                                best_q = q;
-                                best_a = cand_a;
-                            }
-                        }
-                        pool.rewind(&mut world, &snap_c);
-                        best_a
-                    } else {
-                        ActorCriticNet::greedy_action(&fc.probs)
-                    };
-
-                    let st = env_step(&mut pool, &mut world, chosen_act);
-                    ep_r += st.reward;
-                    last_eq = st.equity;
-                    bk = st.bankrupt;
-                    crisis = st.crisis;
-                    obs = st.obs;
-                    ctx.observe(&obs);
-                    if st.done {
-                        break;
-                    }
-                }
-                sum_r += ep_r;
-                sum_eq += last_eq;
-                if !bk {
-                    survived += 1;
-                }
-            }
-            (sum_r, sum_eq, survived, seeds_vec.len())
-        }));
+    episodes::Policy {
+        net,
+        engine,
+        module,
+        base: base_py_snap,
+        shift: shift_mode,
+        horizon,
+        guard: test_time_rewind_guard,
     }
-
-    let mut tot_r = 0.0;
-    let mut tot_eq = 0.0;
-    let mut tot_surv = 0usize;
-    let mut tot_n = 0usize;
-    for h in handles {
-        let (r, e, s, n) = h.join().unwrap();
-        tot_r += r;
-        tot_eq += e;
-        tot_surv += s;
-        tot_n += n;
-    }
-    EvalSummary {
-        mean_reward: tot_r / (tot_n as f64),
-        survival_rate: (tot_surv as f64) / (tot_n as f64),
-        mean_equity: tot_eq / (tot_n as f64),
-    }
+    .evaluate(world_seeds)
 }
 
 #[derive(Clone, Copy)]

@@ -2493,6 +2493,7 @@ name = "wasmer8-omniworld"
 version = "0.1.0"
 dependencies = [
  "benchmark-latency",
+ "crossbeam-deque",
  "libc",
  "serde_json",
  "sha2 0.10.9",
