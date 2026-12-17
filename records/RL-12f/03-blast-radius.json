@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12f",
+  "timestamp_utc": "2026-12-17T00:09:29Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/ToolTurns.md",
+    "benchmarks/omniworld/chronolab_tools.py",
+    "benchmarks/omniworld/engine/src/chronolab.rs",
+    "benchmarks/omniworld/engine/src/chronolab/services.rs",
+    "benchmarks/omniworld/engine/src/chronolab/tools.rs",
+    "benchmarks/omniworld/engine/src/test_world.rs",
+    "benchmarks/omniworld/test_chronolab_tools.py",
+    "benchmarks/wlk/chrono_services.py",
+    "benchmarks/wlk/chrono_tools.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "chronolab_tools.Session.respond(data)",
+    "chronolab_tools.query(db, sql)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The parser caps the input at 4,096 bytes, responses at 8,192 bytes and query results at eight rows. SQL work and expression sizes are bounded. One working set is held per guest. Host compression may affect memory samples. Final physical footprint and RSS were 497,845,304 and 573,849,600 bytes, then 497,402,912 and 573,407,232 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Rewinding a child discarded the rejected query, tick, failed attempt and subsequent reads. The parent retained its own ledger, model state and files. Submitting closes the session to further input."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "The guest accepts one listed operation, a checked service function or a read against the public schema. Python operations are bound through an AST. No caller-controlled text is evaluated on the host. Public tests do not determine private grades."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Both paths ran in the same WASIX stack on macOS arm64. Linux x86_64 and arm64 are unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The text reference constructs a trusted wrapper with integer byte values. Normal turns use the existing byte call. Native compiler flags are unchanged."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The additional session leaves numeric actions and the other Python image entry points available. SQL controls are temporary and assume a dedicated application connection with no preinstalled callbacks."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Both paths execute full business turns. The small median difference does not establish a speedup. The byte path had a slightly higher p99. The comparison excludes sampling, initialization, testing and private grading. Warm p50 / p95 / p99 were 21,720,500 / 23,817,750 / 24,721,625 ns, then 21,481,791 / 23,800,583 / 25,137,334 ns. Throughput was 45.99 and 46.47 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -m pytest -p no:cacheprovider -q test_chronolab_tools.py test_chronolab_services.py test_chronolab_scenarios.py test_chronolab_env.py test_chronolab_ledger.py",
+      "passed": true,
+      "summary": "149 host checks passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_tools.py --test",
+      "passed": true,
+      "summary": "The full guest branch and submission test passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_services.py --test",
+      "passed": true,
+      "summary": "Existing public service tests passed on all nine cases."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Eight unit tests and the fleet integration test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics on changed lines."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/test_world.rs src/chronolab.rs",
+      "passed": true,
+      "summary": "Rustfmt passed."
+    },
+    {
+      "command": "ruff check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_tools.py",
+      "passed": true,
+      "summary": "All 144 public calls and the final state digests matched."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12f",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:08:58Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_tools.py",
+  "method": "Run two sequential optimized guests. Each processes the same nine incidents with eight commands per episode. The text reference compiles a trusted wrapper containing only integer byte values and reads a JSON response from stdout. The byte path calls the same function directly. Times include command encoding, the live business turn and reply parsing. Setup includes the interpreter, packages and fixtures. Per-case initialization, public pytest, terminal comparisons, private scoring and model generation are outside the timer. Physical memory and RSS are sampled at entry and after the ninth final state. Tail estimates use only 71 warm samples.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 5022562083,
+      "p50": 5022562083,
+      "p95": 5022562083,
+      "p99": 5022562083,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 21268000,
+      "p50": 21268000,
+      "p95": 21268000,
+      "p99": 21268000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 71,
+      "mean": 21746024.65,
+      "p50": 21720500,
+      "p95": 23817750,
+      "p99": 24721625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 45.99,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3080192
+      },
+      "live": {
+        "ri_phys_footprint": 497845304,
+        "rss": 573849600
+      }
+    },
+    "sha256": "e58cfe6569f70f892d1f70e14949f5ca4c06a106de721dec8c1b521b6ec170fd"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 5001919666,
+      "p50": 5001919666,
+      "p95": 5001919666,
+      "p99": 5001919666,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 21910291,
+      "p50": 21910291,
+      "p95": 21910291,
+      "p99": 21910291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 71,
+      "mean": 21519476.56,
+      "p50": 21481791,
+      "p95": 23800583,
+      "p99": 25137334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 46.47,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3080192
+      },
+      "live": {
+        "ri_phys_footprint": 497402912,
+        "rss": 573407232
+      }
+    },
+    "sha256": "e58cfe6569f70f892d1f70e14949f5ca4c06a106de721dec8c1b521b6ec170fd"
+  },
+  "correctness_checks": [
+    {
+      "name": "Public replies and terminal state",
+      "passed": true,
+      "detail": "All 72 replies and nine final states matched across the two runs. Checked every status, the open order counts, exact file contents, repair path, telemetry response and submission."
+    }
+  ],
+  "verdict": "PASS"
+}
