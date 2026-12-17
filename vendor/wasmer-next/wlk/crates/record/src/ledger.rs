@@ -911,3 +911,5 @@ impl Recorder {
     }
 }
 
+#[cfg(test)]
+mod tests;
