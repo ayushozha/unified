@@ -1,5 +1,7 @@
 # Offline Python images
 
+See [Transfer an offline image](OfflineMirror.md) to package pinned wheels, runtime fixtures and optional command archives for another host.
+
 Use the [installed Python SDK](../README.md) with the repository's pinned
 `wasmer-test-files` fixture tree and an empty directory for wheel downloads.
 Run these commands from the `images` directory. Set `WASMER_TEST_FILES` to the
