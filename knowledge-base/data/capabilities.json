@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:08:56Z",
+  "updated_at_utc": "2026-12-17T04:22:21Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2290,12 +2290,19 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py",
+        "benchmarks/omniworld/chronolab_tools.py",
+        "benchmarks/omniworld/chronolab_inspect.py",
+        "benchmarks/omniworld/chronolab_verifier.py",
+        "benchmarks/omniworld/test_chronolab_integrity.py",
+        "benchmarks/omniworld/IntegrityChecks.md",
+        "benchmarks/wlk/chrono_integrity.py"
       ],
       "evidence": [
-        "25/25 reward-hacking attacks blocked"
+        "25/25 reward-hacking attacks blocked",
+        "records/RL-25a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Expand to 40-exploit LLM red-team suite in ChronoLab."
+      "gaps": "The 40 cases are controlled defensive fixtures. Independent model-driven validation of the private grading boundary is still outstanding."
     },
     {
       "id": "RL-26",
