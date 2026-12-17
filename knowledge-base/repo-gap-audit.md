@@ -7,17 +7,17 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `92` | `33.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
 
 | Section | Total | Validated | Implemented | Needs Fixing | Partial | Not Impl |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1. Core Execution Engine | **22** | 16 | 2 | 0 | 2 | 2 |
+| 1. Core Execution Engine | **22** | 16 | 3 | 0 | 2 | 1 |
 | 2. Checkpointing & Time-Travel Engine | **26** | 23 | 0 | 0 | 2 | 1 |
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
@@ -58,7 +58,7 @@
 | `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/compiler/src/constants.rs` |  |
 | `ENG-17` | Deterministic instruction-fuel metering | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/code_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/translator/func_translator.rs`, `vendor/wasmer-engine/lib/compiler-cranelift/src/func_environ.rs` |  |
 | `ENG-18` | Tiered compilation (Cranelift -> LLVM) | `P1` | **Not Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `vendor/wasmer-engine/lib/compiler-llvm/` | Design background function hot-swap trampoline. |
-| `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Not Implemented** | — | Build pinned host-guest shared-memory view API. |
+| `ENG-19` | Zero-copy Host-Guest Arrow / DLPack buffers | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/vm/src/cow_memory/host_view.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `benchmarks/host-views/src/main.rs` | Not Validated: loses 'transfer plus first full guest pass' to a warm-destination memcpy (wasmtime, V8, Wasmer copy) by 1.4-2.7x because every first touch of a 16 KiB page soft-faults; warm guest SIMD sum at 64 MiB 57 GiB/s vs wasmtime 66 and V8 65 (contended machine). macOS arm64 only (Linux needs a memfd-backed buffer); no Python host binding or WASIX NumPy consumer yet; no GPU DLPack. |
 | `ENG-20` | Content-addressed multi-process artifact cache | `P0-Scale` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (99.62x faster 11-module load, 26.93 ms p50, 8/8 concurrent OS processes race-free)` | Wire ContentAddressedArtifactCache into wasmer-next CLI default cache root. |
 | `ENG-21` | 64-bit WebAssembly (Memory64) | `P2` | **Partially Implemented** | `vendor/wasmer-engine/lib/types/src/features.rs` | Validate Memory64 codegen and WASIX pointer widths. |
 | `ENG-22` | Isomorphic Browser + Server execution | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/vfs-web/`, `vendor/wasmer-next/wlk/crates/vnet-web/` | End-to-end browser-to-Edge live handoff benchmark. |

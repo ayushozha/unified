@@ -1,15 +1,17 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `37` · **Lines:** `19650` · **Functions:** `902` (`410` public)
+- **Source tree:** `wasmer-engine` · **Files:** `39` · **Lines:** `20428` · **Functions:** `941` (`431` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
+| `src/cow_memory/host_view/tests.rs` | 299 | 16 (0) | `unsafe`, `mmap-cow`, `panics` | Page-aligned anonymous host buffer, like a host allocator's large-array path. |
+| `src/cow_memory/host_view.rs` | 393 | 20 (19) | `unsafe`, `mmap-cow` | ENG-19: zero-copy host buffers mapped inside a guest's linear memory. |
 | `src/cow_memory/linux/dirty.rs` | 258 | 11 (1) | `unsafe`, `panics` | A private file view can only differ from its immutable origin where Linux |
 | `src/cow_memory/linux/measurement.rs` | 145 | 3 (0) | `panics` | Run only from benchmarks/wlk/linux_images.py, one fresh kernel per mode. |
 | `src/cow_memory/linux/tests.rs` | 283 | 11 (0) | `unsafe`, `panics` | — |
 | `src/cow_memory/linux.rs` | 234 | 10 (5) | `unsafe`, `mmap-cow` | A sealed file for a paused heap and private mappings of its original bytes. |
 | `src/cow_memory/pool.rs` | 175 | 9 (2) | `panics` | Bounded storage for copies of paused linear memories. |
-| `src/cow_memory.rs` | 1609 | 95 (53) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
+| `src/cow_memory.rs` | 1694 | 98 (55) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
 | `src/exception.rs` | 111 | 10 (10) | `unsafe`, `panics` | Underlying object referenced by a `VMExceptionRef`. |
 | `src/export.rs` | 66 | 1 (1) | `globals`, `tables` | The value of an export passed from one instance to another. |
 | `src/extern_ref.rs` | 46 | 4 (4) | `unsafe` | Underlying object referenced by a `VMExternRef`. |
@@ -22,7 +24,7 @@
 | `src/interrupt_registry/mod.rs` | 35 | 0 (0) | — | Tracks cooperative host interrupts for running and suspended Wasm calls. |
 | `src/interrupt_registry/unix.rs` | 380 | 26 (11) | `unsafe`, `locks`, `panics` | A stable poll address shared by all the instances in one store. |
 | `src/interrupt_registry/unsupported.rs` | 51 | 5 (4) | — | Tracks active Wasm call entries on platforms without signal-page interrupts. |
-| `src/lib.rs` | 157 | 5 (2) | `unsafe`, `mmap-cow`, `tables` | Runtime library support for Wasmer. |
+| `src/lib.rs` | 158 | 5 (2) | `unsafe`, `mmap-cow`, `tables` | Runtime library support for Wasmer. |
 | `src/libcalls/eh/dwarf/eh.rs` | 444 | 4 (1) | `unsafe`, `panics` | Parsing of GCC-style Language-Specific Data Area (LSDA) |
 | `src/libcalls/eh/dwarf/mod.rs` | 69 | 4 (4) | `unsafe` | Utilities for parsing DWARF-encoded data streams. |
 | `src/libcalls/eh/gcc.rs` | 326 | 5 (4) | `unsafe`, `panics` | Implementation of personality function and unwinding support for Wasmer. |

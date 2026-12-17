@@ -26,7 +26,7 @@
 | `ENG-16` | **StoreObjects freelist & dynamic table budgets** | Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-17` | **Deterministic instruction-fuel metering** | Low-overhead Cranelift basic-block fuel counter (<5% overhead). | `P0` | `P0-Launch` | **Validated** |
 | `ENG-18` | **Tiered compilation (Cranelift -> LLVM)** | Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM. | `P1` | `P1` | **Not Implemented** |
-| `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Not Implemented** |
+| `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Implemented** |
 | `ENG-20` | **Content-addressed multi-process artifact cache** | Lock-free disk cache for precompiled .wasmu Mach-O/ELF files. | `P0` | `P0-Scale` | **Validated** |
 | `ENG-21` | **64-bit WebAssembly (Memory64)** | Support single analytics/compiler sandboxes requiring >4 GiB RAM. | `P2` | `P2` | **Partially Implemented** |
 | `ENG-22` | **Isomorphic Browser + Server execution** | Run identical WASIX binaries in browser Wasm and server/Edge Wasmer 8. | `P1` | `P1` | **Partially Implemented** |
