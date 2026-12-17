@@ -17,11 +17,15 @@ sys.path.insert(0, str(ROOT / "benchmarks/leaderboards"))
 STEPS = 11
 
 
-def trial(batch, adapter, bundle, select, install):
+def trial(batch, adapter, bundle, select, install, subset):
     from wasix_image import python_image
 
     cache = Path(os.environ["UNIFIED_TASK_CACHE"])
     rows = adapter.tasks(cache)
+    if subset is not None:
+        rows = [row for row in rows if subset(row)]
+    if not rows:
+        raise ValueError("missing cases")
     begin, start, previous = perf_counter_ns(), footprint(), pressure()
     times = []
     checksum = hashlib.sha256()
@@ -41,6 +45,7 @@ def trial(batch, adapter, bundle, select, install):
         live = footprint()
     events = {key: v - previous[key] for key, v in pressure().items()}
     return {
+        "cases": len(rows),
         "start": start,
         "live": live,
         "setup_ns": setup,
@@ -52,24 +57,29 @@ def trial(batch, adapter, bundle, select, install):
     }
 
 
-def measure(path, batch, count):
+def measure(path, batch):
     output = subprocess.check_output([sys.executable, "-B", path, str(batch)], timeout=600)
     run = json.loads(output)
     return dict(
         step_summary([run]),
         sha256=run["sha256"],
         system_page_events=run["system_page_events"],
-        answers_per_second=round(count * (STEPS - 1) * 1e9 / run["elapsed_ns"], 2),
+        cases=run["cases"],
+        answers_per_second=round(run["cases"] * (STEPS - 1) * 1e9 / run["elapsed_ns"], 2),
         batch=batch,
     )
 
 
-def compare(ident, path, adapter, bundle, select, method, *, install=None, batch=100):
+def compare(
+    ident, path, adapter, bundle, select, method, *, install=None, batch=100, subset=None, large=None
+):
     if sys.argv[1:]:
-        print(json.dumps(trial(int(sys.argv[1]), adapter, bundle, select, install)))
+        print(json.dumps(trial(int(sys.argv[1]), adapter, bundle, select, install, subset)))
         return
-    count = adapter.COUNT
-    before, after = measure(path, batch, count), measure(path, count, count)
+    if large is None:
+        large = adapter.COUNT
+    before, after = measure(path, batch), measure(path, large)
+    count = before["cases"]
     save(
         ident,
         path,
@@ -79,9 +89,9 @@ def compare(ident, path, adapter, bundle, select, method, *, install=None, batch
             {
                 "name": "Every ordered verdict matched",
                 "detail": f"All {STEPS * count} answers per mode checked individually, including the cold split. Three rotating masks choose correct or incorrect submissions.",
-                "passed": before["sha256"] == after["sha256"],
+                "passed": count == after["cases"] and before["sha256"] == after["sha256"],
             }
         ],
-        f"Two sequential fresh Python guest sessions. Each step grades {count} answers, including guest invocation, stdin and JSON decoding. First split separate, ten warm splits per process. Batch {batch} then {count}. {method} No model inference. Memory sampled after the final grade, before closing the sandbox. System-wide compression can affect both counters.",
+        f"Two sequential fresh Python guest sessions. Each step grades {count} answers, including guest invocation, stdin and JSON decoding. First split separate, ten warm splits per process. Batch {batch} then {large}. {method} No model inference. Memory sampled after the final grade, before closing the sandbox. System-wide compression can affect both counters.",
         capability="RL-28",
     )
