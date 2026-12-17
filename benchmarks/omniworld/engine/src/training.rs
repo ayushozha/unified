@@ -69,7 +69,7 @@ impl Rollout {
                 {
                     crises_branched += 1;
                     last_branch_turn = turn;
-                    let snap_c = pool.snapshot(&world);
+                    let snap_c = pool.snapshot(world);
                     let mut q_vals = [0.0; ACT_DIM];
 
                     for (cand_a, candidate) in q_vals.iter_mut().enumerate() {
