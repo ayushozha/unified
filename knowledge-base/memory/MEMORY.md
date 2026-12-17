@@ -106,3 +106,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-100-linux-counters.md](mem-100-linux-counters.md) | **ENG-13a** · Linux OmniWorld reports process PSS and RSS separately from Darwin physical footprint and RSS. |
 | [mem-101-linux-python-forks.md](mem-101-linux-python-forks.md) | **CHK-12b** · Private images can back a new Python world without exposing its parent heap to startup code. |
 | [mem-102-worker-placement.md](mem-102-worker-placement.md) | **RT-04** · The SDK can set and verify the CPU mask of each Linux worker and request a scheduling class on macOS. |
+| [mem-103-math500.md](mem-103-math500.md) | **RL-28a** · Prepare the pinned OpenAI PRM800K split and grader, export only the problems and score complete final-answer files inside a private WASIX Python guest. |

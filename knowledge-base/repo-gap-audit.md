@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:50:18Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:53:34Z`
 
 ## 1. Executive Summary by Status
 
@@ -9,8 +9,8 @@
 | **Validated** | `144` | `52.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `30` | `10.9%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `96` | `34.8%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `31` | `11.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `95` | `34.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 6 | 1 | 0 | 1 | 7 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 2 | 6 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -192,7 +192,7 @@
 | `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-hacking attacks blocked` | Expand to 40-exploit LLM red-team suite in ChronoLab. |
 | `RL-26` | Hard-state snapshot mining (Failure Bank) | `P1` | **Not Implemented** | — | Implement prioritized snapshot replay sampler. |
 | `RL-27` | Multi-modal binary observation framing | `P2` | **Not Implemented** | — | Add binary frame channel for visual/audio gyms. |
-| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Not Implemented** | — | Package 5 standard public benchmarks on Wasmer 8. |
+| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Partially Implemented** | `benchmarks/leaderboards/pinned.py`, `benchmarks/leaderboards/math500.py`, `benchmarks/leaderboards/guest_math500.py` | Remaining adapter work includes Execution v2, BFCL Python and relevance, Tau-bench replay, Vending-Bench. Verify official coverage before reporting any ranking. Current adapters cover specified splits only. |
 
 ### 7. Long-Horizon Agent Infrastructure
 

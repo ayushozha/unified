@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T03:50:18Z",
+  "updated_at_utc": "2026-12-17T03:53:34Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2307,10 +2307,19 @@
       "description": "Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Package 5 standard public benchmarks on Wasmer 8."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/leaderboards/pinned.py",
+        "benchmarks/leaderboards/math500.py",
+        "benchmarks/leaderboards/guest_math500.py",
+        "benchmarks/leaderboards/test_math500.py",
+        "benchmarks/leaderboards/Math500.md",
+        "benchmarks/wlk/math500_grading.py"
+      ],
+      "evidence": [
+        "records/RL-28a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Remaining adapter work includes Execution v2, BFCL Python and relevance, Tau-bench replay, Vending-Bench. Verify official coverage before reporting any ranking. Current adapters cover specified splits only."
     },
     {
       "id": "AGT-01",

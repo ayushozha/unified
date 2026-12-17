@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T03:50:18Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T03:53:34Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -160,7 +160,7 @@
 | `RL-25` | **Anti-reward-hacking canary & monkey-patch traps** | Detect sys._getframe, builtins tampering, and test snooping. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `RL-26` | **Hard-state snapshot mining (Failure Bank)** | Archive high-uncertainty mid-episode snapshots as future start states. | `P1` | `P1` | **Not Implemented** |
 | `RL-27` | **Multi-modal binary observation framing** | Zero-copy PNG/canvas/audio/chart observation buffers. | `P2` | `P2` | **Not Implemented** |
-| `RL-28` | **Turnkey public leaderboard adapters** | Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench. | `P0` | `P0-Launch` | **Not Implemented** |
+| `RL-28` | **Turnkey public leaderboard adapters** | Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench. | `P0` | `P0-Launch` | **Partially Implemented** |
 
 ## 7. Long-Horizon Agent Infrastructure
 
