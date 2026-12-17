@@ -1,0 +1,7 @@
+# Distribute unstarted evaluation episodes
+
+On origin/main benchmarks/omniworld/engine/src/main.rs::evaluate_pure_policy_parallel (863, local 890) creates a fresh ThreadWorldPool and an interpreter per worker, splits seeds into up to 16 equal contiguous chunks and waits for every chunk. An early bankruptcy shortens an episode. Looking ahead through four alternatives during crises increases work. The existing Forge scheduler, the SDK batch code and prior PRs and tickets have no solution here. A single Python Store, its thread-local callbacks and in-progress state must never move between threads.
+
+Use the existing locked Crossbeam deque 0.8.8, src/lib.rs lines 10–71 and src/deque.rs::Stealer::steal. Per-worker queues own seed indices only. An idle thread steals unstarted indices and explicitly retries races. Input is finite, so after all queues are empty there are no future submissions. A general Rayon map can build multiple interpreter instances per worker. A global mutex adds contention on every claim. Keep one local interpreter per thread. Restore original input and summation group order before reducing rewards so floating-point comparisons stay reproducible.
+
+Keep training batches, code generation, guest I/O and competition workloads unchanged. Test empty and uneven input, non-Send worker state, ownership, blocking and panic propagation. Compare identical seeded guest episodes including actor and branch work under static and stealing policies. Verify rewards, equity and survival for every index and include queue time and both memory counters.
