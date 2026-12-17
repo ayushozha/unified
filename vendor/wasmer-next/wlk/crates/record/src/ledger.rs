@@ -530,6 +530,9 @@ struct Inner {
     durable: u64,
     durable_chain: Hash,
     pending: Vec<u8>,
+    /// The buffer written by the last flush, kept so steady-state appends
+    /// never allocate: the two buffers swap on every flush.
+    spare: Vec<u8>,
     flushing: bool,
     failed: bool,
 }
@@ -649,6 +652,7 @@ impl SideEffectLedger {
                     durable: entries,
                     durable_chain: end.chain,
                     pending: Vec::new(),
+                    spare: Vec::new(),
                     flushing: false,
                     failed: false,
                 }),
@@ -687,7 +691,8 @@ impl SideEffectLedger {
                 continue;
             }
             g.flushing = true;
-            let batch = std::mem::take(&mut g.pending);
+            let spare = std::mem::take(&mut g.spare);
+            let mut batch = std::mem::replace(&mut g.pending, spare);
             let (upto, chain) = (g.next, g.chain);
             drop(g);
             let result = (&self.file)
@@ -695,15 +700,12 @@ impl SideEffectLedger {
                 .and_then(|()| sync(&self.file, self.policy));
             g = self.inner.lock().map_err(|_| LedgerError::Poisoned)?;
             g.flushing = false;
+            batch.clear();
+            g.spare = batch;
             match result {
                 Ok(()) => {
                     g.durable = upto;
                     g.durable_chain = chain;
-                    if g.pending.is_empty() {
-                        let mut reuse = batch;
-                        reuse.clear();
-                        g.pending = reuse;
-                    }
                 }
                 Err(_) => g.failed = true,
             }
