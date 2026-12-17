@@ -208,3 +208,6 @@ fn reduce(results: &[Outcome], width: usize) -> EvalSummary {
         survival_rate: survived as f64 / n,
     }
 }
+
+#[cfg(test)]
+mod tests;
