@@ -224,6 +224,18 @@ impl<T> ArenaSlot<T> {
             .is_some_and(|l| l.ext_refs.load(Ordering::Acquire) > 0)
     }
 
+    fn live_outside(
+        &self,
+        dead: &[InternalStoreHandle<VMInstance>],
+        imports_from_dead: u32,
+    ) -> bool {
+        self.has_external_handles()
+            || self
+                .owner_instance
+                .is_some_and(|(owner, _)| !dead.contains(&owner))
+            || self.importer_count > imports_from_dead
+    }
+
     #[inline]
     fn is_escaped(&self) -> bool {
         self.escaped_flag.load(Ordering::Acquire)
@@ -1713,7 +1725,7 @@ impl StoreObjects {
                     continue;
                 }
 
-                if vm_inst.funcrefs_may_escape() {
+                if vm_inst.funcrefs_may_escape() || !self.exceptions.is_empty() {
                     let local_funcrefs = vm_inst.local_funcrefs_slice();
                     if !local_funcrefs.is_empty() {
                         let base = local_funcrefs.as_ptr() as usize;
@@ -1796,7 +1808,7 @@ impl StoreObjects {
                 }
             }
             for tag in local_tags {
-                if self.tags.remove_slot(tag.index() - 1).is_some() {
+                if self.release_local_tag(tag) {
                     freed += 1;
                 }
             }
@@ -1817,6 +1829,18 @@ impl StoreObjects {
         );
 
         (freed, internally_pinned_deferred)
+    }
+
+    /// A tag owns its signature and contains no pointers into its instance.
+    /// A surviving handle keeps the same slot and generation independently.
+    fn release_local_tag(&mut self, tag: InternalStoreHandle<VMTag>) -> bool {
+        if let Some(slot) = self.tags.slot_mut(tag)
+            && (slot.has_external_handles() || slot.importer_count > 0)
+        {
+            slot.owner_instance = None;
+            return false;
+        }
+        self.tags.remove_slot(tag.index() - 1).is_some()
     }
 
     fn instance_unit_has_zero_external_handles(
@@ -1850,13 +1874,6 @@ impl StoreObjects {
             .local_globals_slice()
             .iter()
             .any(|g| self.globals.slot(*g).is_some_and(|s| s.has_external_handles()))
-        {
-            return false;
-        }
-        if vm_inst
-            .local_tags_slice()
-            .iter()
-            .any(|tag| self.tags.slot(*tag).is_some_and(|s| s.has_external_handles()))
         {
             return false;
         }
@@ -1898,7 +1915,7 @@ impl StoreObjects {
             let SlotState::Occupied(ref vm_inst) = inst_slot.state else {
                 return Some(InstanceReclaimOutcome::StillLive);
             };
-            if vm_inst.funcrefs_may_escape() {
+            if vm_inst.funcrefs_may_escape() || !self.exceptions.is_empty() {
                 return None;
             }
             for &m in vm_inst.local_memories_slice() {
@@ -1932,13 +1949,8 @@ impl StoreObjects {
                 }
             }
             for &tag in vm_inst.local_tags_slice() {
-                if let Some(s) = self.tags.slot(tag) {
-                    if s.has_external_handles() {
-                        return Some(InstanceReclaimOutcome::StillLive);
-                    }
-                    if s.importer_count > 0 {
-                        return Some(InstanceReclaimOutcome::DeferredByFuncref);
-                    }
+                if self.tags.slot(tag).is_some_and(|s| s.importer_count > 0) {
+                    return Some(InstanceReclaimOutcome::DeferredByFuncref);
                 }
             }
             let owned_fns = vm_inst.owned_functions_vec();
@@ -1989,7 +2001,7 @@ impl StoreObjects {
             }
         }
         for tag in local_tags {
-            if self.tags.remove_slot(tag.index() - 1).is_some() {
+            if self.release_local_tag(tag) {
                 freed += 1;
             }
         }
@@ -2126,12 +2138,12 @@ impl StoreObjects {
             let mut cascade_owner = None;
             if let Some(s) = self.tags.slot_mut(tag) {
                 s.importer_count = s.importer_count.saturating_sub(1);
-                if s.importer_count == 0 && !s.has_external_handles() {
+                if s.importer_count == 0 {
                     if let Some((owner, _)) = s.owner_instance {
                         if !freed_owners.contains(&owner) {
                             cascade_owner = Some(owner);
                         }
-                    } else {
+                    } else if !s.has_external_handles() {
                         freed_standalone = true;
                     }
                 }
@@ -2159,12 +2171,19 @@ impl StoreObjects {
         base: usize,
         end: usize,
     ) -> bool {
-        for exception in self.exceptions.iter_mut() {
-            if exception
-                .references(&self.tags, wasmer_types::Type::FuncRef)
-                .any(|value| (base..end).contains(&value.funcref()))
-            {
-                return true;
+        if !self.exceptions.is_empty() {
+            let live = self.live_exception_slots(|i, slot| {
+                slot.live_outside(s_dead, dead_glob_imps.get(&(i + 1)).copied().unwrap_or(0))
+            });
+            for (marked, slot) in live.into_iter().zip(&mut self.exceptions.slots) {
+                if marked
+                    && let SlotState::Occupied(exception) = &mut slot.state
+                    && exception
+                        .references(&self.tags, wasmer_types::Type::FuncRef)
+                        .any(|value| (base..end).contains(&value.funcref()))
+                {
+                    return true;
+                }
             }
         }
         for (tbl_idx, tbl_slot) in self.tables.slots.iter().enumerate() {
@@ -2173,12 +2192,7 @@ impl StoreObjects {
             };
             let one_based = tbl_idx + 1;
             let imps_from_dead = dead_tbl_imps.get(&one_based).copied().unwrap_or(0);
-            let is_live_outside = tbl_slot.has_external_handles()
-                || tbl_slot
-                    .owner_instance
-                    .is_some_and(|(owner, _)| !s_dead.contains(&owner))
-                || tbl_slot.importer_count > imps_from_dead;
-            if !is_live_outside {
+            if !tbl_slot.live_outside(s_dead, imps_from_dead) {
                 continue;
             }
             let Ok(raw_slots) = vm_tbl.raw_funcref_slice() else {
@@ -2204,12 +2218,7 @@ impl StoreObjects {
             }
             let one_based = glob_idx + 1;
             let imps_from_dead = dead_glob_imps.get(&one_based).copied().unwrap_or(0);
-            let is_live_outside = glob_slot.has_external_handles()
-                || glob_slot
-                    .owner_instance
-                    .is_some_and(|(owner, _)| !s_dead.contains(&owner))
-                || glob_slot.importer_count > imps_from_dead;
-            if !is_live_outside {
+            if !glob_slot.live_outside(s_dead, imps_from_dead) {
                 continue;
             }
             let addr = unsafe { vm_glob.vmglobal().as_ref().val.funcref() };
@@ -2224,10 +2233,10 @@ impl StoreObjects {
     /// Guest catches may never create a host handle. Trace exception
     /// references from host handles and globals before recycling their slots.
     /// An explicit stack handles deep or cyclic graphs without recursion.
-    fn reclaim_exceptions(&mut self) -> usize {
-        if self.exceptions.is_empty() {
-            return 0;
-        }
+    fn live_exception_slots(
+        &mut self,
+        visible: impl Fn(usize, &ArenaSlot<VMGlobal>) -> bool,
+    ) -> Vec<bool> {
         let mut live = vec![false; self.exceptions.capacity_slots()];
         let mut pending = Vec::new();
         for (i, slot) in self.exceptions.slots.iter().enumerate() {
@@ -2237,8 +2246,11 @@ impl StoreObjects {
                 pending.push(i);
             }
         }
-        for global in self.globals.iter() {
-            if global.ty().ty == wasmer_types::Type::ExceptionRef {
+        for (i, slot) in self.globals.slots.iter().enumerate() {
+            if let SlotState::Occupied(global) = &slot.state
+                && global.ty().ty == wasmer_types::Type::ExceptionRef
+                && visible(i, slot)
+            {
                 // SAFETY: the occupied global holds an initialized exnref.
                 // The idle store is exclusively borrowed for this pass.
                 let value = unsafe { global.vmglobal().as_ref().val.exnref() };
@@ -2262,6 +2274,14 @@ impl StoreObjects {
                 }
             }
         }
+        live
+    }
+
+    fn reclaim_exceptions(&mut self) -> usize {
+        if self.exceptions.is_empty() {
+            return 0;
+        }
+        let live = self.live_exception_slots(|_, _| true);
         let mut freed = 0;
         for (i, marked) in live.into_iter().enumerate() {
             if !marked && self.exceptions.remove_slot(i).is_some() {
