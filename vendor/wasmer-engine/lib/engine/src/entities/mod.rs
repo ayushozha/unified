@@ -63,6 +63,11 @@ pub(crate) mod world_checkpoint;
 #[cfg(feature = "sys")]
 pub use world_checkpoint::*;
 
+#[cfg(all(feature = "sys", unix))]
+pub(crate) mod world_hibernation;
+#[cfg(all(feature = "sys", unix))]
+pub use world_hibernation::*;
+
 #[cfg(feature = "sys")]
 pub(crate) mod cow_vfs;
 #[cfg(feature = "sys")]

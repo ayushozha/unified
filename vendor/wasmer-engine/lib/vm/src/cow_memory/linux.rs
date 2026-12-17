@@ -144,6 +144,7 @@ impl CowMemoryBuffer {
         Some(Self {
             region,
             view: Some(view),
+            file_view: None,
             used_pages: self.used_pages,
             reservation_pages: self.used_pages,
             offset_guard_size: 0,

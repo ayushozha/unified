@@ -586,6 +586,10 @@ use os_cow::RawRegion;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(unix)]
+mod file_image;
+#[cfg(unix)]
+pub use file_image::{drop_file_cache, ensure_hole};
 mod pool;
 pub use pool::CowSnapshotPool;
 
@@ -602,6 +606,8 @@ pub struct CowMemoryBuffer {
     region: RawRegion,
     #[cfg(target_os = "linux")]
     view: Option<linux::View>,
+    #[cfg(unix)]
+    file_view: Option<file_image::FileView>,
     used_pages: Pages,
     reservation_pages: Pages,
     offset_guard_size: usize,
@@ -683,6 +689,8 @@ impl CowMemoryBuffer {
             region,
             #[cfg(target_os = "linux")]
             view: None,
+            #[cfg(unix)]
+            file_view: None,
             used_pages: initial_pages,
             reservation_pages,
             offset_guard_size: guard_aligned,
@@ -693,6 +701,10 @@ impl CowMemoryBuffer {
     /// Creates an independent Copy-on-Write snapshot of the currently committed `used_pages`
     /// (`0` physical bytes copied at fork time on macOS via `mach_vm_remap(..., copy = TRUE)`).
     pub fn fork_cow(&self) -> Result<Self, MemoryError> {
+        #[cfg(unix)]
+        if let Some(mapped) = self.file_fork() {
+            return mapped;
+        }
         #[cfg(target_os = "linux")]
         if let Some(snapshot) = self.linux_snapshot() {
             return Ok(snapshot);
@@ -703,6 +715,8 @@ impl CowMemoryBuffer {
             region,
             #[cfg(target_os = "linux")]
             view: None,
+            #[cfg(unix)]
+            file_view: None,
             used_pages: self.used_pages,
             reservation_pages: self.used_pages,
             offset_guard_size: 0,
@@ -720,6 +734,16 @@ impl CowMemoryBuffer {
                 current: self.reservation_pages,
                 attempted_delta: Pages::try_from_pages(diff).unwrap_or_else(|_| Pages::max_value()),
             });
+        }
+        #[cfg(unix)]
+        if snapshot.is_file_backed() {
+            #[cfg(target_os = "linux")]
+            {
+                self.view = None;
+            }
+            if let Some(mapped) = self.file_overwrite(snapshot) {
+                return mapped;
+            }
         }
         #[cfg(target_os = "linux")]
         {
@@ -771,6 +795,10 @@ impl CowMemoryBuffer {
         }
         let prev_bytes = self.used_pages.bytes().0;
         let next_bytes = new_used_pages.bytes().0;
+        #[cfg(unix)]
+        if let Some(view) = &self.file_view {
+            view.expose();
+        }
         if next_bytes > prev_bytes {
             self.region
                 .make_accessible(prev_bytes, next_bytes - prev_bytes)?;
@@ -803,6 +831,10 @@ impl CowMemoryBuffer {
     pub fn base_ptr(&self) -> *mut u8 {
         #[cfg(target_os = "linux")]
         if let Some(view) = &self.view {
+            view.expose();
+        }
+        #[cfg(unix)]
+        if let Some(view) = &self.file_view {
             view.expose();
         }
         self.region.addr as *mut u8

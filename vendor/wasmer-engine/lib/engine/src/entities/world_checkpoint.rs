@@ -1406,7 +1406,7 @@ impl IncrementalWorldDelta {
 // ============================================================================
 
 #[inline]
-fn is_all_zero_4k(chunk: &[u8]) -> bool {
+pub(crate) fn is_all_zero_4k(chunk: &[u8]) -> bool {
     // 8-byte word check auto-vectorizes cleanly to 128-bit NEON / AVX2 loads without `unsafe`.
     let mut acc: u64 = 0;
     for word in chunk.chunks_exact(32) {
@@ -1450,7 +1450,7 @@ fn compute_memgroup_digest_from_sparse(
     *hasher.finalize().as_bytes()
 }
 
-fn extract_instance_signatures(group: &InstanceGroupSnapshot) -> Vec<CheckpointInstanceSignature> {
+pub(crate) fn extract_instance_signatures(group: &InstanceGroupSnapshot) -> Vec<CheckpointInstanceSignature> {
     group
         .instance_function_counts()
         .iter()
@@ -2054,7 +2054,7 @@ pub(crate) fn lz4_decompress_block(input: &[u8], expected_len: usize) -> Result<
 // Bounds-Checked Binary Wire Cursor Helpers
 // ============================================================================
 
-fn write_len_prefixed_str(out: &mut Vec<u8>, s: &str) -> Result<(), String> {
+pub(crate) fn write_len_prefixed_str(out: &mut Vec<u8>, s: &str) -> Result<(), String> {
     let len_u16 = u16::try_from(s.len())
         .map_err(|_| format!("header string length ({}) exceeds u16::MAX", s.len()))?;
     out.extend_from_slice(&len_u16.to_le_bytes());
@@ -2062,27 +2062,27 @@ fn write_len_prefixed_str(out: &mut Vec<u8>, s: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn write_u64_usize(out: &mut Vec<u8>, val: usize) -> Result<(), String> {
+pub(crate) fn write_u64_usize(out: &mut Vec<u8>, val: usize) -> Result<(), String> {
     let v64 = u64::try_from(val).map_err(|_| "usize exceeds u64".to_string())?;
     out.extend_from_slice(&v64.to_le_bytes());
     Ok(())
 }
 
-struct ByteReader<'a> {
+pub(crate) struct ByteReader<'a> {
     buf: &'a [u8],
     pos: usize,
 }
 
 impl<'a> ByteReader<'a> {
-    fn new(buf: &'a [u8]) -> Self {
+    pub(crate) fn new(buf: &'a [u8]) -> Self {
         Self { buf, pos: 0 }
     }
 
-    fn pos(&self) -> usize {
+    pub(crate) fn pos(&self) -> usize {
         self.pos
     }
 
-    fn remaining(&self) -> usize {
+    pub(crate) fn remaining(&self) -> usize {
         self.buf.len() - self.pos
     }
 
@@ -2097,7 +2097,7 @@ impl<'a> ByteReader<'a> {
         Ok(())
     }
 
-    fn read_exact(&mut self, len: usize) -> Result<&'a [u8], String> {
+    pub(crate) fn read_exact(&mut self, len: usize) -> Result<&'a [u8], String> {
         self.ensure_remaining(len)?;
         let s = &self.buf[self.pos..self.pos + len];
         self.pos += len;
@@ -2110,21 +2110,21 @@ impl<'a> ByteReader<'a> {
         Ok(())
     }
 
-    fn read_u8(&mut self) -> Result<u8, String> {
+    pub(crate) fn read_u8(&mut self) -> Result<u8, String> {
         Ok(self.read_exact(1)?[0])
     }
 
-    fn read_u16(&mut self) -> Result<u16, String> {
+    pub(crate) fn read_u16(&mut self) -> Result<u16, String> {
         let b = self.read_exact(2)?;
         Ok(u16::from_le_bytes([b[0], b[1]]))
     }
 
-    fn read_u32(&mut self) -> Result<u32, String> {
+    pub(crate) fn read_u32(&mut self) -> Result<u32, String> {
         let b = self.read_exact(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-    fn read_u64_usize(&mut self) -> Result<usize, String> {
+    pub(crate) fn read_u64_usize(&mut self) -> Result<usize, String> {
         let b = self.read_exact(8)?;
         let v = u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
         usize::try_from(v).map_err(|_| format!("u64 length ({v}) exceeds platform usize"))
@@ -2136,13 +2136,13 @@ impl<'a> ByteReader<'a> {
         Ok(u128::from_le_bytes(arr))
     }
 
-    fn read_array_32(&mut self) -> Result<[u8; 32], String> {
+    pub(crate) fn read_array_32(&mut self) -> Result<[u8; 32], String> {
         let b = self.read_exact(32)?;
         let arr: [u8; 32] = b.try_into().expect("32-byte slice");
         Ok(arr)
     }
 
-    fn read_len_prefixed_str(&mut self, max_len: usize) -> Result<String, String> {
+    pub(crate) fn read_len_prefixed_str(&mut self, max_len: usize) -> Result<String, String> {
         let len = usize::from(self.read_u16()?);
         if len > max_len {
             return Err(format!(
