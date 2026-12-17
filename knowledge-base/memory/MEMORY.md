@@ -111,3 +111,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-105-bfcl.md](mem-105-bfcl.md) | **RL-28c** · Prepare eleven Python and relevance categories, export opaque IDs and score decoded calls privately with the pinned Python checker. |
 | [mem-106-tau-adapter.md](mem-106-tau-adapter.md) | **RL-28d** · Load the pinned retail and airline test environments with separate agent and simulator views. Use recorded simulator replies to reconstruct the task from a clean database and grade complete transcripts. |
 | [mem-107-priority-batches.md](mem-107-priority-batches.md) | **PAR-08** · A bounded priority queue gives urgent batches earlier access to shared lanes without preempting in-flight work. |
+| [mem-108-steal-episodes.md](mem-108-steal-episodes.md) | **PAR-06** · Idle CPU workers can execute a peer’s unstarted episode while keeping each interpreter and Store on one thread. |

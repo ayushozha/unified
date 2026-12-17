@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:07:52Z",
+  "updated_at_utc": "2026-12-17T04:08:56Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1642,14 +1642,23 @@
       "description": "Distribute work efficiently across CPU cores.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/forge-1m/src_shared/forge_runner.rs"
+        "benchmarks/forge-1m/src_shared/forge_runner.rs",
+        "benchmarks/omniworld/engine/Cargo.toml",
+        "benchmarks/omniworld/engine/Cargo.lock",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/episodes.rs",
+        "benchmarks/omniworld/engine/src/episodes/tests.rs",
+        "benchmarks/omniworld/engine/src/episodes/tests/workload.rs",
+        "benchmarks/omniworld/EpisodeScheduling.md",
+        "benchmarks/wlk/episode_scheduling.py"
       ],
       "evidence": [
-        "Rayon / atomic work-stealing in Forge-1M & RL-Bench"
+        "Rayon / atomic work-stealing in Forge-1M & RL-Bench",
+        "records/PAR-06/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Build Store-affine work-stealing queue for variable-length Python turns."
+      "gaps": ""
     },
     {
       "id": "PAR-07",

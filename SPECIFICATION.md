@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:07:52Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:08:56Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -118,7 +118,7 @@
 | `PAR-03` | **Batch stepping** | Execute thousands of environment actions through one API. | `P0` | `P0-Launch` | **Validated** |
 | `PAR-04` | **Batch verification** | Grade large groups of AI-generated outputs. | `P0` | `P0-Launch` | **Validated** |
 | `PAR-05` | **Shared-memory communication** | Avoid unnecessary HTTP and serialization overhead. | `P0` | `P0-Launch` | **Validated** |
-| `PAR-06` | **Work-stealing scheduler** | Distribute work efficiently across CPU cores. | `P1` | `P1` | **Partially Implemented** |
+| `PAR-06` | **Work-stealing scheduler** | Distribute work efficiently across CPU cores. | `P1` | `P1` | **Validated** |
 | `PAR-07` | **Asynchronous execution** | Avoid blocking workers while environments wait. | `P0` | `P0-Scale` | **Implemented** |
 | `PAR-08` | **Priority scheduling** | Prioritize urgent or latency-sensitive workloads. | `P1` | `P1` | **Validated** |
 | `PAR-09` | **Backpressure** | Prevent overloaded workers from accepting unlimited work. | `P1` | `P1` | **Validated** |
