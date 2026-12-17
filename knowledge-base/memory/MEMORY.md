@@ -100,3 +100,18 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-094-live-tree.md](mem-094-live-tree.md) | **RL-13a** · Eight-way live language branches have independent continuations and identical updates to replay. |
 | [mem-095-branch-command.md](mem-095-branch-command.md) | **RL-22** · Eight continuations estimate the value of the first independent command. Only choices within that command receive credit. |
 | [mem-096-retry-groups.md](mem-096-retry-groups.md) | **RL-21** · One retry can branch up to two steps earlier when all eight grades agree below full score. |
+| [mem-097-training-curves.md](mem-097-training-curves.md) | **RL-12k** · The CPU run separates command savings from learning and wall time using matched replay and fresh greedy evaluations. |
+| [mem-098-linux-images.md](mem-098-linux-images.md) | **CHK-12a** · A sealed memory file can supply live private mappings to many children of the same paused Linux heap. |
+| [mem-099-dirty-page-reset.md](mem-099-dirty-page-reset.md) | **CHK-11** · An opt-in Linux rewind discards only private and swapped pages and returns the page count. |
+| [mem-100-linux-counters.md](mem-100-linux-counters.md) | **ENG-13a** · Linux OmniWorld reports process PSS and RSS separately from Darwin physical footprint and RSS. |
+| [mem-101-linux-python-forks.md](mem-101-linux-python-forks.md) | **CHK-12b** · Private images can back a new Python world without exposing its parent heap to startup code. |
+| [mem-102-worker-placement.md](mem-102-worker-placement.md) | **RT-04** · The SDK can set and verify the CPU mask of each Linux worker and request a scheduling class on macOS. |
+| [mem-103-math500.md](mem-103-math500.md) | **RL-28a** · Prepare the pinned OpenAI PRM800K split and grader, export only the problems and score complete final-answer files inside a private WASIX Python guest. |
+| [mem-104-livecodebench.md](mem-104-livecodebench.md) | **RL-28b** · Read the checked Execution v2 Parquet split on the host, export only sample IDs, code and inputs, and grade literal output predictions inside a WASIX Python guest. |
+| [mem-105-bfcl.md](mem-105-bfcl.md) | **RL-28c** · Prepare eleven Python and relevance categories, export opaque IDs and score decoded calls privately with the pinned Python checker. |
+| [mem-106-tau-adapter.md](mem-106-tau-adapter.md) | **RL-28d** · Load the pinned retail and airline test environments with separate agent and simulator views. Use recorded simulator replies to reconstruct the task from a clean database and grade complete transcripts. |
+| [mem-107-priority-batches.md](mem-107-priority-batches.md) | **PAR-08** · A bounded priority queue gives urgent batches earlier access to shared lanes without preempting in-flight work. |
+| [mem-108-steal-episodes.md](mem-108-steal-episodes.md) | **PAR-06** · Idle CPU workers can execute a peer’s unstarted episode while keeping each interpreter and Store on one thread. |
+| [mem-109-grader-integrity.md](mem-109-grader-integrity.md) | **RL-25a** · A denied integrity attempt disqualifies its own branch. A damaged interpreter aborts evaluation and ordinary application errors retain partial rewards. |
+| [mem-110-arrival-latency.md](mem-110-arrival-latency.md) | **RT-02a** · Measure each retained Python turn from its fixed arrival as well as service start. A busy worker cannot postpone scheduled arrivals. |
+| [mem-111-offline-images.md](mem-111-offline-images.md) | **INF-04** · A selected WASIX image can move between hosts in one deterministic archive with its transitive wheels and runtime fixtures. |

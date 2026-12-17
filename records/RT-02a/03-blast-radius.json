@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-02a",
+  "timestamp_utc": "2026-12-17T04:22:29Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/ArrivalLatency.md",
+    "benchmarks/omniworld/engine/src/live_load/tests.rs",
+    "benchmarks/omniworld/engine/src/live_load/tests/arrivals.rs",
+    "benchmarks/wlk/arrival_latency.py",
+    "benchmarks/wlk/live_density.py",
+    "benchmarks/wlk/test_arrival_latency.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "live_density.trial(..., arrivals=rate)",
+    "UNIFIED_ARRIVALS_PER_SECOND for the ignored live density test"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Precompute request offsets and reserve samples before the first request. Observe standby and active footprints with all workers parked and all 4,096 slots live. Release all slots and record post-check memory."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Keep each slot on one thread. Check all three active transitions against serial references and verify every restored transaction and ordered fingerprint after the last request."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "The optional input is a positive integer rate scoped to a local test process. Bound work by the existing test world counts. No public endpoint or new guest capability."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Use Rust monotonic time on ARM macOS. A sleeping worker can start late. Include that delay in each measured response. No kernel or affinity changes."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The changed Rust code lives in a test module. The active guest and optimizer settings are unchanged."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The unpaced test retains its original timing windows. Explicitly clear the ambient rate in ordinary Python calls. The scheduled run uses one continuous window and separate response fields."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Count threshold misses from unrounded values. Construct pooled histograms outside the timed loop. Queue wait plus service equals complete latency for every request. Keep actual throughput after drain and individual per-process results."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --bin wasmer8-omniworld --release --locked --offline",
+      "passed": true,
+      "summary": "Built the optimized worker."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "The enabled optimized Rust tests passed. Ignored workload tests are separate."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new Clippy findings on added lines. Existing warnings remain."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check on changed Rust modules",
+      "passed": true,
+      "summary": "The checked Rust modules passed formatting."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/arrival_latency.py",
+      "passed": true,
+      "summary": "All 18 processes verified 221,184 turns and 73,728 final live states at six offered rates. The arrival test and the ordinary path agreed on a separate 256-world comparison."
+    },
+    {
+      "command": "python3 -B -m unittest test_live_density test_arrival_latency",
+      "passed": true,
+      "summary": "Six Python checks passed for input validation, environment isolation, missing times and cross-run digests."
+    },
+    {
+      "command": "Run live_density.trial with two workers and 256 worlds, with and without 1,000 scheduled arrivals per second",
+      "passed": true,
+      "summary": "Both configurations produced all 768 expected outputs and the same 256 final fingerprints."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

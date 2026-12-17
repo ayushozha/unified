@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INF-04",
+  "timestamp_utc": "2026-12-17T04:28:46Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/image_mirror.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/OfflineMirror.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/mirror.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/test_mirror.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "mirror.py pack",
+    "mirror.py verify",
+    "mirror.py install --target"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Read payloads in chunks of at most one MiB and bound header and trailer sizes. Writes take place inside a new private directory. Test small chunks and truncated transfers. Final memory is a sampled reading, not a peak. Final physical footprint and RSS were 201,286,292 and 212,205,568 bytes, then 21,111,264 and 32,169,984 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Use two fresh restored cache roots, exclude unrelated files and compare repeated exports after reversing the bundle order. Check the interpreter and command shell independently."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Do not extract archive-provided paths. Require canonical regular-file headers chosen from trusted local pins, verify all hashes, sizes and padding, and reject extra data. No registry credentials or network access in the transfer."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Standard Python handles packaging and validation. The SDK executes native WASIX guests on macOS ARM64. Windows hard-link and directory semantics are untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No compiler changes. The archive contains original checked WebCs and wheels. The target supplies its own compatible Python SDK."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Original preparation and loading paths remain. Delay the SDK import until a guest is required. Identity checks for the existing single-file loaders and the new stream use the same digest function."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Measure full materialization before a second independent digest pass. Compare verified copies from the original directories against streaming from a packed archive. Local filesystem caching affects warm times. Warm p50 / p95 / p99 were 151,763,750 / 161,256,250 / 161,256,250 ns, then 143,541,333 / 166,147,917 / 166,147,917 ns. Throughput was 6.48 and 6.61 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -I -B -m pytest -p no:cacheprovider -q test_mirror.py test_math_image.py test_shell_image.py test_dash_image.py test_chronolab_image.py test_prepare_bridge.py",
+      "passed": true,
+      "summary": "Packaging, altered inputs, cleanup, isolated guest boot and the affected image regression checks passed."
+    },
+    {
+      "command": "Run mirror.py with Python -S, list with system tar, compare two exports and independently hash all installed files.",
+      "passed": true,
+      "summary": "Byte identity, system reader and all offline installed files verified."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/image_mirror.py",
+      "passed": true,
+      "summary": "The two exports were byte-identical, the system tar reader listed every expected member, and a clean offline installation matched all 70 hashes. Restored math, analytics and command guests executed real operations."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

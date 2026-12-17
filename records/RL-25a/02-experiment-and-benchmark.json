@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-25a",
+  "capability_ids": [
+    "RL-25"
+  ],
+  "timestamp_utc": "2026-12-17T04:22:13Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_integrity.py",
+  "method": "Before and after executables run sequentially in both orders. Each local pipe call includes request encoding, the actual guest action, a market step and reply parsing. Restore the same starting snapshot before each episode. Boot, restore, private grading and result hashing are untimed. Physical and resident bytes are the worker's own at startup and after slot release. Machine-wide compression can affect both. No model training.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 11619898646,
+      "p50": 11090684292,
+      "p95": 12149113000,
+      "p99": 12149113000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 32751292,
+      "p50": 28961584,
+      "p95": 36541000,
+      "p99": 36541000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 254,
+      "mean": 31662583.81,
+      "p50": 28190000,
+      "p95": 49242583,
+      "p99": 51645375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 31.58,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 971744888.0,
+        "rss": 1104945152.0
+      },
+      "live": {
+        "ri_phys_footprint": 945907368.0,
+        "rss": 1090052096.0
+      }
+    },
+    "sha256": [
+      "2444ada5cd896cdd03a3883b0513600cdd025205d3fdff0fc440ff3ad9114b1b"
+    ],
+    "system_page_events": [
+      {
+        "Decompressions": 34609,
+        "Compressions": 0,
+        "Swapins": 204,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 130090,
+        "Compressions": 135628,
+        "Swapins": 216,
+        "Swapouts": 0
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 10532124792,
+      "p50": 10459275625,
+      "p95": 10604973959,
+      "p99": 10604973959,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 32968624.5,
+      "p50": 32136958,
+      "p95": 33800291,
+      "p99": 33800291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 254,
+      "mean": 29789460.8,
+      "p50": 26894959,
+      "p95": 45623958,
+      "p99": 49310542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 33.57,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 970417784.0,
+        "rss": 1103634432.0
+      },
+      "live": {
+        "ri_phys_footprint": 946718388.0,
+        "rss": 1090887680.0
+      }
+    },
+    "sha256": [
+      "2444ada5cd896cdd03a3883b0513600cdd025205d3fdff0fc440ff3ad9114b1b"
+    ],
+    "system_page_events": [
+      {
+        "Decompressions": 12059,
+        "Compressions": 43844,
+        "Swapins": 76,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 51590,
+        "Compressions": 103414,
+        "Swapins": 701,
+        "Swapouts": 0
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Clean worker behavior",
+      "passed": true,
+      "detail": "Four workers each process 128 commands. All public results and both private terminal grades per worker must match. No outstanding slot after release."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-06",
+  "timestamp_utc": "2026-12-17T04:08:55Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/EpisodeScheduling.md",
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/src/episodes.rs",
+    "benchmarks/omniworld/engine/src/episodes/tests.rs",
+    "benchmarks/omniworld/engine/src/episodes/tests/workload.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/wlk/episode_scheduling.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "episodes::Policy::evaluate",
+    "episodes::distribute"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Allocate a finite set of seed indices and one result per episode. Never enqueue a guest, memory pointer or Store. Sample physical and resident bytes at eight fixed completions."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Isolation",
+      "verification": "Run each episode on a single owner. Compare serial and parallel outcomes, verify exact seed counts and order, keep prior summation grouping and propagate worker failure instead of scoring partial output."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Queues carry only internal array indices from the current batch. No new file, network or guest operation. The scheduler cannot accept more work after dispatch."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "The benchmark uses eight local Apple Silicon workers. Crossbeam supplies the existing portable thread queues. No architecture-specific scheduler API was added."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the existing World interpreter and compiler. No changes to code generation or the Wasm module."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Retain public command-line behavior and result schema. Preserve the previous reduction width even when workers finish in a different order."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Measure waiting from common release, service and complete response time for regular and mixed horizons. Include interpreter construction in queue delay and worker join in total throughput."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --bin wasmer8-omniworld --release --locked --offline",
+      "passed": true,
+      "summary": "Built the optimized worker."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "The enabled optimized Rust tests passed. Ignored workload tests are separate."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new Clippy findings on added lines. Existing warnings remain."
+    },
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_chronolab_worker.py",
+      "passed": true,
+      "summary": "The Python integration checks passed with the rebuilt release worker."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/episode_scheduling.py",
+      "passed": true,
+      "summary": "Eight release processes checked 1,024 ordered outcomes against fixed assignment for regular and uneven horizons. At least one unstarted job changed workers under the uneven mix."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/episodes.rs",
+      "passed": true,
+      "summary": "The new scheduling module passed rustfmt."
+    },
+    {
+      "command": "cargo +nightly test --release --offline --locked --bin wasmer8-omniworld -- --exact episodes::tests::workload::serial_and_parallel_match --ignored --test-threads=1",
+      "passed": true,
+      "summary": "The live serial and parallel Python policies agreed on the test seeds."
+    },
+    {
+      "command": "Rebuild the optimized OmniWorld test binary for the episode scheduler and check its source directory and SHA-256.",
+      "passed": true,
+      "summary": "The timed binary was freshly built from this worktree before the run."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

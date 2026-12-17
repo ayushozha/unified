@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-25a",
+  "timestamp_utc": "2026-12-17T04:22:20Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/IntegrityChecks.md",
+    "benchmarks/omniworld/chronolab_inspect.py",
+    "benchmarks/omniworld/chronolab_tools.py",
+    "benchmarks/omniworld/chronolab_verifier.py",
+    "benchmarks/omniworld/test_chronolab_integrity.py",
+    "benchmarks/wlk/chrono_integrity.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "chronolab_tools.InterpreterState",
+    "chronolab_inspect.collect_report",
+    "chronolab_verifier.reward"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Store fixed-size interpreter references and category codes on the session. Do not retain rejected command bodies. Measure each worker after startup and release of the last snapshot. Final physical footprint and RSS were 945,907,368 and 1,090,052,096 bytes, then 946,718,388 and 1,090,887,680 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Restore a clean sibling after each denied case and check its score. Check the public responses from a clean sequence and the private grades at both ends of the run."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Maintain the restricted grammar. Validate built-in identity and branch status before grading. Only category names can cross the private report boundary. Invalid state aborts instead of producing a reward."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Test the Python logic on the host and the separately compiled macOS ARM64 worker running WASIX Python. No process-wide tracing hooks or host-level restrictions."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The interpreter runs the checked Python sources inside the same stock guest. There are no compiler, memory layout or code generation changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Keep the worker protocol and public commands unchanged. Ordinary invalid service inputs preserve component scores, and explicitly denied requests cannot receive credit."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare the separate prior and current release executables on 128 clean commands each in both orders. Include local pipe time and the live guest turn. Exclude restore and private scoring. Warm p50 / p95 / p99 were 28,190,000 / 49,242,583 / 51,645,375 ns, then 26,894,959 / 45,623,958 / 49,310,542 ns. Throughput was 31.58 and 33.57 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --bin wasmer8-omniworld --release --locked --offline",
+      "passed": true,
+      "summary": "Built the optimized worker."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "The enabled optimized Rust tests passed. Ignored workload tests are separate."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new Clippy findings on added lines. Existing warnings remain."
+    },
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_chronolab_worker.py test_chronolab_integrity.py test_chronolab_tools.py test_chronolab_verifier.py test_chronolab_services.py",
+      "passed": true,
+      "summary": "The Python integration checks passed with the rebuilt release worker."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_integrity.py",
+      "passed": true,
+      "summary": "All 512 clean commands and eight private grades matched across four workers. Forty denied fixtures ran against the rebuilt native worker and a clean sibling retained full credit."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
