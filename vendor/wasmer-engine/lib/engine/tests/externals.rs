@@ -1531,3 +1531,81 @@ fn exception_retains_its_last_function_reference() {
     store.reclaim();
     assert_eq!(store.object_stats().live_functions, 0);
 }
+
+#[cfg(all(
+    feature = "sys",
+    feature = "cranelift",
+    feature = "wat",
+    not(feature = "v8-default")
+))]
+#[test]
+fn guest_saved_exception_can_be_rethrown_without_leaking_its_instance() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+        (tag $boom)
+        (global $saved (mut exnref) (ref.null exn))
+        (func (export "save")
+          (block $caught (result exnref)
+              (try_table (catch_all_ref $caught) (throw $boom))
+              (return))
+          (global.set $saved))
+        (func (export "read") (result i32)
+          (block $caught
+            (try_table (catch $boom $caught)
+               (throw_ref (global.get $saved)))
+            (return (i32.const 0)))
+          (i32.const 1)))"#,
+    )
+    .unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let save = instance
+        .exports
+        .get_typed_function::<(), ()>(&store, "save")
+        .unwrap();
+    let read = instance
+        .exports
+        .get_typed_function::<(), i32>(&store, "read")
+        .unwrap();
+    for _ in 0..8 {
+        save.call(&mut store).unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_exceptions, 1);
+        assert_eq!(read.call(&mut store).unwrap(), 1);
+    }
+    drop((instance, save, read));
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_exceptions, 0);
+    assert_eq!(stats.live_instances, 0);
+    assert_eq!(stats.live_tags, 0);
+}
+
+#[cfg(all(
+    feature = "sys",
+    feature = "cranelift",
+    feature = "wat",
+    not(feature = "v8-default")
+))]
+#[test]
+fn exception_keeps_an_exported_tag_without_its_instance() {
+    let mut store = Store::default();
+    let module = Module::new(&store, r#"(module (tag (export "tag") (param i32)))"#).unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let tag = instance.exports.get_tag("tag").unwrap();
+    let exception = Exception::new(&mut store, tag, &[Value::I32(19)]).unwrap();
+    drop(instance);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_instances, 0);
+    assert_eq!(store.object_stats().live_tags, 1);
+    let retained = exception.tag(&store);
+    assert_eq!(exception.payload(&mut store), vec![Value::I32(19)]);
+    drop(exception);
+    store.reclaim();
+    let later = Exception::new(&mut store, &retained, &[Value::I32(2)]).unwrap();
+    assert_eq!(later.payload(&mut store), vec![Value::I32(2)]);
+    drop((retained, later));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 0);
+}
