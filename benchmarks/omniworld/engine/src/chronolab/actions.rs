@@ -6,9 +6,10 @@ use sha2::{Digest, Sha256};
 use std::time::Instant;
 
 const FEATURES: usize = 32;
-const RECORD: usize = 2 + size_of::<i64>() + size_of::<f64>() + FEATURES * size_of::<f32>();
-const ACTIONS: usize = 12;
-const STEPS: usize = 2 * ACTIONS;
+pub(super) const RECORD: usize =
+    2 + size_of::<i64>() + size_of::<f64>() + FEATURES * size_of::<f32>();
+pub(super) const ACTIONS: usize = 12;
+pub(super) const STEPS: usize = 2 * ACTIONS;
 
 fn setup() -> (ThreadWorldPool, PooledPythonWorld) {
     let (mut pool, mut world) = crate::test_world::with_wheels(Some("chronolab-wheels"));

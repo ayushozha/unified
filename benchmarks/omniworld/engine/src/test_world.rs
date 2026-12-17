@@ -7,6 +7,14 @@ pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
 }
 
 pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPythonWorld) {
+    build(wheels, false)
+}
+
+pub(crate) fn service_world() -> (ThreadWorldPool, PooledPythonWorld) {
+    build(Some("chronolab-wheels"), true)
+}
+
+fn build(wheels: Option<&str>, services: bool) -> (ThreadWorldPool, PooledPythonWorld) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let dir = std::env::var_os("UNIFIED_OMNI_FIXTURES")
         .map(PathBuf::from)
@@ -16,13 +24,21 @@ pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPytho
     let (engine, module, _, _) =
         build_engine_and_module(&wasm, &dir.join("python313_unmodified_wasmer8.wasmu"));
     let wheel_path = wheels.map(|name| dir.join(name));
-    let mount = wheel_path.as_deref().map(|path| ("/wheels", path));
+    let mut mounts = Vec::new();
+    if let Some(path) = wheel_path.as_deref() {
+        mounts.push(("/wheels", path));
+    }
+    let testing = dir.join("testing-wheels");
     let mut modules = vec![(
         "/world/omniworld_core.py",
         include_bytes!("../../omniworld_core.py").to_vec(),
     )];
     if wheels == Some("chronolab-wheels") {
         modules.extend([
+            (
+                "/world/chronolab_contract.py",
+                include_bytes!("../../chronolab_contract.py").to_vec(),
+            ),
             (
                 "/world/chronolab.py",
                 include_bytes!("../../chronolab.py").to_vec(),
@@ -37,11 +53,28 @@ pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPytho
             ),
         ]);
     }
-    let fs = BaseMemFs::load_from_host_dir_with_mounts(
-        &dir.join("python313-rootfs"),
-        mount.as_slice(),
-        &modules,
-    );
+    if services {
+        assert!(
+            testing.join("pytest").is_dir(),
+            "prepare the testing wheel mount"
+        );
+        mounts.push(("/testing", testing.as_path()));
+        modules.extend([
+            (
+                "/world/chronolab_services.py",
+                include_bytes!("../../chronolab_services.py").to_vec(),
+            ),
+            (
+                "/world/guest_pytest.py",
+                include_bytes!(
+                    "../../../../vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py"
+                )
+                .to_vec(),
+            ),
+        ]);
+    }
+    let fs =
+        BaseMemFs::load_from_host_dir_with_mounts(&dir.join("python313-rootfs"), &mounts, &modules);
     let mut pool = if wheels.is_some() {
         let cache =
             wasmer_engine::ContentAddressedArtifactCache::open(dir.join("extension-cache"), None)
