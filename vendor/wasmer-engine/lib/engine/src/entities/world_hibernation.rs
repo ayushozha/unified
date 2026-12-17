@@ -677,11 +677,45 @@ fn parse_image(
     })
 }
 
-/// An opened base image for a delta image.
-struct BaseImage {
-    file: File,
+/// An opened, checked full image used as the base of delta images. Open it
+/// once and share it: every world woken over it maps the same file, so its
+/// pages are read from disk once and shared through the page cache.
+pub struct HibernationBaseImage {
+    file: Arc<File>,
     path: PathBuf,
     header: HibernationHeader,
+}
+
+impl HibernationBaseImage {
+    /// Open and verify the header of the full image at `path` for `engine`,
+    /// and ask the OS to start reading its memory into the page cache.
+    pub fn open(engine: &Engine, path: impl AsRef<Path>) -> Result<Self, HibernationError> {
+        let path = path.as_ref();
+        let file = File::open(path).map_err(io_error(path))?;
+        let parsed = parse_image(&file, path, DEFAULT_MAX_HIBERNATION_METADATA_BYTES)?;
+        if parsed.header.base.is_some() {
+            return Err(HibernationError::Incompatible(
+                "a base image must be a full image, not a delta".into(),
+            ));
+        }
+        check_host(engine, &parsed.header)?;
+        // Only a hint: pages still fault in on demand if it fails.
+        let _ = wasmer_vm::prefetch_file_range(
+            &file,
+            parsed.header.memory_offset,
+            parsed.header.memory_bytes,
+        );
+        Ok(Self {
+            file: Arc::new(file),
+            path: path.to_path_buf(),
+            header: parsed.header,
+        })
+    }
+
+    /// The verified header of the base image.
+    pub fn header(&self) -> &HibernationHeader {
+        &self.header
+    }
 }
 
 /// Hash the memory the image describes, reading the base (if any) and the
@@ -690,7 +724,7 @@ fn verify_memory_region(
     file: &File,
     path: &Path,
     parsed: &ParsedImage,
-    base: Option<&BaseImage>,
+    base: Option<&HibernationBaseImage>,
 ) -> Result<(), HibernationError> {
     let header = &parsed.header;
     let base_len = header.base.map_or(0, |b| b.memory_bytes);
@@ -770,23 +804,6 @@ fn check_host(engine: &Engine, header: &HibernationHeader) -> Result<(), Hiberna
     Ok(())
 }
 
-/// Open and check a full image to use as a base.
-fn open_base(engine: &Engine, path: &Path) -> Result<BaseImage, HibernationError> {
-    let file = File::open(path).map_err(io_error(path))?;
-    let parsed = parse_image(&file, path, DEFAULT_MAX_HIBERNATION_METADATA_BYTES)?;
-    if parsed.header.base.is_some() {
-        return Err(HibernationError::Incompatible(
-            "a base image must be a full image, not a delta".into(),
-        ));
-    }
-    check_host(engine, &parsed.header)?;
-    Ok(BaseImage {
-        file,
-        path: path.to_path_buf(),
-        header: parsed.header,
-    })
-}
-
 impl<C> WorldSlot<C> {
     /// Write this world to an immutable hibernation image at `path`.
     ///
@@ -804,28 +821,28 @@ impl<C> WorldSlot<C> {
         self.write_image(engine, path.as_ref(), None, options, encode_ctx)
     }
 
-    /// Write only the host pages of this world that differ from the full
-    /// image at `base_path` (memory past the base counts as zero there).
+    /// Write only the host pages of this world that differ from `base`
+    /// (memory past the base counts as zero there).
     ///
     /// Wake the result with [`WorldSlot::wake_delta_from_file`] and the same
-    /// base. The base must stay unmodified for as long as the delta exists.
+    /// base. The base file must stay unmodified for as long as the delta exists.
     pub fn hibernate_delta_to_file(
         &self,
         engine: &Engine,
-        base_path: impl AsRef<Path>,
+        base: &HibernationBaseImage,
         path: impl AsRef<Path>,
         options: HibernateOptions,
         encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
     ) -> Result<HibernationReceipt, HibernationError> {
-        let base = open_base(engine, base_path.as_ref())?;
-        self.write_image(engine, path.as_ref(), Some(&base), options, encode_ctx)
+        check_host(engine, &base.header)?;
+        self.write_image(engine, path.as_ref(), Some(base), options, encode_ctx)
     }
 
     fn write_image(
         &self,
         engine: &Engine,
         path: &Path,
-        base: Option<&BaseImage>,
+        base: Option<&HibernationBaseImage>,
         options: HibernateOptions,
         encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
     ) -> Result<HibernationReceipt, HibernationError> {
@@ -976,30 +993,23 @@ impl<C> WorldSlot<C> {
     }
 
     /// Wake a world from a delta image written by
-    /// [`WorldSlot::hibernate_delta_to_file`] against the image at
-    /// `base_path`. The base is mapped and the changed pages are mapped over
+    /// [`WorldSlot::hibernate_delta_to_file`] against `base`. The base is mapped and the changed pages are mapped over
     /// it; nothing is read until the guest touches it. Both files must stay
     /// unmodified while any slot or memory mounted from them is alive.
     pub fn wake_delta_from_file(
         engine: &Engine,
         path: impl AsRef<Path>,
-        base_path: impl AsRef<Path>,
+        base: &HibernationBaseImage,
         options: &WakeOptions,
         decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
     ) -> Result<Self, HibernationError> {
-        Self::wake(
-            engine,
-            path.as_ref(),
-            Some(base_path.as_ref()),
-            options,
-            decode_ctx,
-        )
+        Self::wake(engine, path.as_ref(), Some(base), options, decode_ctx)
     }
 
     fn wake(
         engine: &Engine,
         path: &Path,
-        base_path: Option<&Path>,
+        base: Option<&HibernationBaseImage>,
         options: &WakeOptions,
         decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
     ) -> Result<Self, HibernationError> {
@@ -1015,7 +1025,7 @@ impl<C> WorldSlot<C> {
                 found: header.world_state_digest,
             });
         }
-        let base = match (header.base, base_path) {
+        let base = match (header.base, base) {
             (None, None) => None,
             (Some(_), None) => {
                 return Err(HibernationError::Incompatible(
@@ -1027,8 +1037,8 @@ impl<C> WorldSlot<C> {
                     "full image: wake it with wake_from_file".into(),
                 ));
             }
-            (Some(wanted), Some(p)) => {
-                let base = open_base(engine, p)?;
+            (Some(wanted), Some(base)) => {
+                check_host(engine, &base.header)?;
                 if base.header.world_state_digest != wanted.world_state_digest {
                     return Err(HibernationError::StateMismatch {
                         expected: wanted.world_state_digest,
@@ -1042,7 +1052,7 @@ impl<C> WorldSlot<C> {
             }
         };
         if options.verification == WakeVerification::Full {
-            verify_memory_region(&file, path, &parsed, base.as_ref())?;
+            verify_memory_region(&file, path, &parsed, base)?;
         }
         let group = decode_instance_group(&parsed.group).map_err(HibernationError::Corrupt)?;
         let context = decode_ctx(&parsed.context).map_err(HibernationError::Context)?;
@@ -1053,14 +1063,8 @@ impl<C> WorldSlot<C> {
         let stored = parsed.stored_bytes();
         if options.prefetch {
             // Only hints: when they fail, pages still fault in on demand.
+            // The base was prefetched once when it was opened.
             let _ = wasmer_vm::prefetch_file_range(&file, header.memory_offset, stored);
-            if let Some(b) = &base {
-                let _ = wasmer_vm::prefetch_file_range(
-                    &b.file,
-                    b.header.memory_offset,
-                    b.header.memory_bytes,
-                );
-            }
         }
         let memory = match base {
             None => CowMemoryBuffer::map_file_private(
@@ -1083,7 +1087,7 @@ impl<C> WorldSlot<C> {
                 let base_len = usize::try_from(b.header.memory_bytes)
                     .map_err(|_| corrupt("base memory too large"))?;
                 CowMemoryBuffer::map_file_layers(
-                    Arc::new(b.file),
+                    Arc::clone(&b.file),
                     b.header.memory_offset,
                     base_len,
                     Some(Arc::new(file)),
