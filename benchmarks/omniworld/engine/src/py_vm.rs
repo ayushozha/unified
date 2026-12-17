@@ -1,6 +1,8 @@
 // Hardware Copy-on-Write (`mach_vm_remap`) Complete-Python 3.13 + SQLite 3.53 World Engine
 // Powered by Wasmer 8 (`wasmer-engine` commit `17118add9a` — Syrus's Mach-O file-backed mapping patch).
 
+#[cfg(test)]
+mod checkout;
 mod exchange;
 mod memory;
 mod weak_imports;
