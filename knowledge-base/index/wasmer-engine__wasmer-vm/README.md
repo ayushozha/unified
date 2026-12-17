@@ -1,11 +1,15 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `33` · **Lines:** `18604` · **Functions:** `862` (`401` public)
+- **Source tree:** `wasmer-engine` · **Files:** `37` · **Lines:** `19650` · **Functions:** `902` (`410` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
+| `src/cow_memory/linux/dirty.rs` | 258 | 11 (1) | `unsafe`, `panics` | A private file view can only differ from its immutable origin where Linux |
+| `src/cow_memory/linux/measurement.rs` | 145 | 3 (0) | `panics` | Run only from benchmarks/wlk/linux_images.py, one fresh kernel per mode. |
+| `src/cow_memory/linux/tests.rs` | 283 | 11 (0) | `unsafe`, `panics` | — |
+| `src/cow_memory/linux.rs` | 234 | 10 (5) | `unsafe`, `mmap-cow` | A sealed file for a paused heap and private mappings of its original bytes. |
 | `src/cow_memory/pool.rs` | 175 | 9 (2) | `panics` | Bounded storage for copies of paused linear memories. |
-| `src/cow_memory.rs` | 1483 | 90 (50) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
+| `src/cow_memory.rs` | 1609 | 95 (53) | `unsafe`, `mmap-cow`, `locks`, `panics` | Hardware Copy-on-Write linear memory (`CowMemoryBuffer` and `CowLinearMemory`). |
 | `src/exception.rs` | 111 | 10 (10) | `unsafe`, `panics` | Underlying object referenced by a `VMExceptionRef`. |
 | `src/export.rs` | 66 | 1 (1) | `globals`, `tables` | The value of an export passed from one instance to another. |
 | `src/extern_ref.rs` | 46 | 4 (4) | `unsafe` | Underlying object referenced by a `VMExternRef`. |

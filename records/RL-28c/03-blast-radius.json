@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28c",
+  "timestamp_utc": "2026-12-17T03:58:02Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/leaderboards/BFCL.md",
+    "benchmarks/leaderboards/bfcl.py",
+    "benchmarks/leaderboards/bfcl_v4.json",
+    "benchmarks/leaderboards/guest_bfcl.py",
+    "benchmarks/leaderboards/test_bfcl.py",
+    "benchmarks/wlk/bfcl_grading.py",
+    "benchmarks/wlk/board_grading.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "bfcl.py {prepare,export,grade}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound input and batch sizes before grading. Scope the guest to a single host context and take separate start and live samples. The readings include client and guest workload. Final physical footprint and RSS were 395,166,872 and 681,115,648 bytes, then 436,077,888 and 608,108,544 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Derive per-revision IDs, sort them independently of category and omit targets and category labels from the exported prompts. Reject malformed calls separately from abstentions."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Pinned checker functions compare Python argument trees or relevance. The import prelude supplies only the Python native-name configuration. No proposed function is invoked. Prompts and identifiers are sorted independently of the source labels. Check source sizes and hashes before use. Keep downloaded inputs and references outside the repository."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Run local macOS ARM64 with the installed Python SDK and WASIX CPython. Network preparation and scoring are separate. No hosted leaderboard submission."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the existing python313 image and guest interpreter. No compiler changes or native execution of model output."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Provide a standalone JSON interface. Keep revision and split definitions explicit. Use strict identifiers and reject missing, extra or duplicate predictions."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare batches of 64 and 128 on the same reference workload. One warm operation below grades an entire selected split. Ten warm passes per process. Generation is excluded. Warm p50 / p95 / p99 were 1,680,802,917 / 1,771,194,000 / 1,771,194,000 ns, then 857,448,125 / 878,564,083 / 878,564,083 ns. Throughput was 0.59 and 1.17 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_bfcl.py",
+      "passed": true,
+      "summary": "11 tests passed. The BFCL checks exercised all selected categories, reference Python calls, empty calls, invalid argument shapes, missing scores and extra outputs."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/bfcl_grading.py",
+      "passed": true,
+      "summary": "Two batch sizes matched every expected verdict across 11 passes over 1,000 non-live Python cases per process. The full split test also checked abstentions across 3,491 examples."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

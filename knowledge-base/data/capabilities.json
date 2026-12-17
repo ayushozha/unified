@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:40:06Z",
+  "updated_at_utc": "2026-12-17T04:22:30Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -63,15 +63,26 @@
       "description": "Copy memory pages only when environments modify them.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/py_vm.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/base.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/engine/src/py_vm/linux_forks.rs",
+        "benchmarks/omniworld/LinuxPythonForks.md",
+        "benchmarks/wlk/linux_guest.py",
+        "benchmarks/omniworld/fork_probe.py",
+        "benchmarks/wlk/linux_python_forks.py"
       ],
       "evidence": [
-        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)"
+        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)",
+        "records/CHK-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12)."
+      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 \u00b5s on physical Linux hosts."
     },
     {
       "id": "ENG-05",
@@ -224,12 +235,21 @@
       "tier": "P0-Launch",
       "status": "Implemented",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/"
+        "vendor/wasmer-engine/lib/vm/",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/process_memory.rs",
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/process_memory/tests.rs",
+        "benchmarks/omniworld/LinuxCounters.md",
+        "benchmarks/wlk/linux_images.py",
+        "benchmarks/wlk/linux_guest.py",
+        "benchmarks/wlk/linux_counters.py"
       ],
       "evidence": [
-        "macOS arm64 validated; Linux sys backend present in repo"
+        "macOS arm64 validated; Linux sys backend present in repo",
+        "records/ENG-13a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts."
+      "gaps": "Run the full OmniWorld and RL validation suite on Linux x86-64 and ARM64, including full guest and learner execution."
     },
     {
       "id": "ENG-14",
@@ -580,14 +600,22 @@
       "description": "Identify and restore only modified memory pages.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "benchmarks/wlk/linux_images.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/LinuxDirtyPages.md",
+        "benchmarks/wlk/linux_dirty.py"
       ],
       "evidence": [
-        "Linux /proc/self/pagemap reader implemented in wasix/exec"
+        "Linux /proc/self/pagemap reader implemented in wasix/exec",
+        "records/CHK-11/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add soft-dirty / UFFDIO_WP write-protect fast reset loop."
+      "gaps": ""
     },
     {
       "id": "CHK-12",
@@ -599,12 +627,20 @@
       "status": "Partially Implemented",
       "code_locations": [
         "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "benchmarks/omniworld/LinuxImages.md",
+        "benchmarks/wlk/linux_guest.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/wlk/linux_images.py"
       ],
       "evidence": [
-        "Linux sealed memfd Base implemented"
+        "Linux sealed memfd Base implemented",
+        "records/CHK-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64."
+      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 \u00b5s on physical x86-64 and ARM64 Linux hosts."
     },
     {
       "id": "CHK-13",
@@ -1606,14 +1642,23 @@
       "description": "Distribute work efficiently across CPU cores.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/forge-1m/src_shared/forge_runner.rs"
+        "benchmarks/forge-1m/src_shared/forge_runner.rs",
+        "benchmarks/omniworld/engine/Cargo.toml",
+        "benchmarks/omniworld/engine/Cargo.lock",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/episodes.rs",
+        "benchmarks/omniworld/engine/src/episodes/tests.rs",
+        "benchmarks/omniworld/engine/src/episodes/tests/workload.rs",
+        "benchmarks/omniworld/EpisodeScheduling.md",
+        "benchmarks/wlk/episode_scheduling.py"
       ],
       "evidence": [
-        "Rayon / atomic work-stealing in Forge-1M & RL-Bench"
+        "Rayon / atomic work-stealing in Forge-1M & RL-Bench",
+        "records/PAR-06/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Build Store-affine work-stealing queue for variable-length Python turns."
+      "gaps": ""
     },
     {
       "id": "PAR-07",
@@ -1638,10 +1683,22 @@
       "description": "Prioritize urgent or latency-sensitive workloads.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add multi-queue priority admission in worker pool."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/admission.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/priority.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/priority/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "vendor/wasmer-next/lib/sdk/world/src/admission/priority/tests/measure.rs",
+        "benchmarks/wlk/measure.py",
+        "benchmarks/wlk/priority_batches.py"
+      ],
+      "evidence": [
+        "records/PAR-08/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "PAR-09",
@@ -1994,7 +2051,13 @@
         "benchmarks/omniworld/incident_grpo.py",
         "benchmarks/omniworld/test_incident_grpo.py",
         "benchmarks/omniworld/GroupTraining.md",
-        "benchmarks/wlk/group_training.py"
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/omniworld/incident_training.py",
+        "benchmarks/omniworld/test_incident_training.py",
+        "benchmarks/omniworld/TrainingResults.md",
+        "records/RL-12k/learning.csv",
+        "records/RL-12k/evaluation.csv",
+        "benchmarks/wlk/training_curves.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -2007,7 +2070,8 @@
         "records/RL-12g/02-experiment-and-benchmark.json",
         "records/RL-12h/02-experiment-and-benchmark.json",
         "records/RL-12i/02-experiment-and-benchmark.json",
-        "records/RL-12j/02-experiment-and-benchmark.json"
+        "records/RL-12j/02-experiment-and-benchmark.json",
+        "records/RL-12k/02-experiment-and-benchmark.json"
       ],
       "gaps": ""
     },
@@ -2226,12 +2290,19 @@
       "tier": "P0-Launch",
       "status": "Partially Implemented",
       "code_locations": [
-        "benchmarks/rl-bench/bench3_stability_and_cheating.py"
+        "benchmarks/rl-bench/bench3_stability_and_cheating.py",
+        "benchmarks/omniworld/chronolab_tools.py",
+        "benchmarks/omniworld/chronolab_inspect.py",
+        "benchmarks/omniworld/chronolab_verifier.py",
+        "benchmarks/omniworld/test_chronolab_integrity.py",
+        "benchmarks/omniworld/IntegrityChecks.md",
+        "benchmarks/wlk/chrono_integrity.py"
       ],
       "evidence": [
-        "25/25 reward-hacking attacks blocked"
+        "25/25 reward-hacking attacks blocked",
+        "records/RL-25a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Expand to 40-exploit LLM red-team suite in ChronoLab."
+      "gaps": "The 40 cases are controlled defensive fixtures. Independent model-driven validation of the private grading boundary is still outstanding."
     },
     {
       "id": "RL-26",
@@ -2264,10 +2335,40 @@
       "description": "Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Package 5 standard public benchmarks on Wasmer 8."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "benchmarks/leaderboards/pinned.py",
+        "benchmarks/leaderboards/math500.py",
+        "benchmarks/leaderboards/guest_math500.py",
+        "benchmarks/leaderboards/test_math500.py",
+        "benchmarks/leaderboards/Math500.md",
+        "benchmarks/wlk/math500_grading.py",
+        "benchmarks/leaderboards/livecodebench.py",
+        "benchmarks/leaderboards/guest_livecodebench.py",
+        "benchmarks/leaderboards/test_livecodebench.py",
+        "benchmarks/leaderboards/LiveCodeBench.md",
+        "benchmarks/wlk/board_grading.py",
+        "benchmarks/wlk/execution_grading.py",
+        "benchmarks/leaderboards/bfcl.py",
+        "benchmarks/leaderboards/guest_bfcl.py",
+        "benchmarks/leaderboards/bfcl_v4.json",
+        "benchmarks/leaderboards/test_bfcl.py",
+        "benchmarks/leaderboards/BFCL.md",
+        "benchmarks/wlk/bfcl_grading.py",
+        "benchmarks/leaderboards/tau_adapter.py",
+        "benchmarks/leaderboards/guest_tau.py",
+        "benchmarks/leaderboards/replay_user.py",
+        "benchmarks/leaderboards/test_tau_adapter.py",
+        "benchmarks/leaderboards/TauBench.md",
+        "benchmarks/wlk/tau_replay.py"
+      ],
+      "evidence": [
+        "records/RL-28a/02-experiment-and-benchmark.json",
+        "records/RL-28b/02-experiment-and-benchmark.json",
+        "records/RL-28c/02-experiment-and-benchmark.json",
+        "records/RL-28d/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Remaining adapter work includes Vending-Bench. Verify official coverage before reporting any ranking. Vending-Bench needs access to the official evaluator."
     },
     {
       "id": "AGT-01",
@@ -2656,12 +2757,19 @@
       "tier": "P0-Launch",
       "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/results/wasmer8_omniworld_results.json"
+        "benchmarks/omniworld/results/wasmer8_omniworld_results.json",
+        "benchmarks/omniworld/engine/src/live_load/tests.rs",
+        "benchmarks/omniworld/engine/src/live_load/tests/arrivals.rs",
+        "benchmarks/wlk/live_density.py",
+        "benchmarks/wlk/test_arrival_latency.py",
+        "benchmarks/omniworld/ArrivalLatency.md",
+        "benchmarks/wlk/arrival_latency.py"
       ],
       "evidence": [
-        "Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us"
+        "Rewind p50=31.6 us, p95=65.1 us, p99=101.3 us",
+        "records/RT-02a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Measure p99.9 and p99.99 under 24h sustained load."
+      "gaps": "The local rate sweep covers a finite stream. A sustained 24-hour deployment test is still required for a service objective."
     },
     {
       "id": "RT-03",
@@ -2696,10 +2804,22 @@
       "description": "Pin workloads to dedicated CPU cores.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add Linux pthread_setaffinity_np / macOS QoS pinning."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch/placement.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch/placement/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "benchmarks/wlk/pool_admission.py",
+        "benchmarks/wlk/worker_placement.py"
+      ],
+      "evidence": [
+        "records/RT-04/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RT-05",
