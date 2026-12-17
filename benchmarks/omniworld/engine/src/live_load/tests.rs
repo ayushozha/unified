@@ -43,6 +43,38 @@ fn active_horizon() {
     );
 }
 
+#[cfg(target_os = "linux")]
+fn backing() -> serde_json::Value {
+    use std::{collections::BTreeMap, fs, os::unix::fs::MetadataExt};
+    let mut files = BTreeMap::new();
+    for entry in fs::read_dir("/proc/self/fd").expect("file descriptors") {
+        let path = entry.expect("entry").path();
+        let Ok(name) = fs::read_link(&path) else {
+            continue;
+        };
+        if name
+            .as_os_str()
+            .as_encoded_bytes()
+            .starts_with(b"/memfd:wasmer-snapshot ")
+        {
+            let info = fs::metadata(path).expect("live snapshot");
+            files.insert((info.dev(), info.ino()), info.blocks() * 512);
+        }
+    }
+    let rollup = fs::read_to_string("/proc/self/smaps_rollup").expect("process memory");
+    let anon = rollup
+        .lines()
+        .find_map(|line| line.strip_prefix("Pss_Anon:"))
+        .expect("anonymous PSS")
+        .split_whitespace()
+        .next()
+        .expect("value")
+        .parse::<u64>()
+        .expect("kiB")
+        * 1024;
+    json!({"images":files.len(),"allocated":files.values().sum::<u64>(),"anonymous":anon})
+}
+
 const OFFSETS: [usize; 3] = [0, 3, 6];
 const ROUNDS: usize = OFFSETS.len();
 const LANES: usize = 8;
@@ -59,7 +91,9 @@ fn measure_density() {
         .expect("world count")
         .parse()
         .expect("count");
-    assert!(matches!(workers, 1 | 2 | 4 | 8 | 16) && matches!(count, 32 | 256 | 1024 | 4096 | 8192));
+    assert!(
+        matches!(workers, 1 | 2 | 4 | 8 | 16) && matches!(count, 32 | 256 | 1024 | 4096 | 8192)
+    );
     let (mut master, mut world, base) = setup();
     env_boot(&mut master, &mut world, &base, 20261215, false, 1200);
     let snap = master.snapshot(&world);
@@ -162,12 +196,16 @@ fn measure_density() {
         }
     };
     wait_all();
+    #[cfg(target_os = "linux")]
+    let mut images = vec![backing()];
     let before = memory();
     let begin = Instant::now();
     start_all(begin);
     wait_all();
     let fork_ns = begin.elapsed().as_nanos() as u64;
     let standby = memory();
+    #[cfg(target_os = "linux")]
+    images.push(backing());
     let mut wall_ns = Vec::new();
     let mut active = Vec::new();
     let windows = if rate.is_some() { 1 } else { ROUNDS };
@@ -177,6 +215,8 @@ fn measure_density() {
         wait_all();
         wall_ns.push(start.elapsed().as_nanos() as u64);
         active.push(memory());
+        #[cfg(target_os = "linux")]
+        images.push(backing());
     }
     start_all(Instant::now());
     let mut delays = Vec::new();
@@ -198,6 +238,11 @@ fn measure_density() {
         "baseline":before,"standby":standby,"active":active,"released":released,
         "fork_ns":fork_ns, "wall_ns":wall_ns
     });
+    #[cfg(target_os = "linux")]
+    {
+        images.push(backing());
+        report["linux_backing"] = json!(images);
+    }
     for (index, name) in ["restore", "step", "save", "complete"].iter().enumerate() {
         let samples: Vec<_> = all.iter().map(|row| row[index]).collect();
         let mut stats = benchmark_latency::nanoseconds(&samples).expect("durations");
