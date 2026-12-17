@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02b",
+  "timestamp_utc": "2026-12-17T11:12:11Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/callback_streams.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_loops.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tool_loops.md"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.compiled.Monty(exchanges=...)",
+    "Session.feed_run"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "The prepared stream uses at most 16 pages. An independent four MiB cap covers serialized numeric transcript payloads. Measurements here count the driver only, excluding subprocesses. Final physical footprint and RSS were 30,933,532 and 44,490,752 bytes, then 21,807,728 and 44,687,360 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Snapshot loop arguments in a new world. Test input mutation during dispatch, grant rebinding, failure position and revocation."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Validate grants before execution. Refuse insufficient credit for a batch before dispatch and recheck time, cancellation and bytes on every call. The tester exercises the exact limit, overflow and a large integer range."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Measured the official input under CPython 3.14 on ARM64 macOS. Use little-endian i64 fields and unpack from a read-only snapshot."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Only the existing integer subset can produce arguments. Index arithmetic and writes run in a metered program with fixed memory. No Wasmer compiler changes."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The default allowance remains 63 exchanges. The opt-in maximum is 4,096 including feed requests. WASIX keeps its original bound."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Time fresh checkout, 1,000 callbacks and release through both Python APIs. Keep startup and the first checkout separate. Warm p50 / p95 / p99 were 14,488,292 / 16,859,917 / 22,258,583 ns, then 3,236,125 / 3,904,625 / 3,943,916 ns. Throughput was 67.74 and 300.6 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -m pytest -p no:cacheprovider -q tests",
+      "passed": true,
+      "summary": "The isolated SDK copy completed the full local suite. 190 passed, 11 skipped."
+    },
+    {
+      "command": "ruff check changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/callback_streams.py",
+      "passed": true,
+      "summary": "Result equality, latency, throughput and host process memory were recorded in the experiment."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
