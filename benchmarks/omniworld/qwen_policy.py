@@ -7,10 +7,9 @@ from functools import lru_cache
 from pathlib import Path
 
 import torch
-from peft import get_peft_model
-
 from chronolab_contract import SERVICE_PATHS
 from chronolab_ledger import ORDER_LAYOUTS
+from peft import get_peft_model
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vendor/wasmer-next/lib/sdk/rl-python/examples"))
 from qwen_model import load_model, lora_config

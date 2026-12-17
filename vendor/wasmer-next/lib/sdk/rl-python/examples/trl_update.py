@@ -9,11 +9,10 @@ from pathlib import Path
 
 import torch
 from datasets import Dataset
+from qwen_model import MODEL_SHA, digest, load_model, lora_config
 from trl import GRPOConfig, GRPOTrainer
 from wasmer_rl import Program
 from wasmer_rl.trl import WasmerEnvironment
-
-from qwen_model import MODEL_SHA, digest, load_model, lora_config
 
 EPISODE = Path(__file__).resolve().parents[2] / "world/tests/fixtures/episode.wat"
 GROUP = 8
