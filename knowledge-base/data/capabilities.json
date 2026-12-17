@@ -2674,10 +2674,18 @@
       "description": "Record external HTTP calls and short-circuit duplicates on recovery.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build host HTTP/TLS intercepting cassette proxy."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/cassette.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_cassette.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/cassette.md",
+        "benchmarks/wlk/http_cassette.py",
+        "benchmarks/wlk/durable_agents.py"
+      ],
+      "evidence": [
+        "records/AGT-22/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Host-tool HTTP calls are journalled with stable Idempotency-Key values; killed hosts resumed with zero duplicate effects, and unkeyed calls wait for a host decision instead of repeating. Not Validated: a cold restart of the Python guest took 1.74 s from kill to next request, slower than Restate (0.58 s) and DBOS (1.36 s), because each sandbox compiles CPython again. A booted standby takes over in 15.6 ms. No transparent TLS proxy for raw guest sockets (AGT-22b)."
     },
     {
       "id": "AGT-23",
