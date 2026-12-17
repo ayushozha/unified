@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:03:26Z",
+  "updated_at_utc": "2026-12-17T00:03:50Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2652,10 +2652,17 @@
       "description": "Prioritize latency-sensitive operations.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add real-time vs batch lane scheduler."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+        "benchmarks/wlk/priority_lanes.py"
+      ],
+      "evidence": [
+        "records/RT-05/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RT-06",

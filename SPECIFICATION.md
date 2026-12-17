@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:03:26Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:03:50Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -200,7 +200,7 @@
 | `RT-02` | **Predictable tail latency** | Reduce unexpected latency spikes. | `P0` | `P0-Launch` | **Validated** |
 | `RT-03` | **Preallocated memory** | Avoid expensive allocations during critical execution. | `P1` | `P1` | **Validated** |
 | `RT-04` | **CPU affinity** | Pin workloads to dedicated CPU cores. | `P1` | `P1` | **Not Implemented** |
-| `RT-05` | **Priority execution queues** | Prioritize latency-sensitive operations. | `P1` | `P1` | **Not Implemented** |
+| `RT-05` | **Priority execution queues** | Prioritize latency-sensitive operations. | `P1` | `P1` | **Validated** |
 | `RT-06` | **Deadline-aware scheduling** | Detect and handle missed execution deadlines. | `P1` | `P1` | **Not Implemented** |
 | `RT-07` | **Low-overhead event processing** | Process continuous streams of events. | `P1` | `P1` | **Not Implemented** |
 | `RT-08` | **Shared-memory ring buffers** | Transfer data between components efficiently. | `P1` | `P1` | **Not Implemented** |
