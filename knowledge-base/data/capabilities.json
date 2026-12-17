@@ -3585,22 +3585,23 @@
       "tier": "P0-Scale",
       "status": "Implemented",
       "code_locations": [
-        "vendor/wasmer-engine/lib/outer-jail/src/lib.rs",
-        "vendor/wasmer-engine/lib/outer-jail/src/policy.rs",
-        "vendor/wasmer-engine/lib/outer-jail/src/landlock.rs",
-        "vendor/wasmer-engine/lib/outer-jail/src/seccomp.rs",
-        "vendor/wasmer-engine/lib/outer-jail/src/syscalls.rs",
-        "vendor/wasmer-engine/lib/outer-jail/src/linux.rs",
-        "vendor/wasmer-engine/lib/outer-jail/tests/jail_matrix.rs",
         "benchmarks/omniworld/engine/src/incident.rs",
         "benchmarks/omniworld/engine/src/sec22_bench.rs",
+        "benchmarks/security/jail_comparison.py",
+        "benchmarks/security/linux_guest.py",
         "benchmarks/security/outer_jail.py",
-        "benchmarks/security/linux_guest.py"
+        "vendor/wasmer-engine/lib/outer-jail/src/landlock.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/lib.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/linux.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/policy.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/seccomp.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/syscalls.rs",
+        "vendor/wasmer-engine/lib/outer-jail/tests/jail_matrix.rs"
       ],
       "evidence": [
         "records/SEC-22/02-experiment-and-benchmark.json"
       ],
-      "gaps": "All five gates pass and every escape attempt is blocked on ARM64 and x86-64 Linux 6.1. Not yet validated: no measured comparison with nsjail, bubblewrap, minijail, the Firecracker jailer or gVisor; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels."
+      "gaps": "All five gates pass and every escape attempt is stopped on ARM64 and x86-64 Linux 6.1. On the same probes bubblewrap stopped 30 of 49 and firejail 30 of 49, and added about 0.9 ms and 38 ms to startup against our 0.22 ms. Not yet validated: nsjail, minijail, the Firecracker jailer and gVisor are unmeasured; namespace jails hide file metadata and process lists that this jail leaves visible; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels."
     },
     {
       "id": "SEC-23",

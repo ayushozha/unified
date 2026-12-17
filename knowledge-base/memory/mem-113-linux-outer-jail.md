@@ -13,4 +13,12 @@ Traps found while building it:
 - A jailed worker cannot delete its own scratch directory, only the files in it. The launcher must remove the directory.
 - The jail is permanent for the process, so every comparison needs fresh processes.
 
-Not shown yet: that this is better than nsjail, bubblewrap, minijail, the Firecracker jailer or gVisor. The timings came from a heavily loaded host.
+Against other jails on the same probes: bubblewrap stopped 30 of 49 attempts and firejail 30 of 49, against 49 of 49 here. Startup cost was about 0.22 ms here, 0.9 ms for bubblewrap and 38 ms for firejail. Namespace jails still do two things this one does not: they hide file metadata and give the worker its own process view.
+
+More traps, from running other jails:
+
+- bubblewrap cannot start on an initramfs root (`pivot_root: Invalid argument`), and a chroot may not create user namespaces. Switch to a real tmpfs root first.
+- With no jail, or a weak one, some probes succeed and wreck the test: they unmount `/proc`, kill the runner, or freeze their own sandbox. Resolve paths before the first probe and give every probe a time limit.
+- A jail that fails to start makes every probe "fail", which looks like a perfect score. Check that a do-nothing launch works before counting.
+
+Not shown yet: that this is better than nsjail, minijail, the Firecracker jailer or gVisor. The timings came from a heavily loaded host.
