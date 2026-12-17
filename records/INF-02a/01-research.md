@@ -1,0 +1,11 @@
+# Launch one offline incident worker on Slurm
+
+Private main 81d8d91 has no ChronoLab worker. The local binary in `benchmarks/omniworld/engine/src/main.rs::main` (3571) routes --chronolab to `incident.rs::serve` (174), which owns a command worker and a separate grading vault on a single JSON pipe. `world_fixture.rs::build` (19) writes the compiled interpreter and extension caches beside the inputs. `py_vm.rs::build_configurable_engine_and_module` (492) deserializes a previously compiled file if it exists. That path cannot be trusted in a shared working directory. The domain chapter requires non-root deployment. Local scripts, upstream main, private pull requests and the Linear search found no Slurm runner for this workload.
+
+## Design
+
+Offer a private per-process scratch directory using the existing locked tempfile crate. Both worker and verifier share that directory within the same process. Errors creating it abort before the worker advertises readiness. Default local launches stay unchanged. Package the four trusted input mounts only, with no platform-specific mutable cache. Use [Rust static C runtime linking](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes) on the final Linux target, then check the actual ELF program headers and dynamic dependencies. Run a single [srun](https://slurm.schedmd.com/srun.html) task per trusted client with standard pipes, no terminal, and no additional workers multiplexed on the response stream. Support an optional offline [Apptainer definition](https://apptainer.org/docs/user/latest/definition_files.html) that contains the verified worker and read-only inputs. No upload or scheduler submission from the test driver.
+
+## Verification
+
+Test packaging and launch argument boundaries, missing inputs, executable type, ignored precompiled files, pre-existing outputs, direct local pipe execution and read-only input behavior. Build for both Linux architectures and explicitly separate local simulation of scheduler arguments from an installed scheduler or container runtime. Verify explicit workspace cleanup and ordered result parity. Compare startup with a private scratch cache and the old per-directory cache using the same stock interpreter and checks. Confirm a real Linux launch when possible. The work does not authorize submitting jobs to remote clusters.
