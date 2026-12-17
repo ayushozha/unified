@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12k",
+  "timestamp_utc": "2026-12-17T02:57:12Z",
+  "touched_crates": [
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/TrainingResults.md",
+    "benchmarks/omniworld/incident_training.py",
+    "benchmarks/omniworld/test_incident_training.py",
+    "benchmarks/wlk/training_curves.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "incident_training.run",
+    "incident_training.schedule",
+    "training_curves.py --collect-only"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Record physical footprint and RSS after each group, independently for the worker and trainer. The process totals below refer to the trainer just before evaluation. Re-reading the saved adapter verifies each tensor. Final physical footprint and RSS were 2,646,167,296 and 2,468,528,128 bytes, then 2,607,369,648 and 2,151,661,568 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Fresh processes open seeded cases. Check slot cleanup after every update, balanced depths and matching tool work. Compare the replayed and restored runs on every group and each held-out transcript."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Accept only existing bounded tool requests. Keep labels out of prompts. Use safe adapter serialization, validate the local SHA-256, refuse existing output folders and keep raw traces private."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "This run covers an Apple M3 Max and CPU-only model execution. Page activity covers the whole machine. Linux and GPU results require other measurements."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the release incident worker from RL-21 and the same local WASIX fixtures across modes. This experiment does not change code generation."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Read the existing worker protocol. Save one CSV per granularity and retain a full version and weight manifest for each run. The collector validates case order, totals and model digests."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Compare flat and shared-prefix group times over 119 warm updates. They use different learning rules. The replay control matches the shared-prefix learning rule. Include sampling, guest execution, grading and optimizer time. Warm p50 / p95 / p99 were 13,246,763,125 / 26,430,642,209 / 32,959,289,833 ns, then 5,045,371,834 / 7,099,845,875 / 8,242,647,125 ns. Throughput was 0.07 and 0.2 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_incident_training.py",
+      "passed": true,
+      "summary": "Ten tests passed, including a saved live adapter, balanced cases, paired statistics, rejected input and retry counts."
+    },
+    {
+      "command": "ruff check --line-length 110 on training and collector files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on training and collector files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/training_curves.py and rerun base and flat separately without local builds, then --collect-only",
+      "passed": true,
+      "summary": "Five modes completed. Checked the actual adapter files, weight parity, group work and held-out traces."
+    },
+    {
+      "command": "Compare all traces, weights and tool counts for the repeated initial and flat runs.",
+      "passed": true,
+      "summary": "The repeated runs reproduced the scores, trajectories and adapter."
+    },
+    {
+      "command": "Vary reused context length and try an inconsistent token total for each length.",
+      "passed": true,
+      "summary": "The 40 synthetic lengths passed and impossible shared totals were rejected."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
