@@ -38,23 +38,21 @@ class Monty:
             raise ValueError("invalid exchange limit")
         self._exchanges = exchanges
         self._timeout = sdk._check_timeout(request_timeout)
-        if package is not None:
-            sdk.Monty(package=package)
-        self._package = package
+        self._package = sdk._verified_package(package) if package is not None else None
         self._compact = _compact.interpreter(compact) if compact is not None else None
         self._prepare = lru_cache(maxsize=MAX_PLANS)(_compact.prepare) if compact is not None else None
         self._plain = lru_cache(maxsize=MAX_PLANS)(_plain_request)
         self._compile = lru_cache(maxsize=MAX_PLANS)(_compile)
-        self._active = False
+        self._sessions = None
 
     def __enter__(self):
-        if self._active:
+        if self._sessions is not None:
             raise RuntimeError("pool already entered")
-        self._active = True
+        self._sessions = sdk._Sessions(self._package)
         return self
 
     def __exit__(self, *args):
-        self._active = False
+        self._sessions = None
         self._compile.cache_clear()
         self._plain.cache_clear()
         if self._prepare is not None:
@@ -62,7 +60,7 @@ class Monty:
 
     @contextmanager
     def checkout(self, *, script_name="main.py", cancel=None):
-        if not self._active:
+        if self._sessions is None:
             raise RuntimeError("pool is closed")
         if not isinstance(script_name, str) or not script_name or "\0" in script_name:
             raise ValueError("invalid script name")
@@ -78,6 +76,7 @@ class Monty:
 class Session:
     def __init__(self, pool, filename, cancel):
         self._pool = pool
+        self._sessions = pool._sessions
         self._filename = filename
         self._cancel = cancel
         self._owner = get_ident()
@@ -106,6 +105,7 @@ class Session:
 
     def _close(self):
         self._closed = True
+        self._sessions = None
         if self._stack is not None:
             self._stack.close()
         # The numeric transcript and the WASIX binary tape are different
@@ -123,11 +123,11 @@ class Session:
         remaining = self._deadline - monotonic()
         if remaining < 0.001:
             raise TimeoutError("guest session expired")
-        pool = sdk.Monty(package=self._pool._package, request_timeout=remaining)
         with ExitStack() as stack:
-            stack.enter_context(pool)
             self._guest = stack.enter_context(
-                pool._checkout(self._filename, self._cancel, min(self._remaining, DEFAULT_EXCHANGES) + 1)
+                self._sessions.checkout(
+                    self._filename, self._cancel, min(self._remaining, DEFAULT_EXCHANGES) + 1, self._deadline
+                )
             )
             self._stack = stack.pop_all()
         self._scope.clear()

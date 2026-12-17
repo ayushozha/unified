@@ -215,7 +215,7 @@ pub(super) fn execute(
             .map_err(|_| PyValueError::new_err("invalid tool recording"))?,
     };
     let (result, output) = py.detach(|| {
-        runner.runtime.block_on(async {
+        runner.host.runtime.block_on(async {
             let mut process = runner
                 .sandbox
                 .command("python")
