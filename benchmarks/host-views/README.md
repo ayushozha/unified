@@ -3,8 +3,9 @@
 Measures how fast a host float64 array becomes usable inside a sandbox, with the same payloads
 (1 MiB, 64 MiB, 1 GiB) for every option.
 
-- `src/main.rs`: Wasmer with the new `CowLinearMemory::map_host_view` against the old copy into
-  guest memory. Also a wide Arrow-like table (128 buffers, 1 GiB), a 16-world fan-out of one
+- `src/main.rs`: Wasmer with the new `CowLinearMemory::map_host_view` (lazy map),
+  `map_host_view_with` using background prefault, and the default `HostViewOptions` policy, against
+  the old copy into guest memory. Also a wide Arrow-like table (128 buffers, 1 GiB), a 16-world fan-out of one
   256 MiB array, memory probes in fresh processes, and the safety checks.
 - `competitors.py`: native NumPy, wasmtime 50.0.1 (guest `alloc` + `memcpy`), pickle protocol 5
   out-of-band buffers over a pipe, Arrow IPC over a pipe and over shared memory to a native
@@ -26,3 +27,6 @@ Run everything (each timed suite takes the shared timing lock in turn):
 ```sh
 benchmarks/host-views/run.sh
 ```
+
+`records/ENG-19/raw/prefault-probes/` holds the C probes used to choose the prefault thread count
+and the 24 MiB copy threshold. Rebuild them with `cc -O2 probe3.c -o probe3`, then run them under the same lock.

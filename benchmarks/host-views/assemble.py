@@ -55,16 +55,15 @@ def p50(d, *path):
     return d["p50"] if isinstance(d, dict) and "p50" in d else d
 
 
-rows = []
-for size, o in O.items():
-    p, n = P.get(size, {}), N.get(size, {})
-    lp, ln = p.get("load_average_after"), n.get("load_average_after")
-    usable = p50(o, "time_to_usable_ns", "map_read_only")
-    first = p50(o, "transfer_plus_first_full_guest_sum_ns", "map_read_only")
-    guest_gib = o["warm_reduction_gib_per_s_p50"]["guest_simd_sum_over_view"]
-    pinned_in = p50(o, "pinned_shared_input_signal_ns")
-    pinned_rt = p50(o, "result_round_trip_ns", "pinned_shared_view")
-    candidates = [
+
+MODES = [("lazy map (map_host_view)", "map_read_only"), ("default policy (map_host_view_with HostViewOptions::default)", "default_policy")]
+
+
+def mode_rows(size, o, p, n, lp, ln, usable, first, guest_gib, pinned_in, pinned_rt, copied):
+    return [
+        row("bytes copied per transfer", size, max(copied, 1), "wasmtime / V8 / Wasmer guest alloc + copy", size,
+            note="ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy"),
+        row("bytes copied per transfer", size, max(copied, 1), "Arrow IPC over shared memory to a native subprocess", size),
         row("time to usable", size, usable, "Wasmer before ENG-19: copy into warm guest pages",
             p50(o, "time_to_usable_ns", "copy_into_warm_guest_pages")),
         row("time to usable", size, usable, "Wasmer before ENG-19: copy into a fresh guest",
@@ -116,11 +115,29 @@ for size, o in O.items():
         row("guest result round trip into a host buffer", size, pinned_rt, "Node V8 guest memory then copy out",
             p50(n, "node_v8_webassembly_alloc_plus_copy", "result_round_trip_ns_guest_memory_then_copy_out"), load=ln),
     ]
-    rows += [r for r in candidates if r]
+
+
+rows = []
+for size, o in O.items():
+    p, n = P.get(size, {}), N.get(size, {})
+    lp, ln = p.get("load_average_after"), n.get("load_average_after")
+    guest_gib = o["warm_reduction_gib_per_s_p50"]["guest_simd_sum_over_view"]
+    pinned_in = p50(o, "pinned_shared_input_signal_ns")
+    pinned_rt = p50(o, "result_round_trip_ns", "pinned_shared_view")
+    for mode, key in MODES:
+        usable = p50(o, "time_to_usable_ns", key)
+        first = p50(o, "transfer_plus_first_full_guest_sum_ns", key)
+        copied = o["bytes_copied_per_transfer"]["map_read_only"] if key == "map_read_only" else o["default_policy_bytes_copied"]
+        candidates = mode_rows(size, o, p, n, lp, ln, usable, first, guest_gib, pinned_in, pinned_rt, copied)
+        for r in candidates:
+            if r:
+                r["eng19_mode"] = mode
+                rows.append(r)
 
 native_usable = {s: p50(e, "native_in_process_numpy_zero_copy", "time_to_usable_ns") for s, e in P.items()}
 checks = [{"name": c["name"], "passed": c["passed"], "detail": c["detail"]} for c in ours["checks"]]
 sandboxed_losses = [r for r in rows if not r["eng19_wins"] and "not sandboxed" not in r["competitor"]]
+losses_by_mode = {m: [r for r in sandboxed_losses if r["eng19_mode"] == m] for m, _ in MODES}
 
 record = {
     "schema_version": "1.0.0",
@@ -155,9 +172,9 @@ record = {
     },
     "baseline_metrics": {
         label(s): {
-            "time_to_usable_ns": {k: v for k, v in o["time_to_usable_ns"].items() if k != "map_read_only"},
+            "time_to_usable_ns": {k: v for k, v in o["time_to_usable_ns"].items() if k.startswith("copy")},
             "transfer_plus_first_full_guest_sum_ns": {
-                k: v for k, v in o["transfer_plus_first_full_guest_sum_ns"].items() if k != "map_read_only"},
+                k: v for k, v in o["transfer_plus_first_full_guest_sum_ns"].items() if k.startswith("copy")},
             "result_round_trip_ns": o["result_round_trip_ns"]["guest_memory_then_copy_out"],
             "bytes_copied_per_transfer": o["bytes_copied_per_transfer"]["copy_into_guest"],
             "memory_probe": next(m for m in o["memory_probes"] if m["mode"] == "copy"),
@@ -166,8 +183,12 @@ record = {
     },
     "candidate_metrics": {
         label(s): {
-            "time_to_usable_ns": o["time_to_usable_ns"]["map_read_only"],
-            "transfer_plus_first_full_guest_sum_ns": o["transfer_plus_first_full_guest_sum_ns"]["map_read_only"],
+            "time_to_usable_ns": {k: v for k, v in o["time_to_usable_ns"].items() if not k.startswith("copy")},
+            "transfer_plus_first_full_guest_sum_ns": {
+                k: v for k, v in o["transfer_plus_first_full_guest_sum_ns"].items() if not k.startswith("copy")},
+            "default_policy_bytes_copied": o["default_policy_bytes_copied"],
+            "prefault_threads": o["prefault_threads"],
+            "guest_call_overhead_ns": o["guest_call_overhead_ns"],
             "pinned_shared_input_signal_ns": o["pinned_shared_input_signal_ns"],
             "result_round_trip_ns": {
                 "pinned_shared_view": o["result_round_trip_ns"]["pinned_shared_view"],
@@ -180,10 +201,37 @@ record = {
         for s, o in O.items()
     },
     "native_in_process_ceiling_time_to_usable_ns_p50": {label(s): v for s, v in native_usable.items()},
+    "prefault_experiments": json.loads((raw / "prefault-probes" / "summary.json").read_text())
+    if (raw / "prefault-probes" / "summary.json").exists()
+    else None,
     "wide_table": ours["wide_table"],
     "fanout": ours["fanout"],
+    "earlier_runs": {
+        "raw/dynamic-guard0": "First full run with MemoryStyle::Dynamic{offset_guard_size:0}. Cranelift keeps a bounds check on every guest load; guest SIMD sum 46-47 GiB/s; 20 sandboxed losses.",
+        "raw/first-pass-static": "Second run, static memory style, lazy map only. Load 73-107. 13 sandboxed losses, all 'transfer plus first full guest pass' against warm-page copies plus warm-sum throughput against wasmtime and V8.",
+    },
+    "bytes_copied_summary": (
+        "Lazy map and every mapped view: full 16 KiB host pages are mapped and copy 0 bytes; only partial first and last "
+        "pages of a range that is not page aligned are copied (each under 16 KiB; 2,097,152 bytes for the 128-buffer wide "
+        "table). A guest write to a read-only view copies one page. The default policy copies the whole array when it is "
+        "smaller than HOST_VIEW_COPY_BELOW_BYTES (24 MiB), so at 1 MiB it copies 1 MiB, the same as every copying "
+        "competitor. Shared views never copy."
+    ),
+    "warm_sum_gap": {
+        "finding": (
+            "Host views do not slow the guest. In every size of this run the same guest sum over ordinary copied guest pages "
+            "ran at the same speed as over the mapped view (see warm_reduction_gib_per_s_p50 guest_simd_sum_over_copied_pages). "
+            "Host views do not force a memory style: this run used the engine default static style with guard pages, so "
+            "Cranelift drops per-load bounds checks. The remaining gap to wasmtime at 64 MiB and above is in DRAM-bound "
+            "loops under heavy contention, where even native NumPy and the native host sum moved by up to 2x between runs."
+        ),
+        "hypothesis_not_verified": "Different Cranelift versions and loop codegen between this Wasmer tree and wasmtime 50 may account for part of the gap; disassembly was not compared.",
+    },
     "competitor_comparisons": rows,
-    "sandboxed_losses": [f"{r['metric']} {r['payload']} vs {r['competitor']}" for r in sandboxed_losses],
+    "sandboxed_losses_by_mode": {
+        m: [f"{r['metric']} {r['payload']} vs {r['competitor']}: {r['competitor_value']:.4g} vs {r['eng19_value']:.4g}" for r in rs]
+        for m, rs in losses_by_mode.items()
+    },
     "not_measured": [
         "Pyodide with NumPy: the NumPy package needs a CDN download outside the official registries.",
         "WASIX CPython/NumPy guest reading a mapped view (follow-up ENG-19c).",
@@ -191,8 +239,16 @@ record = {
     ],
     "correctness_checks": checks,
     "verdict": "PASS" if all(c["passed"] for c in checks) else "FAIL",
+    "capability_status_decision": (
+        "Validated" if not any(losses_by_mode.values()) else
+        "Implemented: at least one ENG-19 mode lost a headline metric to a sandboxed competitor in this run "
+        "(see sandboxed_losses_by_mode). Wins and losses within a few percent are inside the noise of a machine "
+        "running other agents' benchmarks at load averages near 100."
+    ),
 }
 Path(sys.argv[2]).write_text(json.dumps(record, indent=1) + "\n")
-print(f"{len(rows)} comparisons, {len(sandboxed_losses)} sandboxed losses, verdict {record['verdict']}")
-for r in sandboxed_losses:
-    print("LOSS:", r["metric"], r["payload"], r["competitor"], r["competitor_value"], "vs", r["eng19_value"])
+print(f"{len(rows)} comparisons, verdict {record['verdict']}")
+for m, rs in record["sandboxed_losses_by_mode"].items():
+    print(f"{m}: {len(rs)} sandboxed losses")
+    for line in rs:
+        print("  LOSS:", line)

@@ -1,0 +1,25 @@
+12:37  up 5 days,  2:06, 2 users, load averages: 26.87 31.55 55.07
+memcpy-warm+sum              total p50 2.320 ms
+cow none                     total p50 5.651  (map 0.400 prefault 0.000 sum 5.227)
+shared none                  total p50 5.606  (map 0.385 prefault 0.000 sum 5.217)
+cow touch x1                 total p50 3.939  (map 0.396 prefault 2.500 sum 1.023)
+cow touch x4                 total p50 2.499  (map 0.394 prefault 1.088 sum 1.028)
+cow touch x8                 total p50 2.829  (map 0.459 prefault 1.273 sum 1.096)
+cow touch x12                total p50 3.047  (map 0.467 prefault 1.477 sum 1.127)
+shared touch x4              total p50 2.696  (map 0.401 prefault 1.169 sum 1.086)
+shared touch x8              total p50 2.795  (map 0.518 prefault 1.197 sum 1.070)
+shared touch x12             total p50 2.787  (map 0.440 prefault 1.247 sum 1.101)
+cow mlock x1                 total p50 11.012  (map 0.490 prefault 9.408 sum 1.084)
+shared mlock x1              total p50 3.441  (map 0.251 prefault 2.143 sum 1.059)
+shared mlock x8              total p50 8.368  (map 0.291 prefault 6.792 sum 1.049)
+cow willneed x1              total p50 7.709  (map 0.500 prefault 6.165 sum 1.014)
+shared willneed x1           total p50 2.587  (map 0.238 prefault 1.390 sum 0.960)
+shared willneed x8           total p50 3.871  (map 0.401 prefault 2.525 sum 0.967)
+superpage 2MB alloc kr=4 ((os/kern) invalid argument)
+superpage ANY alloc kr=4 ((os/kern) invalid argument)
+remap+SUPERPAGE kr=4 ((os/kern) invalid argument)
+host_priv kr=4 ((os/kern) invalid argument)
+mach_vm_wire(host) kr=22 ((os/kern) invalid host)
+12:43  up 5 days,  2:12, 2 users, load averages: 32.00 34.81 48.44
+
+[exited with code 0]

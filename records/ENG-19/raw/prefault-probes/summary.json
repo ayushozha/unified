@@ -1,0 +1,31 @@
+{
+ "purpose": "Every approach tried to cut the soft-fault cost of a first full guest pass over a mapped host view, so none is retried blindly. All in C on the same Mac, mach_vm_remap of a page-aligned float64 host buffer into a separate range, then an 8-lane sum. p50 in ms. Raw output and sources are beside this file.",
+ "first_pass_before_any_change": {
+  "file": "fault.c (first pass, smoke, not under the lock)",
+  "64MiB": {"remap": "0.3-0.9", "first_touch_faults": "about 5-6", "memcpy_into_cold_pages": "about 5.4", "memcpy_into_warm_pages": "about 1.4"},
+  "cost_per_16KiB_fault_us": "about 1.2 when taken inside the sum"
+ },
+ "tried": [
+  {"approach": "mlock then munlock after a copy-on-write remap (copy=TRUE)", "file": "probe-64MiB.txt", "load_average": "26.9", "64MiB_prefault_ms": 9.41, "64MiB_total_ms": 11.01, "warm_memcpy_plus_sum_ms": 2.32, "result": "loses; wiring a CoW range copies or allocates per page"},
+  {"approach": "mlock then munlock after a shared remap (copy=FALSE), 1 thread", "64MiB_prefault_ms": 2.14, "64MiB_total_ms": 3.44, "result": "loses"},
+  {"approach": "mlock, shared, 8 threads", "64MiB_prefault_ms": 6.79, "64MiB_total_ms": 8.37, "result": "loses; threads contend"},
+  {"approach": "madvise(MADV_WILLNEED), copy-on-write, 1 thread", "64MiB_prefault_ms": 6.17, "64MiB_total_ms": 7.71, "result": "loses"},
+  {"approach": "madvise(MADV_WILLNEED), shared, 1 thread", "64MiB_prefault_ms": 1.39, "64MiB_total_ms": 2.59, "result": "close but loses; shared views only"},
+  {"approach": "madvise(MADV_WILLNEED), shared, 8 threads", "64MiB_prefault_ms": 2.53, "64MiB_total_ms": 3.87, "result": "loses"},
+  {"approach": "madvise(MADV_WILLNEED), shared, background thread overlapped with the sum", "file": "probe3-round-robin.txt", "load_average": "13-22", "MiB_to_total_ms": {"1": 0.179, "16": 1.478, "64": 5.233, "256": 21.25, "1024": 81.75}, "warm_memcpy_plus_sum_ms_same_run": {"1": 0.066, "16": 0.909, "64": 5.665, "256": 27.93, "1024": 82.58}, "result": "worse than touching"},
+  {"approach": "touch one byte per page from host threads before the sum (synchronous), copy-on-write", "file": "probe-64MiB.txt", "64MiB_total_ms_by_threads": {"1": 3.94, "4": 2.50, "8": 2.83, "12": 3.05}, "warm_memcpy_plus_sum_ms": 2.32, "result": "loses by 0.2 ms at best; scaling stops at 4 threads (kernel VM object lock)"},
+  {"approach": "touch one byte per page from host threads, shared mapping", "64MiB_total_ms_by_threads": {"4": 2.70, "8": 2.80, "12": 2.79}, "result": "loses"},
+  {"approach": "touch from host threads overlapped with the guest's first pass (threads start right after the remap)", "file": "probe2-overlap.txt and probe3-round-robin.txt", "probe2_load_average": "17-23", "probe2_total_ms": {"1MiB": {"memcpy_warm": 0.065, "lazy": 0.090, "x3": 0.107}, "64MiB": {"memcpy_warm": 3.57, "lazy": 8.37, "x4": 3.46, "x6": 3.27, "x8": 3.05}, "1024MiB": {"memcpy_warm": 38.7, "lazy": 135.4, "x6": 57.1, "x8": 67.6}}, "probe3_total_ms": {"16MiB": {"memcpy_warm": 0.909, "x6": 1.038}, "64MiB": {"memcpy_warm": 5.67, "x6": 4.29}, "256MiB": {"memcpy_warm": 27.9, "x6": 15.8}, "1024MiB": {"memcpy_warm": 82.6, "x6": 63.3}}, "result": "the only variant that wins at 64 MiB; at 1 GiB it won under heavy load and lost when the machine was quieter. Kept as HostViewOptions::prefault_threads"},
+  {"approach": "superpages: mach_vm_allocate with VM_FLAGS_SUPERPAGE_SIZE_2MB or _ANY, and mach_vm_remap with VM_FLAGS_SUPERPAGE_SIZE_ANY", "result": "every call returns KERN_INVALID_ARGUMENT (4) on Darwin arm64; superpages are not available for this kind of mapping"},
+  {"approach": "mach_vm_wire to wire then unwire", "result": "needs the host privileged port: host_get_host_priv_port returns KERN_INVALID_ARGUMENT and mach_vm_wire(mach_host_self()) returns KERN_INVALID_HOST (22). Not possible for an unprivileged process; would need root or an entitlement (owner decision, not attempted)"},
+  {"approach": "a different mach_vm_remap / mach_vm_map flag set that enters page-table entries at map time", "result": "no public Darwin flag pre-populates page tables for a remap; VM_FLAGS_* exposes no populate flag like Linux MAP_POPULATE. Not available"}
+ ],
+ "crossover_sweep": {
+  "what": "In the real engine: map with background prefault (6 threads) plus first full guest pass, against copy into warm guest pages plus the same pass. p50 microseconds, 41 iterations, run twice under the lock.",
+  "files": ["crossover-engine-2.json", "crossover-engine-3.json"],
+  "load_average": "95-115 (heavily contended)",
+  "rows": {"4MiB": {"copy_warm": [161, 152], "eager": [243, 193]}, "8MiB": {"copy_warm": [529, 296], "eager": [526, 267]}, "16MiB": {"copy_warm": [1026, 664], "eager": [859, 920]}, "24MiB": {"copy_warm": [1811, 866], "eager": [1295, 788]}, "32MiB": {"copy_warm": [2437, 1196], "eager": [1519, 955]}, "48MiB": {"copy_warm": [3080, 2328], "eager": [3606, 2181]}, "64MiB": {"copy_warm": [4149, 4111], "eager": [2578, 3379]}},
+  "decision": "HOST_VIEW_COPY_BELOW_BYTES = 24 MiB: the smallest size where the prefaulted map won both sweeps. 48 MiB was mixed (lost one sweep)."
+ },
+ "thread_count_decision": "HOST_VIEW_PREFAULT_THREADS = 6: lowest overlapped time at 16 MiB to 1 GiB in probe3; 8 was best in probe2 at 64 MiB but worse at 1 GiB; above 8 every probe got slower."
+}

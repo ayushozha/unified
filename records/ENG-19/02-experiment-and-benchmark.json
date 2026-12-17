@@ -4,78 +4,78 @@
  "capability_ids": [
   "ENG-19"
  ],
- "timestamp_utc": "2026-12-17T20:29:23Z",
+ "timestamp_utc": "2026-12-17T21:10:56Z",
  "hardware": {
   "cpu": "Apple M3 Max",
   "cores": 16,
   "ram_gb": 64.0,
   "os": "macOS 27.2.1 arm64",
-  "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  "compiler": "rustc 1.97.1 (8bab26f4f 2026-07-14) (Homebrew)"
  },
  "reproduce_command": "benchmarks/host-views/run.sh",
  "method": "Float64 payloads of 1 MiB, 64 MiB and 1 GiB holding i % 1024, so every summation order is exact. Time to usable runs from 'the host holds the array' to 'the other side can read it'. For ENG-19 that is CowLinearMemory::map_host_view (read-only, copy-on-write); each map also tears down the previous iteration's touched mapping. The guest is the same Wasm SIMD module (guest.wat) in Wasmer (Cranelift), wasmtime 50.0.1 and Node V8. Subprocess competitors are persistent native Python children. Every suite ran alone under lockf on ~/.local/share/unified-ci/timing.lock, but other agents kept the machine heavily loaded (load averages recorded per suite), so absolute numbers are contended. Memory probes run in fresh processes. Darwin ri_phys_footprint and RSS charge every mapping of a page, so a page shared by the host and the guest is counted twice; the fan-out probe also reports the system-wide internal page count, which counts a shared page once (noisy because other processes allocate).",
  "load_averages": {
   "wasmer_suite_start": [
-   101.0654296875,
-   96.99462890625,
-   86.7421875
+   118.31201171875,
+   70.7236328125,
+   55.07177734375
   ],
   "wasmer_suite_end": [
-   106.69970703125,
-   100.22705078125,
-   88.5263671875
+   128.08056640625,
+   81.98681640625,
+   60.39404296875
   ],
   "python_competitors_start": [
-   106.69970703125,
-   100.22705078125,
-   88.5263671875
+   128.08056640625,
+   81.98681640625,
+   60.39404296875
   ],
   "node_competitors_start": [
-   79.1611328125,
-   94.2412109375,
-   86.7041015625
+   118.24853515625,
+   83.36669921875,
+   61.5166015625
   ]
  },
  "baseline_metrics": {
   "1 MiB": {
    "time_to_usable_ns": {
     "copy_into_fresh_guest": {
-     "mean": 101834.39024390244,
+     "mean": 105621.85365853658,
      "n": 41,
-     "p50": 95084,
-     "p95": 148208,
-     "p99": 165708
+     "p50": 101500,
+     "p95": 146333,
+     "p99": 158875
     },
     "copy_into_warm_guest_pages": {
-     "mean": 25669.585365853658,
+     "mean": 21936.878048780487,
      "n": 41,
-     "p50": 23708,
-     "p95": 24417,
-     "p99": 98291
+     "p50": 19917,
+     "p95": 21250,
+     "p99": 95417
     }
    },
    "transfer_plus_first_full_guest_sum_ns": {
     "copy_into_fresh_guest": {
-     "mean": 119730.70731707317,
+     "mean": 121452.19512195123,
      "n": 41,
-     "p50": 112000,
-     "p95": 165458,
-     "p99": 217083
+     "p50": 116958,
+     "p95": 161500,
+     "p99": 174292
     },
     "copy_into_warm_guest_pages": {
-     "mean": 39680.95121951219,
+     "mean": 34299.78048780488,
      "n": 41,
-     "p50": 39542,
-     "p95": 40125,
-     "p99": 43167
+     "p50": 34000,
+     "p95": 35667,
+     "p99": 37458
     }
    },
    "result_round_trip_ns": {
-    "mean": 54596.560975609755,
+    "mean": 50413.60975609756,
     "n": 41,
-    "p50": 50417,
-    "p95": 53041,
-    "p99": 204542
+    "p50": 48000,
+    "p95": 53666,
+    "p99": 128834
    },
    "bytes_copied_per_transfer": 1048576,
    "memory_probe": {
@@ -88,16 +88,16 @@
      "rss": 1048576
     },
     "after_guest_sum": {
-     "ri_phys_footprint": 6226424,
-     "rss": 15745024
+     "ri_phys_footprint": 6193656,
+     "rss": 15794176
     },
     "after_transfer": {
-     "ri_phys_footprint": 6226424,
-     "rss": 15745024
+     "ri_phys_footprint": 6193656,
+     "rss": 15794176
     },
     "before": {
-     "ri_phys_footprint": 5161440,
-     "rss": 14696448
+     "ri_phys_footprint": 5128672,
+     "rss": 14745600
     },
     "bytes": 1048576,
     "mode": "copy",
@@ -107,63 +107,63 @@
   "64 MiB": {
    "time_to_usable_ns": {
     "copy_into_fresh_guest": {
-     "mean": 5182741.853658536,
+     "mean": 5746104.536585365,
      "n": 41,
-     "p50": 5069208,
-     "p95": 6490417,
-     "p99": 6686625
+     "p50": 5645250,
+     "p95": 6606708,
+     "p99": 7189209
     },
     "copy_into_warm_guest_pages": {
-     "mean": 1726455.3170731708,
+     "mean": 1621058.9268292682,
      "n": 41,
-     "p50": 1463333,
-     "p95": 3104916,
-     "p99": 5820375
+     "p50": 1427500,
+     "p95": 1618917,
+     "p99": 8100958
     }
    },
    "transfer_plus_first_full_guest_sum_ns": {
     "copy_into_fresh_guest": {
-     "mean": 6195531.4878048785,
+     "mean": 7566049.707317073,
      "n": 41,
-     "p50": 6064583,
-     "p95": 7459708,
-     "p99": 7676166
+     "p50": 7183375,
+     "p95": 9079208,
+     "p99": 13973833
     },
     "copy_into_warm_guest_pages": {
-     "mean": 2394638.2195121953,
+     "mean": 2801454.2439024393,
      "n": 41,
-     "p50": 2394667,
-     "p95": 2466000,
-     "p99": 2530000
+     "p50": 2633833,
+     "p95": 3448292,
+     "p99": 6496291
     }
    },
    "result_round_trip_ns": {
-    "mean": 3022376.951219512,
+    "mean": 3522866.8536585364,
     "n": 41,
-    "p50": 2829459,
-    "p95": 2948042,
-    "p99": 10101333
+    "p50": 3374250,
+    "p95": 3851709,
+    "p99": 7818417
    },
    "bytes_copied_per_transfer": 67108864,
    "memory_probe": {
     "added_after_guest_sum": {
-     "ri_phys_footprint": 66895944,
-     "rss": 66863104
+     "ri_phys_footprint": 67158088,
+     "rss": 67108864
     },
     "added_after_transfer": {
-     "ri_phys_footprint": 66895944,
-     "rss": 66863104
+     "ri_phys_footprint": 67158088,
+     "rss": 67108864
     },
     "after_guest_sum": {
-     "ri_phys_footprint": 138232408,
-     "rss": 147619840
+     "ri_phys_footprint": 138330712,
+     "rss": 147865600
     },
     "after_transfer": {
-     "ri_phys_footprint": 138232408,
-     "rss": 147619840
+     "ri_phys_footprint": 138330712,
+     "rss": 147865600
     },
     "before": {
-     "ri_phys_footprint": 71336464,
+     "ri_phys_footprint": 71172624,
      "rss": 80756736
     },
     "bytes": 67108864,
@@ -174,64 +174,64 @@
   "1 GiB": {
    "time_to_usable_ns": {
     "copy_into_fresh_guest": {
-     "mean": 86381174.52380952,
+     "mean": 190062496.0952381,
      "n": 21,
-     "p50": 85799292,
-     "p95": 96721250,
-     "p99": 101905750
+     "p50": 149116042,
+     "p95": 312070625,
+     "p99": 547211417
     },
     "copy_into_warm_guest_pages": {
-     "mean": 25449279.85714286,
+     "mean": 30660696.476190478,
      "n": 21,
-     "p50": 21122959,
-     "p95": 44588292,
-     "p99": 84740625
+     "p50": 25374833,
+     "p95": 53942625,
+     "p99": 104163750
     }
    },
    "transfer_plus_first_full_guest_sum_ns": {
     "copy_into_fresh_guest": {
-     "mean": 122430869.04761904,
+     "mean": 312399301.6666667,
      "n": 21,
-     "p50": 122802625,
-     "p95": 143413375,
-     "p99": 219584667
+     "p50": 232579625,
+     "p95": 597174750,
+     "p99": 723158917
     },
     "copy_into_warm_guest_pages": {
-     "mean": 43474607.047619045,
+     "mean": 74605017.85714285,
      "n": 21,
-     "p50": 39794417,
-     "p95": 49711500,
-     "p99": 86838167
+     "p50": 71107666,
+     "p95": 102628250,
+     "p99": 129596250
     }
    },
    "result_round_trip_ns": {
-    "mean": 151509168.80952382,
+    "mean": 67229500.14285715,
     "n": 21,
-    "p50": 114590166,
-    "p95": 319696917,
-    "p99": 656931334
+    "p50": 56004750,
+    "p95": 147572250,
+    "p99": 188623833
    },
    "bytes_copied_per_transfer": 1073741824,
    "memory_probe": {
     "added_after_guest_sum": {
-     "ri_phys_footprint": 1074283288,
-     "rss": 1073741824
+     "ri_phys_footprint": 1074070296,
+     "rss": 987365376
     },
     "added_after_transfer": {
-     "ri_phys_footprint": 1074283288,
-     "rss": 1073741824
+     "ri_phys_footprint": 1074070296,
+     "rss": 785629184
     },
     "after_guest_sum": {
-     "ri_phys_footprint": 2152712208,
-     "rss": 2161180672
+     "ri_phys_footprint": 2152564728,
+     "rss": 2074869760
     },
     "after_transfer": {
-     "ri_phys_footprint": 2152712208,
-     "rss": 2161180672
+     "ri_phys_footprint": 2152564728,
+     "rss": 1873133568
     },
     "before": {
-     "ri_phys_footprint": 1078428920,
-     "rss": 1087438848
+     "ri_phys_footprint": 1078494432,
+     "rss": 1087504384
     },
     "bytes": 1073741824,
     "mode": "copy",
@@ -242,45 +242,87 @@
  "candidate_metrics": {
   "1 MiB": {
    "time_to_usable_ns": {
-    "mean": 11358.682926829268,
-    "n": 41,
-    "p50": 8875,
-    "p95": 17959,
-    "p99": 72375
+    "default_policy": {
+     "mean": 20779.560975609755,
+     "n": 41,
+     "p50": 17292,
+     "p95": 19209,
+     "p99": 153292
+    },
+    "map_read_only": {
+     "mean": 9574.243902439024,
+     "n": 41,
+     "p50": 7042,
+     "p95": 26334,
+     "p99": 49500
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 64932.87804878049,
+     "n": 41,
+     "p50": 63959,
+     "p95": 79333,
+     "p99": 97583
+    }
    },
    "transfer_plus_first_full_guest_sum_ns": {
-    "mean": 74932.85365853658,
-    "n": 41,
-    "p50": 65416,
-    "p95": 79959,
-    "p99": 263916
+    "default_policy": {
+     "mean": 36878.09756097561,
+     "n": 41,
+     "p50": 33250,
+     "p95": 37708,
+     "p99": 170000
+    },
+    "map_read_only": {
+     "mean": 65949.19512195123,
+     "n": 41,
+     "p50": 60166,
+     "p95": 116375,
+     "p99": 128458
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 98224.63414634146,
+     "n": 41,
+     "p50": 95541,
+     "p95": 115416,
+     "p99": 128333
+    }
    },
-   "pinned_shared_input_signal_ns": {
-    "mean": 116.85365853658537,
+   "default_policy_bytes_copied": 1048576,
+   "prefault_threads": 6,
+   "guest_call_overhead_ns": {
+    "mean": 38.609756097560975,
     "n": 41,
     "p50": 42,
     "p95": 42,
-    "p99": 3250
+    "p99": 42
+   },
+   "pinned_shared_input_signal_ns": {
+    "mean": 74.21951219512195,
+    "n": 41,
+    "p50": 42,
+    "p95": 125,
+    "p99": 1333
    },
    "result_round_trip_ns": {
     "pinned_shared_view": {
-     "mean": 27206.219512195123,
+     "mean": 25007.09756097561,
      "n": 41,
-     "p50": 25750,
-     "p95": 25834,
-     "p99": 86167
+     "p50": 22750,
+     "p95": 28916,
+     "p99": 79375
     },
     "shared_view_mapped_per_call": {
-     "mean": 70707.36585365854,
+     "mean": 65592.56097560975,
      "n": 41,
-     "p50": 68000,
-     "p95": 73334,
-     "p99": 171000
+     "p50": 63042,
+     "p95": 68500,
+     "p99": 155208
     }
    },
    "warm_reduction_gib_per_s_p50": {
-    "guest_simd_sum_over_view": 57.72669504049181,
-    "native_host_sum": 56.747196234528445
+    "guest_simd_sum_over_copied_pages": 62.66845280112944,
+    "guest_simd_sum_over_view": 59.4848327952732,
+    "native_host_sum": 60.87535843411046
    },
    "bytes_copied_per_transfer": 0,
    "memory_probes": [
@@ -294,16 +336,16 @@
       "rss": 0
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 6095352,
-      "rss": 15630336
+      "ri_phys_footprint": 6210016,
+      "rss": 15843328
      },
      "after_transfer": {
-      "ri_phys_footprint": 5030368,
-      "rss": 14581760
+      "ri_phys_footprint": 5145032,
+      "rss": 14794752
      },
      "before": {
-      "ri_phys_footprint": 5030368,
-      "rss": 14581760
+      "ri_phys_footprint": 5145032,
+      "rss": 14794752
      },
      "bytes": 1048576,
      "mode": "ro",
@@ -319,16 +361,16 @@
       "rss": 0
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 6111712,
-      "rss": 15646720
+      "ri_phys_footprint": 6210040,
+      "rss": 15810560
      },
      "after_transfer": {
-      "ri_phys_footprint": 5046728,
-      "rss": 14598144
+      "ri_phys_footprint": 5145056,
+      "rss": 14761984
      },
      "before": {
-      "ri_phys_footprint": 5046728,
-      "rss": 14598144
+      "ri_phys_footprint": 5145056,
+      "rss": 14761984
      },
      "bytes": 1048576,
      "mode": "rw",
@@ -338,51 +380,93 @@
   },
   "64 MiB": {
    "time_to_usable_ns": {
-    "mean": 378363.9024390244,
-    "n": 41,
-    "p50": 328209,
-    "p95": 568209,
-    "p99": 694625
+    "default_policy": {
+     "mean": 719569.2195121951,
+     "n": 41,
+     "p50": 675792,
+     "p95": 840750,
+     "p99": 1777042
+    },
+    "map_read_only": {
+     "mean": 636535.4634146341,
+     "n": 41,
+     "p50": 630375,
+     "p95": 707792,
+     "p99": 975208
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 647587.3658536585,
+     "n": 41,
+     "p50": 653625,
+     "p95": 780542,
+     "p99": 859833
+    }
    },
    "transfer_plus_first_full_guest_sum_ns": {
-    "mean": 5710797.731707317,
+    "default_policy": {
+     "mean": 2550859.8048780486,
+     "n": 41,
+     "p50": 2386292,
+     "p95": 2833209,
+     "p99": 6315584
+    },
+    "map_read_only": {
+     "mean": 6808087.317073171,
+     "n": 41,
+     "p50": 6852500,
+     "p95": 7321583,
+     "p99": 7871167
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 2157965.463414634,
+     "n": 41,
+     "p50": 2152458,
+     "p95": 2337083,
+     "p99": 2476208
+    }
+   },
+   "default_policy_bytes_copied": 0,
+   "prefault_threads": 6,
+   "guest_call_overhead_ns": {
+    "mean": 80.3170731707317,
     "n": 41,
-    "p50": 5381042,
-    "p95": 6891041,
-    "p99": 7659625
+    "p50": 42,
+    "p95": 83,
+    "p99": 1334
    },
    "pinned_shared_input_signal_ns": {
-    "mean": 229.5609756097561,
+    "mean": 224.58536585365854,
     "n": 41,
-    "p50": 41,
-    "p95": 42,
-    "p99": 8125
+    "p50": 42,
+    "p95": 84,
+    "p99": 7375
    },
    "result_round_trip_ns": {
     "pinned_shared_view": {
-     "mean": 1403015.1707317072,
+     "mean": 1921812.0731707318,
      "n": 41,
-     "p50": 1306708,
-     "p95": 1414875,
-     "p99": 4679833
+     "p50": 1597542,
+     "p95": 2141958,
+     "p99": 11449833
     },
     "shared_view_mapped_per_call": {
-     "mean": 4785928.87804878,
+     "mean": 6947166.707317073,
      "n": 41,
-     "p50": 4671750,
-     "p95": 5175708,
-     "p99": 9962833
+     "p50": 6925167,
+     "p95": 7672292,
+     "p99": 12915542
     }
    },
    "warm_reduction_gib_per_s_p50": {
-    "guest_simd_sum_over_view": 57.221332112611584,
-    "native_host_sum": 58.922852544854436
+    "guest_simd_sum_over_copied_pages": 48.47309743092584,
+    "guest_simd_sum_over_view": 48.60189835126808,
+    "native_host_sum": 47.952431188261244
    },
    "bytes_copied_per_transfer": 0,
    "memory_probes": [
     {
      "added_after_guest_sum": {
-      "ri_phys_footprint": 67158088,
+      "ri_phys_footprint": 67141680,
       "rss": 67108864
      },
      "added_after_transfer": {
@@ -390,16 +474,16 @@
       "rss": 0
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 138347096,
-      "rss": 147816448
+      "ri_phys_footprint": 138281536,
+      "rss": 147832832
      },
      "after_transfer": {
-      "ri_phys_footprint": 71189008,
-      "rss": 80707584
+      "ri_phys_footprint": 71139856,
+      "rss": 80723968
      },
      "before": {
-      "ri_phys_footprint": 71189008,
-      "rss": 80707584
+      "ri_phys_footprint": 71139856,
+      "rss": 80723968
      },
      "bytes": 67108864,
      "mode": "ro",
@@ -415,16 +499,16 @@
       "rss": 0
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 138330712,
-      "rss": 147783680
+      "ri_phys_footprint": 138314328,
+      "rss": 147849216
      },
      "after_transfer": {
-      "ri_phys_footprint": 71172624,
-      "rss": 80674816
+      "ri_phys_footprint": 71156240,
+      "rss": 80740352
      },
      "before": {
-      "ri_phys_footprint": 71172624,
-      "rss": 80674816
+      "ri_phys_footprint": 71156240,
+      "rss": 80740352
      },
      "bytes": 67108864,
      "mode": "rw",
@@ -434,68 +518,110 @@
   },
   "1 GiB": {
    "time_to_usable_ns": {
-    "mean": 9207359.095238095,
-    "n": 21,
-    "p50": 8644208,
-    "p95": 11285667,
-    "p99": 17864583
+    "default_policy": {
+     "mean": 11221823.333333334,
+     "n": 21,
+     "p50": 10681709,
+     "p95": 13199041,
+     "p99": 19474750
+    },
+    "map_read_only": {
+     "mean": 11802480.19047619,
+     "n": 21,
+     "p50": 11126792,
+     "p95": 12500334,
+     "p99": 27580250
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 11193408.714285715,
+     "n": 21,
+     "p50": 10629209,
+     "p95": 14355625,
+     "p99": 15816250
+    }
    },
    "transfer_plus_first_full_guest_sum_ns": {
-    "mean": 102687257.85714285,
-    "n": 21,
-    "p50": 102559542,
-    "p95": 110211667,
-    "p99": 110351542
+    "default_policy": {
+     "mean": 68428359.04761904,
+     "n": 21,
+     "p50": 62801500,
+     "p95": 113025958,
+     "p99": 114201041
+    },
+    "map_read_only": {
+     "mean": 142524672.6190476,
+     "n": 21,
+     "p50": 135497291,
+     "p95": 184170000,
+     "p99": 262879125
+    },
+    "map_read_only_eager_prefault": {
+     "mean": 49068414.666666664,
+     "n": 21,
+     "p50": 40453334,
+     "p95": 82542750,
+     "p99": 108212458
+    }
    },
-   "pinned_shared_input_signal_ns": {
-    "mean": 329.3809523809524,
+   "default_policy_bytes_copied": 0,
+   "prefault_threads": 6,
+   "guest_call_overhead_ns": {
+    "mean": 109.0952380952381,
     "n": 21,
     "p50": 42,
-    "p95": 42,
-    "p99": 6291
+    "p95": 84,
+    "p99": 1416
+   },
+   "pinned_shared_input_signal_ns": {
+    "mean": 809.5714285714286,
+    "n": 21,
+    "p50": 42,
+    "p95": 167,
+    "p99": 16000
    },
    "result_round_trip_ns": {
     "pinned_shared_view": {
-     "mean": 38341244.190476194,
+     "mean": 35155508.0,
      "n": 21,
-     "p50": 34256125,
-     "p95": 40407333,
-     "p99": 126187875
+     "p50": 32349417,
+     "p95": 36213958,
+     "p99": 98388250
     },
     "shared_view_mapped_per_call": {
-     "mean": 153269247.95238096,
+     "mean": 231416952.33333334,
      "n": 21,
-     "p50": 157730334,
-     "p95": 201909417,
-     "p99": 208546625
+     "p50": 221694084,
+     "p95": 286296083,
+     "p99": 494881417
     }
    },
    "warm_reduction_gib_per_s_p50": {
-    "guest_simd_sum_over_view": 59.04247627924233,
-    "native_host_sum": 58.90567857810174
+    "guest_simd_sum_over_copied_pages": 21.15592460138483,
+    "guest_simd_sum_over_view": 29.349109536277023,
+    "native_host_sum": 20.687372285214234
    },
    "bytes_copied_per_transfer": 0,
    "memory_probes": [
     {
      "added_after_guest_sum": {
-      "ri_phys_footprint": 1074283288,
-      "rss": 1073741824
+      "ri_phys_footprint": 1074086680,
+      "rss": 1073545216
      },
      "added_after_transfer": {
-      "ri_phys_footprint": 0,
-      "rss": 0
+      "ri_phys_footprint": -196608,
+      "rss": -196608
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 2152646648,
-      "rss": 2161115136
+      "ri_phys_footprint": 2152630288,
+      "rss": 2161065984
      },
      "after_transfer": {
-      "ri_phys_footprint": 1078363360,
-      "rss": 1087373312
+      "ri_phys_footprint": 1078347000,
+      "rss": 1087324160
      },
      "before": {
-      "ri_phys_footprint": 1078363360,
-      "rss": 1087373312
+      "ri_phys_footprint": 1078543608,
+      "rss": 1087520768
      },
      "bytes": 1073741824,
      "mode": "ro",
@@ -511,15 +637,15 @@
       "rss": 0
      },
      "after_guest_sum": {
-      "ri_phys_footprint": 2152564728,
+      "ri_phys_footprint": 2152581136,
       "rss": 2161049600
      },
      "after_transfer": {
-      "ri_phys_footprint": 1078281440,
+      "ri_phys_footprint": 1078297848,
       "rss": 1087307776
      },
      "before": {
-      "ri_phys_footprint": 1078281440,
+      "ri_phys_footprint": 1078297848,
       "rss": 1087307776
      },
      "bytes": 1073741824,
@@ -531,8 +657,241 @@
  },
  "native_in_process_ceiling_time_to_usable_ns_p50": {
   "1 MiB": 375,
-  "64 MiB": 1083,
-  "1 GiB": 10250
+  "64 MiB": 1417,
+  "1 GiB": 5583
+ },
+ "prefault_experiments": {
+  "purpose": "Every approach tried to cut the soft-fault cost of a first full guest pass over a mapped host view, so none is retried blindly. All in C on the same Mac, mach_vm_remap of a page-aligned float64 host buffer into a separate range, then an 8-lane sum. p50 in ms. Raw output and sources are beside this file.",
+  "first_pass_before_any_change": {
+   "file": "fault.c (first pass, smoke, not under the lock)",
+   "64MiB": {
+    "remap": "0.3-0.9",
+    "first_touch_faults": "about 5-6",
+    "memcpy_into_cold_pages": "about 5.4",
+    "memcpy_into_warm_pages": "about 1.4"
+   },
+   "cost_per_16KiB_fault_us": "about 1.2 when taken inside the sum"
+  },
+  "tried": [
+   {
+    "approach": "mlock then munlock after a copy-on-write remap (copy=TRUE)",
+    "file": "probe-64MiB.txt",
+    "load_average": "26.9",
+    "64MiB_prefault_ms": 9.41,
+    "64MiB_total_ms": 11.01,
+    "warm_memcpy_plus_sum_ms": 2.32,
+    "result": "loses; wiring a CoW range copies or allocates per page"
+   },
+   {
+    "approach": "mlock then munlock after a shared remap (copy=FALSE), 1 thread",
+    "64MiB_prefault_ms": 2.14,
+    "64MiB_total_ms": 3.44,
+    "result": "loses"
+   },
+   {
+    "approach": "mlock, shared, 8 threads",
+    "64MiB_prefault_ms": 6.79,
+    "64MiB_total_ms": 8.37,
+    "result": "loses; threads contend"
+   },
+   {
+    "approach": "madvise(MADV_WILLNEED), copy-on-write, 1 thread",
+    "64MiB_prefault_ms": 6.17,
+    "64MiB_total_ms": 7.71,
+    "result": "loses"
+   },
+   {
+    "approach": "madvise(MADV_WILLNEED), shared, 1 thread",
+    "64MiB_prefault_ms": 1.39,
+    "64MiB_total_ms": 2.59,
+    "result": "close but loses; shared views only"
+   },
+   {
+    "approach": "madvise(MADV_WILLNEED), shared, 8 threads",
+    "64MiB_prefault_ms": 2.53,
+    "64MiB_total_ms": 3.87,
+    "result": "loses"
+   },
+   {
+    "approach": "madvise(MADV_WILLNEED), shared, background thread overlapped with the sum",
+    "file": "probe3-round-robin.txt",
+    "load_average": "13-22",
+    "MiB_to_total_ms": {
+     "1": 0.179,
+     "16": 1.478,
+     "64": 5.233,
+     "256": 21.25,
+     "1024": 81.75
+    },
+    "warm_memcpy_plus_sum_ms_same_run": {
+     "1": 0.066,
+     "16": 0.909,
+     "64": 5.665,
+     "256": 27.93,
+     "1024": 82.58
+    },
+    "result": "worse than touching"
+   },
+   {
+    "approach": "touch one byte per page from host threads before the sum (synchronous), copy-on-write",
+    "file": "probe-64MiB.txt",
+    "64MiB_total_ms_by_threads": {
+     "1": 3.94,
+     "4": 2.5,
+     "8": 2.83,
+     "12": 3.05
+    },
+    "warm_memcpy_plus_sum_ms": 2.32,
+    "result": "loses by 0.2 ms at best; scaling stops at 4 threads (kernel VM object lock)"
+   },
+   {
+    "approach": "touch one byte per page from host threads, shared mapping",
+    "64MiB_total_ms_by_threads": {
+     "4": 2.7,
+     "8": 2.8,
+     "12": 2.79
+    },
+    "result": "loses"
+   },
+   {
+    "approach": "touch from host threads overlapped with the guest's first pass (threads start right after the remap)",
+    "file": "probe2-overlap.txt and probe3-round-robin.txt",
+    "probe2_load_average": "17-23",
+    "probe2_total_ms": {
+     "1MiB": {
+      "memcpy_warm": 0.065,
+      "lazy": 0.09,
+      "x3": 0.107
+     },
+     "64MiB": {
+      "memcpy_warm": 3.57,
+      "lazy": 8.37,
+      "x4": 3.46,
+      "x6": 3.27,
+      "x8": 3.05
+     },
+     "1024MiB": {
+      "memcpy_warm": 38.7,
+      "lazy": 135.4,
+      "x6": 57.1,
+      "x8": 67.6
+     }
+    },
+    "probe3_total_ms": {
+     "16MiB": {
+      "memcpy_warm": 0.909,
+      "x6": 1.038
+     },
+     "64MiB": {
+      "memcpy_warm": 5.67,
+      "x6": 4.29
+     },
+     "256MiB": {
+      "memcpy_warm": 27.9,
+      "x6": 15.8
+     },
+     "1024MiB": {
+      "memcpy_warm": 82.6,
+      "x6": 63.3
+     }
+    },
+    "result": "the only variant that wins at 64 MiB; at 1 GiB it won under heavy load and lost when the machine was quieter. Kept as HostViewOptions::prefault_threads"
+   },
+   {
+    "approach": "superpages: mach_vm_allocate with VM_FLAGS_SUPERPAGE_SIZE_2MB or _ANY, and mach_vm_remap with VM_FLAGS_SUPERPAGE_SIZE_ANY",
+    "result": "every call returns KERN_INVALID_ARGUMENT (4) on Darwin arm64; superpages are not available for this kind of mapping"
+   },
+   {
+    "approach": "mach_vm_wire to wire then unwire",
+    "result": "needs the host privileged port: host_get_host_priv_port returns KERN_INVALID_ARGUMENT and mach_vm_wire(mach_host_self()) returns KERN_INVALID_HOST (22). Not possible for an unprivileged process; would need root or an entitlement (owner decision, not attempted)"
+   },
+   {
+    "approach": "a different mach_vm_remap / mach_vm_map flag set that enters page-table entries at map time",
+    "result": "no public Darwin flag pre-populates page tables for a remap; VM_FLAGS_* exposes no populate flag like Linux MAP_POPULATE. Not available"
+   }
+  ],
+  "crossover_sweep": {
+   "what": "In the real engine: map with background prefault (6 threads) plus first full guest pass, against copy into warm guest pages plus the same pass. p50 microseconds, 41 iterations, run twice under the lock.",
+   "files": [
+    "crossover-engine-2.json",
+    "crossover-engine-3.json"
+   ],
+   "load_average": "95-115 (heavily contended)",
+   "rows": {
+    "4MiB": {
+     "copy_warm": [
+      161,
+      152
+     ],
+     "eager": [
+      243,
+      193
+     ]
+    },
+    "8MiB": {
+     "copy_warm": [
+      529,
+      296
+     ],
+     "eager": [
+      526,
+      267
+     ]
+    },
+    "16MiB": {
+     "copy_warm": [
+      1026,
+      664
+     ],
+     "eager": [
+      859,
+      920
+     ]
+    },
+    "24MiB": {
+     "copy_warm": [
+      1811,
+      866
+     ],
+     "eager": [
+      1295,
+      788
+     ]
+    },
+    "32MiB": {
+     "copy_warm": [
+      2437,
+      1196
+     ],
+     "eager": [
+      1519,
+      955
+     ]
+    },
+    "48MiB": {
+     "copy_warm": [
+      3080,
+      2328
+     ],
+     "eager": [
+      3606,
+      2181
+     ]
+    },
+    "64MiB": {
+     "copy_warm": [
+      4149,
+      4111
+     ],
+     "eager": [
+      2578,
+      3379
+     ]
+    }
+   },
+   "decision": "HOST_VIEW_COPY_BELOW_BYTES = 24 MiB: the smallest size where the prefaulted map won both sweeps. 48 MiB was mixed (lost one sweep)."
+  },
+  "thread_count_decision": "HOST_VIEW_PREFAULT_THREADS = 6: lowest overlapped time at 16 MiB to 1 GiB in probe3; 8 was best in probe2 at 64 MiB but worse at 1 GiB; above 8 every probe got slower."
  },
  "wide_table": {
   "buffers": 128,
@@ -542,217 +901,262 @@
   "table_bytes": 1090519040,
   "time_to_usable_ns": {
    "copy_all_buffers_warm": {
-    "mean": 25844138.097560976,
+    "mean": 56179153.3902439,
     "n": 41,
-    "p50": 22626916,
-    "p95": 24491417,
-    "p99": 123946083
+    "p50": 52834333,
+    "p95": 83142208,
+    "p99": 143769083
    },
    "map_all_buffers_read_only": {
-    "mean": 1136567.975609756,
+    "mean": 1836572.0975609757,
     "n": 41,
-    "p50": 952167,
-    "p95": 1036166,
-    "p99": 8100791
+    "p50": 1536333,
+    "p95": 2809208,
+    "p99": 10642625
    }
   },
   "usable_plus_sum_two_columns_ns": {
    "copy_all_buffers_warm": {
-    "mean": 26412651.36585366,
+    "mean": 57082376.07317073,
     "n": 41,
-    "p50": 23166583,
-    "p95": 25025875,
-    "p99": 125992792
+    "p50": 53790416,
+    "p95": 84528833,
+    "p99": 144576000
    },
    "map_all_buffers_read_only": {
-    "mean": 3359088.3658536584,
+    "mean": 5529645.317073171,
     "n": 41,
-    "p50": 3134917,
-    "p95": 3486334,
-    "p99": 11087083
+    "p50": 5126459,
+    "p95": 6926125,
+    "p99": 14222334
    }
   }
  },
  "fanout": [
   {
    "added_process": {
-    "ri_phys_footprint": 4297051520,
-    "rss": 4294688768
+    "ri_phys_footprint": 4297117104,
+    "rss": 4294721536
    },
-   "added_system_internal_bytes_noisy": 6458966016,
+   "added_system_internal_bytes_noisy": 4161617920,
    "all_sums_match": true,
    "bytes": 268435456,
-   "first_full_sum_all_ns": 240123917,
+   "first_full_sum_all_ns": 154831750,
    "mode": "copy",
-   "transfer_all_ns": 392436416,
+   "transfer_all_ns": 424464416,
    "worlds": 16
   },
   {
    "added_process": {
-    "ri_phys_footprint": 4297182616,
-    "rss": 4294803456
+    "ri_phys_footprint": 4297002344,
+    "rss": 4294656000
    },
-   "added_system_internal_bytes_noisy": 80920576,
+   "added_system_internal_bytes_noisy": 90079232,
    "all_sums_match": true,
    "bytes": 268435456,
-   "first_full_sum_all_ns": 435137292,
+   "first_full_sum_all_ns": 730592833,
    "mode": "ro",
-   "transfer_all_ns": 749125,
+   "transfer_all_ns": 1552417,
    "worlds": 16
   }
  ],
+ "earlier_runs": {
+  "raw/dynamic-guard0": "First full run with MemoryStyle::Dynamic{offset_guard_size:0}. Cranelift keeps a bounds check on every guest load; guest SIMD sum 46-47 GiB/s; 20 sandboxed losses.",
+  "raw/first-pass-static": "Second run, static memory style, lazy map only. Load 73-107. 13 sandboxed losses, all 'transfer plus first full guest pass' against warm-page copies plus warm-sum throughput against wasmtime and V8."
+ },
+ "bytes_copied_summary": "Lazy map and every mapped view: full 16 KiB host pages are mapped and copy 0 bytes; only partial first and last pages of a range that is not page aligned are copied (each under 16 KiB; 2,097,152 bytes for the 128-buffer wide table). A guest write to a read-only view copies one page. The default policy copies the whole array when it is smaller than HOST_VIEW_COPY_BELOW_BYTES (24 MiB), so at 1 MiB it copies 1 MiB, the same as every copying competitor. Shared views never copy.",
+ "warm_sum_gap": {
+  "finding": "Host views do not slow the guest. In every size of this run the same guest sum over ordinary copied guest pages ran at the same speed as over the mapped view (see warm_reduction_gib_per_s_p50 guest_simd_sum_over_copied_pages). Host views do not force a memory style: this run used the engine default static style with guard pages, so Cranelift drops per-load bounds checks. The remaining gap to wasmtime at 64 MiB and above is in DRAM-bound loops under heavy contention, where even native NumPy and the native host sum moved by up to 2x between runs.",
+  "hypothesis_not_verified": "Different Cranelift versions and loop codegen between this Wasmer tree and wasmtime 50 may account for part of the gap; disassembly was not compared."
+ },
  "competitor_comparisons": [
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 MiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 1048576,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1048576.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 1048576,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1048576.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 23708,
-   "eng19_value": 8875,
+   "competitor_value": 19917,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.671323943661972,
+   "ratio_competitor_over_eng19": 2.8283158193694975,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 95084,
-   "eng19_value": 8875,
+   "competitor_value": 101500,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 10.71369014084507,
+   "ratio_competitor_over_eng19": 14.41351888667992,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
-   "competitor_value": 16167,
-   "eng19_value": 8875,
+   "competitor_value": 17542,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.8216338028169015,
+   "ratio_competitor_over_eng19": 2.4910536779324057,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
-   "competitor_value": 65917,
-   "eng19_value": 8875,
+   "competitor_value": 71250,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 7.427267605633803,
+   "ratio_competitor_over_eng19": 10.117864243112752,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
-   "competitor_value": 14250,
-   "eng19_value": 8875,
+   "competitor_value": 37333,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.6056338028169015,
+   "ratio_competitor_over_eng19": 5.301476853166714,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Pyodide 314.0.8 JS to Python buffer",
-   "competitor_value": 153000,
-   "eng19_value": 8875,
+   "competitor_value": 546208,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 17.239436619718308,
+   "ratio_competitor_over_eng19": 77.56432831581937,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
-   "competitor_value": 181084,
-   "eng19_value": 8875,
+   "competitor_value": 173542,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 20.403830985915494,
+   "ratio_competitor_over_eng19": 24.643851178642432,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Arrow IPC over a pipe to a native subprocess",
-   "competitor_value": 171292,
-   "eng19_value": 8875,
+   "competitor_value": 190125,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 19.30050704225352,
+   "ratio_competitor_over_eng19": 26.998721953990344,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Arrow IPC over shared memory to a native subprocess",
-   "competitor_value": 33541,
-   "eng19_value": 8875,
+   "competitor_value": 37333,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.7792676056338026,
+   "ratio_competitor_over_eng19": 5.301476853166714,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 MiB",
    "competitor": "Pydantic Monty 1.7.0 bytes input",
-   "competitor_value": 691958,
-   "eng19_value": 8875,
+   "competitor_value": 733292,
+   "eng19_value": 7042,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 77.9670985915493,
+   "ratio_competitor_over_eng19": 104.13121272365805,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable, data born in shared pages",
@@ -764,920 +1168,2248 @@
    "eng19_wins": true,
    "ratio_competitor_over_eng19": 154.76190476190476,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": "ENG-19 value is one guest call reading the pinned shared view"
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 39542,
-   "eng19_value": 65416,
+   "competitor_value": 34000,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.6044698544698545,
+   "ratio_competitor_over_eng19": 0.5651032144400492,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 112000,
-   "eng19_value": 65416,
+   "competitor_value": 116958,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.7121193591781827,
+   "ratio_competitor_over_eng19": 1.943921816308214,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-   "competitor_value": 46708,
-   "eng19_value": 65416,
+   "competitor_value": 49000,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.7140149198972728,
+   "ratio_competitor_over_eng19": 0.8144134561047768,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
-   "competitor_value": 97417,
-   "eng19_value": 65416,
+   "competitor_value": 103750,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.4891922465451877,
+   "ratio_competitor_over_eng19": 1.7243958381810325,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "Node V8 copy (warm pages) + guest sum",
-   "competitor_value": 27208,
-   "eng19_value": 65416,
+   "competitor_value": 85125,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
-   "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.4159227100403571,
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.414835621447329,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 MiB",
    "competitor": "Node V8 copy (fresh guest) + guest sum",
-   "competitor_value": 78833,
-   "eng19_value": 65416,
+   "competitor_value": 181250,
+   "eng19_value": 60166,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.2051027271615506,
+   "ratio_competitor_over_eng19": 3.0124987534487917,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 same SIMD guest",
-   "competitor_value": 32.917467219469444,
-   "eng19_value": 57.72669504049181,
+   "competitor_value": 32.461191995745246,
+   "eng19_value": 59.4848327952732,
    "unit": "GiB/s (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.753679730448661,
+   "ratio_competitor_over_eng19": 1.832490710848511,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 MiB",
    "competitor": "Node V8 same SIMD guest",
-   "competitor_value": 78.125,
-   "eng19_value": 57.72669504049181,
+   "competitor_value": 32.96413502109705,
+   "eng19_value": 59.4848327952732,
    "unit": "GiB/s (p50)",
-   "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.7389016965182952,
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.8045318876774075,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 MiB",
    "competitor": "Pyodide pure Python sum",
-   "competitor_value": 0.8848351765842203,
-   "eng19_value": 57.72669504049181,
+   "competitor_value": 0.39993697249273175,
+   "eng19_value": 59.4848327952732,
    "unit": "GiB/s (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 65.24005438316486,
+   "ratio_competitor_over_eng19": 148.735518060547,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 MiB",
    "competitor": "native NumPy sum (ceiling, not sandboxed)",
-   "competitor_value": 55.540152419951085,
-   "eng19_value": 57.72669504049181,
+   "competitor_value": 55.40780141843971,
+   "eng19_value": 59.4848327952732,
    "unit": "GiB/s (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.0393686823904948,
+   "ratio_competitor_over_eng19": 1.0735822622890907,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 MiB",
    "competitor": "Wasmer before ENG-19: guest memory then copy out",
-   "competitor_value": 50417,
-   "eng19_value": 25750,
+   "competitor_value": 48000,
+   "eng19_value": 22750,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.9579417475728156,
+   "ratio_competitor_over_eng19": 2.10989010989011,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 MiB",
    "competitor": "wasmtime 50.0.1 guest memory then copy out",
-   "competitor_value": 65083,
-   "eng19_value": 25750,
+   "competitor_value": 75417,
+   "eng19_value": 22750,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.527495145631068,
+   "ratio_competitor_over_eng19": 3.315032967032967,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 MiB",
    "competitor": "Node V8 guest memory then copy out",
-   "competitor_value": 33375,
-   "eng19_value": 25750,
+   "competitor_value": 76083,
+   "eng19_value": 22750,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.296116504854369,
+   "ratio_competitor_over_eng19": 3.344307692307692,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 MiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 1048576,
+   "eng19_value": 1048576,
+   "unit": "ns (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 1.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 1048576,
+   "eng19_value": 1048576,
+   "unit": "ns (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 1.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 19917,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.1518043025676614,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 101500,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 5.869766365949572,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
+   "competitor_value": 17542,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.0144575526254915,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
+   "competitor_value": 71250,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 4.1204024982650935,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
+   "competitor_value": 37333,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.158975248669905,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Pyodide 314.0.8 JS to Python buffer",
+   "competitor_value": 546208,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 31.58732361785797,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
+   "competitor_value": 173542,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 10.035970390932222,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Arrow IPC over a pipe to a native subprocess",
+   "competitor_value": 190125,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 10.99496877168633,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 37333,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.158975248669905,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 MiB",
+   "competitor": "Pydantic Monty 1.7.0 bytes input",
+   "competitor_value": 733292,
+   "eng19_value": 17292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 42.406430719407815,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable, data born in shared pages",
+   "payload": "1 MiB",
+   "competitor": "NumPy array born in shared memory, native subprocess notified over a pipe",
+   "competitor_value": 6500,
+   "eng19_value": 42,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 154.76190476190476,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 34000,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.0225563909774436,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 116958,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.517533834586466,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
+   "competitor_value": 49000,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.4736842105263157,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
+   "competitor_value": 103750,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.1203007518796992,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "Node V8 copy (warm pages) + guest sum",
+   "competitor_value": 85125,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.5601503759398496,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 MiB",
+   "competitor": "Node V8 copy (fresh guest) + guest sum",
+   "competitor_value": 181250,
+   "eng19_value": 33250,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 5.451127819548872,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 same SIMD guest",
+   "competitor_value": 32.461191995745246,
+   "eng19_value": 59.4848327952732,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.832490710848511,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 MiB",
+   "competitor": "Node V8 same SIMD guest",
+   "competitor_value": 32.96413502109705,
+   "eng19_value": 59.4848327952732,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.8045318876774075,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 MiB",
+   "competitor": "Pyodide pure Python sum",
+   "competitor_value": 0.39993697249273175,
+   "eng19_value": 59.4848327952732,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 148.735518060547,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 MiB",
+   "competitor": "native NumPy sum (ceiling, not sandboxed)",
+   "competitor_value": 55.40780141843971,
+   "eng19_value": 59.4848327952732,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.0735822622890907,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 MiB",
+   "competitor": "Wasmer before ENG-19: guest memory then copy out",
+   "competitor_value": 48000,
+   "eng19_value": 22750,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.10989010989011,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 MiB",
+   "competitor": "wasmtime 50.0.1 guest memory then copy out",
+   "competitor_value": 75417,
+   "eng19_value": 22750,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.315032967032967,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 MiB",
+   "competitor": "Node V8 guest memory then copy out",
+   "competitor_value": 76083,
+   "eng19_value": 22750,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.344307692307692,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "64 MiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 67108864,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 67108864.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "64 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 67108864,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 67108864.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 1463333,
-   "eng19_value": 328209,
+   "competitor_value": 1427500,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 4.458540137534315,
+   "ratio_competitor_over_eng19": 2.264525084275233,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 5069208,
-   "eng19_value": 328209,
+   "competitor_value": 5645250,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 15.445060921546942,
+   "ratio_competitor_over_eng19": 8.955383700178466,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
-   "competitor_value": 1138417,
-   "eng19_value": 328209,
+   "competitor_value": 1239958,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.4685733785484247,
+   "ratio_competitor_over_eng19": 1.9670164584572676,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
-   "competitor_value": 4249375,
-   "eng19_value": 328209,
+   "competitor_value": 4462875,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 12.947161717076618,
+   "ratio_competitor_over_eng19": 7.079714455681142,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
-   "competitor_value": 1145875,
-   "eng19_value": 328209,
+   "competitor_value": 2075000,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.491296704234192,
+   "ratio_competitor_over_eng19": 3.291691453499901,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Pyodide 314.0.8 JS to Python buffer",
-   "competitor_value": 1368041,
-   "eng19_value": 328209,
+   "competitor_value": 2978625,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 4.168200750131776,
+   "ratio_competitor_over_eng19": 4.725163593099346,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
-   "competitor_value": 18585708,
-   "eng19_value": 328209,
+   "competitor_value": 18792792,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 56.62766103306125,
+   "ratio_competitor_over_eng19": 29.812083283759666,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Arrow IPC over a pipe to a native subprocess",
-   "competitor_value": 19108625,
-   "eng19_value": 328209,
+   "competitor_value": 20736208,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 58.22090497213666,
+   "ratio_competitor_over_eng19": 32.895035494745194,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Arrow IPC over shared memory to a native subprocess",
-   "competitor_value": 1287416,
-   "eng19_value": 328209,
+   "competitor_value": 1431875,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.922549351175623,
+   "ratio_competitor_over_eng19": 2.2714653975808052,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "64 MiB",
    "competitor": "Pydantic Monty 1.7.0 bytes input",
-   "competitor_value": 38664375,
-   "eng19_value": 328209,
+   "competitor_value": 44394333,
+   "eng19_value": 630375,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 117.80412785755418,
+   "ratio_competitor_over_eng19": 70.4252754312909,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable, data born in shared pages",
    "payload": "64 MiB",
    "competitor": "NumPy array born in shared memory, native subprocess notified over a pipe",
-   "competitor_value": 13500,
-   "eng19_value": 41,
+   "competitor_value": 8917,
+   "eng19_value": 42,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 329.2682926829268,
+   "ratio_competitor_over_eng19": 212.3095238095238,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": "ENG-19 value is one guest call reading the pinned shared view"
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 2394667,
-   "eng19_value": 5381042,
+   "competitor_value": 2633833,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.44501919888378494,
+   "ratio_competitor_over_eng19": 0.38436089018606345,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 6064583,
-   "eng19_value": 5381042,
+   "competitor_value": 7183375,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.1270276277345541,
+   "ratio_competitor_over_eng19": 1.0482852973367385,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-   "competitor_value": 2156292,
-   "eng19_value": 5381042,
+   "competitor_value": 2388375,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.4007201579173699,
+   "ratio_competitor_over_eng19": 0.34854067858445825,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
-   "competitor_value": 5437917,
-   "eng19_value": 5381042,
+   "competitor_value": 5677375,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
-   "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.0105695142316302,
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.8285114921561474,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "Node V8 copy (warm pages) + guest sum",
-   "competitor_value": 2153667,
-   "eng19_value": 5381042,
+   "competitor_value": 5410250,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.4002323341836024,
+   "ratio_competitor_over_eng19": 0.7895293688434878,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "64 MiB",
    "competitor": "Node V8 copy (fresh guest) + guest sum",
-   "competitor_value": 5300458,
-   "eng19_value": 5381042,
+   "competitor_value": 12950958,
+   "eng19_value": 6852500,
    "unit": "ns (p50)",
-   "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.9850244618049813,
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.889961036118205,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 same SIMD guest",
-   "competitor_value": 66.42752756742394,
-   "eng19_value": 57.221332112611584,
+   "competitor_value": 56.118788660233506,
+   "eng19_value": 48.60189835126808,
    "unit": "GiB/s (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.8614099336232548,
+   "ratio_competitor_over_eng19": 0.8660539457742789,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "64 MiB",
    "competitor": "Node V8 same SIMD guest",
-   "competitor_value": 65.1890482398957,
-   "eng19_value": 57.221332112611584,
+   "competitor_value": 42.41002966666395,
+   "eng19_value": 48.60189835126808,
    "unit": "GiB/s (p50)",
-   "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.8777752346074617,
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.1460001026472093,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "64 MiB",
    "competitor": "Pyodide pure Python sum",
-   "competitor_value": 0.9384490065578817,
-   "eng19_value": 57.221332112611584,
+   "competitor_value": 0.33484564448885024,
+   "eng19_value": 48.60189835126808,
    "unit": "GiB/s (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 60.97436484321355,
+   "ratio_competitor_over_eng19": 145.14717199162027,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "64 MiB",
    "competitor": "native NumPy sum (ceiling, not sandboxed)",
-   "competitor_value": 57.02773281457866,
-   "eng19_value": 57.221332112611584,
+   "competitor_value": 50.76657528683115,
+   "eng19_value": 48.60189835126808,
    "unit": "GiB/s (p50)",
-   "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.0033948271915771,
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.9573601937232787,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "64 MiB",
    "competitor": "Wasmer before ENG-19: guest memory then copy out",
-   "competitor_value": 2829459,
-   "eng19_value": 1306708,
+   "competitor_value": 3374250,
+   "eng19_value": 1597542,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.165333800665489,
+   "ratio_competitor_over_eng19": 2.1121510420383314,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "64 MiB",
    "competitor": "wasmtime 50.0.1 guest memory then copy out",
-   "competitor_value": 2669833,
-   "eng19_value": 1306708,
+   "competitor_value": 2801417,
+   "eng19_value": 1597542,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.043174909773262,
+   "ratio_competitor_over_eng19": 1.7535795616015104,
    "load_average_competitor_run": [
-    106.69970703125,
-    100.22705078125,
-    88.5263671875
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "64 MiB",
    "competitor": "Node V8 guest memory then copy out",
-   "competitor_value": 2556500,
-   "eng19_value": 1306708,
+   "competitor_value": 5295125,
+   "eng19_value": 1597542,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.9564432145513764,
+   "ratio_competitor_over_eng19": 3.3145450949020434,
    "load_average_competitor_run": [
-    79.1611328125,
-    94.2412109375,
-    86.7041015625
+    117.427734375,
+    83.775390625,
+    61.78857421875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "64 MiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 67108864,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 67108864.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "64 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 67108864,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 67108864.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 1427500,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.112336340175675,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 5645250,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 8.353531855955678,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
+   "competitor_value": 1239958,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.834821957051874,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
+   "competitor_value": 4462875,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 6.603918069465161,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
+   "competitor_value": 2075000,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.070471387645903,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Pyodide 314.0.8 JS to Python buffer",
+   "competitor_value": 2978625,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 4.407606186518929,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
+   "competitor_value": 18792792,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 27.80854464095461,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Arrow IPC over a pipe to a native subprocess",
+   "competitor_value": 20736208,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 30.684305230011603,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 1431875,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.118810225631555,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "64 MiB",
+   "competitor": "Pydantic Monty 1.7.0 bytes input",
+   "competitor_value": 44394333,
+   "eng19_value": 675792,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 65.69230325307196,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable, data born in shared pages",
+   "payload": "64 MiB",
+   "competitor": "NumPy array born in shared memory, native subprocess notified over a pipe",
+   "competitor_value": 8917,
+   "eng19_value": 42,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 212.3095238095238,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 2633833,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.1037345806799839,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 7183375,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.0102665558112753,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
+   "competitor_value": 2388375,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.0008729023941747,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
+   "competitor_value": 5677375,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.3791618963647365,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "Node V8 copy (warm pages) + guest sum",
+   "competitor_value": 5410250,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.2672204407507546,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "64 MiB",
+   "competitor": "Node V8 copy (fresh guest) + guest sum",
+   "competitor_value": 12950958,
+   "eng19_value": 2386292,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 5.427231034592581,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 same SIMD guest",
+   "competitor_value": 56.118788660233506,
+   "eng19_value": 48.60189835126808,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.8660539457742789,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "64 MiB",
+   "competitor": "Node V8 same SIMD guest",
+   "competitor_value": 42.41002966666395,
+   "eng19_value": 48.60189835126808,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.1460001026472093,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "64 MiB",
+   "competitor": "Pyodide pure Python sum",
+   "competitor_value": 0.33484564448885024,
+   "eng19_value": 48.60189835126808,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 145.14717199162027,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "64 MiB",
+   "competitor": "native NumPy sum (ceiling, not sandboxed)",
+   "competitor_value": 50.76657528683115,
+   "eng19_value": 48.60189835126808,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.9573601937232787,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "64 MiB",
+   "competitor": "Wasmer before ENG-19: guest memory then copy out",
+   "competitor_value": 3374250,
+   "eng19_value": 1597542,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.1121510420383314,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "64 MiB",
+   "competitor": "wasmtime 50.0.1 guest memory then copy out",
+   "competitor_value": 2801417,
+   "eng19_value": 1597542,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.7535795616015104,
+   "load_average_competitor_run": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "64 MiB",
+   "competitor": "Node V8 guest memory then copy out",
+   "competitor_value": 5295125,
+   "eng19_value": 1597542,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.3145450949020434,
+   "load_average_competitor_run": [
+    117.427734375,
+    83.775390625,
+    61.78857421875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 GiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 1073741824,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1073741824.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 GiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 1073741824,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1073741824.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 21122959,
-   "eng19_value": 8644208,
+   "competitor_value": 25374833,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.4435967991515244,
+   "ratio_competitor_over_eng19": 2.2805165226419257,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 85799292,
-   "eng19_value": 8644208,
+   "competitor_value": 149116042,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 9.925639457079237,
+   "ratio_competitor_over_eng19": 13.401530468081006,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
-   "competitor_value": 31409083,
-   "eng19_value": 8644208,
+   "competitor_value": 22402792,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.6335408634313286,
+   "ratio_competitor_over_eng19": 2.013409795024478,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
-   "competitor_value": 135022792,
-   "eng19_value": 8644208,
+   "competitor_value": 72490458,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 15.62003042962409,
+   "ratio_competitor_over_eng19": 6.514946805871809,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
-   "competitor_value": 19620875,
-   "eng19_value": 8644208,
+   "competitor_value": 62177167,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.2698291156344226,
+   "ratio_competitor_over_eng19": 5.5880587144974045,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Pyodide 314.0.8 JS to Python buffer",
-   "competitor_value": 20358708,
-   "eng19_value": 8644208,
+   "competitor_value": 24505583,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.3551848821777543,
+   "ratio_competitor_over_eng19": 2.2023942750075673,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
-   "competitor_value": 326141959,
-   "eng19_value": 8644208,
+   "competitor_value": 400521166,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 37.7295362397573,
+   "ratio_competitor_over_eng19": 35.996104357841865,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Arrow IPC over a pipe to a native subprocess",
-   "competitor_value": 524652333,
-   "eng19_value": 8644208,
+   "competitor_value": 1062157875,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 60.69408938331887,
+   "ratio_competitor_over_eng19": 95.45948868281172,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable",
    "payload": "1 GiB",
    "competitor": "Arrow IPC over shared memory to a native subprocess",
-   "competitor_value": 20514125,
-   "eng19_value": 8644208,
+   "competitor_value": 93337958,
+   "eng19_value": 11126792,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.3731642042856906,
+   "ratio_competitor_over_eng19": 8.388577588221295,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "time to usable, data born in shared pages",
    "payload": "1 GiB",
    "competitor": "NumPy array born in shared memory, native subprocess notified over a pipe",
-   "competitor_value": 9708,
+   "competitor_value": 35417,
    "eng19_value": 42,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 231.14285714285714,
+   "ratio_competitor_over_eng19": 843.2619047619048,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": "ENG-19 value is one guest call reading the pinned shared view"
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "Wasmer before ENG-19: copy into warm guest pages",
-   "competitor_value": 39794417,
-   "eng19_value": 102559542,
+   "competitor_value": 71107666,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.3880128189340003,
+   "ratio_competitor_over_eng19": 0.5247903148115337,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "Wasmer before ENG-19: copy into a fresh guest",
-   "competitor_value": 122802625,
-   "eng19_value": 102559542,
+   "competitor_value": 232579625,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.1973788357986233,
+   "ratio_competitor_over_eng19": 1.7164891141624374,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-   "competitor_value": 56639833,
-   "eng19_value": 102559542,
+   "competitor_value": 41491750,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.5522629283972427,
+   "ratio_competitor_over_eng19": 0.3062182992278421,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
-   "competitor_value": 264123167,
-   "eng19_value": 102559542,
+   "competitor_value": 112937583,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
-   "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.575315390936516,
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.8335043613528775,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "Node V8 copy (warm pages) + guest sum",
-   "competitor_value": 37159209,
-   "eng19_value": 102559542,
+   "competitor_value": 128425250,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
    "eng19_wins": false,
-   "ratio_competitor_over_eng19": 0.3623183984187449,
+   "ratio_competitor_over_eng19": 0.9478067720187853,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "transfer plus first full guest pass",
    "payload": "1 GiB",
    "competitor": "Node V8 copy (fresh guest) + guest sum",
-   "competitor_value": 323067000,
-   "eng19_value": 102559542,
+   "competitor_value": 356147625,
+   "eng19_value": 135497291,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.150043318251168,
+   "ratio_competitor_over_eng19": 2.628448306025543,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 same SIMD guest",
-   "competitor_value": 30.871422777744556,
-   "eng19_value": 59.04247627924233,
+   "competitor_value": 53.52280405970469,
+   "eng19_value": 29.349109536277023,
    "unit": "GiB/s (p50)",
-   "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.9125285123498261,
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.5483477566597238,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 GiB",
    "competitor": "Node V8 same SIMD guest",
-   "competitor_value": 57.35945957293817,
-   "eng19_value": 59.04247627924233,
+   "competitor_value": 22.7767733853403,
+   "eng19_value": 29.349109536277023,
    "unit": "GiB/s (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.0293415718843033,
+   "ratio_competitor_over_eng19": 1.2885543109967825,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "warm guest reduction throughput",
    "payload": "1 GiB",
    "competitor": "native NumPy sum (ceiling, not sandboxed)",
-   "competitor_value": 40.740042878895125,
-   "eng19_value": 59.04247627924233,
+   "competitor_value": 42.809516658295976,
+   "eng19_value": 29.349109536277023,
    "unit": "GiB/s (p50)",
-   "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.4492492424407475,
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.6855744195978796,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 GiB",
    "competitor": "Wasmer before ENG-19: guest memory then copy out",
-   "competitor_value": 114590166,
-   "eng19_value": 34256125,
+   "competitor_value": 56004750,
+   "eng19_value": 32349417,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 3.345100066046583,
+   "ratio_competitor_over_eng19": 1.7312444919795618,
    "load_average_competitor_run": null,
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 GiB",
    "competitor": "wasmtime 50.0.1 guest memory then copy out",
-   "competitor_value": 100025916,
-   "eng19_value": 34256125,
+   "competitor_value": 47741458,
+   "eng19_value": 32349417,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 2.9199425212279557,
+   "ratio_competitor_over_eng19": 1.475805823641273,
    "load_average_competitor_run": [
-    88.32421875,
-    96.451171875,
-    87.38134765625
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
   },
   {
    "metric": "guest result round trip into a host buffer",
    "payload": "1 GiB",
    "competitor": "Node V8 guest memory then copy out",
-   "competitor_value": 46221250,
-   "eng19_value": 34256125,
+   "competitor_value": 95648375,
+   "eng19_value": 32349417,
    "unit": "ns (p50)",
    "eng19_wins": true,
-   "ratio_competitor_over_eng19": 1.3492842520863058,
+   "ratio_competitor_over_eng19": 2.956726391699733,
    "load_average_competitor_run": [
-    73.54248046875,
-    92.82568359375,
-    86.24853515625
+    113.79296875,
+    84.13623046875,
+    62.17529296875
    ],
-   "note": ""
+   "note": "",
+   "eng19_mode": "lazy map (map_host_view)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 GiB",
+   "competitor": "wasmtime / V8 / Wasmer guest alloc + copy",
+   "competitor_value": 1073741824,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1073741824.0,
+   "load_average_competitor_run": null,
+   "note": "ENG-19 value floored at 1 byte so the ratio is defined; 0 means zero copy",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "bytes copied per transfer",
+   "payload": "1 GiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 1073741824,
+   "eng19_value": 1,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1073741824.0,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 25374833,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.3755405619082115,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 149116042,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 13.959942365027919,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (warm pages)",
+   "competitor_value": 22402792,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.097304092444383,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 guest alloc + memcpy (fresh guest)",
+   "competitor_value": 72490458,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 6.786410114711045,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Node V8 WebAssembly alloc + copy (warm pages)",
+   "competitor_value": 62177167,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 5.82090066299316,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Pyodide 314.0.8 JS to Python buffer",
+   "competitor_value": 24505583,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.294163134382335,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "pickle 5 out-of-band over a pipe to a native subprocess",
+   "competitor_value": 400521166,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 37.4959817759499,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Arrow IPC over a pipe to a native subprocess",
+   "competitor_value": 1062157875,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 99.43707275680325,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable",
+   "payload": "1 GiB",
+   "competitor": "Arrow IPC over shared memory to a native subprocess",
+   "competitor_value": 93337958,
+   "eng19_value": 10681709,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 8.738110914648583,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "time to usable, data born in shared pages",
+   "payload": "1 GiB",
+   "competitor": "NumPy array born in shared memory, native subprocess notified over a pipe",
+   "competitor_value": 35417,
+   "eng19_value": 42,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 843.2619047619048,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "ENG-19 value is one guest call reading the pinned shared view",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "Wasmer before ENG-19: copy into warm guest pages",
+   "competitor_value": 71107666,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.1322606307174192,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "Wasmer before ENG-19: copy into a fresh guest",
+   "competitor_value": 232579625,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 3.703408756160283,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 memcpy (warm pages) + guest sum",
+   "competitor_value": 41491750,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.6606808754567964,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 memcpy (fresh guest) + guest sum",
+   "competitor_value": 112937583,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.7983262023996243,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "Node V8 copy (warm pages) + guest sum",
+   "competitor_value": 128425250,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.0449392132353528,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "transfer plus first full guest pass",
+   "payload": "1 GiB",
+   "competitor": "Node V8 copy (fresh guest) + guest sum",
+   "competitor_value": 356147625,
+   "eng19_value": 62801500,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 5.671005071534916,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 same SIMD guest",
+   "competitor_value": 53.52280405970469,
+   "eng19_value": 29.349109536277023,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.5483477566597238,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 GiB",
+   "competitor": "Node V8 same SIMD guest",
+   "competitor_value": 22.7767733853403,
+   "eng19_value": 29.349109536277023,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.2885543109967825,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "warm guest reduction throughput",
+   "payload": "1 GiB",
+   "competitor": "native NumPy sum (ceiling, not sandboxed)",
+   "competitor_value": 42.809516658295976,
+   "eng19_value": 29.349109536277023,
+   "unit": "GiB/s (p50)",
+   "eng19_wins": false,
+   "ratio_competitor_over_eng19": 0.6855744195978796,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 GiB",
+   "competitor": "Wasmer before ENG-19: guest memory then copy out",
+   "competitor_value": 56004750,
+   "eng19_value": 32349417,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.7312444919795618,
+   "load_average_competitor_run": null,
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 GiB",
+   "competitor": "wasmtime 50.0.1 guest memory then copy out",
+   "competitor_value": 47741458,
+   "eng19_value": 32349417,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 1.475805823641273,
+   "load_average_competitor_run": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
+  },
+  {
+   "metric": "guest result round trip into a host buffer",
+   "payload": "1 GiB",
+   "competitor": "Node V8 guest memory then copy out",
+   "competitor_value": 95648375,
+   "eng19_value": 32349417,
+   "unit": "ns (p50)",
+   "eng19_wins": true,
+   "ratio_competitor_over_eng19": 2.956726391699733,
+   "load_average_competitor_run": [
+    113.79296875,
+    84.13623046875,
+    62.17529296875
+   ],
+   "note": "",
+   "eng19_mode": "default policy (map_host_view_with HostViewOptions::default)"
   }
  ],
- "sandboxed_losses": [
-  "transfer plus first full guest pass 1 MiB vs Wasmer before ENG-19: copy into warm guest pages",
-  "transfer plus first full guest pass 1 MiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-  "transfer plus first full guest pass 1 MiB vs Node V8 copy (warm pages) + guest sum",
-  "warm guest reduction throughput 1 MiB vs Node V8 same SIMD guest",
-  "transfer plus first full guest pass 64 MiB vs Wasmer before ENG-19: copy into warm guest pages",
-  "transfer plus first full guest pass 64 MiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-  "transfer plus first full guest pass 64 MiB vs Node V8 copy (warm pages) + guest sum",
-  "transfer plus first full guest pass 64 MiB vs Node V8 copy (fresh guest) + guest sum",
-  "warm guest reduction throughput 64 MiB vs wasmtime 50.0.1 same SIMD guest",
-  "warm guest reduction throughput 64 MiB vs Node V8 same SIMD guest",
-  "transfer plus first full guest pass 1 GiB vs Wasmer before ENG-19: copy into warm guest pages",
-  "transfer plus first full guest pass 1 GiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum",
-  "transfer plus first full guest pass 1 GiB vs Node V8 copy (warm pages) + guest sum"
- ],
+ "sandboxed_losses_by_mode": {
+  "lazy map (map_host_view)": [
+   "transfer plus first full guest pass 1 MiB vs Wasmer before ENG-19: copy into warm guest pages: 3.4e+04 vs 6.017e+04",
+   "transfer plus first full guest pass 1 MiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum: 4.9e+04 vs 6.017e+04",
+   "transfer plus first full guest pass 64 MiB vs Wasmer before ENG-19: copy into warm guest pages: 2.634e+06 vs 6.852e+06",
+   "transfer plus first full guest pass 64 MiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum: 2.388e+06 vs 6.852e+06",
+   "transfer plus first full guest pass 64 MiB vs wasmtime 50.0.1 memcpy (fresh guest) + guest sum: 5.677e+06 vs 6.852e+06",
+   "transfer plus first full guest pass 64 MiB vs Node V8 copy (warm pages) + guest sum: 5.41e+06 vs 6.852e+06",
+   "warm guest reduction throughput 64 MiB vs wasmtime 50.0.1 same SIMD guest: 56.12 vs 48.6",
+   "transfer plus first full guest pass 1 GiB vs Wasmer before ENG-19: copy into warm guest pages: 7.111e+07 vs 1.355e+08",
+   "transfer plus first full guest pass 1 GiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum: 4.149e+07 vs 1.355e+08",
+   "transfer plus first full guest pass 1 GiB vs wasmtime 50.0.1 memcpy (fresh guest) + guest sum: 1.129e+08 vs 1.355e+08",
+   "transfer plus first full guest pass 1 GiB vs Node V8 copy (warm pages) + guest sum: 1.284e+08 vs 1.355e+08",
+   "warm guest reduction throughput 1 GiB vs wasmtime 50.0.1 same SIMD guest: 53.52 vs 29.35"
+  ],
+  "default policy (map_host_view_with HostViewOptions::default)": [
+   "bytes copied per transfer 1 MiB vs wasmtime / V8 / Wasmer guest alloc + copy: 1.049e+06 vs 1.049e+06",
+   "bytes copied per transfer 1 MiB vs Arrow IPC over shared memory to a native subprocess: 1.049e+06 vs 1.049e+06",
+   "warm guest reduction throughput 64 MiB vs wasmtime 50.0.1 same SIMD guest: 56.12 vs 48.6",
+   "transfer plus first full guest pass 1 GiB vs wasmtime 50.0.1 memcpy (warm pages) + guest sum: 4.149e+07 vs 6.28e+07",
+   "warm guest reduction throughput 1 GiB vs wasmtime 50.0.1 same SIMD guest: 53.52 vs 29.35"
+  ]
+ },
  "not_measured": [
   "Pyodide with NumPy: the NumPy package needs a CDN download outside the official registries.",
   "WASIX CPython/NumPy guest reading a mapped view (follow-up ENG-19c).",
@@ -1806,6 +3538,5 @@
   }
  ],
  "verdict": "PASS",
- "earlier_run": "raw/dynamic-guard0 holds a first full run with MemoryStyle::Dynamic{offset_guard_size:0}. There Cranelift keeps a bounds check on every guest load, so the guest SIMD sum ran at 46-47 GiB/s and the run had 20 sandboxed losses (also round trips at 64 MiB and 1 GiB). The record above uses the engine default static style, the same guard-page setup wasmtime and V8 use.",
- "bytes_copied_summary": "Read-only and shared views map every full 16 KiB host page and copy 0 bytes of it. Only the partial first and last pages of a range that is not page aligned are memcpy'd (each under 16 KiB; 2,097,152 bytes for the 128-buffer wide table, 0.19% of 1.09 GB). A read-only view is copy-on-write: a guest write copies just that 16 KiB page. Shared views must be page aligned and copy nothing."
+ "capability_status_decision": "Implemented: at least one ENG-19 mode lost a headline metric to a sandboxed competitor in this run (see sandboxed_losses_by_mode). Wins and losses within a few percent are inside the noise of a machine running other agents' benchmarks at load averages near 100."
 }

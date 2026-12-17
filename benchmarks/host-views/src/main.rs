@@ -13,9 +13,9 @@ use sha2::{Digest, Sha256};
 use std::time::Instant;
 use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    CowLinearMemory, Engine, HostViewAccess, HostViewError, HostViewGrant, Instance, Memory,
-    MemoryError, MemoryStyle, Module, Pages, Store, TypedFunction, host_view_landing_offset,
-    imports,
+    CowLinearMemory, Engine, HOST_VIEW_PREFAULT_THREADS, HostViewAccess, HostViewError,
+    HostViewGrant, HostViewOptions, Instance, Memory, MemoryError, MemoryStyle, Module, Pages,
+    Store, TypedFunction, host_view_landing_offset, imports,
 };
 
 const GUEST: &str = include_str!("../guest.wat");
@@ -146,10 +146,20 @@ impl Guest {
     }
 
     fn map(&self, at: u32, host: &HostBuf, access: HostViewAccess) -> HostViewGrant {
+        self.map_with(at, host, access, HostViewOptions::LAZY)
+    }
+
+    fn map_with(
+        &self,
+        at: u32,
+        host: &HostBuf,
+        access: HostViewAccess,
+        options: HostViewOptions,
+    ) -> HostViewGrant {
         // SAFETY: `host` is a live, readable mapping of `host.len` bytes.
         unsafe {
             self.cow
-                .map_host_view(at as usize, host.ptr, host.len, access)
+                .map_host_view_with(at as usize, host.ptr, host.len, access, options)
         }
         .expect("map")
     }
@@ -205,8 +215,8 @@ fn sha(bytes: &[u8]) -> String {
 /// Native in-process reduction with the same eight lanes as the guest kernel.
 fn native_sum(xs: &[f64]) -> f64 {
     let mut acc = [0.0f64; 8];
-    let chunks = xs.chunks_exact(8);
-    let tail: f64 = chunks.remainder().iter().sum();
+    let (chunks, tail) = xs.as_chunks::<8>();
+    let tail: f64 = tail.iter().sum();
     for c in chunks {
         for i in 0..8 {
             acc[i] += c[i];
@@ -369,11 +379,45 @@ fn measure_size(size: usize, iters: usize, checks: &mut Vec<Check>) -> Json {
         guest.cow.release_host_view(g).expect("release");
     }
 
+    // Eager: same map, plus background threads that enter the pages while the guest runs; and
+    // the default policy, which also copies small arrays instead of mapping them.
+    let eager = HostViewOptions {
+        prefault_threads: HOST_VIEW_PREFAULT_THREADS,
+        copy_below_bytes: 0,
+    };
+    let mut variant = |options: HostViewOptions| {
+        let (mut usable, mut first, mut copied) = (Vec::new(), Vec::new(), 0);
+        for _ in 0..iters {
+            let t = Instant::now();
+            let g = guest.map_with(at_in, &host, HostViewAccess::ReadOnlySnapshot, options);
+            usable.push(t.elapsed().as_nanos() as u64);
+            let s = guest.sum(at_in, n);
+            first.push(t.elapsed().as_nanos() as u64);
+            assert_eq!(s, expected_sum);
+            copied = g.copied_bytes();
+            guest.cow.release_host_view(g).expect("release");
+        }
+        (usable, first, copied)
+    };
+    let (eager_ns, eager_first_ns, eager_copied) = variant(eager);
+    let (policy_ns, policy_first_ns, policy_copied) = variant(HostViewOptions::default());
+    let call_overhead_ns = time(iters, || {
+        guest.sum(at_in, 0);
+    });
+
     // Warm guest reduction over a held view versus native code on the host array.
     let grant = guest.map(at_in, &host, HostViewAccess::ReadOnlySnapshot);
     let mut warm_sum = 0.0;
     let guest_sum_ns = time(iters, || warm_sum = guest.sum(at_in, n));
     guest.cow.release_host_view(grant).expect("release");
+    // Same guest code over ordinary copied guest pages, to separate engine codegen from mapping.
+    guest
+        .memory
+        .view(&guest.store)
+        .write(scratch as u64, host.bytes())
+        .expect("write");
+    let mut copied_pages_sum = 0.0;
+    let guest_copied_sum_ns = time(iters, || copied_pages_sum = guest.sum(scratch, n));
     let mut native = 0.0;
     let native_sum_ns = time(iters, || {
         native = native_sum(std::hint::black_box(host.f64s()))
@@ -462,9 +506,15 @@ fn measure_size(size: usize, iters: usize, checks: &mut Vec<Check>) -> Json {
     check(
         checks,
         &format!("Guest sum equals native sum {mib} MiB"),
-        [first_copy_sum, first_map_sum, warm_sum, native]
-            .iter()
-            .all(|s| *s == expected_sum),
+        [
+            first_copy_sum,
+            first_map_sum,
+            warm_sum,
+            copied_pages_sum,
+            native,
+        ]
+        .iter()
+        .all(|s| *s == expected_sum),
         format!(
             "expected {expected_sum}; copy {first_copy_sum}, map {first_map_sum}, warm {warm_sum}, native {native}"
         ),
@@ -499,19 +549,29 @@ fn measure_size(size: usize, iters: usize, checks: &mut Vec<Check>) -> Json {
             "copy_into_warm_guest_pages": stats(copy_ns),
             "copy_into_fresh_guest": stats(copy_cold_ns),
             "map_read_only": stats(map_ns),
+            "map_read_only_eager_prefault": stats(eager_ns.clone()),
+            "default_policy": stats(policy_ns.clone()),
         },
         "transfer_plus_first_full_guest_sum_ns": {
             "copy_into_warm_guest_pages": stats(copy_first_ns),
             "copy_into_fresh_guest": stats(copy_cold_first_ns),
             "map_read_only": stats(map_first_ns),
+            "map_read_only_eager_prefault": stats(eager_first_ns.clone()),
+            "default_policy": stats(policy_first_ns.clone()),
         },
+        "default_policy_bytes_copied": policy_copied,
+        "eager_prefault_bytes_copied": eager_copied,
+        "prefault_threads": HOST_VIEW_PREFAULT_THREADS,
+        "guest_call_overhead_ns": stats(call_overhead_ns),
         "pinned_shared_input_signal_ns": stats(pinned_input_ns),
         "warm_reduction_ns": {
             "guest_simd_sum_over_view": stats(guest_sum_ns.clone()),
+            "guest_simd_sum_over_copied_pages": stats(guest_copied_sum_ns.clone()),
             "native_host_sum": stats(native_sum_ns.clone()),
         },
         "warm_reduction_gib_per_s_p50": {
             "guest_simd_sum_over_view": gib_per_s(size, p50(&guest_sum_ns)),
+            "guest_simd_sum_over_copied_pages": gib_per_s(size, p50(&guest_copied_sum_ns)),
             "native_host_sum": gib_per_s(size, p50(&native_sum_ns)),
         },
         "result_round_trip_ns": {
