@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WLK = ROOT / "vendor/wasmer-next/wlk"
 
 
-def trial(package, test, *, integration=None, **variables):
+def trial(package, test, *, integration=None, workspace=None, **variables):
     target = ['--test', integration] if integration else ['--lib']
     command = ["cargo", "+nightly", "test", "--release", "--locked", "-p", package,
                *target, "--", "--exact", test, "--ignored", "--nocapture", "--test-threads=1"]
@@ -27,7 +27,7 @@ def trial(package, test, *, integration=None, **variables):
             env.pop(key, None)
         else:
             env[key] = str(value)
-    run = subprocess.run(command, check=False, cwd=WLK.parent if integration else WLK, env=env, capture_output=True, text=True, timeout=900)
+    run = subprocess.run(command, check=False, cwd=workspace or (WLK.parent if integration else WLK), env=env, capture_output=True, text=True, timeout=900)
     if run.returncode or run.stdout.count("WLK_RESULT ") != 1:
         raise RuntimeError(run.stderr[-3000:] + run.stdout[-1500:])
     return json.loads(run.stdout.split("WLK_RESULT ", 1)[1].splitlines()[0])

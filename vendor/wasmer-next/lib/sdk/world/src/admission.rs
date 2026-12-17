@@ -142,6 +142,12 @@ impl PoolAdmission {
 
 #[cfg(target_os = "macos")]
 fn memory_bytes() -> io::Result<u64> {
+    let [physical, rss] = memory_counters()?;
+    Ok(physical.max(rss))
+}
+
+#[cfg(target_os = "macos")]
+fn memory_counters() -> io::Result<[u64; 2]> {
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: This process supplies aligned, exclusive space for one v2 result.
     // Only read the initialized fields when Darwin reports success.
@@ -156,7 +162,7 @@ fn memory_bytes() -> io::Result<u64> {
         }
         usage.assume_init()
     };
-    Ok(data.ri_resident_size.max(data.ri_phys_footprint))
+    Ok([data.ri_phys_footprint, data.ri_resident_size])
 }
 
 #[cfg(any(target_os = "linux", test))]

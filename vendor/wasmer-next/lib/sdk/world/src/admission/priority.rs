@@ -143,3 +143,6 @@ impl Queue {
 pub(super) fn expired() -> Error {
     io::Error::new(io::ErrorKind::TimedOut, "pool admission deadline elapsed").into()
 }
+
+#[cfg(test)]
+mod tests;
