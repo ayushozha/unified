@@ -1241,3 +1241,111 @@ fn table_final_owner_dropped_without_a_read_reclaims() {
     store.reclaim();
     assert_eq!(store.object_stats().live_extern_objs, 0);
 }
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn copied_externref_lives_through_each_owner() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(1));
+    let original = ExternRef::new(&mut store, 51u32);
+    let global = Global::new_mut(&mut store, Value::ExternRef(Some(original.clone()))).unwrap();
+    let a = Table::new(&mut store, ty, Value::ExternRef(Some(original))).unwrap();
+    let b = Table::new(&mut store, ty, Value::ExternRef(None)).unwrap();
+    Table::copy(&mut store, &b, 0, &a, 0, 1).unwrap();
+    store.reclaim();
+    drop(a);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    b.fill(&mut store, 0, Value::ExternRef(None), 1).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    global.set(&mut store, Value::ExternRef(None)).unwrap();
+    let next = ExternRef::new(&mut store, 123u32);
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    assert_eq!(store.object_stats().capacity_extern_objs, 1);
+    assert_eq!(next.downcast::<u32>(&store), Some(&123u32));
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn replacing_by_copy_releases_only_the_overwritten_root() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 2, Some(2));
+    let first = ExternRef::new(&mut store, 1u32);
+    let a = Table::new(&mut store, ty, Value::ExternRef(Some(first))).unwrap();
+    let second = ExternRef::new(&mut store, 2u32);
+    let b = Table::new(&mut store, ty, Value::ExternRef(Some(second))).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    Table::copy(&mut store, &b, 0, &a, 0, 1).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    Table::copy(&mut store, &b, 1, &b, 0, 1).unwrap();
+    let extra = ExternRef::new(&mut store, 3u32);
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    drop((a, b, extra));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn exception_reference_survives_table_reclamation() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let object = ExternRef::new(&mut store, 17u32);
+    let exception =
+        Exception::new(&mut store, &tag, &[Value::ExternRef(Some(object.clone()))]).unwrap();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(Some(object)),
+    )
+    .unwrap();
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    let values = exception.payload(&mut store);
+    let [Value::ExternRef(Some(read))] = values.as_slice() else {
+        panic!("missing reference");
+    };
+    assert_eq!(read.downcast::<u32>(&store), Some(&17));
+    drop(values);
+    store.reclaim();
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn fifty_thousand_table_writes_reuse_two_external_slots() {
+    let mut store = Store::default();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(None),
+    )
+    .unwrap();
+    for n in 0..50_000u32 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+    }
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_extern_objs, 1);
+    assert!(
+        stats.capacity_extern_objs <= 2,
+        "grew to {} slots",
+        stats.capacity_extern_objs
+    );
+    let Some(Value::ExternRef(Some(last))) = table.get(&mut store, 0) else {
+        panic!("missing value");
+    };
+    assert_eq!(last.downcast::<u32>(&store), Some(&49_999));
+    drop((last, table));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}

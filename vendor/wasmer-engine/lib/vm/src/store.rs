@@ -738,7 +738,9 @@ pub struct StoreObjects {
     /// Standalone host functions whose external handles dropped while a live funcref table or
     /// global still referenced their `anyfunc`.
     deferred_functions: Vec<InternalStoreHandle<VMFunction>>,
-    /// Set when a funcref table is restored, truncated, mutated, or dropped so deferred owners
+    /// Slot and generation of external references still owned by guest state.
+    deferred_externs: Vec<(u32, u32)>,
+    /// Set when a reference table or global changes so deferred owners
     /// are re-evaluated on the next idle reclamation pass.
     deferred_dirty: bool,
     /// Per-store deterministic fuel counter pointed to by `VMContext::vmctx_fuel_slot`.
@@ -785,6 +787,7 @@ impl StoreObjects {
             tags: tags.into(),
             deferred_instances: Vec::new(),
             deferred_functions: Vec::new(),
+            deferred_externs: Vec::new(),
             deferred_dirty: false,
             fuel: Box::default(),
             compiler: None,
@@ -986,11 +989,14 @@ impl StoreObjects {
         self.unreserve_table_elements(reserved_table_elements);
     }
 
-    /// Marks that a funcref table's contents changed so deferred instance/function owners
+    /// Marks that a reference table or global changed so deferred owners
     /// can be re-checked on the next idle reclamation pass.
     #[inline]
     pub fn notify_funcref_table_mutated(&mut self) {
-        if !self.deferred_instances.is_empty() || !self.deferred_functions.is_empty() {
+        if !self.deferred_instances.is_empty()
+            || !self.deferred_functions.is_empty()
+            || !self.deferred_externs.is_empty()
+        {
             self.deferred_dirty = true;
         }
     }
@@ -1416,9 +1422,9 @@ impl StoreObjects {
                             && slot.generation == ev.generation
                             && !slot.has_external_handles()
                         {
-                            let escaped = slot.is_escaped();
-                            let in_use = escaped && self.is_externref_referenced(idx + 1);
-                            if !in_use && self.extern_objs.remove_slot(idx).is_some() {
+                            if slot.is_escaped() {
+                                self.deferred_externs.push((ev.slot_idx, ev.generation));
+                            } else if self.extern_objs.remove_slot(idx).is_some() {
                                 reclaimed += 1;
                             }
                         }
@@ -1486,6 +1492,7 @@ impl StoreObjects {
                 candidate_functions.extend(self.deferred_functions.drain(..));
             }
 
+            reclaimed += self.reclaim_externs();
             if !self.tracker.has_pending()
                 && candidate_instances.is_empty()
                 && candidate_functions.is_empty()
@@ -2165,36 +2172,60 @@ impl StoreObjects {
         false
     }
 
-    fn is_externref_referenced(&self, one_based_index: usize) -> bool {
-        for tbl_slot in &self.tables.slots {
-            let SlotState::Occupied(ref vm_tbl) = tbl_slot.state else {
-                continue;
-            };
-            if vm_tbl.ty().ty() != wasmer_types::Type::ExternRef {
-                continue;
-            }
-            let sz = vm_tbl.size();
-            for i in 0..sz {
-                if let Some(TableElement::ExternRef(Some(ext))) = vm_tbl.get(i)
-                    && ext.0.index() == one_based_index
-                {
-                    return true;
+    /// A raw externref in a table or global can outlive its final host
+    /// handle. Recheck the same generation until the last root goes away.
+    /// Scan the roots once for the batch, after removing dead tables.
+    fn reclaim_externs(&mut self) -> usize {
+        if self.deferred_externs.is_empty() {
+            return 0;
+        }
+        self.deferred_externs.sort_unstable();
+        self.deferred_externs.dedup();
+        // Exception payloads contain opaque raw values. Avoid guessing
+        // which ones are references while an exception is alive.
+        if !self.exceptions.is_empty() {
+            return 0;
+        }
+        let mut roots = vec![false; self.extern_objs.capacity_slots() + 1];
+        for table in self.tables.iter() {
+            if table.ty().ty() == wasmer_types::Type::ExternRef {
+                for i in 0..table.size() {
+                    if let Some(TableElement::ExternRef(Some(ext))) = table.get(i)
+                        && let Some(root) = roots.get_mut(ext.0.index())
+                    {
+                        *root = true;
+                    }
                 }
             }
         }
-        for glob_slot in &self.globals.slots {
-            let SlotState::Occupied(ref vm_glob) = glob_slot.state else {
-                continue;
-            };
-            if vm_glob.ty().ty != wasmer_types::Type::ExternRef {
-                continue;
-            }
-            let raw_idx = unsafe { vm_glob.vmglobal().as_ref().val.externref() };
-            if raw_idx == one_based_index {
-                return true;
+        for global in self.globals.iter() {
+            if global.ty().ty == wasmer_types::Type::ExternRef {
+                // SAFETY: the occupied global has externref type, and
+                // collection runs only with exclusive access to an idle store.
+                let idx = unsafe { global.vmglobal().as_ref().val.externref() };
+                if let Some(root) = roots.get_mut(idx) {
+                    *root = true;
+                }
             }
         }
-        false
+        let mut freed = 0;
+        self.deferred_externs.retain(|&(index, generation)| {
+            let idx = index as usize;
+            let Some(slot) = self.extern_objs.slots.get(idx) else {
+                return false;
+            };
+            if !slot.is_occupied() || slot.generation != generation || slot.has_external_handles() {
+                return false;
+            }
+            if roots.get(idx + 1) == Some(&true) {
+                return true;
+            }
+            if self.extern_objs.remove_slot(idx).is_some() {
+                freed += 1;
+            }
+            false
+        });
+        freed
     }
 
     /// Grows `table` by `delta` elements, within the room the store has for
