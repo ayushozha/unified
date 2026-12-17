@@ -1,0 +1,840 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-12c",
+  "capability_ids": [
+    "CHK-12",
+    "ENG-04"
+  ],
+  "timestamp_utc": "2026-12-17T04:04:52Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/linux_live_snapshots.py",
+  "method": "Isolated ARM64 Linux guests on macOS, 2 vCPUs, 2560 MiB. Alternate two binaries in ABBA order. Each guest holds 32 CPython and SQLite worlds on two workers for three turns including restore, action and save. Clock excludes boot and final verification. Active storage counts process anonymous PSS plus blocks of open snapshot files by inode. Keep guest PSS and RSS in bytes and system page activity separately. Percentiles describe per-trial samples. Additional candidate sizes are separate from the paired comparison. Stop before projected additional storage exceeds 1400 MiB.",
+  "baseline_metrics": {
+    "binary_sha256": "62589121cddfb702d0d44eee0f85bcc28cbfc303e6c2318d180afa60a4ad6464",
+    "verified_steps_per_second": 210.12,
+    "active_bytes_per_world": 9113856.0,
+    "pss_bytes_per_world": 1523968.0,
+    "median_trial_p50_ns": {
+      "restore": 4131839.0,
+      "step": 394879.0,
+      "save": 6178815.0,
+      "complete": 10682367.0
+    },
+    "worst_trial_p95_ns": {
+      "restore": 5206015,
+      "step": 898559,
+      "save": 6909951,
+      "complete": 12304383
+    },
+    "trials": [
+      {
+        "active": [
+          [
+            430199808,
+            477184000
+          ],
+          [
+            477181952,
+            477184000
+          ],
+          [
+            477181952,
+            477184000
+          ]
+        ],
+        "baseline": [
+          428414976,
+          428417024
+        ],
+        "complete": {
+          "max": 22123584,
+          "mean": 9742673.614583334,
+          "n": 96,
+          "p50": 10911743,
+          "p95": 12304383,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 147584,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 342945792,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 342945792,
+            "images": 2
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 344731648,
+            "images": 34
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 391712768,
+            "images": 34
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 391712768,
+            "images": 34
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 342953984,
+            "images": 2
+          }
+        ],
+        "released": [
+          428423168,
+          428425216
+        ],
+        "restore": {
+          "max": 14544959,
+          "mean": 3187534.6979166665,
+          "n": 96,
+          "p50": 4173823,
+          "p95": 5206015,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 7209042,
+          "mean": 6060673.145833333,
+          "n": 96,
+          "p50": 6311935,
+          "p95": 6909951,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "7f9a7fbcb4a3fd6af5a8123573d15a43da2bb8e726972017c3b08ba7eb44e239",
+        "standby": [
+          428414976,
+          428417024
+        ],
+        "step": {
+          "max": 992458,
+          "mean": 494465.7708333333,
+          "n": 96,
+          "p50": 414463,
+          "p95": 898559,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 96,
+        "wall_ns": [
+          97446291,
+          187401750,
+          183369334
+        ],
+        "workers": 2,
+        "worlds": 32,
+        "active_bytes_per_world": 9113856.0,
+        "pss_bytes_per_world": 1523968.0,
+        "verified_steps_per_second": 205.03,
+        "host_page_events": {
+          "Decompressions": 736,
+          "Compressions": 0,
+          "Swapins": 24,
+          "Swapouts": 0
+        }
+      },
+      {
+        "active": [
+          [
+            430363648,
+            477347840
+          ],
+          [
+            477345792,
+            477347840
+          ],
+          [
+            477345792,
+            477347840
+          ]
+        ],
+        "baseline": [
+          428578816,
+          428580864
+        ],
+        "complete": {
+          "max": 21411083,
+          "mean": 9273115.916666666,
+          "n": 96,
+          "p50": 10452991,
+          "p95": 11796479,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 163166,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 343093248,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 343093248,
+            "images": 2
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 344879104,
+            "images": 34
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 391860224,
+            "images": 34
+          },
+          {
+            "allocated": 291635200,
+            "anonymous": 391860224,
+            "images": 34
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 343101440,
+            "images": 2
+          }
+        ],
+        "released": [
+          428587008,
+          428589056
+        ],
+        "restore": {
+          "max": 14137875,
+          "mean": 3081790.0,
+          "n": 96,
+          "p50": 4089855,
+          "p95": 4841471,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 7380291,
+          "mean": 5754512.989583333,
+          "n": 96,
+          "p50": 6045695,
+          "p95": 6766591,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "7f9a7fbcb4a3fd6af5a8123573d15a43da2bb8e726972017c3b08ba7eb44e239",
+        "standby": [
+          428578816,
+          428580864
+        ],
+        "step": {
+          "max": 755042,
+          "mean": 436812.9270833333,
+          "n": 96,
+          "p50": 375295,
+          "p95": 724991,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 96,
+        "wall_ns": [
+          89336459,
+          183049291,
+          173174126
+        ],
+        "workers": 2,
+        "worlds": 32,
+        "active_bytes_per_world": 9113856.0,
+        "pss_bytes_per_world": 1523968.0,
+        "verified_steps_per_second": 215.46,
+        "host_page_events": {
+          "Decompressions": 4274,
+          "Compressions": 0,
+          "Swapins": 140,
+          "Swapouts": 0
+        }
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "binary_sha256": "6d9379fe76671a68ae02e033adc16342295996795af091bc454e0c3b6abf6385",
+    "verified_steps_per_second": 2551.11,
+    "active_bytes_per_world": 991936.0,
+    "pss_bytes_per_world": 991904.0,
+    "median_trial_p50_ns": {
+      "restore": 201599.0,
+      "step": 240575.0,
+      "save": 228607.0,
+      "complete": 697343.0
+    },
+    "worst_trial_p95_ns": {
+      "restore": 274943,
+      "step": 678911,
+      "save": 314623,
+      "complete": 953855
+    },
+    "trials": [
+      {
+        "active": [
+          [
+            459899904,
+            467988480
+          ],
+          [
+            460678144,
+            467759104
+          ],
+          [
+            461251584,
+            467783680
+          ]
+        ],
+        "baseline": [
+          429508608,
+          429510656
+        ],
+        "complete": {
+          "max": 1370791,
+          "mean": 681644.9583333334,
+          "n": 96,
+          "p50": 652287,
+          "p95": 953855,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 156458,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 344104960,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 344104960,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 374497280,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 375275520,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 375848960,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 344113152,
+            "images": 2
+          }
+        ],
+        "released": [
+          429516800,
+          429518848
+        ],
+        "restore": {
+          "max": 245917,
+          "mean": 148424.5,
+          "n": 96,
+          "p50": 188415,
+          "p95": 230399,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 353333,
+          "mean": 222312.04166666666,
+          "n": 96,
+          "p50": 214271,
+          "p95": 265727,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "7f9a7fbcb4a3fd6af5a8123573d15a43da2bb8e726972017c3b08ba7eb44e239",
+        "standby": [
+          429508608,
+          429510656
+        ],
+        "step": {
+          "max": 1003833,
+          "mean": 310908.4166666667,
+          "n": 96,
+          "p50": 213631,
+          "p95": 678911,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 96,
+        "wall_ns": [
+          12730750,
+          10063500,
+          10188750
+        ],
+        "workers": 2,
+        "worlds": 32,
+        "active_bytes_per_world": 992000.0,
+        "pss_bytes_per_world": 991968.0,
+        "verified_steps_per_second": 2910.59,
+        "host_page_events": {
+          "Decompressions": 10439,
+          "Compressions": 0,
+          "Swapins": 16,
+          "Swapouts": 0
+        }
+      },
+      {
+        "active": [
+          [
+            461677568,
+            469766144
+          ],
+          [
+            462455808,
+            469536768
+          ],
+          [
+            463029248,
+            469561344
+          ]
+        ],
+        "baseline": [
+          431290368,
+          431292416
+        ],
+        "complete": {
+          "max": 3026667,
+          "mean": 780467.0208333334,
+          "n": 96,
+          "p50": 742399,
+          "p95": 936447,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 211375,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 345874432,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 345874432,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 376262656,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 377040896,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 377614336,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 345878528,
+            "images": 2
+          }
+        ],
+        "released": [
+          431294464,
+          431296512
+        ],
+        "restore": {
+          "max": 297375,
+          "mean": 167854.58333333334,
+          "n": 96,
+          "p50": 214783,
+          "p95": 274943,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 347417,
+          "mean": 245706.16666666666,
+          "n": 96,
+          "p50": 242943,
+          "p95": 314623,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "7f9a7fbcb4a3fd6af5a8123573d15a43da2bb8e726972017c3b08ba7eb44e239",
+        "standby": [
+          431290368,
+          431292416
+        ],
+        "step": {
+          "max": 2698125,
+          "mean": 366906.2708333333,
+          "n": 96,
+          "p50": 267519,
+          "p95": 666623,
+          "p99": null,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 96,
+        "wall_ns": [
+          18527291,
+          12223166,
+          11527959
+        ],
+        "workers": 2,
+        "worlds": 32,
+        "active_bytes_per_world": 991872.0,
+        "pss_bytes_per_world": 991840.0,
+        "verified_steps_per_second": 2270.66,
+        "host_page_events": {
+          "Decompressions": 2822,
+          "Compressions": 0,
+          "Swapins": 120,
+          "Swapouts": 0
+        }
+      }
+    ],
+    "additional_trials": [
+      {
+        "active": [
+          [
+            659448832,
+            667537408
+          ],
+          [
+            665388032,
+            672468992
+          ],
+          [
+            669860864,
+            676392960
+          ]
+        ],
+        "baseline": [
+          428812288,
+          428814336
+        ],
+        "complete": {
+          "max": 1209625,
+          "mean": 704078.2239583334,
+          "n": 768,
+          "p50": 673279,
+          "p95": 949247,
+          "p99": 1126399,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 809958,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 343396352,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 343396352,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 574033920,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 579973120,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 584445952,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 343404544,
+            "images": 2
+          }
+        ],
+        "released": [
+          428820480,
+          428822528
+        ],
+        "restore": {
+          "max": 414167,
+          "mean": 153261.16276041666,
+          "n": 768,
+          "p50": 188159,
+          "p95": 253823,
+          "p99": 357887,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 446916,
+          "mean": 236645.87369791666,
+          "n": 768,
+          "p50": 222847,
+          "p95": 320255,
+          "p99": 384255,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "947a0e5a687f225e8efbcd42c66af24e1181c4181e3ce6e669a8c9bd38ed2cd5",
+        "standby": [
+          428812288,
+          428814336
+        ],
+        "step": {
+          "max": 837500,
+          "mean": 314171.1875,
+          "n": 768,
+          "p50": 228351,
+          "p95": 621055,
+          "p99": 772095,
+          "p99.9": null,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 768,
+        "wall_ns": [
+          102943000,
+          87870541,
+          81013041
+        ],
+        "workers": 2,
+        "worlds": 256,
+        "active_bytes_per_world": 941600.0,
+        "pss_bytes_per_world": 941596.0,
+        "verified_steps_per_second": 2825.33,
+        "host_page_events": {
+          "Decompressions": 928,
+          "Compressions": 0,
+          "Swapins": 173,
+          "Swapouts": 0
+        }
+      },
+      {
+        "active": [
+          [
+            1332212736,
+            1340301312
+          ],
+          [
+            1355846656,
+            1362927616
+          ],
+          [
+            1373688832,
+            1380220928
+          ]
+        ],
+        "baseline": [
+          415025152,
+          415027200
+        ],
+        "complete": {
+          "max": 1359208,
+          "mean": 767875.7216796875,
+          "n": 3072,
+          "p50": 730623,
+          "p95": 975871,
+          "p99": 1130495,
+          "p99.9": 1324031,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "fork_ns": 2989750,
+        "linux_backing": [
+          {
+            "allocated": 48758784,
+            "anonymous": 329621504,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 329621504,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 1246810112,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 1270444032,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 1288286208,
+            "images": 2
+          },
+          {
+            "allocated": 48758784,
+            "anonymous": 329625600,
+            "images": 2
+          }
+        ],
+        "released": [
+          415029248,
+          415031296
+        ],
+        "restore": {
+          "max": 503750,
+          "mean": 171173.19466145834,
+          "n": 3072,
+          "p50": 218623,
+          "p95": 264959,
+          "p99": 339199,
+          "p99.9": 417023,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 570292,
+          "mean": 279305.2281901042,
+          "n": 3072,
+          "p50": 262399,
+          "p95": 381951,
+          "p99": 446207,
+          "p99.9": 520191,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "0d36965ccbc91786908ab91e8daf6b4b30b5cc0d1ebf4c0ad5bf450222e406ec",
+        "standby": [
+          415025152,
+          415027200
+        ],
+        "step": {
+          "max": 1023583,
+          "mean": 317397.298828125,
+          "n": 3072,
+          "p50": 238463,
+          "p95": 540159,
+          "p99": 630783,
+          "p99.9": 840703,
+          "p99.99": null,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 3072,
+        "wall_ns": [
+          440971792,
+          386703500,
+          370930292
+        ],
+        "workers": 2,
+        "worlds": 1024,
+        "active_bytes_per_world": 936196.0,
+        "pss_bytes_per_world": 936195.0,
+        "verified_steps_per_second": 2562.98,
+        "host_page_events": {
+          "Decompressions": 496,
+          "Compressions": 0,
+          "Swapins": 16,
+          "Swapouts": 0
+        }
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "All turns and final state",
+      "passed": true,
+      "detail": "Each trial verified every step, eight distinct trajectories, all final state digests and open SQLite transactions. Host Python independently reproduced the final ordered digests."
+    },
+    {
+      "name": "Shared storage after writes",
+      "passed": true,
+      "detail": "All candidate runs kept the original count of distinct snapshot files at every save and after release. Each comparison baseline retained at least one file per changed world."
+    },
+    {
+      "name": "Live storage",
+      "passed": true,
+      "detail": "Compare the final increase from the worker baseline in anonymous PSS plus unique allocated image blocks."
+    }
+  ],
+  "verdict": "PASS"
+}
