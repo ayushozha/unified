@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T02:57:37Z",
+  "updated_at_utc": "2026-12-17T02:58:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -580,14 +580,22 @@
       "description": "Identify and restore only modified memory pages.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "benchmarks/wlk/linux_images.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/LinuxDirtyPages.md",
+        "benchmarks/wlk/linux_dirty.py"
       ],
       "evidence": [
-        "Linux /proc/self/pagemap reader implemented in wasix/exec"
+        "Linux /proc/self/pagemap reader implemented in wasix/exec",
+        "records/CHK-11/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add soft-dirty / UFFDIO_WP write-protect fast reset loop."
+      "gaps": ""
     },
     {
       "id": "CHK-12",
