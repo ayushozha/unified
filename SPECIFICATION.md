@@ -182,7 +182,7 @@
 | `AGT-14` | **Scheduled execution** | Run agents periodically or at specific times. | `P1` | `P1` | **Not Implemented** |
 | `AGT-15` | **Human approval gates** | Pause before sensitive or irreversible actions. | `P1` | `P1` | **Not Implemented** |
 | `AGT-16` | **Idempotent tool execution** | Prevent duplicate external actions during retries. | `P0` | `P0-Scale` | **Not Implemented** |
-| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Validated** |
+| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Implemented** |
 | `AGT-18` | **Transaction compensation** | Support corrective actions when workflows fail. | `P1` | `P1` | **Not Implemented** |
 | `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-20` | **Persistent execution history** | Inspect and debug long-running agent activity. | `P1` | `P1` | **Not Implemented** |
