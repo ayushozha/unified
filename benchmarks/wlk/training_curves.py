@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import subprocess
@@ -63,6 +64,18 @@ def evaluation(results):
     )
 
 
+def generated_tokens(groups):
+    """An attempt logs its common trunk once. A retry restores that trunk from the first attempt."""
+    total = groups[0]["tokens"]
+    for retry in groups[1:]:
+        repeated = sum(e["tokens"] for e in retry["episodes"]) - retry["tokens"]
+        shared, remainder = divmod(repeated, GROUP - 1)
+        if remainder or shared < 0 or bool(shared) != bool(retry["prefix"]) or shared > retry["tokens"]:
+            raise ValueError("invalid retry token accounting")
+        total += retry["tokens"] - shared
+    return total
+
+
 def curve(mode, records):
     points = []
     previous = 0
@@ -107,7 +120,7 @@ def curve(mode, records):
                 "depth": groups[-1]["prefix"],
                 "elapsed_s": round(row["elapsed_ns"] / 1e9, 6),
                 "calls": calls,
-                "generated_tokens": sum(g["tokens"] for g in groups),
+                "generated_tokens": generated_tokens(groups),
                 "episodes": len(full),
                 "original_reward": fmean(e["reward"] for e in first),
                 "update_reward": fmean(e["reward"] for e in chosen),
@@ -150,6 +163,8 @@ def metrics(folder, mode):
     observed = evaluation(held)
     if (
         result["evaluation"]["solved"] != observed["solved"]
+        or result["evaluation"]["n"] != observed["n"]
+        or result["evaluation"]["commands"] != sum(e["commands"] for e in held)
         or result["worker_end"]["saved"]
         or result["calls"] + sum(e["commands"] for e in held) != result["worker_end"]["turns"]
     ):
@@ -167,6 +182,9 @@ def metrics(folder, mode):
         or not result["adapter_file"]
     ):
         raise ValueError("invalid learned weights or calls")
+    with (path / "adapter" / "adapter_model.safetensors").open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != result["adapter_file"]:
+            raise ValueError("adapter checksum mismatch")
     warm = [r["step_ns"] for r in records[1:]]
     durations = step_summary(
         [

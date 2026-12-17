@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28a",
+  "timestamp_utc": "2026-12-17T03:53:34Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/leaderboards/Math500.md",
+    "benchmarks/leaderboards/guest_math500.py",
+    "benchmarks/leaderboards/math500.py",
+    "benchmarks/leaderboards/pinned.py",
+    "benchmarks/leaderboards/test_math500.py",
+    "benchmarks/wlk/math500_grading.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "math500.py {prepare,export,grade}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound input and batch sizes before grading. Scope the guest to a single host context and take separate start and live samples. The readings include client and guest workload. Final physical footprint and RSS were 416,515,248 and 378,142,720 bytes, then 332,973,112 and 578,945,024 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Return an unscored verdict and withhold aggregate accuracy until every comparison is resolved."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Use the pinned upstream normalizer and grader. Only bounded arithmetic can reach the symbolic parser in the guest. An unresolved expression blocks aggregate accuracy and returns exit status 2. Check source sizes and hashes before use. Keep downloaded inputs and references outside the repository."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Run local macOS ARM64 with the installed Python SDK and WASIX CPython. Network preparation and scoring are separate. No hosted leaderboard submission."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the existing math image and guest interpreter. No compiler changes or native execution of model output."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Provide a standalone JSON interface. Keep revision and split definitions explicit. Use strict identifiers and reject missing, extra or duplicate predictions."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare batches of 100 and 500 on the same reference workload. One warm operation below grades an entire selected split. Ten warm passes per process. Generation is excluded. Warm p50 / p95 / p99 were 1,178,135,708 / 1,253,024,875 / 1,253,024,875 ns, then 237,915,834 / 262,804,084 / 262,804,084 ns. Throughput was 0.84 and 4.16 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_math500.py",
+      "passed": true,
+      "summary": "19 tests passed. MATH-500 cases include every reference and blank answer plus mixed forms, unsupported inputs, missing IDs and duplicate fields."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/math500_grading.py",
+      "passed": true,
+      "summary": "Two fresh processes matched every expected verdict in 11 passes over 500 reference and blank inputs each."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

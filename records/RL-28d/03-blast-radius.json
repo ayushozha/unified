@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28d",
+  "timestamp_utc": "2026-12-17T03:59:02Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/leaderboards/TauBench.md",
+    "benchmarks/leaderboards/guest_tau.py",
+    "benchmarks/leaderboards/replay_user.py",
+    "benchmarks/leaderboards/tau_adapter.py",
+    "benchmarks/leaderboards/test_tau_adapter.py",
+    "benchmarks/wlk/tau_replay.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "tau_adapter.py {prepare,setup,simulator,replay,grade}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound input and batch sizes before grading. Scope the guest to a single host context and take separate start and live samples. The readings include client and guest workload. Final physical footprint and RSS were 405,849,240 and 690,634,752 bytes, then 415,122,608 and 696,369,152 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Expose setup and simulator views separately. A trusted controller must validate and attach recorded user replies. Reject unfinished transcripts on grade."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Use the pinned simulator and task state in a fresh offline guest. Require strict field names, bounded inputs and complete episodes. Keep target actions and the user brief outside the public setup response. Check source sizes and hashes before use. Keep downloaded inputs and references outside the repository."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Run local macOS ARM64 with the installed Python SDK and WASIX CPython. Network preparation and scoring are separate. No hosted leaderboard submission."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the existing validation image and guest interpreter. No compiler changes or native execution of model output."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Provide a standalone JSON interface. Keep revision and split definitions explicit. The simulator view remains separate from the agent view."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare consuming a transcript prefix and replaying the completed transcript with checking the completed transcript once. Each pass uses the same actions. Five warm samples per process. Warm p50 / p95 / p99 were 1,022,538,083 / 1,029,103,291 / 1,029,103,291 ns, then 583,398,834 / 642,842,292 / 642,842,292 ns. Throughput was 0.99 and 1.68 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_tau_adapter.py",
+      "passed": true,
+      "summary": "18 tests passed. The replay tests covered booking, exchange, transfer, terminal messages, repeat isolation, missing answers, malformed transcripts and domain boundaries."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/tau_replay.py",
+      "passed": true,
+      "summary": "The incremental and complete transcript paths matched on ordered tool outputs, stops and reward for six retail transcripts each. A missing exchange received zero credit."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
