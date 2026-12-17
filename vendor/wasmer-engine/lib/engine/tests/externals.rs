@@ -1412,3 +1412,122 @@ fn scalar_exception_payload_is_not_a_reference() {
     store.reclaim();
     assert_eq!(store.object_stats().live_tags, 0);
 }
+
+#[cfg(all(
+    feature = "sys",
+    feature = "wat",
+    feature = "cranelift",
+    not(feature = "v8-default")
+))]
+#[test]
+fn caught_guest_exceptions_release_the_tag_and_instance() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+          (tag $boom (param i32))
+          (func (export "keep") (param i32) (result i32)
+            (block $caught (result i32)
+              (try_table (catch $boom $caught)
+                (throw $boom (local.get 0)))
+              (return (i32.const -1)))))"#,
+    )
+    .unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let f = instance
+        .exports
+        .get_typed_function::<i32, i32>(&store, "keep")
+        .unwrap();
+    for i in 0..128 {
+        assert_eq!(f.call(&mut store, i).unwrap(), i);
+        store.reclaim();
+    }
+    drop((instance, f));
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_exceptions, 0);
+    assert!(stats.capacity_exceptions <= 1);
+    assert_eq!(stats.live_instances, 0);
+    assert_eq!(stats.live_tags, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn nested_exception_survives_in_a_global_until_replaced() {
+    let mut store = Store::default();
+    let leaf_tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let root_tag = Tag::new(
+        &mut store,
+        [Type::I32, Type::ExceptionRef, Type::ExceptionRef],
+    )
+    .unwrap();
+    let object = ExternRef::new(&mut store, 42u32);
+    let leaf = Exception::new(&mut store, &leaf_tag, &[Value::ExternRef(Some(object))]).unwrap();
+    let root = Exception::new(
+        &mut store,
+        &root_tag,
+        &[
+            Value::I32(2),
+            Value::ExceptionRef(None),
+            Value::ExceptionRef(Some(leaf)),
+        ],
+    )
+    .unwrap();
+    let global = Global::new_mut(&mut store, Value::ExceptionRef(Some(root))).unwrap();
+    drop((leaf_tag, root_tag));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_exceptions, 2);
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    {
+        let Value::ExceptionRef(Some(read)) = global.get(&mut store) else {
+            panic!("expected outer exception");
+        };
+        let payload = read.payload(&mut store);
+        let [
+            Value::I32(2),
+            Value::ExceptionRef(None),
+            Value::ExceptionRef(Some(nested)),
+        ] = payload.as_slice()
+        else {
+            panic!("missing nested exception");
+        };
+        let leaf = nested.payload(&mut store);
+        let [Value::ExternRef(Some(saved))] = leaf.as_slice() else {
+            panic!("missing nested payload");
+        };
+        assert_eq!(saved.downcast::<u32>(&store), Some(&42));
+    }
+    global.set(&mut store, Value::ExceptionRef(None)).unwrap();
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_tags, 0);
+    assert_eq!(stats.live_exceptions, 0);
+    assert_eq!(stats.live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn exception_retains_its_last_function_reference() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::FuncRef]).unwrap();
+    let func = Function::new_typed(&mut store, |x: i32| x + 4);
+    let exception = Exception::new(&mut store, &tag, &[Value::FuncRef(Some(func))]).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 1);
+    {
+        let payload = exception.payload(&mut store);
+        let [Value::FuncRef(Some(read))] = payload.as_slice() else {
+            panic!("expected a function");
+        };
+        assert_eq!(
+            read.typed::<i32, i32>(&store)
+                .unwrap()
+                .call(&mut store, 10)
+                .unwrap(),
+            14
+        );
+    }
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
