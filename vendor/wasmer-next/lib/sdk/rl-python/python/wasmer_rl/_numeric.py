@@ -300,7 +300,7 @@ class Lower:
         )
 
 
-def lower(source):
+def lower(source, alternate=None):
     # The host never executes or compiles source to Python bytecode. Bound
     # work before parsing, including deep unary, bracket and operator chains.
     if (
@@ -313,6 +313,9 @@ def lower(source):
         tree = ast.parse(source, feature_version=(3, 11))
         if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
             return None
-        return Lower().emit(tree.body)
+        try:
+            return Lower().emit(tree.body.copy())
+        except Unsupported:
+            return alternate(tree.body) if alternate is not None else None
     except (Unsupported, ValueError, OverflowError, RecursionError, SyntaxError):
         return None
