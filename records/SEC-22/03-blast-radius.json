@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-22",
+  "timestamp_utc": "2026-12-17T20:06:40Z",
+  "touched_crates": [
+    "wasmer-outer-jail",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/engine/Cargo.lock",
+    "benchmarks/omniworld/engine/Cargo.toml",
+    "benchmarks/omniworld/engine/src/incident.rs",
+    "benchmarks/omniworld/engine/src/main.rs",
+    "benchmarks/omniworld/engine/src/sec22_bench.rs",
+    "benchmarks/omniworld/engine/src/world_fixture.rs",
+    "benchmarks/security/linux_guest.py",
+    "benchmarks/security/outer_jail.py",
+    "records/SEC-22/01-research.md",
+    "records/SEC-22/02-experiment-and-benchmark.json",
+    "records/SEC-22/03-blast-radius.json",
+    "records/SEC-22/03-blast-radius.md",
+    "vendor/wasmer-engine/lib/outer-jail/Cargo.lock",
+    "vendor/wasmer-engine/lib/outer-jail/Cargo.toml",
+    "vendor/wasmer-engine/lib/outer-jail/gen_syscalls.py",
+    "vendor/wasmer-engine/lib/outer-jail/rustfmt.toml",
+    "vendor/wasmer-engine/lib/outer-jail/src/landlock.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/lib.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/linux.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/policy.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/seccomp.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/syscalls.rs",
+    "vendor/wasmer-engine/lib/outer-jail/src/tests.rs",
+    "vendor/wasmer-engine/lib/outer-jail/tests/jail_matrix.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_outer_jail::apply",
+    "wasmer_outer_jail::OuterJailPolicy",
+    "wasmer_outer_jail::Enforcement",
+    "wasmer_outer_jail::NetworkMode",
+    "wasmer_outer_jail::ViolationAction",
+    "wasmer_outer_jail::JailReport",
+    "wasmer_outer_jail::JailError",
+    "wasmer8-omniworld --chronolab --jail",
+    "wasmer8-omniworld --sec22-bench",
+    "wasmer8-omniworld --sec22-drive"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "The jail allocates one fixed filter of 356 instructions and a handful of file descriptors that it closes. It refuses writable-and-executable mappings, which the JIT never needs. Linux guest PSS and RSS for the live workload were 17,451,008 and 17,453,056 bytes without the jail and 17,405,952 and 17,408,000 bytes with it. A jailed worker cannot remove its own scratch directory because that needs a right on the read-only parent, so the launcher must clean it up."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Forge outputs, file bytes, copy-on-write images and all Python worker replies had one SHA-256 each across jailed and unjailed processes. All 20,004 rewinds per side used the dirty-page path through /proc/self/pagemap, which the jail keeps readable."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "49 escape attempts on ARM64 and 51 on x86-64 were blocked as root and as uid 65534 on Debian 6.1 kernels. Strict mode refuses to start without Landlock. Not covered: a kernel bug in an allowed call, reads of the process's own memory through /proc/self, file metadata (stat) outside the allowed directories, and Landlock TCP port rules and scoping, which need ABI 4 and 6 and were not exercised on this ABI 2 kernel. The allow list was derived by reading the runtime source and by running real workloads, not by an outside audit."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Linux x86-64 and ARM64 use separate checked system call tables. macOS and other targets compile the policy code and apply() returns Unsupported, so a caller cannot believe it is jailed. All timings are from an ARM64 guest under Apple's hypervisor. x86-64 ran under emulation for correctness only. No physical Linux host was used."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Workloads ran under Cranelift, including JIT compile, artifact cache write and load, and the full WASIX CPython worker. LLVM and Singlepass were not run under the jail. They use the same mmap and mprotect pattern, but that is an expectation, not a measurement."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "A new standalone crate with its own workspace table. The shared engine manifest and lock file are unchanged. The worker gains an optional second argument, --jail or --jail=best-effort. Launches without it behave as before, and an unknown option exits with status 2."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "apply() took 213,541 / 274,500 / 306,791 ns at p50 / p95 / p99 across 200 fresh processes. Guest episode time was 41,375 / 150,208 / 234,375 ns without the jail and 41,084 / 144,125 / 224,666 ns with it. Copy-on-write rewind was 5,417 / 7,167 / 10,333 ns and 5,833 / 7,625 / 10,375 ns. Python turns were 39,334,292 / 104,870,250 / 209,303,542 ns and 30,283,000 / 66,539,459 / 101,737,917 ns. The host was heavily loaded by other jobs during the run (load average above 50 on 16 cores), so differences of this size in either direction are noise. The Python worker comparison has two processes per side and should be repeated on a quiet machine."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "One focused branch on an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff applied in reverse cleanly against the branch tip."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked (vendor/wasmer-engine/lib/outer-jail, macOS ARM64)",
+      "passed": true,
+      "summary": "15 unit tests and 1 doctest passed. The matrix binary confirmed apply() returns Unsupported off Linux."
+    },
+    {
+      "command": "python3 benchmarks/security/outer_jail.py",
+      "passed": true,
+      "summary": "Unit tests and the escape matrix passed on ARM64 and x86-64 Linux 6.1 as root and as uid 65534. The no-Landlock kernel checks passed. All six correctness checks passed."
+    },
+    {
+      "command": "cargo clippy --locked --all-targets -- -D warnings (outer-jail, macOS ARM64, CI nightly toolchain)",
+      "passed": true,
+      "summary": "No findings. Linux targets were not linted because the only toolchain with Clippy has no Linux standard library installed. The Linux release builds of the crate compiled without warnings."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check (outer-jail sources, sec22_bench.rs, incident.rs, world_fixture.rs)",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "cargo +nightly build --locked --release --bin wasmer8-omniworld (macOS ARM64)",
+      "passed": true,
+      "summary": "Built. --chronolab --jail on macOS stops with a clear Unsupported message. An unknown option exits with status 2."
+    },
+    {
+      "command": "git diff 56c0e45f HEAD | git apply -R --check",
+      "passed": true,
+      "summary": "The branch reverses cleanly."
+    }
+  ],
+  "not_run": [
+    "Clippy on Linux targets.",
+    "LLVM and Singlepass under the jail.",
+    "A physical Linux host.",
+    "Comparison with other jails (nsjail, bubblewrap, minijail, Firecracker jailer, gVisor)."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
