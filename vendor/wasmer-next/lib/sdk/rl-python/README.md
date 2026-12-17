@@ -269,3 +269,22 @@ The same JSON permission rules described above apply. Numeric pages and
 fuel cannot bound a tree of WASIX processes, so the package constructor
 rejects them. A numeric guest has no filesystem or network. Its constructor
 rejects package manifest and output settings. A mismatch is always an error.
+
+## Verify an episode in memory
+
+The SDK accepts [packed WPR1 frames](../world/README.md#borrowed-episode-frames)
+in one immutable bytes object. The native verifier borrows the buffer until it
+returns. It releases the interpreter lock and returns a JSON report. In this
+example the program resets to 7, adds action 1 and returns observation 8,
+reward 1 and two false stop flags.
+
+~~~python
+from struct import pack
+
+frame = pack("<4sIQi", b"WPR1", 1, 7, 7) + pack("<iidB", 1, 8, 1.0, 0)
+report = program.verify_parity_frames(frame, expected_runs=1)
+~~~
+
+Concatenate episodes in one buffer to verify multiple runs. Mutable bytearray
+and memoryview objects are rejected. File-based verify_parity still reads JSON
+lines.

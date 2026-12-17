@@ -230,3 +230,32 @@ monotonic epoch. These are elapsed nanoseconds. Consecutive readings can
 tie, and the units do not specify hardware resolution. Values saturate at
 u64::MAX. Never compare these values across processes or interpret them
 as dates. Ordinary events do not contain timestamps or read this clock.
+
+## Borrowed episode frames
+
+Program::verify_parity_frames takes an immutable byte slice and an optional
+expected episode count. It produces the same report as verify_parity for
+JSON lines. Each record starts with a 20-byte header and contains at least
+one fixed 17-byte step. Concatenate records without alignment or separators.
+Use little-endian integers and IEEE 754 binary64 rewards throughout.
+
+| Header offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | ASCII WPR1 |
+| 4 | 4 | Unsigned step count |
+| 8 | 8 | Unsigned reset seed |
+| 16 | 4 | Signed initial observation |
+
+| Step offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | Signed action |
+| 4 | 4 | Signed expected observation |
+| 8 | 8 | Finite expected reward |
+| 16 | 1 | Bit 0 for terminated, bit 1 for truncated. All other bits must be zero. |
+
+Every episode including its header must fit in MAX_EPISODE_BYTES. The verifier
+borrows the original storage and decodes scalars without constructing a list
+of steps. It checks the entire frame format before executing that episode,
+including steps after an expected mismatch. A malformed stream returns an
+error. A valid stream with a divergence returns the first mismatch and counts
+one failure per affected episode. Use the JSON line reader for streaming files.
