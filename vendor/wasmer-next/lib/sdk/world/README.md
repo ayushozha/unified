@@ -364,3 +364,23 @@ For untrusted guest code the host must impose execution limits and discard
 the channel if a transport call traps after reservation. The example guest
 in src/stream/tests.rs retains a pending reply under backpressure. Neither
 channel is rolled back with a world snapshot.
+
+## Save episode turns automatically
+
+Give one episode a private checkpoint path and a positive interval. Save every Nth successful turn and the final turn, even if it ends early. To save immediately before calling a host tool, use `flush`. The tool call itself remains the host's responsibility.
+
+```rust
+# use wasmer_world::{World, Error};
+# fn run(world: &mut World, path: &std::path::Path) -> Result<(), Error> {
+let mut episode = world.checkpoint_every(16, path)?;
+let result = episode.step(1)?;
+if !result.terminated && !result.truncated {
+    episode.flush()?;
+}
+# Ok(())
+# }
+```
+
+A failed required write leaves the world at its previous step. Guest work still counts against the shared budget. The handle borrows the world exclusively. Once it goes out of scope, ordinary steps have no automatic writes. Restore the saved file with `World::restore` and attach the interval again to continue from its stored turn. Use the original host budget when resuming.
+
+The path belongs to a single writer in a trusted directory. The last successful file replaces the previous one. A flush leaves the periodic schedule unchanged. A crash can lose turns since the last save. This mechanism cannot guarantee recovery after power loss or make an external action safe to repeat.
