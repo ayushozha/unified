@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12e",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:02:40Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/chrono_services.py",
+  "method": "Use the prepared model and testing wheels. Run two sequential optimized guests. After installing the same repair, time complete active turns that either re-read and validate all three Python files on every turn or keep the validated functions until the next service edit. Each turn includes telemetry, model and business operations. Memory is sampled at entry and after final state checks. The comparison excludes installation, agent inference and pytest. Only 23 warm steps in each process.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 6228889291,
+      "p50": 6228889291,
+      "p95": 6228889291,
+      "p99": 6228889291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 21226583,
+      "p50": 21226583,
+      "p95": 21226583,
+      "p99": 21226583,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 23,
+      "mean": 21523929.22,
+      "p50": 21366333,
+      "p95": 23876500,
+      "p99": 24416708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 46.46,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3162112
+      },
+      "live": {
+        "ri_phys_footprint": 493782072,
+        "rss": 569933824
+      }
+    },
+    "sha256": "84fd4ac612c00e5007a46016c039575ffbf60a9e3086afae7544294cb6924960"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 5015577375,
+      "p50": 5015577375,
+      "p95": 5015577375,
+      "p99": 5015577375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 21428000,
+      "p50": 21428000,
+      "p95": 21428000,
+      "p99": 21428000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 23,
+      "mean": 20753706.43,
+      "p50": 20650291,
+      "p95": 22752333,
+      "p99": 22836000,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 48.18,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1769856,
+        "rss": 3162112
+      },
+      "live": {
+        "ri_phys_footprint": 494830648,
+        "rss": 570982400
+      }
+    },
+    "sha256": "84fd4ac612c00e5007a46016c039575ffbf60a9e3086afae7544294cb6924960"
+  },
+  "correctness_checks": [
+    {
+      "name": "Matching branch files, ledger and decisions",
+      "passed": true,
+      "detail": "Active results matched for 24 turns. Captured the three final source files, all ledger rows, models, pending claims and rolling frame."
+    }
+  ],
+  "verdict": "PASS"
+}
