@@ -161,6 +161,7 @@ struct SlotLease {
     slot_idx: u32,
     generation: u32,
     ext_refs: AtomicU32,
+    drop_pending: AtomicBool,
     escaped_to_wasm: AtomicBool,
     tracker: Arc<StoreHandleTracker>,
 }
@@ -215,6 +216,20 @@ impl<T> ArenaSlot<T> {
     #[inline]
     fn is_occupied(&self) -> bool {
         matches!(self.state, SlotState::Occupied(_))
+    }
+
+    /// A slot can be retained again while its last-drop notification waits.
+    /// Clear the flag before examining the refcount so a concurrent final drop
+    /// either participates in this pass or queues another notification.
+    #[inline]
+    fn consume_drop(&self, generation: u32) -> bool {
+        if self.generation != generation || !self.is_occupied() {
+            return false;
+        }
+        if let Some(lease) = self.lease.get() {
+            lease.drop_pending.swap(false, Ordering::AcqRel);
+        }
+        true
     }
 
     #[inline]
@@ -580,6 +595,7 @@ impl<T> StoreArena<T> {
                 slot_idx: slot_u32,
                 generation,
                 ext_refs: AtomicU32::new(0),
+                drop_pending: AtomicBool::new(false),
                 escaped_to_wasm: AtomicBool::new(false),
                 tracker: Arc::clone(tracker),
             })
@@ -1390,8 +1406,7 @@ impl StoreObjects {
                 match ev.kind {
                     StoreObjectKind::Instance => {
                         if let Some(slot) = self.instances.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                             && let Some(h) = InternalStoreHandle::from_index(idx + 1)
                             && !candidate_instances.contains(&h)
                         {
@@ -1400,8 +1415,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::Function => {
                         if let Some(slot) = self.functions.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                         {
                             if let Some((owner_inst, _)) = slot.owner_instance {
                                 if !candidate_instances.contains(&owner_inst) {
@@ -1416,8 +1430,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::Memory => {
                         if let Some(slot) = self.memories.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                         {
                             if let Some((owner_inst, _)) = slot.owner_instance {
                                 if !candidate_instances.contains(&owner_inst) {
@@ -1433,8 +1446,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::Table => {
                         if let Some(slot) = self.tables.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                         {
                             if let Some((owner_inst, _)) = slot.owner_instance {
                                 if !candidate_instances.contains(&owner_inst) {
@@ -1451,8 +1463,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::Global => {
                         if let Some(slot) = self.globals.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                         {
                             if let Some((owner_inst, _)) = slot.owner_instance {
                                 if !candidate_instances.contains(&owner_inst) {
@@ -1468,8 +1479,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::Tag => {
                         if let Some(slot) = self.tags.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                         {
                             if let Some((owner_inst, _)) = slot.owner_instance {
                                 if !candidate_instances.contains(&owner_inst) {
@@ -1485,8 +1495,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::FunctionEnvironment => {
                         if let Some(slot) = self.function_environments.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                             && !slot.has_external_handles()
                             && slot.importer_count == 0
                             && self.function_environments.remove_slot(idx).is_some()
@@ -1496,8 +1505,7 @@ impl StoreObjects {
                     }
                     StoreObjectKind::ExternObj => {
                         if let Some(slot) = self.extern_objs.slots.get(idx)
-                            && slot.is_occupied()
-                            && slot.generation == ev.generation
+                            && slot.consume_drop(ev.generation)
                             && !slot.has_external_handles()
                         {
                             if slot.is_escaped() {
@@ -1508,7 +1516,11 @@ impl StoreObjects {
                         }
                     }
                     // Another exception or a global may still hold this raw index.
-                    StoreObjectKind::Exception => {}
+                    StoreObjectKind::Exception => {
+                        if let Some(slot) = self.exceptions.slots.get(idx) {
+                            slot.consume_drop(ev.generation);
+                        }
+                    }
                 }
             }
 
@@ -3058,6 +3070,7 @@ impl<T> Drop for StoreHandle<T> {
     fn drop(&mut self) {
         if let Some(ref lease) = self.lease
             && lease.ext_refs.fetch_sub(1, Ordering::AcqRel) == 1
+            && !lease.drop_pending.swap(true, Ordering::AcqRel)
         {
             lease
                 .tracker
