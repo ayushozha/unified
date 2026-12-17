@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CHK-12b",
+  "timestamp_utc": "2026-12-17T03:41:27Z",
+  "touched_crates": [
+    "wasmer-vm",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/LinuxPythonForks.md",
+    "benchmarks/omniworld/engine/src/py_vm.rs",
+    "benchmarks/omniworld/engine/src/py_vm/linux_forks.rs",
+    "benchmarks/omniworld/fork_probe.py",
+    "benchmarks/wlk/linux_guest.py",
+    "benchmarks/wlk/linux_python_forks.py",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+    "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "CowLinearMemory::new_zeroed_for_snapshot",
+    "ThreadWorldPool::try_fork_world",
+    "ThreadWorldPool::fork_world",
+    "ThreadWorldPool::fork_multi_instance_world"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Only a fresh exclusive reservation receives an image. Clip zeroing to the visible size, coalesce fragmented tails, preserve the guard and never replace an exposed base. Compare incremental branch PSS inside Linux. Host numbers cover the whole QEMU process. Final physical footprint and RSS were 1,575,405,548 and 1,605,001,216 bytes, then 1,506,387,900 and 1,515,847,680 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "An automatic start observes zero and its writes disappear at restore. The eight branches yield distinct hashes covering the SQL dump, virtual files, random state and generator. Check the complete child bytes initially, all live turns, instance cleanup and the unchanged parent."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "No file mappings for private scrubbing or an unrelated snapshot. No early access to parent contents from guest start code. The guest only receives the digested interpreter and root filesystem."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Linux ARM64 runs the Python workload in a hardware virtual machine. Emulated x86-64 Linux runs the Wasm start check. macOS ARM64 retains the original memory logic."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use store tunables for memory style, the same import declaration, and a stock digest-checked interpreter. The compiled Wasm still sees the same address and initial values."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "New memory constructor leaves existing callers unchanged. Both fork paths retain their public signatures and instance limits. A plain allocation works when the image is unavailable."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Capture, initialization, branch creation, full rewind and turn are reported separately. Warm step includes an active SQL-backed Python turn. Verify its full state outside the timer. Zeroing at startup is paid by the measured fork. Each live branch added 12.47 MiB of proportional memory with the image and 34.23 MiB with a blank allocation. Median rewind fell from 536.42 to 69.92 \u00b5s. The median fork took 7.48 ms compared with 7.29 ms for a blank allocation, and cold setup also took longer in this sample. The full Python rewind remains above 30 \u00b5s. Warm p50 / p95 / p99 were 865,916 / 1,106,542 / 1,487,708 ns, then 590,625 / 803,334 / 1,032,500 ns. Throughput was 1106.5 and 1619.24 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --bin wasmer8-omniworld --release --locked --offline",
+      "passed": true,
+      "summary": "Built the optimized worker."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "The enabled optimized Rust tests passed. Ignored workload tests are separate."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new Clippy findings on added lines. Existing warnings remain."
+    },
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_chronolab_worker.py",
+      "passed": true,
+      "summary": "The Python integration checks passed with the rebuilt release worker."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check on changed Rust modules",
+      "passed": true,
+      "summary": "The checked Rust modules passed formatting."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "cargo +nightly test --target aarch64-unknown-linux-gnu --release --no-run --locked --offline --bin wasmer8-omniworld and run py_vm::linux_forks::start_ inside Linux",
+      "passed": true,
+      "summary": "Linux ARM64 with hardware virtualization exercised py_vm::linux_forks::start_."
+    },
+    {
+      "command": "cargo +nightly test --target x86_64-unknown-linux-gnu --release --no-run --locked --offline --bin wasmer8-omniworld and run py_vm::linux_forks::start_ inside Linux",
+      "passed": true,
+      "summary": "Linux x86-64 with emulation exercised py_vm::linux_forks::start_."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/linux_python_forks.py",
+      "passed": true,
+      "summary": "The four ARM Linux timing trials matched native Python across 20,004 resets and turns. Three additional guests verified 768 child states and the parent after each group of eight. The standalone Wasm start test passed on both Linux architectures."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-vm --lib -- --test-threads=1",
+      "passed": true,
+      "summary": "84 VM library tests passed on macOS ARM64."
+    },
+    {
+      "command": "cargo +nightly test --locked --offline -p wasmer-engine --test world_slot_multiplexer -- --test-threads=1",
+      "passed": true,
+      "summary": "Six world slot tests passed on macOS ARM64."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline -p wasmer-vm --lib --target x86_64-unknown-linux-gnu --no-run, run cow_memory:: in Linux 6.1 x86-64 under QEMU TCG",
+      "passed": true,
+      "summary": "22 memory checks passed under x86-64 emulation, one measurement ignored."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline -p wasmer-vm --lib --target aarch64-unknown-linux-gnu --no-run, run cow_memory:: in Linux 6.1 ARM64 under HVF",
+      "passed": true,
+      "summary": "22 memory checks passed with hardware virtualization, one measurement ignored."
+    },
+    {
+      "command": "cargo +nightly clippy --target x86_64-unknown-linux-gnu --release --locked --offline -p wasmer-vm --lib --tests --no-deps and compare diagnostics to changed lines",
+      "passed": true,
+      "summary": "Zero new Clippy findings, five existing locations."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check lib/vm/src/cow_memory/linux.rs",
+      "passed": true,
+      "summary": "The Linux modules passed rustfmt."
+    },
+    {
+      "command": "UNIFIED_FORK_MODE=blank cargo +nightly test --release --locked --offline --bin wasmer8-omniworld -- --ignored --exact py_vm::linux_forks::python_and_sqlite --test-threads=1 --nocapture",
+      "passed": true,
+      "summary": "macOS ran 5,001 Python and SQLite turns with blank allocation."
+    },
+    {
+      "command": "UNIFIED_FORK_MODE=image cargo +nightly test --release --locked --offline --bin wasmer8-omniworld -- --ignored --exact py_vm::linux_forks::python_and_sqlite --test-threads=1 --nocapture",
+      "passed": true,
+      "summary": "macOS ran 5,001 Python and SQLite turns with image allocation."
+    },
+    {
+      "command": "Run linux_python_forks.reference twice and compare all eight states.",
+      "passed": true,
+      "summary": "The native reference produced eight distinct stable states."
+    },
+    {
+      "command": "Check both Cargo test artifacts originate from this worktree and both new tests pass by name in both Linux guests.",
+      "passed": true,
+      "summary": "After Cargo reused a binary with 20 tests, rebuilt only the VM package. Both binaries contained and passed the two startup cases."
+    },
+    {
+      "command": "Check both macOS turn sequences against the hashes of native Python states and the exact fixture file.",
+      "passed": true,
+      "summary": "All 10,002 turns and both interpreter digests matched."
+    },
+    {
+      "command": "Check the fresh Cargo artifact, target platform, source path and SHA-256 of the Linux x86-64 test executable.",
+      "passed": true,
+      "summary": "The Linux x86-64 executable was freshly built from this checkout."
+    },
+    {
+      "command": "Check the fresh Cargo artifact, target platform, source path and SHA-256 of the Linux ARM64 test executable.",
+      "passed": true,
+      "summary": "The Linux ARM64 executable was freshly built from this checkout."
+    },
+    {
+      "command": "Inspect /proc/<pid>/maps inside two fresh ARM64 Linux guests immediately after FORK_LIVE and check the fixture hashes, number of views and inode.",
+      "passed": true,
+      "summary": "Observed one mapping of the full heap with blank allocation and nine private views of one sealed file after eight image forks. No addresses were stored in the tracked repository."
+    },
+    {
+      "command": "cargo +nightly clippy --target aarch64-unknown-linux-gnu --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No findings on new lines. Existing code emitted warnings at 43 locations."
+    },
+    {
+      "command": "Run py_vm::linux_forks::reclaim_repeated_forks inside three fresh ARM64 Linux VMs and compare expected hashes from linux_python_forks.reference().",
+      "passed": true,
+      "summary": "The independent diagnostic passed all 96 cycles. Repeating the same test is part of the benchmark driver."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
