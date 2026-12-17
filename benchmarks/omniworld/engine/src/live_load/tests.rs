@@ -1,3 +1,5 @@
+mod arrivals;
+
 use super::*;
 use crate::{
     PY_BRIDGE_SETUP, StepOut, query_process_memory_bytes as memory, test_world::python_world,
@@ -76,6 +78,7 @@ fn measure_density() {
     let distinct: std::collections::BTreeSet<_> = reference.iter().map(|s| &s.1).collect();
     assert_eq!(distinct.len(), LANES);
     let lanes = count / workers;
+    let rate = arrivals::rate();
     let mut results = Vec::new();
     let mut signals = Vec::new();
     for worker in 0..workers {
@@ -83,7 +86,7 @@ fn measure_density() {
         let module = master.module.clone();
         let snap = snap.clone();
         let expected = reference.clone();
-        let (resume, wait) = mpsc::channel::<()>();
+        let (resume, wait) = mpsc::channel::<Instant>();
         let (ready, stage) = mpsc::channel::<()>();
         signals.push((resume, stage));
         results.push(std::thread::spawn(move || {
@@ -91,10 +94,14 @@ fn measure_density() {
             let mut world = pool.fork_world(&snap, 0);
             let mut slots = Vec::with_capacity(lanes);
             let mut times = Vec::with_capacity(lanes * ROUNDS);
+            let schedule = rate
+                .map(|r| arrivals::schedule(r, worker, workers, count * ROUNDS))
+                .unwrap_or_default();
+            let mut waits = Vec::with_capacity(schedule.len());
             // If a worker fails, its sender drops. The coordinator can then release all peers.
             let park = || {
                 ready.send(()).expect("coordinator");
-                wait.recv().expect("resume");
+                wait.recv().expect("resume")
             };
             park();
             for lane in 0..lanes {
@@ -103,10 +110,11 @@ fn measure_density() {
                 slot.kernel_snap.rng_state ^= (1 + worker * lanes + lane) as u64;
                 slots.push(slot);
             }
-            park();
+            let origin = park();
             for (round, offset) in OFFSETS.into_iter().enumerate() {
                 for (lane, slot) in slots.iter_mut().enumerate() {
-                    let start = Instant::now();
+                    let due = schedule.get(times.len()).map(|&offset| origin + offset);
+                    let start = due.map_or_else(Instant::now, arrivals::wait_until);
                     pool.rewind(&mut world, slot);
                     let restored = Instant::now();
                     let step = env_step(&mut pool, &mut world, (lane + offset) % LANES);
@@ -122,9 +130,15 @@ fn measure_density() {
                         ]
                         .map(|d| d.as_nanos() as u64),
                     );
+                    if let Some(due) = due {
+                        waits.push((start - due).as_nanos() as u64);
+                    }
                     assert_eq!(step, expected[lane % LANES].0[round]);
                 }
-                park();
+                // There is no barrier between rounds in the arrival-rate run.
+                if rate.is_none() || round + 1 == ROUNDS {
+                    park();
+                }
             }
             let mut verified = Vec::with_capacity(lanes);
             for (lane, slot) in slots.iter().enumerate() {
@@ -134,7 +148,7 @@ fn measure_density() {
                 assert_eq!(fp, expected[lane % LANES].1);
                 verified.push(fp);
             }
-            (times, verified)
+            (times, waits, verified)
         }));
     }
     let wait_all = || {
@@ -142,32 +156,35 @@ fn measure_density() {
             done.recv().expect("worker failed");
         }
     };
-    let start_all = || {
+    let start_all = |at: Instant| {
         for (go, _) in &signals {
-            go.send(()).expect("worker ready");
+            go.send(at).expect("worker ready");
         }
     };
     wait_all();
     let before = memory();
     let begin = Instant::now();
-    start_all();
+    start_all(begin);
     wait_all();
     let fork_ns = begin.elapsed().as_nanos() as u64;
     let standby = memory();
     let mut wall_ns = Vec::new();
     let mut active = Vec::new();
-    for _ in 0..ROUNDS {
+    let windows = if rate.is_some() { 1 } else { ROUNDS };
+    for _ in 0..windows {
         let start = Instant::now();
-        start_all();
+        start_all(start);
         wait_all();
         wall_ns.push(start.elapsed().as_nanos() as u64);
         active.push(memory());
     }
-    start_all();
+    start_all(Instant::now());
+    let mut delays = Vec::new();
     let mut digest = Sha256::new();
     let mut all = Vec::new();
     for handle in results {
-        let (times, verified) = handle.join().expect("worker result");
+        let (times, waits, verified) = handle.join().expect("worker result");
+        delays.extend(waits);
         all.extend(times);
         assert_eq!(verified.len(), lanes);
         for hash in verified {
@@ -186,6 +203,9 @@ fn measure_density() {
         let mut stats = benchmark_latency::nanoseconds(&samples).expect("durations");
         stats["mean"] = json!(samples.iter().sum::<u64>() as f64 / samples.len() as f64);
         report[*name] = stats;
+    }
+    if let Some(rate) = rate {
+        report["arrivals"] = arrivals::report(rate, &delays, &all);
     }
     println!("LIVE_DENSITY {report}");
 }

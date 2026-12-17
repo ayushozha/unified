@@ -56,7 +56,16 @@ def pressure():
     }
 
 
-def trial(executable, workers, count=WORLDS):
+def trial(executable, workers, count=WORLDS, *, arrivals=None):
+    env = {**os.environ, "UNIFIED_WORKERS": str(workers), "UNIFIED_WORLDS": str(count)}
+    key = "UNIFIED_ARRIVALS_PER_SECOND"
+    env.pop(key, None)
+    windows = ROUNDS
+    if arrivals is not None:
+        if type(arrivals) is not int or not 1 <= arrivals < (1 << 32):
+            raise ValueError("expected positive integer arrivals per second")
+        env[key] = str(arrivals)
+        windows = 1
     before = pressure()
     load = os.getloadavg()
     usage = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -70,7 +79,7 @@ def trial(executable, workers, count=WORLDS):
             "--test-threads=1",
             "--nocapture",
         ],
-        env={**os.environ, "UNIFIED_WORKERS": str(workers), "UNIFIED_WORLDS": str(count)},
+        env=env,
         cwd=ENGINE,
         check=False,
         capture_output=True,
@@ -87,8 +96,9 @@ def trial(executable, workers, count=WORLDS):
         row["worlds"] != count
         or row["workers"] != workers
         or row["verified"] != count * ROUNDS
-        or len(row["active"]) != ROUNDS
-        or len(row["wall_ns"]) != ROUNDS
+        or len(row["active"]) != windows
+        or len(row["wall_ns"]) != windows
+        or row.get("arrivals", {}).get("per_second") != arrivals
         or min(row["fork_ns"], *row["wall_ns"], *(v for pair in stages for v in pair)) <= 0
         or any(row[phase]["n"] != row["verified"] for phase in ("restore", "step", "save", "complete"))
     ):
