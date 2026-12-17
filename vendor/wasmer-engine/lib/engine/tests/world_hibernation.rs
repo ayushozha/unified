@@ -8,7 +8,8 @@ use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
     Engine, HibernateOptions, HibernationError, Imports, Instance, InstanceGroupMultiplexer,
     Memory, MemoryStyle, MemoryType, Module, Pages, Store, Table, TableType, Type, Value,
-    WakeOptions, WakeVerification, WorldExecutor, WorldSlot, verify_hibernation_image,
+    HibernationBaseImage, WakeOptions, WakeVerification, WorldExecutor, WorldSlot,
+    verify_hibernation_image,
 };
 
 const WAT: &str = r#"
@@ -388,6 +389,7 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let base_receipt = base_slot
         .hibernate_to_file(&engine, &base, fast_options(), encode)
         .unwrap();
+    let base_image = HibernationBaseImage::open(&engine, &base).unwrap();
     // The world: one page changed, one page cleared, memory grown past the base.
     exec.mount_slot(&base_slot).unwrap();
     call(&mut exec, "write_word", 3 * 65536 + 100, -3);
@@ -400,7 +402,7 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let path = dir.path().join("delta.whib");
     let full_path = dir.path().join("full.whib");
     let receipt = slot
-        .hibernate_delta_to_file(&engine, &base, &path, fast_options(), encode)
+        .hibernate_delta_to_file(&engine, &base_image, &path, fast_options(), encode)
         .unwrap();
     let full = slot
         .hibernate_to_file(&engine, &full_path, fast_options(), encode)
@@ -426,7 +428,7 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
             ..WakeOptions::default()
         };
         let woken =
-            WorldSlot::wake_delta_from_file(&engine, &path, &base, &options, decode).unwrap();
+            WorldSlot::wake_delta_from_file(&engine, &path, &base_image, &options, decode).unwrap();
         assert!(woken.memory().is_file_backed());
         assert_eq!(woken.memory().as_slice(), &original[..]);
         assert_eq!(woken.context(), b"ctx-delta");
@@ -448,15 +450,16 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
         Err(HibernationError::Incompatible(_))
     ));
     assert!(matches!(
-        WorldSlot::wake_delta_from_file(&engine, &full_path, &base, &fast, decode),
+        WorldSlot::wake_delta_from_file(&engine, &full_path, &base_image, &fast, decode),
         Err(HibernationError::Incompatible(_))
     ));
+    let other_base = HibernationBaseImage::open(&engine, &full_path).unwrap();
     assert!(matches!(
-        WorldSlot::wake_delta_from_file(&engine, &path, &full_path, &fast, decode),
+        WorldSlot::wake_delta_from_file(&engine, &path, &other_base, &fast, decode),
         Err(HibernationError::StateMismatch { .. })
     ));
     assert!(matches!(
-        WorldSlot::wake_delta_from_file(&engine, &path, &path, &fast, decode),
+        HibernationBaseImage::open(&engine, &path),
         Err(HibernationError::Incompatible(_))
     ));
     assert!(verify_hibernation_image(&path).is_err());
@@ -471,18 +474,18 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let bad = dir.path().join("bad.whib");
     corrupt_copy(&path, &bad, |f, _| flip(f, receipt.header_bytes + 7));
     assert!(matches!(
-        WorldSlot::wake_delta_from_file(&engine, &bad, &base, &full_check, decode),
+        WorldSlot::wake_delta_from_file(&engine, &bad, &base_image, &full_check, decode),
         Err(HibernationError::Corrupt(_))
     ));
     corrupt_copy(&path, &bad, |f, len| f.set_len(len - 4096).unwrap());
     assert!(matches!(
-        WorldSlot::wake_delta_from_file(&engine, &bad, &base, &fast, decode),
+        WorldSlot::wake_delta_from_file(&engine, &bad, &base_image, &fast, decode),
         Err(HibernationError::Truncated { .. })
     ));
     let bytes = std::fs::read(&path).unwrap();
     let extents_at = bytes.windows(9).position(|w| w == b"ctx-delta").unwrap() as u64 + 9;
     corrupt_copy(&path, &bad, |f, _| flip(f, extents_at + 1));
-    let err = WorldSlot::wake_delta_from_file(&engine, &bad, &base, &fast, decode).err();
+    let err = WorldSlot::wake_delta_from_file(&engine, &bad, &base_image, &fast, decode).err();
     assert!(matches!(err, Some(HibernationError::Corrupt(_))), "{err:?}");
 }
 
