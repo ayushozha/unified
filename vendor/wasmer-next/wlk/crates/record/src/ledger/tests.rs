@@ -117,7 +117,15 @@ fn duplicate_keys_unknown_and_resolved_intents_are_refused() {
     );
     assert_eq!(ledger.head().expect("head").size, 2);
     // Length framing: moving a byte between tool and request changes the key.
-    assert_ne!(call_hash("ab", b"c"), call_hash("a", b"bc"));
+    assert_ne!(
+        call_hash(b"s", 0, b"ab", b"c"),
+        call_hash(b"s", 0, b"a", b"bc")
+    );
+    // Same digest as wasmer_rl.cassette.call_key(b"agent-7", 3, b"send_email", b'{"to":1}').
+    assert_eq!(
+        EffectKey::new("agent-7", "any-branch", 3, "send_email", br#"{"to":1}"#).call_hash,
+        hex("68c32d4e6987fbc2eb953130e4d84aac5b17be9400280ab38d3068f3abbb3882")
+    );
 }
 
 #[test]
@@ -488,4 +496,12 @@ fn a_deferred_outcome_lost_in_a_crash_leaves_the_effect_in_doubt() {
     drop(ledger);
     let (_, recovery) = open(&path, None);
     assert_eq!((recovery.entries, recovery.in_doubt.len()), (4, 0));
+}
+
+fn hex(text: &str) -> Hash {
+    let mut out = [0; 32];
+    for (i, byte) in out.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).expect("hex");
+    }
+    out
 }

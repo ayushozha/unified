@@ -87,9 +87,10 @@ impl From<io::Error> for LedgerError {
     }
 }
 
-/// Identity of one irreversible call. `call_hash` frames the tool name and
-/// request with lengths, so different splits never collide. AGT-16 can
-/// deduplicate by `(agent, turn, call_hash)`; the ledger keys on all four.
+/// Identity of one irreversible call. `call_hash` is [`call_hash`] with the
+/// agent as scope, so it equals the AGT-22 cassette's `Idempotency-Key` for
+/// the same agent, turn, tool and request. AGT-16 can deduplicate by
+/// `(agent, turn, call_hash)`; the ledger keys on all four.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Encode, Decode)]
 pub struct EffectKey {
     pub agent: String,
@@ -104,17 +105,25 @@ impl EffectKey {
             agent: agent.into(),
             branch: branch.into(),
             turn,
-            call_hash: call_hash(tool, request),
+            call_hash: call_hash(agent.as_bytes(), turn, tool.as_bytes(), request),
         }
     }
 }
 
-pub fn call_hash(tool: &str, request: &[u8]) -> Hash {
+/// SHA-256 of `u32 len | scope | u64 turn | u32 len | tool | u32 len | request`,
+/// all little-endian: the same digest as `wasmer_rl.cassette.call_key`. Lengths
+/// frame each field, so moving bytes between fields changes the key. Fields
+/// longer than `u32::MAX` are refused by [`SideEffectLedger::begin`].
+pub fn call_hash(scope: &[u8], turn: u64, tool: &[u8], request: &[u8]) -> Hash {
+    let frame = |h: &mut Sha256, data: &[u8]| {
+        h.update(u32::try_from(data.len()).unwrap_or(u32::MAX).to_le_bytes());
+        h.update(data);
+    };
     let mut h = Sha256::new();
-    h.update((tool.len() as u64).to_le_bytes());
-    h.update(tool.as_bytes());
-    h.update((request.len() as u64).to_le_bytes());
-    h.update(request);
+    frame(&mut h, scope);
+    h.update(turn.to_le_bytes());
+    frame(&mut h, tool);
+    frame(&mut h, request);
     h.finalize().into()
 }
 
@@ -773,6 +782,9 @@ impl SideEffectLedger {
         bounded(&key.agent)?;
         bounded(&key.branch)?;
         bounded(tool)?;
+        if u32::try_from(request.len()).is_err() {
+            return Err(LedgerError::Limit);
+        }
         let g = self.lock()?;
         if let Some(&seq) = g.book.keys.get(&key_id(&key)?) {
             let g = self.wait_durable(g, seq)?;
