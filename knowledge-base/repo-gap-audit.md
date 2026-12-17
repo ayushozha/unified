@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `92` | `33.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -23,7 +23,7 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
 | 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 5 | 1 | 0 | 4 | 15 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
@@ -218,7 +218,7 @@
 | `AGT-18` | Transaction compensation | `P1` | **Not Implemented** | — | Register saga compensation handlers for committed external calls. |
 | `AGT-19` | Agent resource budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `vendor/wasmer-next/lib/sdk/world/src/budget.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs` | Cumulative host fuel and invocation limits verified on scalar guests. Persistence of a host balance across process restarts is external. |
 | `AGT-20` | Persistent execution history | `P1` | **Not Implemented** | — | Build timeline viewer over saved checkpoints & tool logs. |
-| `AGT-21` | Scale-to-zero hibernation (0 MB idle RAM) | `P0-Scale` | **Not Implemented** | — | Implement file-backed demand-paged checkpoint wake. |
+| `AGT-21` | Scale-to-zero hibernation (0 MB idle RAM) | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/vm/src/cow_memory/file_image.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_hibernation.rs`, `benchmarks/omniworld/engine/src/agt21_bench.rs` | Local files only (S3 not done). Loses to native pickle on image bytes on disk (16.9 MB vs 1.7 MB) and median hibernate time (33.8 vs 22.8 ms); a new worker process needs ~300 ms before it can wake. Linux tests not run in a guest. CRIU/Firecracker not measured on this machine. |
 | `AGT-22` | Outbound HTTP cassette proxy & idempotency gateway | `P0-Scale` | **Not Implemented** | — | Build host HTTP/TLS intercepting cassette proxy. |
 | `AGT-23` | Speculative dry-run world fork | `P1` | **Not Implemented** | — | Add world.fork(dry_run=True) with outbound network blocked. |
 | `AGT-24` | Live code & schema hot-migration | `P1` | **Not Implemented** | — | Decouple code base image upgrades from persistent data overlay. |
