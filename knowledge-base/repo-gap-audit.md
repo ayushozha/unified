@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:58:03Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:59:03Z`
 
 ## 1. Executive Summary by Status
 
@@ -192,7 +192,7 @@
 | `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-hacking attacks blocked` | Expand to 40-exploit LLM red-team suite in ChronoLab. |
 | `RL-26` | Hard-state snapshot mining (Failure Bank) | `P1` | **Not Implemented** | — | Implement prioritized snapshot replay sampler. |
 | `RL-27` | Multi-modal binary observation framing | `P2` | **Not Implemented** | — | Add binary frame channel for visual/audio gyms. |
-| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Partially Implemented** | `benchmarks/leaderboards/pinned.py`, `benchmarks/leaderboards/math500.py`, `benchmarks/leaderboards/guest_math500.py` | Remaining adapter work includes Tau-bench replay, Vending-Bench. Verify official coverage before reporting any ranking. Current adapters cover specified splits only. |
+| `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Partially Implemented** | `benchmarks/leaderboards/pinned.py`, `benchmarks/leaderboards/math500.py`, `benchmarks/leaderboards/guest_math500.py` | Remaining adapter work includes Vending-Bench. Verify official coverage before reporting any ranking. Vending-Bench needs access to the official evaluator. |
 
 ### 7. Long-Horizon Agent Infrastructure
 
