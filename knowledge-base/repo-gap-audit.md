@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:59:03Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:07:52Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `144` | `52.2%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `145` | `52.5%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `31` | `11.2%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `95` | `34.4%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `94` | `34.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -21,7 +21,7 @@
 | 2. Checkpointing & Time-Travel Engine | **26** | 23 | 0 | 0 | 2 | 1 |
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
-| 5. Parallel & Distributed Execution | **15** | 6 | 1 | 0 | 1 | 7 |
+| 5. Parallel & Distributed Execution | **15** | 7 | 1 | 0 | 1 | 6 |
 | 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
@@ -152,7 +152,7 @@
 | `PAR-05` | Shared-memory communication | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/engine/src/py_vm/exchange.rs`, `benchmarks/omniworld/engine/src/world_fixture.rs` | OmniWorld uses checked binary results with a snapshot-aware ring in guest memory. This path has one owner per Store. |
 | `PAR-06` | Work-stealing scheduler | `P1` | **Partially Implemented** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `Rayon / atomic work-stealing in Forge-1M & RL-Bench` | Build Store-affine work-stealing queue for variable-length Python turns. |
 | `PAR-07` | Asynchronous execution | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/async_.rs`, `Async call_async support in wasmer-engine` | Integrate async suspension with GPU inference batching. |
-| `PAR-08` | Priority scheduling | `P1` | **Not Implemented** | — | Add multi-queue priority admission in worker pool. |
+| `PAR-08` | Priority scheduling | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/admission.rs`, `vendor/wasmer-next/lib/sdk/world/src/admission/priority.rs` |  |
 | `PAR-09` | Backpressure | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/fusion_server.py`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_metrics.py` | The local HTTP service and native Rust batch pools have admission controls. Host-level policies are opt-in. Distributed enforcement is separate. |
 | `PAR-10` | NUMA-aware scheduling | `P1` | **Not Implemented** | — | Pin worker Stores and CoW base memfds per Linux NUMA socket. |
 | `PAR-11` | Distributed worker pools | `P1` | **Not Implemented** | — | Build gRPC distributed rollout coordinator. |
