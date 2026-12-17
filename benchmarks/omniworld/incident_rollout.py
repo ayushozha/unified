@@ -8,6 +8,8 @@ from chronolab_sources import sources
 from qwen_policy import Command, calls, patches, queries
 
 GROUP = 8
+HISTORY = 2
+RECOVERY_STREAM = 1 << 61
 LEDGER = calls("reconcile", "settle", "filter", "retrain")
 REPAIR = patches() + calls("filter", "retrain", "accept_all", "tighten", "relax") + ("<pytest/>", "<submit/>")
 
@@ -79,11 +81,15 @@ def generate(policy, requests, rngs, serial):
     return policy.sample(requests, rngs)
 
 
-def branch(worker, policy, public, seed, fork, replay):
+def branch(worker, policy, public, seed, fork, replay, history=None):
     """Keep the first execution in replay mode. Recreate it for the other seven lanes."""
     steps = []
     stream = torch.Generator().manual_seed(seed ^ (1 << 62))
-    for _ in range(fork):
+    for depth in range(fork):
+        if history is not None:
+            slot = GROUP + 1 + depth % HISTORY
+            worker.save(slot)
+            history[slot] = depth
         command = policy.sample([request(*public, steps)], [stream])[0]
         reply = worker.turn(command.text)
         if reply["done"]:
@@ -110,9 +116,15 @@ def rollout(worker, policy, case, seed, *, serial=False, fork=0, replay=False):
         raise ValueError("insufficient checkpoints")
     public = opening(worker, case)
     prefix = branch(worker, policy, public, seed, fork, replay)
+    return continuations(worker, policy, public, seed, prefix, serial=serial, replay=replay)
+
+
+def continuations(worker, policy, public, seed, prefix, *, serial=False, replay=False):
+    fork = len(prefix)
     lanes = [Lane(steps=prefix.copy(), prefix=fork) for _ in range(GROUP)]
     streams = [torch.Generator().manual_seed(seed + i) for i in range(GROUP)]
-    for _ in range(fork, case.horizon):
+    _, horizon, _ = public
+    for _ in range(fork, horizon):
         active = [i for i, lane in enumerate(lanes) if lane.grade is None]
         if not active:
             break
@@ -135,3 +147,48 @@ def rollout(worker, policy, case, seed, *, serial=False, fork=0, replay=False):
     if any(lane.grade is None for lane in lanes):
         raise RuntimeError("incomplete group")
     return lanes
+
+
+@dataclass(frozen=True, slots=True)
+class Attempt:
+    original: list[Lane]
+    retry: list[Lane] | None = None
+
+    @property
+    def selected(self):
+        """A retry always replaces the failed group, even if its mean score falls."""
+        return self.original if self.retry is None else self.retry
+
+
+def needs_retry(lanes):
+    if len(lanes) != GROUP or any(lane.grade is None for lane in lanes):
+        raise ValueError("incomplete group")
+    grades = [lane.grade["reward"] for lane in lanes]
+    if any(not 0 <= reward <= 2 for reward in grades):
+        raise ValueError("invalid terminal grade")
+    return min(grades) == max(grades) < 2
+
+
+def recover(worker, policy, case, seed, *, fork):
+    """Retain two trunk states and retry a constant failed group once."""
+    if type(fork) is not int or not 1 <= fork < min(4, case.horizon):
+        raise ValueError("invalid recovery depth")
+    if worker.slots < GROUP + 1 + HISTORY:
+        raise ValueError("worker needs two recovery slots")
+    public = opening(worker, case)
+    history = {}
+    try:
+        prefix = branch(worker, policy, public, seed, fork, False, history)
+        original = continuations(worker, policy, public, seed, prefix)
+        if needs_retry(original):
+            for slot, depth in sorted(history.items(), key=lambda item: item[1], reverse=True):
+                if all(step.reply["ok"] for step in prefix[:depth]):
+                    worker.restore(slot)
+                    worker.save(0)
+                    retry = continuations(worker, policy, public, seed ^ RECOVERY_STREAM, prefix[:depth])
+                    return Attempt(original, retry)
+        return Attempt(original)
+    finally:
+        for slot in history:
+            if worker.child.poll() is None:
+                worker.release(slot)

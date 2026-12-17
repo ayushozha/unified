@@ -13,8 +13,8 @@ use std::{
     io::{self, BufRead, Read, Write},
 };
 
-// One shared prefix and the eight members of a rollout group.
-const SLOTS: usize = 9;
+// The opening, eight active lanes and up to two optional recovery points.
+const SLOTS: usize = 1 + 8 + 2;
 const BOOT: &str = r#"
 import json,sys
 sys.path.insert(0,"/testing")
