@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -36,7 +37,8 @@ def cases():
         }
 
 
-def main():
+@contextmanager
+def service_cases():
     data = list(cases())
     if len(data) != 9:
         raise ValueError("missing service incident")
@@ -44,30 +46,45 @@ def main():
         manifest = Path(tmp) / "services.json"
         manifest.write_text(json.dumps(data))
         with patch.dict(os.environ, UNIFIED_SERVICE_CASES=str(manifest)):
-            if sys.argv[1:] == ["--test"]:
-                subprocess.run(
-                    [
-                        "cargo",
-                        "+nightly",
-                        "test",
-                        "--locked",
-                        "--release",
-                        "--bin",
-                        "wasmer8-omniworld",
-                        "--",
-                        "--ignored",
-                        "--exact",
-                        CHECK,
-                        "--nocapture",
-                        "--test-threads=1",
-                    ],
-                    cwd=ENGINE,
-                    check=True,
-                    timeout=480,
-                )
-                return
-            before = measure(TEST, "reload", TURNS)
-            after = measure(TEST, "cache", TURNS, before["sha256"])
+            yield
+
+
+def check_native(test):
+    run = subprocess.run(
+        [
+            "cargo",
+            "+nightly",
+            "test",
+            "--locked",
+            "--release",
+            "--bin",
+            "wasmer8-omniworld",
+            "--",
+            "--ignored",
+            "--exact",
+            test,
+            "--nocapture",
+            "--test-threads=1",
+        ],
+        cwd=ENGINE,
+        check=False,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=480,
+    )
+    print(run.stdout, flush=True)
+    run.check_returncode()
+    if "1 passed;" not in run.stdout or test not in run.stdout:
+        raise RuntimeError("missing guest test")
+
+
+def main():
+    with service_cases():
+        if sys.argv[1:] == ["--test"]:
+            check_native(CHECK)
+            return
+        before = measure(TEST, "reload", TURNS)
+        after = measure(TEST, "cache", TURNS, before["sha256"])
     save(
         "RL-12e",
         __file__,

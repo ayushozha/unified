@@ -32,7 +32,7 @@ def service_state():
     return json.dumps([app.files(),app.book.snapshot(),app.stream.fingerprint(),list(app.pending),app.observe(),choices],sort_keys=True,allow_nan=False)
 "#;
 
-fn setup() -> (ThreadWorldPool, PooledPythonWorld, Vec<Value>) {
+pub(super) fn setup() -> (ThreadWorldPool, PooledPythonWorld, Vec<Value>) {
     let path = std::env::var_os("UNIFIED_SERVICE_CASES").expect("use chrono_services.py");
     let fixtures = std::fs::read(path).expect("cases");
     let cases: Vec<Value> = serde_json::from_slice(&fixtures).expect("manifest");
@@ -42,7 +42,7 @@ fn setup() -> (ThreadWorldPool, PooledPythonWorld, Vec<Value>) {
     (pool, world, cases)
 }
 
-fn send(
+pub(super) fn send(
     pool: &mut ThreadWorldPool,
     world: &mut PooledPythonWorld,
     name: &std::ffi::CStr,
@@ -53,7 +53,7 @@ fn send(
     pool.call_bytes(world, name, &input, &mut buf).is_ok()
 }
 
-fn state(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld) -> String {
+pub(super) fn state(pool: &mut ThreadWorldPool, world: &mut PooledPythonWorld) -> String {
     exec(pool, world, "print(service_state(),flush=True)")
 }
 
