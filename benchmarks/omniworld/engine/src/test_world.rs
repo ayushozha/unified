@@ -61,6 +61,10 @@ fn build(wheels: Option<&str>, services: bool) -> (ThreadWorldPool, PooledPython
         mounts.push(("/testing", testing.as_path()));
         modules.extend([
             (
+                "/world/chronolab_tools.py",
+                include_bytes!("../../chronolab_tools.py").to_vec(),
+            ),
+            (
                 "/world/chronolab_services.py",
                 include_bytes!("../../chronolab_services.py").to_vec(),
             ),
