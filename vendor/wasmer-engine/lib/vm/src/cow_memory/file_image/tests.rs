@@ -134,3 +134,49 @@ fn cache_hint_accepts_a_regular_file() {
         "overflow is refused"
     );
 }
+
+#[test]
+fn layers_put_delta_pages_over_a_base_and_survive_rewind_and_fork() {
+    let page = region::page::size();
+    let base_body = patterned(2 * 65536);
+    let (_b, base) = image_file(0, &base_body);
+    // Delta file: two host pages of 0xD1 and 0xD2.
+    let mut delta_body = vec![0xD1u8; page];
+    delta_body.extend(vec![0xD2u8; page]);
+    let (_d, delta) = image_file(0, &delta_body);
+    let extents = [
+        FileExtent { memory_offset: page as u64, file_offset: 0, len: page as u64 },
+        // Above the base: memory between the base and this page must be zero.
+        FileExtent { memory_offset: 3 * 65536, file_offset: page as u64, len: page as u64 },
+    ];
+    let buf = CowMemoryBuffer::map_file_layers(
+        Arc::clone(&base), 0, base_body.len(), Some(Arc::clone(&delta)), &extents, pages(4), pages(6),
+    )
+    .expect("map layers");
+    let mut expect = base_body.clone();
+    expect.resize(4 * 65536, 0);
+    expect[page..2 * page].fill(0xD1);
+    expect[3 * 65536..3 * 65536 + page].fill(0xD2);
+    assert!(buf.is_file_backed());
+    assert_eq!(buf.as_slice(), &expect[..]);
+
+    let fork = buf.fork_cow().expect("fork");
+    assert!(fork.is_file_backed());
+    assert_eq!(fork.as_slice(), &expect[..]);
+
+    let ty = MemoryType::new(pages(1), Some(pages(8)), false).expect("type");
+    let mut mem = CowLinearMemory::new(ty, pages(8)).expect("memory");
+    mem.grow(pages(5)).expect("grow");
+    mem.with_slice_mut(|s| s.fill(0x77));
+    mem.rewind_from(&buf).expect("rewind");
+    mem.with_slice(|s| assert_eq!(s, &expect[..]));
+
+    let bad = [FileExtent { memory_offset: 1, file_offset: 0, len: page as u64 }];
+    assert!(CowMemoryBuffer::map_file_layers(base, 0, base_body.len(), Some(delta), &bad, pages(4), pages(4)).is_err());
+}
+
+#[test]
+fn full_sync_flushes_a_regular_file() {
+    let (_tmp, file) = image_file(0, &patterned(4096));
+    full_sync(&file).expect("full sync");
+}

@@ -41,7 +41,9 @@ pub use crate::cow_memory::{
     COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer, CowSnapshotPool,
 };
 #[cfg(unix)]
-pub use crate::cow_memory::{drop_file_cache, ensure_hole, prefetch_file_range};
+pub use crate::cow_memory::{
+    FileExtent, drop_file_cache, ensure_hole, full_sync, host_page_size, prefetch_file_range,
+};
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;
 pub use crate::extern_ref::{VMExternObj, VMExternRef};

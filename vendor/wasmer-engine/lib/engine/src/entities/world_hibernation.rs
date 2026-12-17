@@ -11,6 +11,16 @@
 //! not the heap size. Pages fault in from the page cache or disk on first
 //! touch; guest writes stay private and never reach the file.
 //!
+//! [`WorldSlot::hibernate_delta_to_file`] writes only the host pages that
+//! differ from a full base image (for example the image of the world every
+//! agent was started from). [`WorldSlot::wake_delta_from_file`] maps the base
+//! and lays the changed pages over it, so wake stays demand-paged and many
+//! worlds share the base pages in the page cache.
+//!
+//! Durability: by default an image is `fsync`ed and renamed, so it survives
+//! the process being killed. On macOS `fsync` does not flush the drive's
+//! cache; set [`HibernateOptions::power_loss_safe`] to use `F_FULLFSYNC`.
+//!
 //! An image is immutable: each hibernation writes a new file and renames it
 //! into place. Keep image directories private to the worker. The header
 //! digest detects corruption but does not authenticate origin; use SEC-14
@@ -24,6 +34,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use wasmer_types::Pages;
 use wasmer_vm::CowMemoryBuffer;
+pub use wasmer_vm::host_page_size;
 
 use super::world_checkpoint::{
     ByteReader, decode_instance_group, encode_instance_group, is_all_zero_4k,
@@ -42,6 +53,9 @@ pub const WORLD_HIBERNATION_FORMAT_VERSION: u16 = 1;
 pub const HIBERNATION_MEMORY_ALIGNMENT: u64 = 65_536;
 
 const ENDIANNESS_LITTLE: u8 = b'L';
+const FLAG_DELTA: u8 = 1;
+// Delta extents and composed reads work in this unit; host pages are multiples.
+const EXTENT_UNIT: u64 = 4096;
 const DIGEST_LEN: usize = 32;
 const MAX_WASM32_PAGES: u32 = 65_536;
 const MAX_HEADER_STRING_BYTES: usize = 2_048;
@@ -126,8 +140,13 @@ fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> HibernationError + '_
 /// Options for [`WorldSlot::hibernate_to_file`].
 #[derive(Clone, Copy, Debug)]
 pub struct HibernateOptions {
-    /// `fsync` the image and its directory before returning. Default `true`.
+    /// `fsync` the image and its directory before returning, so the image
+    /// survives the process being killed. Default `true`.
     pub durable: bool,
+    /// With `durable`, flush through the drive's write cache so the image also
+    /// survives power loss (`F_FULLFSYNC` on macOS; plain `fsync` elsewhere).
+    /// Slower. Default `false`.
+    pub power_loss_safe: bool,
     /// Ask the kernel not to keep the written pages cached, so the idle world
     /// also leaves the page cache. The next wake then reads from disk.
     /// Default `false`.
@@ -138,6 +157,7 @@ impl Default for HibernateOptions {
     fn default() -> Self {
         Self {
             durable: true,
+            power_loss_safe: false,
             drop_page_cache: false,
         }
     }
@@ -200,7 +220,8 @@ pub struct HibernationReceipt {
     pub file_bytes: u64,
     /// Header plus metadata bytes before the memory region.
     pub header_bytes: u64,
-    /// Non-zero 4 KiB chunks written (the rest are holes).
+    /// 4 KiB chunks of memory stored in the file: the non-zero chunks of a
+    /// full image, or the changed pages of a delta image.
     pub non_zero_chunks: u64,
 }
 
@@ -223,12 +244,31 @@ pub struct HibernationHeader {
     pub memory_digest: [u8; 32],
     /// Digest binding memory, globals, tables and context.
     pub world_state_digest: [u8; 32],
+    /// For a delta image, the base image it needs.
+    pub base: Option<HibernationBase>,
+}
+
+/// The base image a delta image was written against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HibernationBase {
+    /// World digest of the base image.
+    pub world_state_digest: [u8; 32],
+    /// Memory length of the base image in bytes.
+    pub memory_bytes: u64,
 }
 
 struct ParsedImage {
     header: HibernationHeader,
     group: Vec<u8>,
     context: Vec<u8>,
+    // (memory offset, length) ranges stored back to back from `memory_offset`.
+    extents: Vec<(u64, u64)>,
+}
+
+impl ParsedImage {
+    fn stored_bytes(&self) -> u64 {
+        self.extents.iter().map(|e| e.1).sum()
+    }
 }
 
 fn state_digest(
@@ -342,14 +382,101 @@ fn write_non_zero_runs(
     Ok(non_zero)
 }
 
-fn sync_dir(path: &Path) -> Result<(), HibernationError> {
+fn sync_file(file: &File, options: HibernateOptions) -> std::io::Result<()> {
+    if options.power_loss_safe {
+        wasmer_vm::full_sync(file)
+    } else {
+        file.sync_all()
+    }
+}
+
+fn sync_dir(path: &Path, options: HibernateOptions) -> Result<(), HibernationError> {
     let dir = match path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
     };
     File::open(dir)
-        .and_then(|d| d.sync_all())
+        .and_then(|d| sync_file(&d, options))
         .map_err(io_error(dir))
+}
+
+/// Write the `extents` of `memory` back to back at `offset` while hashing
+/// the whole of `memory` on a second thread.
+fn write_extents(
+    file: &File,
+    path: &Path,
+    memory: &[u8],
+    offset: u64,
+    extents: &[(u64, u64)],
+) -> Result<[u8; 32], HibernationError> {
+    std::thread::scope(|scope| {
+        let hashing = scope.spawn(|| *blake3::hash(memory).as_bytes());
+        let mut at = offset;
+        for &(start, len) in extents {
+            let (start, end) = (start as usize, (start + len) as usize);
+            file.write_all_at(&memory[start..end], at)
+                .map_err(io_error(path))?;
+            at += len;
+        }
+        hashing
+            .join()
+            .map_err(|_| HibernationError::Memory("memory hashing thread panicked".to_string()))
+    })
+}
+
+/// Host-page ranges of `memory` that differ from the base image's memory
+/// (memory past the base is compared with zero), merged into runs.
+fn diff_against_base(
+    memory: &[u8],
+    base: &File,
+    base_path: &Path,
+    base_header: &HibernationHeader,
+) -> Result<Vec<(u64, u64)>, HibernationError> {
+    let page = wasmer_vm::host_page_size();
+    if page == 0
+        || !(page as u64).is_multiple_of(EXTENT_UNIT)
+        || !HIBERNATION_MEMORY_ALIGNMENT.is_multiple_of(page as u64)
+    {
+        return Err(HibernationError::Memory(format!(
+            "unsupported host page size {page}"
+        )));
+    }
+    let base_len = usize::try_from(base_header.memory_bytes)
+        .map_err(|_| corrupt("base memory too large"))?;
+    let window = VERIFY_READ_BYTES.max(page) / page * page;
+    let mut buf = vec![0u8; window];
+    let mut extents: Vec<(u64, u64)> = Vec::new();
+    let zero = vec![0u8; page];
+    let mut at = 0usize;
+    while at < memory.len() {
+        let n = window.min(memory.len() - at);
+        let from_base = base_len.saturating_sub(at).min(n);
+        if from_base > 0 {
+            read_exact_at(
+                base,
+                base_path,
+                &mut buf[..from_base],
+                base_header.memory_offset + at as u64,
+            )?;
+        }
+        for p in (0..n).step_by(page) {
+            let mine = &memory[at + p..at + p + page];
+            let theirs = if p < from_base {
+                &buf[p..p + page]
+            } else {
+                &zero[..]
+            };
+            if mine != theirs {
+                let start = (at + p) as u64;
+                match extents.last_mut() {
+                    Some(last) if last.0 + last.1 == start => last.1 += page as u64,
+                    _ => extents.push((start, page as u64)),
+                }
+            }
+        }
+        at += n;
+    }
+    Ok(extents)
 }
 
 fn read_exact_at(
@@ -388,7 +515,7 @@ fn parse_image(
         let _ = r.read_exact(8)?;
         let version = r.read_u16()?;
         let endian = r.read_u8()?;
-        let _flags = r.read_u8()?;
+        let flags = r.read_u8()?;
         let used = r.read_u32()?;
         let reserved = r.read_u32()?;
         let arch = r.read_len_prefixed_str(MAX_HEADER_STRING_BYTES)?;
@@ -399,8 +526,13 @@ fn parse_image(
         let context_len = r.read_u64_usize()?;
         let memory_digest = r.read_array_32()?;
         let world_digest = r.read_array_32()?;
+        let base = if flags & FLAG_DELTA != 0 {
+            Some((r.read_array_32()?, r.read_u64_usize()? as u64, r.read_u64_usize()?))
+        } else {
+            None
+        };
         Ok((
-            version,
+            (version, flags, base),
             endian,
             used,
             reserved,
@@ -415,7 +547,7 @@ fn parse_image(
         ))
     })();
     let (
-        version,
+        (version, flags, base),
         endian,
         used,
         reserved,
@@ -443,6 +575,9 @@ fn parse_image(
     if endian != ENDIANNESS_LITTLE {
         return Err(corrupt("unsupported endianness tag"));
     }
+    if flags & !FLAG_DELTA != 0 {
+        return Err(corrupt(format!("unknown flags {flags:#x}")));
+    }
     if used > MAX_WASM32_PAGES || reserved > MAX_WASM32_PAGES || used > reserved {
         return Err(corrupt(format!("invalid page counts {used}/{reserved}")));
     }
@@ -451,8 +586,13 @@ fn parse_image(
     if memory_bytes != used_pages.bytes().0 as u64 {
         return Err(corrupt("memory length does not match used pages"));
     }
+    let extent_count = base.map_or(0, |b| b.2);
+    let extents_len = extent_count
+        .checked_mul(16)
+        .ok_or_else(|| corrupt("metadata exceeds configured limit"))?;
     let metadata = group_len
         .checked_add(context_len)
+        .and_then(|m| m.checked_add(extents_len))
         .filter(|&m| m <= max_metadata_bytes)
         .ok_or_else(|| corrupt("metadata exceeds configured limit"))?;
     let header_end = (fixed_end as u64)
@@ -464,8 +604,57 @@ fn parse_image(
     {
         return Err(corrupt("memory offset does not follow the header"));
     }
+    let header_len = usize::try_from(header_end).map_err(|_| corrupt("header too large"))?;
+    if header_len > buf.len() {
+        if header_end > file_len {
+            return Err(short(header_end));
+        }
+        let old = buf.len();
+        buf.resize(header_len, 0);
+        read_exact_at(file, path, &mut buf[old..], old as u64)?;
+    }
+    let body = header_len - DIGEST_LEN;
+    if blake3::hash(&buf[..body]).as_bytes() != &buf[body..header_len] {
+        return Err(corrupt("header digest mismatch"));
+    }
+    let extents_at = fixed_end + group_len + context_len;
+    let (extents, base) = match base {
+        None => (
+            if memory_bytes == 0 { Vec::new() } else { vec![(0, memory_bytes)] },
+            None,
+        ),
+        Some((base_digest, base_bytes, _)) => {
+            if base_bytes > memory_bytes || !base_bytes.is_multiple_of(EXTENT_UNIT) {
+                return Err(corrupt("invalid base memory length"));
+            }
+            let mut extents = Vec::with_capacity(extent_count);
+            let mut r = ByteReader::new(&buf[extents_at..body]);
+            let mut end = 0u64;
+            for _ in 0..extent_count {
+                let start = r.read_u64_usize().map_err(corrupt)? as u64;
+                let len = r.read_u64_usize().map_err(corrupt)? as u64;
+                let next = start.checked_add(len).filter(|&e| e <= memory_bytes);
+                if len == 0
+                    || !start.is_multiple_of(EXTENT_UNIT)
+                    || !len.is_multiple_of(EXTENT_UNIT)
+                    || start < end
+                    || next.is_none()
+                {
+                    return Err(corrupt("invalid delta extent"));
+                }
+                end = next.unwrap_or(end);
+                extents.push((start, len));
+            }
+            let base = HibernationBase {
+                world_state_digest: base_digest,
+                memory_bytes: base_bytes,
+            };
+            (extents, Some(base))
+        }
+    };
+    let stored: u64 = extents.iter().map(|e| e.1).sum();
     let expected_len = memory_offset
-        .checked_add(memory_bytes)
+        .checked_add(stored)
         .ok_or_else(|| corrupt("file length overflow"))?;
     if file_len < expected_len {
         return Err(short(expected_len));
@@ -476,18 +665,8 @@ fn parse_image(
             file_len - expected_len
         )));
     }
-    let header_len = usize::try_from(header_end).map_err(|_| corrupt("header too large"))?;
-    if header_len > buf.len() {
-        let old = buf.len();
-        buf.resize(header_len, 0);
-        read_exact_at(file, path, &mut buf[old..], old as u64)?;
-    }
-    let body = header_len - DIGEST_LEN;
-    if blake3::hash(&buf[..body]).as_bytes() != &buf[body..header_len] {
-        return Err(corrupt("header digest mismatch"));
-    }
     let group = buf[fixed_end..fixed_end + group_len].to_vec();
-    let context = buf[fixed_end + group_len..body].to_vec();
+    let context = buf[fixed_end + group_len..extents_at].to_vec();
     if state_digest(used_pages, &memory_digest, &group, &context) != world_state_digest {
         return Err(corrupt("world digest does not match its parts"));
     }
@@ -501,26 +680,64 @@ fn parse_image(
             memory_bytes,
             memory_digest,
             world_state_digest,
+            base,
         },
         group,
         context,
+        extents,
     })
 }
 
+/// An opened base image for a delta image.
+struct BaseImage {
+    file: File,
+    path: PathBuf,
+    header: HibernationHeader,
+}
+
+/// Hash the memory the image describes, reading the base (if any) and the
+/// stored extents with `pread`, and compare it with the recorded digest.
 fn verify_memory_region(
     file: &File,
     path: &Path,
-    header: &HibernationHeader,
+    parsed: &ParsedImage,
+    base: Option<&BaseImage>,
 ) -> Result<(), HibernationError> {
+    let header = &parsed.header;
+    let base_len = header.base.map_or(0, |b| b.memory_bytes);
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; VERIFY_READ_BYTES];
     let mut done = 0u64;
     while done < header.memory_bytes {
-        let n = usize::try_from((header.memory_bytes - done).min(VERIFY_READ_BYTES as u64))
-            .map_err(|_| corrupt("read size overflow"))?;
-        read_exact_at(file, path, &mut buf[..n], header.memory_offset + done)?;
-        hasher.update(&buf[..n]);
-        done += n as u64;
+        let n = (header.memory_bytes - done).min(VERIFY_READ_BYTES as u64);
+        let window = &mut buf[..n as usize];
+        window.fill(0);
+        if let Some(base) = base {
+            let from_base = base_len.saturating_sub(done).min(n);
+            if from_base > 0 {
+                read_exact_at(
+                    &base.file,
+                    &base.path,
+                    &mut window[..from_base as usize],
+                    base.header.memory_offset + done,
+                )?;
+            }
+        }
+        let mut stored = header.memory_offset;
+        for &(start, len) in &parsed.extents {
+            let (lo, hi) = (start.max(done), (start + len).min(done + n));
+            if lo < hi {
+                read_exact_at(
+                    file,
+                    path,
+                    &mut window[(lo - done) as usize..(hi - done) as usize],
+                    stored + (lo - start),
+                )?;
+            }
+            stored += len;
+        }
+        hasher.update(window);
+        done += n;
     }
     if hasher.finalize().as_bytes() != &header.memory_digest {
         return Err(corrupt("memory digest mismatch"));
@@ -528,16 +745,57 @@ fn verify_memory_region(
     Ok(())
 }
 
-/// Fully verify a hibernation image without mapping it: header, metadata,
-/// length and a digest of every memory byte.
+/// Fully verify a full hibernation image without mapping it: header,
+/// metadata, length and a digest of every memory byte. Delta images need
+/// their base; verify them with [`WakeVerification::Full`] on wake.
 pub fn verify_hibernation_image(
     path: impl AsRef<Path>,
 ) -> Result<HibernationHeader, HibernationError> {
     let path = path.as_ref();
     let file = File::open(path).map_err(io_error(path))?;
     let parsed = parse_image(&file, path, DEFAULT_MAX_HIBERNATION_METADATA_BYTES)?;
-    verify_memory_region(&file, path, &parsed.header)?;
+    if parsed.header.base.is_some() {
+        return Err(HibernationError::Incompatible(
+            "delta image: verify it together with its base".into(),
+        ));
+    }
+    verify_memory_region(&file, path, &parsed, None)?;
     Ok(parsed.header)
+}
+
+fn check_host(engine: &Engine, header: &HibernationHeader) -> Result<(), HibernationError> {
+    if header.arch != std::env::consts::ARCH {
+        return Err(HibernationError::Incompatible(format!(
+            "image architecture `{}`, host `{}`",
+            header.arch,
+            std::env::consts::ARCH
+        )));
+    }
+    let engine_id = engine.deterministic_id();
+    if header.engine_deterministic_id != engine_id {
+        return Err(HibernationError::Incompatible(format!(
+            "image engine `{}`, host engine `{engine_id}`",
+            header.engine_deterministic_id
+        )));
+    }
+    Ok(())
+}
+
+/// Open and check a full image to use as a base.
+fn open_base(engine: &Engine, path: &Path) -> Result<BaseImage, HibernationError> {
+    let file = File::open(path).map_err(io_error(path))?;
+    let parsed = parse_image(&file, path, DEFAULT_MAX_HIBERNATION_METADATA_BYTES)?;
+    if parsed.header.base.is_some() {
+        return Err(HibernationError::Incompatible(
+            "a base image must be a full image, not a delta".into(),
+        ));
+    }
+    check_host(engine, &parsed.header)?;
+    Ok(BaseImage {
+        file,
+        path: path.to_path_buf(),
+        header: parsed.header,
+    })
 }
 
 impl<C> WorldSlot<C> {
@@ -554,7 +812,34 @@ impl<C> WorldSlot<C> {
         options: HibernateOptions,
         encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
     ) -> Result<HibernationReceipt, HibernationError> {
-        let path = path.as_ref();
+        self.write_image(engine, path.as_ref(), None, options, encode_ctx)
+    }
+
+    /// Write only the host pages of this world that differ from the full
+    /// image at `base_path` (memory past the base counts as zero there).
+    ///
+    /// Wake the result with [`WorldSlot::wake_delta_from_file`] and the same
+    /// base. The base must stay unmodified for as long as the delta exists.
+    pub fn hibernate_delta_to_file(
+        &self,
+        engine: &Engine,
+        base_path: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        options: HibernateOptions,
+        encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
+    ) -> Result<HibernationReceipt, HibernationError> {
+        let base = open_base(engine, base_path.as_ref())?;
+        self.write_image(engine, path.as_ref(), Some(&base), options, encode_ctx)
+    }
+
+    fn write_image(
+        &self,
+        engine: &Engine,
+        path: &Path,
+        base: Option<&BaseImage>,
+        options: HibernateOptions,
+        encode_ctx: impl FnOnce(&C) -> Result<Vec<u8>, String>,
+    ) -> Result<HibernationReceipt, HibernationError> {
         let context = encode_ctx(self.context()).map_err(HibernationError::Context)?;
         let group = encode_instance_group(self.group());
         let used_pages = self.used_pages();
@@ -565,13 +850,25 @@ impl<C> WorldSlot<C> {
                 "memory length is not chunk aligned".into(),
             ));
         }
+        let delta = match base {
+            None => None,
+            Some(b) => {
+                if b.header.memory_bytes > memory.len() as u64 {
+                    return Err(HibernationError::Incompatible(
+                        "base image has more memory than this world".into(),
+                    ));
+                }
+                let extents = diff_against_base(memory, &b.file, &b.path, &b.header)?;
+                Some((b.header.world_state_digest, b.header.memory_bytes, extents))
+            }
+        };
 
         let mut header = Vec::with_capacity(256 + group.len() + context.len());
         let fixed = (|| -> Result<(), String> {
             header.extend_from_slice(&WORLD_HIBERNATION_MAGIC);
             header.extend_from_slice(&WORLD_HIBERNATION_FORMAT_VERSION.to_le_bytes());
             header.push(ENDIANNESS_LITTLE);
-            header.push(0);
+            header.push(if delta.is_some() { FLAG_DELTA } else { 0 });
             header.extend_from_slice(&used_pages.pages().to_le_bytes());
             header.extend_from_slice(&reservation_pages.pages().to_le_bytes());
             write_len_prefixed_str(&mut header, std::env::consts::ARCH)?;
@@ -582,12 +879,30 @@ impl<C> WorldSlot<C> {
         // Offsets and digests are patched in after the memory is written.
         let lengths_at = header.len();
         header.resize(lengths_at + 4 * 8 + 2 * DIGEST_LEN, 0);
+        let mut extent_bytes = Vec::new();
+        if let Some((base_digest, base_bytes, extents)) = &delta {
+            let fields = (|| -> Result<(), String> {
+                header.extend_from_slice(base_digest);
+                write_u64_usize(&mut header, *base_bytes as usize)?;
+                write_u64_usize(&mut header, extents.len())?;
+                for &(start, len) in extents {
+                    write_u64_usize(&mut extent_bytes, start as usize)?;
+                    write_u64_usize(&mut extent_bytes, len as usize)?;
+                }
+                Ok(())
+            })();
+            fields.map_err(HibernationError::Context)?;
+        }
         header.extend_from_slice(&group);
         header.extend_from_slice(&context);
+        header.extend_from_slice(&extent_bytes);
         let header_end = header.len() as u64 + DIGEST_LEN as u64;
         let memory_offset =
             align_up(header_end).ok_or_else(|| corrupt("header length overflow"))?;
         let memory_bytes = memory.len() as u64;
+        let stored_bytes = delta
+            .as_ref()
+            .map_or(memory_bytes, |d| d.2.iter().map(|e| e.1).sum());
 
         let tmp = temp_path(path)?;
         let result = (|| -> Result<HibernationReceipt, HibernationError> {
@@ -600,10 +915,15 @@ impl<C> WorldSlot<C> {
             if options.drop_page_cache {
                 wasmer_vm::drop_file_cache(&file).map_err(io_error(&tmp))?;
             }
-            file.set_len(memory_offset + memory_bytes)
+            file.set_len(memory_offset + stored_bytes)
                 .map_err(io_error(&tmp))?;
-            let (memory_digest, non_zero_chunks) =
-                write_sparse_memory(&file, &tmp, memory, memory_offset)?;
+            let (memory_digest, non_zero_chunks) = match &delta {
+                None => write_sparse_memory(&file, &tmp, memory, memory_offset)?,
+                Some((_, _, extents)) => (
+                    write_extents(&file, &tmp, memory, memory_offset, extents)?,
+                    stored_bytes / CHECKPOINT_CHUNK_SIZE as u64,
+                ),
+            };
             let world_state_digest = state_digest(used_pages, &memory_digest, &group, &context);
 
             let mut lengths = Vec::with_capacity(4 * 8 + 2 * DIGEST_LEN);
@@ -622,7 +942,7 @@ impl<C> WorldSlot<C> {
             header.extend_from_slice(mac.as_bytes());
             file.write_all_at(&header, 0).map_err(io_error(&tmp))?;
             if options.durable {
-                file.sync_all().map_err(io_error(&tmp))?;
+                sync_file(&file, options).map_err(io_error(&tmp))?;
             }
             if options.drop_page_cache {
                 wasmer_vm::drop_file_cache(&file).map_err(io_error(&tmp))?;
@@ -632,7 +952,7 @@ impl<C> WorldSlot<C> {
                 world_state_digest,
                 memory_digest,
                 used_pages,
-                file_bytes: memory_offset + memory_bytes,
+                file_bytes: memory_offset + stored_bytes,
                 header_bytes: memory_offset,
                 non_zero_chunks,
             })
@@ -640,7 +960,7 @@ impl<C> WorldSlot<C> {
         .and_then(|receipt| {
             fs::rename(&tmp, path).map_err(io_error(path))?;
             if options.durable {
-                sync_dir(path)?;
+                sync_dir(path, options)?;
             }
             Ok(receipt)
         });
@@ -650,7 +970,8 @@ impl<C> WorldSlot<C> {
         result
     }
 
-    /// Wake a world from a hibernation image by mapping its memory on demand.
+    /// Wake a world from a full hibernation image by mapping its memory on
+    /// demand.
     ///
     /// Verification runs before any memory is reserved. The returned slot's
     /// memory is a private mapping of the file: touching a page faults it in,
@@ -662,24 +983,41 @@ impl<C> WorldSlot<C> {
         options: &WakeOptions,
         decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
     ) -> Result<Self, HibernationError> {
-        let path = path.as_ref();
+        Self::wake(engine, path.as_ref(), None, options, decode_ctx)
+    }
+
+    /// Wake a world from a delta image written by
+    /// [`WorldSlot::hibernate_delta_to_file`] against the image at
+    /// `base_path`. The base is mapped and the changed pages are mapped over
+    /// it; nothing is read until the guest touches it. Both files must stay
+    /// unmodified while any slot or memory mounted from them is alive.
+    pub fn wake_delta_from_file(
+        engine: &Engine,
+        path: impl AsRef<Path>,
+        base_path: impl AsRef<Path>,
+        options: &WakeOptions,
+        decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
+    ) -> Result<Self, HibernationError> {
+        Self::wake(
+            engine,
+            path.as_ref(),
+            Some(base_path.as_ref()),
+            options,
+            decode_ctx,
+        )
+    }
+
+    fn wake(
+        engine: &Engine,
+        path: &Path,
+        base_path: Option<&Path>,
+        options: &WakeOptions,
+        decode_ctx: impl FnOnce(&[u8]) -> Result<C, String>,
+    ) -> Result<Self, HibernationError> {
         let file = File::open(path).map_err(io_error(path))?;
         let parsed = parse_image(&file, path, options.max_metadata_bytes)?;
         let header = &parsed.header;
-        if header.arch != std::env::consts::ARCH {
-            return Err(HibernationError::Incompatible(format!(
-                "image architecture `{}`, host `{}`",
-                header.arch,
-                std::env::consts::ARCH
-            )));
-        }
-        let engine_id = engine.deterministic_id();
-        if header.engine_deterministic_id != engine_id {
-            return Err(HibernationError::Incompatible(format!(
-                "image engine `{}`, host engine `{engine_id}`",
-                header.engine_deterministic_id
-            )));
-        }
+        check_host(engine, header)?;
         if let Some(expected) = options.expected_world_state_digest
             && expected != header.world_state_digest
         {
@@ -688,8 +1026,34 @@ impl<C> WorldSlot<C> {
                 found: header.world_state_digest,
             });
         }
+        let base = match (header.base, base_path) {
+            (None, None) => None,
+            (Some(_), None) => {
+                return Err(HibernationError::Incompatible(
+                    "delta image: wake it with wake_delta_from_file and its base".into(),
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(HibernationError::Incompatible(
+                    "full image: wake it with wake_from_file".into(),
+                ));
+            }
+            (Some(wanted), Some(p)) => {
+                let base = open_base(engine, p)?;
+                if base.header.world_state_digest != wanted.world_state_digest {
+                    return Err(HibernationError::StateMismatch {
+                        expected: wanted.world_state_digest,
+                        found: base.header.world_state_digest,
+                    });
+                }
+                if base.header.memory_bytes != wanted.memory_bytes {
+                    return Err(corrupt("base memory length differs from the delta's record"));
+                }
+                Some(base)
+            }
+        };
         if options.verification == WakeVerification::Full {
-            verify_memory_region(&file, path, header)?;
+            verify_memory_region(&file, path, &parsed, base.as_ref())?;
         }
         let group = decode_instance_group(&parsed.group).map_err(HibernationError::Corrupt)?;
         let context = decode_ctx(&parsed.context).map_err(HibernationError::Context)?;
@@ -697,17 +1061,49 @@ impl<C> WorldSlot<C> {
             .reservation_override
             .unwrap_or(header.reservation_pages)
             .max(header.used_pages);
+        let stored = parsed.stored_bytes();
         if options.prefetch {
-            // Only a hint: when it fails, pages still fault in on demand.
-            let _ =
-                wasmer_vm::prefetch_file_range(&file, header.memory_offset, header.memory_bytes);
+            // Only hints: when they fail, pages still fault in on demand.
+            let _ = wasmer_vm::prefetch_file_range(&file, header.memory_offset, stored);
+            if let Some(b) = &base {
+                let _ = wasmer_vm::prefetch_file_range(
+                    &b.file,
+                    b.header.memory_offset,
+                    b.header.memory_bytes,
+                );
+            }
         }
-        let memory = CowMemoryBuffer::map_file_private(
-            Arc::new(file),
-            header.memory_offset,
-            header.used_pages,
-            reservation,
-        )
+        let memory = match base {
+            None => CowMemoryBuffer::map_file_private(
+                Arc::new(file),
+                header.memory_offset,
+                header.used_pages,
+                reservation,
+            ),
+            Some(b) => {
+                let mut extents = Vec::with_capacity(parsed.extents.len());
+                let mut at = header.memory_offset;
+                for &(start, len) in &parsed.extents {
+                    extents.push(wasmer_vm::FileExtent {
+                        memory_offset: start,
+                        file_offset: at,
+                        len,
+                    });
+                    at += len;
+                }
+                let base_len = usize::try_from(b.header.memory_bytes)
+                    .map_err(|_| corrupt("base memory too large"))?;
+                CowMemoryBuffer::map_file_layers(
+                    Arc::new(b.file),
+                    b.header.memory_offset,
+                    base_len,
+                    Some(Arc::new(file)),
+                    &extents,
+                    header.used_pages,
+                    reservation,
+                )
+            }
+        }
         .map_err(|e| HibernationError::Memory(e.to_string()))?;
         Ok(Self::new(Arc::new(memory), group, context))
     }

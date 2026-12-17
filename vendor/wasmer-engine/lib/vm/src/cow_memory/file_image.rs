@@ -12,15 +12,33 @@ use std::os::fd::AsRawFd;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// One immutable memory region inside an image file.
-struct Image {
+/// One immutable range of an image file mapped at `memory_offset`.
+struct Layer {
     file: Arc<File>,
-    offset: u64,
+    file_offset: u64,
+    memory_offset: usize,
+    len: usize,
+}
+
+/// A page-aligned range of a delta file that replaces part of a base image
+/// (see [`CowMemoryBuffer::map_file_layers`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileExtent {
+    /// Byte offset in linear memory.
+    pub memory_offset: u64,
+    /// Byte offset in the delta file.
+    pub file_offset: u64,
+    /// Length in bytes.
+    pub len: u64,
 }
 
 pub(super) struct FileView {
-    image: Arc<Image>,
-    // True while the mapped bytes still equal the file. Cleared on any write
+    // Applied in order: later layers cover earlier ones.
+    layers: Arc<[Layer]>,
+    // Bytes of linear memory backed by the first layer; the rest up to
+    // `used_pages` is fresh zero memory.
+    base_len: usize,
+    // True while the mapped bytes still equal the files. Cleared on any write
     // or escaped pointer and never set again.
     original: AtomicBool,
 }
@@ -35,58 +53,108 @@ fn map_error(what: &str) -> MemoryError {
     MemoryError::Region(format!("{what}: {}", std::io::Error::last_os_error()))
 }
 
-/// Replace `[0, len)` of `region` with a private mapping of the image and
-/// reset `[len, prev_accessible)` to inaccessible zero pages.
-fn map_into(
-    region: &mut RawRegion,
-    image: &Image,
+fn os_offset(value: u64) -> Result<libc::off_t, MemoryError> {
+    libc::off_t::try_from(value)
+        .map_err(|_| MemoryError::Region("file image offset overflow".to_string()))
+}
+
+/// Replace `[addr, addr + len)` of a reservation with `prot` pages that are
+/// either a private mapping of `file` at `offset` or fresh zero memory.
+///
+/// # Safety
+///
+/// `[addr, addr + len)` must lie inside a reservation owned by the caller, and
+/// no guest code or borrowed slice may be reading it during the call.
+unsafe fn map_fixed(
+    addr: usize,
     len: usize,
+    prot: libc::c_int,
+    file: Option<(&File, libc::off_t)>,
+) -> Result<(), MemoryError> {
+    if len == 0 {
+        return Ok(());
+    }
+    let (flags, fd, offset) = match file {
+        Some((f, off)) => (libc::MAP_PRIVATE | libc::MAP_FIXED, f.as_raw_fd(), off),
+        None => (libc::MAP_PRIVATE | libc::MAP_ANON | libc::MAP_FIXED, -1, 0),
+    };
+    // SAFETY: the caller guarantees the range is ours and unused, so MAP_FIXED
+    // only replaces our own pages. A file mapping keeps the file object alive
+    // until it is unmapped; the file length was checked by the caller.
+    let mapped = unsafe { libc::mmap(addr as *mut libc::c_void, len, prot, flags, fd, offset) };
+    if mapped == libc::MAP_FAILED {
+        return Err(map_error("mmap of hibernation image failed"));
+    }
+    Ok(())
+}
+
+/// Lay `layers` over `[0, used)` of `region` and reset `[used, prev_accessible)`
+/// to inaccessible zero pages. `[base_len, used)` becomes fresh zero memory
+/// before the remaining layers are applied.
+fn apply_layers(
+    region: &mut RawRegion,
+    layers: &[Layer],
+    base_len: usize,
+    used: usize,
     prev_accessible: usize,
 ) -> Result<(), MemoryError> {
-    if len > region.total_bytes || prev_accessible > region.total_bytes {
+    if used > region.total_bytes || prev_accessible > region.total_bytes || base_len > used {
         return Err(MemoryError::Region(
             "file image mapping exceeds reservation".to_string(),
         ));
     }
-    if len > 0 {
-        let offset = libc::off_t::try_from(image.offset)
-            .map_err(|_| MemoryError::Region("file image offset overflow".to_string()))?;
-        // SAFETY: `[region.addr, region.addr + len)` lies inside the reservation
-        // owned by `region` (checked above), so MAP_FIXED only replaces pages we
-        // own. The caller holds `&mut` access to the buffer, so no guest or
-        // borrowed slice is reading these pages during the swap. The file was
-        // checked to cover `offset + len` bytes before the image was created and
-        // the mapping keeps the file object alive until it is unmapped.
-        let mapped = unsafe {
-            libc::mmap(
-                region.addr as *mut libc::c_void,
-                len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_FIXED,
-                image.file.as_raw_fd(),
-                offset,
-            )
-        };
-        if mapped == libc::MAP_FAILED {
-            return Err(map_error("mmap of hibernation image failed"));
+    let rw = libc::PROT_READ | libc::PROT_WRITE;
+    for (i, layer) in layers.iter().enumerate() {
+        if layer.memory_offset.checked_add(layer.len).is_none_or(|e| e > used) {
+            return Err(MemoryError::Region("file layer outside memory".to_string()));
+        }
+        // SAFETY: the layer lies inside `[0, used)`, which is inside the
+        // reservation owned by `region` (checked above). The caller holds
+        // `&mut` access to the buffer, so nothing reads these pages meanwhile.
+        unsafe {
+            map_fixed(
+                region.addr + layer.memory_offset,
+                layer.len,
+                rw,
+                Some((&layer.file, os_offset(layer.file_offset)?)),
+            )?;
+        }
+        if i == 0 {
+            // SAFETY: same reservation; the part above the base becomes fresh
+            // zero memory so it cannot show stale bytes.
+            unsafe { map_fixed(region.addr + base_len, used - base_len, rw, None)? };
         }
     }
-    if prev_accessible > len {
-        // SAFETY: same reservation as above; the tail becomes fresh
-        // inaccessible zero pages so a later grow cannot see stale bytes.
-        let mapped = unsafe {
-            libc::mmap(
-                (region.addr + len) as *mut libc::c_void,
-                prev_accessible - len,
-                libc::PROT_NONE,
-                libc::MAP_PRIVATE | libc::MAP_ANON | libc::MAP_FIXED,
-                -1,
-                0,
-            )
-        };
-        if mapped == libc::MAP_FAILED {
-            return Err(map_error("tail reset after image mapping failed"));
-        }
+    if layers.is_empty() {
+        // SAFETY: same reservation as above.
+        unsafe { map_fixed(region.addr, used, rw, None)? };
+    }
+    if prev_accessible > used {
+        // SAFETY: same reservation; the tail becomes inaccessible zero pages
+        // so a later grow cannot see stale bytes.
+        unsafe { map_fixed(region.addr + used, prev_accessible - used, libc::PROT_NONE, None)? };
+    }
+    Ok(())
+}
+
+fn check_file_range(file: &File, offset: u64, len: usize) -> Result<(), MemoryError> {
+    let page = region::page::size() as u64;
+    if !offset.is_multiple_of(page) || !(len as u64).is_multiple_of(page) {
+        return Err(MemoryError::InvalidMemory {
+            reason: format!("image range {offset}+{len} is not aligned to {page}"),
+        });
+    }
+    let end = offset
+        .checked_add(len as u64)
+        .ok_or_else(|| MemoryError::Generic("image range overflow".to_string()))?;
+    let file_len = file
+        .metadata()
+        .map_err(|e| MemoryError::Region(format!("image metadata: {e}")))?
+        .len();
+    if file_len < end {
+        return Err(MemoryError::InvalidMemory {
+            reason: format!("image file holds {file_len} bytes, needs {end}"),
+        });
     }
     Ok(())
 }
@@ -107,65 +175,110 @@ impl CowMemoryBuffer {
         reservation_pages: Pages,
     ) -> Result<Self, MemoryError> {
         let len = used_pages.bytes().0;
-        let page = region::page::size() as u64;
-        if !offset.is_multiple_of(page) {
+        Self::map_file_layers(file, offset, len, None, &[], used_pages, reservation_pages)
+    }
+
+    /// Map a base image and lay page-aligned ranges of a delta file over it.
+    ///
+    /// `[0, base_len)` comes from `base` at `base_offset`, the rest of
+    /// `used_pages` starts as zero, and every extent then replaces its range
+    /// with the matching bytes of `delta`. Nothing is read now; pages fault
+    /// in on first access and guest writes stay private. Extents must be
+    /// aligned to the host page size and lie inside `used_pages`. Neither file
+    /// may change while any buffer mapped from them exists.
+    pub fn map_file_layers(
+        base: Arc<File>,
+        base_offset: u64,
+        base_len: usize,
+        delta: Option<Arc<File>>,
+        extents: &[FileExtent],
+        used_pages: Pages,
+        reservation_pages: Pages,
+    ) -> Result<Self, MemoryError> {
+        let used = used_pages.bytes().0;
+        if base_len > used {
             return Err(MemoryError::InvalidMemory {
-                reason: format!("image offset {offset} is not aligned to {page}"),
+                reason: format!("base image of {base_len} bytes exceeds {used} used bytes"),
             });
         }
-        let end = offset
-            .checked_add(len as u64)
-            .ok_or_else(|| MemoryError::Generic("image range overflow".to_string()))?;
-        let file_len = file
-            .metadata()
-            .map_err(|e| MemoryError::Region(format!("image metadata: {e}")))?
-            .len();
-        if file_len < end {
-            return Err(MemoryError::InvalidMemory {
-                reason: format!("image file holds {file_len} bytes, needs {end}"),
-            });
+        check_file_range(&base, base_offset, base_len)?;
+        let mut layers = Vec::with_capacity(1 + extents.len());
+        layers.push(Layer {
+            file: base,
+            file_offset: base_offset,
+            memory_offset: 0,
+            len: base_len,
+        });
+        if !extents.is_empty() {
+            let delta = delta.ok_or_else(|| MemoryError::InvalidMemory {
+                reason: "extents without a delta file".to_string(),
+            })?;
+            for e in extents {
+                let len = usize::try_from(e.len)
+                    .map_err(|_| MemoryError::Generic("extent length overflow".to_string()))?;
+                let at = usize::try_from(e.memory_offset)
+                    .map_err(|_| MemoryError::Generic("extent offset overflow".to_string()))?;
+                let page = region::page::size();
+                if !at.is_multiple_of(page) || at.checked_add(len).is_none_or(|end| end > used) {
+                    return Err(MemoryError::InvalidMemory {
+                        reason: format!("extent {at}+{len} is misaligned or outside memory"),
+                    });
+                }
+                check_file_range(&delta, e.file_offset, len)?;
+                layers.push(Layer {
+                    file: Arc::clone(&delta),
+                    file_offset: e.file_offset,
+                    memory_offset: at,
+                    len,
+                });
+            }
         }
         let mut out = Self::allocate(reservation_pages, used_pages)?;
-        let image = Arc::new(Image { file, offset });
-        map_into(&mut out.region, &image, len, len)?;
+        apply_layers(&mut out.region, &layers, base_len, used, used)?;
         out.file_view = Some(FileView {
-            image,
+            layers: layers.into(),
+            base_len,
             original: AtomicBool::new(true),
         });
         Ok(out)
     }
 
-    /// True while this buffer is an unmodified private mapping of an image file.
+    /// True while this buffer is an unmodified private mapping of image files.
     pub fn is_file_backed(&self) -> bool {
-        self.original_file().is_some()
+        self.original_view().is_some()
     }
 
-    fn original_file(&self) -> Option<&Arc<Image>> {
+    fn original_view(&self) -> Option<&FileView> {
         let view = self.file_view.as_ref()?;
-        (!self.zero_on_drop && view.original.load(Ordering::Relaxed)).then_some(&view.image)
+        (!self.zero_on_drop && view.original.load(Ordering::Relaxed)).then_some(view)
     }
 
-    /// Another private mapping of the same file. Returns `None` if this buffer
+    /// Another private mapping of the same files. Returns `None` if this buffer
     /// is not an unmodified file mapping.
     pub(super) fn file_fork(&self) -> Option<Result<Self, MemoryError>> {
-        let image = self.original_file()?;
-        Some(Self::map_file_private(
-            Arc::clone(&image.file),
-            image.offset,
-            self.used_pages,
-            self.used_pages,
-        ))
+        let view = self.original_view()?;
+        let used = self.byte_len();
+        Some((|| {
+            let mut out = Self::allocate(self.used_pages, self.used_pages)?;
+            apply_layers(&mut out.region, &view.layers, view.base_len, used, used)?;
+            out.file_view = Some(FileView {
+                layers: Arc::clone(&view.layers),
+                base_len: view.base_len,
+                original: AtomicBool::new(true),
+            });
+            Ok(out)
+        })())
     }
 
-    /// Rewind this working buffer by mapping `src`'s file instead of copying.
+    /// Rewind this working buffer by mapping `src`'s files instead of copying.
     /// Returns `None` if `src` is not an unmodified file mapping.
     pub(super) fn file_overwrite(&mut self, src: &Self) -> Option<Result<(), MemoryError>> {
-        let image = src.original_file()?;
+        let view = src.original_view()?;
         let len = src.byte_len();
         let prev = self.byte_len();
-        let result = map_into(&mut self.region, image, len, prev);
+        let result = apply_layers(&mut self.region, &view.layers, view.base_len, len, prev);
         // The working buffer is writable by the guest, so it never claims to
-        // equal the file.
+        // equal the files.
         self.file_view = None;
         if result.is_ok() {
             self.used_pages = src.used_pages;
@@ -242,6 +355,27 @@ pub fn prefetch_file_range(file: &File, offset: u64, len: u64) -> std::io::Resul
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let _ = (file, offset, len);
     Ok(())
+}
+
+/// Host page size: the granularity of [`FileExtent`]s.
+pub fn host_page_size() -> usize {
+    region::page::size()
+}
+
+/// Flush `file` to stable storage so it survives power loss. On macOS this is
+/// `F_FULLFSYNC` (plain `fsync` only reaches the drive's volatile cache); on
+/// other systems it is `fsync`, which already asks the drive to flush.
+pub fn full_sync(file: &File) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: valid open descriptor and a command without an argument.
+        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_FULLFSYNC) } == -1 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    file.sync_all()
 }
 
 /// Make sure `[offset, offset + len)` of a file that was extended with
