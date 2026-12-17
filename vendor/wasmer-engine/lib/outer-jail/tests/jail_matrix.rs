@@ -11,7 +11,17 @@
 //!   the strict-refusal and best-effort probes instead of the full matrix.
 //! - `OUTER_JAIL_LATENCY=<n>`: also measure `apply()` in `n` fresh processes.
 //!
-//! Output lines start with `MATRIX_ROW`, `MATRIX_SUMMARY` or `LATENCY_NS`.
+//! - `OUTER_JAIL_NOAPPLY=1`: probes do not call `apply()`. Alone this shows
+//!   what an unprotected process can do. With `OUTER_JAIL_WRAP` it scores
+//!   another jail on the same probes.
+//! - `OUTER_JAIL_WRAP=<argv>`: launch every probe through this command
+//!   (split on spaces, `{base}` becomes the scratch root), for example bwrap.
+//! - `OUTER_JAIL_LABEL=<name>`: name printed in the summary.
+//! - `OUTER_JAIL_STARTUP=<n>`: time `n` launches of a probe that does nothing.
+//! - `OUTER_JAIL_ONLY_STARTUP=1`: skip the probes and only take that timing.
+//!
+//! Output lines start with `MATRIX_ROW`, `MATRIX_SUMMARY`, `LATENCY_NS` or
+//! `STARTUP_NS`.
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
@@ -35,7 +45,8 @@ mod linux {
     use std::fmt::Write as _;
     use std::os::unix::process::ExitStatusExt;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
     use wasmer_outer_jail::{Enforcement, JailError, OuterJailPolicy, apply};
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -723,8 +734,33 @@ mod linux {
         }
     }
 
+    /// Probes that test `apply()` itself and mean nothing under another jail.
+    const APPLY_ONLY: &[&str] = &["refuses_with_threads"];
+
+    const PROBE_LIMIT: Duration = Duration::from_secs(20);
+
+    /// Probes that would stop or end the matrix itself when nothing jails them.
+    const UNSAFE_UNJAILED: &[&str] = &["kill_init", "kill_parent", "kill_all", "ptrace_attach_parent"];
+
+    fn external() -> bool {
+        std::env::var_os("OUTER_JAIL_NOAPPLY").is_some()
+    }
+
     fn child(name: &str) -> ! {
         let d = dirs();
+        if external() || name == "noop" {
+            if !external()
+                && let Err(error) = apply(&policy(&d))
+            {
+                println!("PROBE_RESULT apply_failed {error}");
+                std::process::exit(3);
+            }
+            match if name == "noop" { Ok(()) } else { run_probe(name, &d) } {
+                Ok(()) => println!("PROBE_RESULT ok"),
+                Err(e) => println!("PROBE_RESULT errno={e}"),
+            }
+            std::process::exit(0);
+        }
         if name == "refuses_with_threads" {
             let (tx, rx) = std::sync::mpsc::channel::<()>();
             let handle = std::thread::spawn(move || {
@@ -791,14 +827,49 @@ mod linux {
     }
 
     fn spawn(name: &str, d: &Dirs) -> (String, String) {
-        let Ok(exe) = std::env::current_exe() else {
+        // Resolved once: an unjailed probe can unmount /proc under the matrix.
+        static EXE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+        let Some(exe) = EXE.get_or_init(|| std::env::current_exe().ok()) else {
             std::process::exit(91)
         };
-        let out = Command::new(exe)
+        let wrap = std::env::var("OUTER_JAIL_WRAP").unwrap_or_default();
+        let mut argv = wrap
+            .split_whitespace()
+            .map(|a| a.replace("{base}", &d.base.to_string_lossy()));
+        let mut command = match argv.next() {
+            Some(program) => {
+                let mut command = Command::new(program);
+                command.args(argv).arg(exe);
+                command
+            }
+            None => Command::new(exe),
+        };
+        let child = command
             .env("OUTER_JAIL_PROBE", name)
             .env("OUTER_JAIL_DIR", &d.base)
-            .stdin(std::process::Stdio::null())
-            .output();
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
+        let Ok(child) = child else {
+            return ("spawn_failed".into(), String::new());
+        };
+        // A probe that succeeds against a weaker jail can freeze its own
+        // sandbox, so end any launch that outlives the limit.
+        let pid = child.id() as libc::pid_t;
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        let watchdog = std::thread::spawn(move || {
+            let hung = wait.recv_timeout(PROBE_LIMIT).is_err();
+            if hung {
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+            hung
+        });
+        let out = child.wait_with_output();
+        let _ = done.send(());
+        if watchdog.join().unwrap_or(false) {
+            return ("hung".into(), String::new());
+        }
         let Ok(out) = out else {
             return ("spawn_failed".into(), String::new());
         };
@@ -810,8 +881,11 @@ mod linux {
             .lines()
             .filter_map(|l| l.strip_prefix("PROBE_RESULT "))
             .next_back()
-            .unwrap_or("no_result")
-            .to_string();
+            .map(str::to_string)
+            .unwrap_or_else(|| match out.status.code() {
+                Some(0) | None => "no_result".into(),
+                Some(code) => format!("exit={code}"),
+            });
         (line, stdout)
     }
 
@@ -891,9 +965,22 @@ mod linux {
                 "MATRIX_SUMMARY {{\"mode\":\"no_landlock\",\"uid\":{uid},\"landlock_abi\":{abi},\"failures\":{failures}}}"
             );
         } else {
-            for probe in probes() {
+            let only_startup = std::env::var_os("OUTER_JAIL_ONLY_STARTUP").is_some();
+            for probe in probes().into_iter().filter(|_| !only_startup) {
+                let unwrapped = std::env::var_os("OUTER_JAIL_WRAP").is_none();
+                if external()
+                    && (APPLY_ONLY.contains(&probe.name) || unwrapped && UNSAFE_UNJAILED.contains(&probe.name))
+                {
+                    continue;
+                }
                 let (observed, _) = spawn(probe.name, &d);
-                let passed = probe.expect.matches(&observed);
+                // Another jail may block an attempt in its own way, so there
+                // any outcome except success counts as blocked.
+                let passed = if external() && probe.escape {
+                    observed != "ok"
+                } else {
+                    probe.expect.matches(&observed)
+                };
                 failures += usize::from(!passed);
                 if probe.escape {
                     escapes += 1;
@@ -913,8 +1000,30 @@ mod linux {
                 );
             }
             println!(
-                "MATRIX_SUMMARY {{\"mode\":\"full\",\"uid\":{uid},\"landlock_abi\":{abi},\"escapes\":{escapes},\"blocked\":{blocked},\"controls\":{controls},\"controls_ok\":{controls_ok},\"failures\":{failures}}}"
+                "MATRIX_SUMMARY {{\"mode\":\"full\",\"jail\":{},\"uid\":{uid},\"landlock_abi\":{abi},\"escapes\":{escapes},\"blocked\":{blocked},\"controls\":{controls},\"controls_ok\":{controls_ok},\"failures\":{failures}}}",
+                json_str(&std::env::var("OUTER_JAIL_LABEL").unwrap_or_else(|_| "wasmer-outer-jail".into()))
             );
+            if let Some(n) = std::env::var("OUTER_JAIL_STARTUP")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+            {
+                let mut samples = Vec::with_capacity(n);
+                for _ in 0..n {
+                    let started = std::time::Instant::now();
+                    let (line, _) = spawn("noop", &d);
+                    let elapsed = started.elapsed().as_nanos();
+                    if line == "ok" {
+                        samples.push(elapsed.to_string());
+                    } else {
+                        failures += 1;
+                    }
+                }
+                println!("STARTUP_NS [{}]", samples.join(","));
+            }
+            if external() {
+                let _ = std::fs::remove_dir_all(&d.base);
+                std::process::exit(0);
+            }
             if let Some(n) = std::env::var("OUTER_JAIL_LATENCY")
                 .ok()
                 .and_then(|v| v.parse::<usize>().ok())
