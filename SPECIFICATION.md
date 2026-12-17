@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:40:06Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T02:58:48Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -45,7 +45,7 @@
 | `CHK-08` | **Environment branching** | Duplicate an existing environment into independent copies. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-09` | **Environment rewind** | Restore an earlier execution state. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-10` | **Recursive branching** | Support branches that create additional branches. | `P0` | `P0-Launch` | **Validated** |
-| `CHK-11` | **Dirty-page tracking** | Identify and restore only modified memory pages. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `CHK-11` | **Dirty-page tracking** | Identify and restore only modified memory pages. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-12` | **Linux-native CoW** | Implement efficient checkpointing on production Linux infrastructure. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `CHK-13` | **Persistent checkpoints** | Save environments to disk or object storage. | `P1` | `P1` | **Validated** |
 | `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Validated** |

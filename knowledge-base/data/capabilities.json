@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:40:06Z",
+  "updated_at_utc": "2026-12-17T02:58:48Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -580,14 +580,22 @@
       "description": "Identify and restore only modified memory pages.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "benchmarks/wlk/linux_images.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/LinuxDirtyPages.md",
+        "benchmarks/wlk/linux_dirty.py"
       ],
       "evidence": [
-        "Linux /proc/self/pagemap reader implemented in wasix/exec"
+        "Linux /proc/self/pagemap reader implemented in wasix/exec",
+        "records/CHK-11/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add soft-dirty / UFFDIO_WP write-protect fast reset loop."
+      "gaps": ""
     },
     {
       "id": "CHK-12",
@@ -599,12 +607,20 @@
       "status": "Partially Implemented",
       "code_locations": [
         "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "benchmarks/omniworld/LinuxImages.md",
+        "benchmarks/wlk/linux_guest.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/wlk/linux_images.py"
       ],
       "evidence": [
-        "Linux sealed memfd Base implemented"
+        "Linux sealed memfd Base implemented",
+        "records/CHK-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64."
+      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 \u00b5s on physical x86-64 and ARM64 Linux hosts."
     },
     {
       "id": "CHK-13",
@@ -1994,7 +2010,13 @@
         "benchmarks/omniworld/incident_grpo.py",
         "benchmarks/omniworld/test_incident_grpo.py",
         "benchmarks/omniworld/GroupTraining.md",
-        "benchmarks/wlk/group_training.py"
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/omniworld/incident_training.py",
+        "benchmarks/omniworld/test_incident_training.py",
+        "benchmarks/omniworld/TrainingResults.md",
+        "records/RL-12k/learning.csv",
+        "records/RL-12k/evaluation.csv",
+        "benchmarks/wlk/training_curves.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -2007,7 +2029,8 @@
         "records/RL-12g/02-experiment-and-benchmark.json",
         "records/RL-12h/02-experiment-and-benchmark.json",
         "records/RL-12i/02-experiment-and-benchmark.json",
-        "records/RL-12j/02-experiment-and-benchmark.json"
+        "records/RL-12j/02-experiment-and-benchmark.json",
+        "records/RL-12k/02-experiment-and-benchmark.json"
       ],
       "gaps": ""
     },
