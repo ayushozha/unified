@@ -9,7 +9,7 @@ use std::{
 enum State {
     Idle,
     Running(Instant),
-    Cancelled,
+    Cancelled(Instant),
     Closed,
 }
 
@@ -21,10 +21,13 @@ struct Timer {
 impl Timer {
     fn set(&self, new: State) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        // Each executor has one fixed duration. A new call can only move the
-        // deadline later. Leave the thread sleeping until its earlier check.
-        let wake = matches!(new, State::Closed)
-            || (matches!(*state, State::Idle) && matches!(new, State::Running(_)));
+        // A disarmed worker may still be sleeping until its previous cutoff.
+        // Wake it if the new cutoff moves earlier. An earlier check can stand.
+        let wake = match (&*state, &new) {
+            (_, State::Closed) | (State::Idle, State::Running(_)) => true,
+            (State::Cancelled(old), State::Running(next)) => next < old,
+            _ => false,
+        };
         *state = new;
         if wake {
             self.changed.notify_one();
@@ -53,7 +56,7 @@ impl Watchdog {
                 loop {
                     state = match *state {
                         State::Closed => break,
-                        State::Idle | State::Cancelled => {
+                        State::Idle | State::Cancelled(_) => {
                             *state = State::Idle;
                             worker
                                 .changed
@@ -91,10 +94,15 @@ impl Watchdog {
         ))
     }
 
-    pub(super) fn arm(&self, limit: Duration) -> Result<Armed<'_>, Error> {
-        let end = Instant::now()
+    pub(super) fn arm(&self, limit: Duration, cutoff: Option<Instant>) -> Result<Armed<'_>, Error> {
+        let now = Instant::now();
+        let ceiling = now
             .checked_add(limit)
             .ok_or(Error::Config("deadline out of range"))?;
+        let end = cutoff.map_or(ceiling, |value| value.min(ceiling));
+        if end <= now {
+            return Err(Error::Timeout);
+        }
         self.timer.set(State::Running(end));
         Ok(Armed(&self.timer, end))
     }
@@ -119,6 +127,6 @@ impl Armed<'_> {
 
 impl Drop for Armed<'_> {
     fn drop(&mut self) {
-        self.0.set(State::Cancelled);
+        self.0.set(State::Cancelled(self.1));
     }
 }

@@ -364,6 +364,37 @@ impl World {
 
     /// Run a numeric export. A trap or fuel failure discards all guest changes.
     pub fn call(&mut self, name: &str, args: &[Value]) -> Result<Box<[Value]>, Error> {
+        self.call_inner(name, args, None)
+    }
+
+    /// Run a numeric export before a host-supplied monotonic deadline.
+    ///
+    /// Requires a program compiled with [`WorldBuilder::timeout`]. The fixed
+    /// timeout remains an upper bound on guest execution. Pass a deadline
+    /// from before queueing to include time spent waiting for a worker.
+    /// Late results are discarded. A busy shared budget returns
+    /// [`std::io::ErrorKind::WouldBlock`] instead of blocking for credits.
+    pub fn call_until(
+        &mut self,
+        name: &str,
+        args: &[Value],
+        deadline: Instant,
+    ) -> Result<Box<[Value]>, Error> {
+        if self.program.0.timeout.is_none() {
+            return Err(Error::Config("call deadlines require a configured timeout"));
+        }
+        if deadline <= Instant::now() {
+            return Err(Error::Timeout);
+        }
+        self.call_inner(name, args, Some(deadline))
+    }
+
+    fn call_inner(
+        &mut self,
+        name: &str,
+        args: &[Value],
+        cutoff: Option<Instant>,
+    ) -> Result<Box<[Value]>, Error> {
         WORKER.with(|cache| {
             let mut worker = cache
                 .try_borrow_mut()
@@ -377,7 +408,7 @@ impl World {
                     exec: instantiate(&runtime.engine, &runtime.module)?,
                 }),
             };
-            self.invoke(active, name, args)
+            self.invoke(active, name, args, cutoff)
         })
     }
 
@@ -386,6 +417,7 @@ impl World {
         worker: &mut Worker,
         name: &str,
         args: &[Value],
+        cutoff: Option<Instant>,
     ) -> Result<Box<[Value]>, Error> {
         let exec = &mut worker.exec;
         exec.mount_slot(&self.image).map_err(Error::State)?;
@@ -406,7 +438,17 @@ impl World {
         }
         // Reserve work before entering the guest. Never refund a trap: its
         // final basic block may fail before reaching a metering point.
-        let mut balance = self.budget.as_ref().map(AgentBudget::lock).transpose()?;
+        let mut balance = self
+            .budget
+            .as_ref()
+            .map(|credit| {
+                if cutoff.is_some() {
+                    credit.try_lock()
+                } else {
+                    credit.lock()
+                }
+            })
+            .transpose()?;
         let mut granted = self.program.0.limits.fuel;
         if let Some(account) = &mut balance {
             if account.calls == 0 {
@@ -416,16 +458,18 @@ impl World {
                 return Err(Error::Budget("fuel limit reached"));
             }
             granted = granted.min(account.fuel);
-            account.fuel -= granted;
-            account.calls -= 1;
         }
-        store.set_fuel(granted);
         let guard = worker
             .watchdog
             .as_ref()
             .zip(limit)
-            .map(|(timer, duration)| timer.arm(duration))
+            .map(|(timer, duration)| timer.arm(duration, cutoff))
             .transpose()?;
+        if let Some(account) = &mut balance {
+            account.fuel -= granted;
+            account.calls -= 1;
+        }
+        store.set_fuel(granted);
         let result = function.call(store, args);
         // A fast return may beat a delayed watchdog. Discard late writes either way.
         if guard.is_some_and(|guard| guard.expired()) {
@@ -439,10 +483,17 @@ impl World {
                 _ => Error::Trap(message),
             }
         })?;
-        if let Some(mut account) = balance {
-            account.fuel += store.remaining_fuel().min(granted);
+        let remaining = balance
+            .as_ref()
+            .map(|_| store.remaining_fuel().min(granted));
+        let image = exec.checkpoint_slot(()).map(Arc::new).map_err(Error::State);
+        if cutoff.is_some_and(|end| Instant::now() >= end) {
+            return Err(Error::Timeout);
         }
-        self.image = Arc::new(exec.checkpoint_slot(()).map_err(Error::State)?);
+        if let Some((mut account, unspent)) = balance.zip(remaining) {
+            account.fuel += unspent;
+        }
+        self.image = image?;
         Ok(result)
     }
 
