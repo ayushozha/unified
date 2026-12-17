@@ -85,6 +85,10 @@ impl CraneliftCompiler {
             .config()
             .isa(target)
             .map_err(|error| CompileError::Codegen(error.to_string()))?;
+        let leaf_isa = self
+            .config
+            .leaf_isa(target, &*isa)
+            .map_err(|error| CompileError::Codegen(error.to_string()))?;
         let frontend_config = isa.frontend_config();
         let memory_styles = &compile_info.memory_styles;
         let table_styles = &compile_info.table_styles;
@@ -190,9 +194,15 @@ impl CraneliftCompiler {
 
             let mut code_buf: Vec<u8> = Vec::new();
             let mut ctrl_plane = Default::default();
+            // Choose after translation and middleware. Both code generation
+            // and unwind emission must use the same target for this body.
+            let isa = leaf_isa
+                .as_deref()
+                .filter(|_| simple_leaf(&context.func))
+                .unwrap_or(&*isa);
             let func_name_map = context.func.params.user_named_funcs().clone();
             let result = context
-                .compile(&*isa, &mut ctrl_plane)
+                .compile(isa, &mut ctrl_plane)
                 .map_err(|error| CompileError::Codegen(format!("{error:#?}")))?;
             code_buf.extend_from_slice(result.code_buffer());
 
@@ -243,7 +253,7 @@ impl CraneliftCompiler {
             };
 
             let object = crate::elf::emit_local_function(
-                &*isa,
+                isa,
                 target,
                 *i,
                 &compile_info.module.get_function_name(func_index),
@@ -367,6 +377,26 @@ impl CraneliftCompiler {
     }
 }
 
+// Cranelift still handles stack arguments, probes, and spills. Its call
+// predicate includes tail calls, try_call, and stack switches. Memory can
+// trap even if the instruction has no explicit trap code.
+fn simple_leaf(func: &ir::Function) -> bool {
+    func.layout
+        .blocks()
+        .flat_map(|block| func.layout.block_insts(block))
+        .all(|inst| {
+            let op = func.dfg.insts[inst].opcode();
+            !(op.is_call()
+                || op.can_trap()
+                || op.can_load()
+                || op.can_store()
+                || matches!(
+                    op,
+                    ir::Opcode::GetFramePointer | ir::Opcode::GetReturnAddress
+                ))
+        })
+}
+
 impl Compiler for CraneliftCompiler {
     fn kind(&self) -> wasmer_types::CompilerKind {
         wasmer_types::CompilerKind::Cranelift
@@ -423,6 +453,11 @@ impl Compiler for CraneliftCompiler {
         components
             .into_iter()
             .map(|component| component.to_string())
+            .chain(
+                self.config
+                    .may_omit_leaf_frames()
+                    .then(|| "arm64leaf".to_string()),
+            )
             .collect_vec()
             .join("-")
     }
