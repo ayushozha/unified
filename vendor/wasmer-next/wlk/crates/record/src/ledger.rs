@@ -399,22 +399,41 @@ fn frame_at<'a>(rest: &'a [u8], prev: &Hash, mac: Option<&Mac>) -> Frame<'a> {
 }
 
 struct Scan {
-    good: usize,
+    good: u64,
     chain: Hash,
     torn: u64,
 }
 
+/// Bytes read per refill while scanning. The window never holds more than
+/// this plus one frame, so opening a large ledger does not copy the file.
+const CHUNK: usize = 1 << 20;
+const MAX_FRAME: usize = LEN + MAX_PAYLOAD + HASH;
+
+/// Stream `total` bytes from `src`, which is positioned at the start.
 fn scan(
-    bytes: &[u8],
+    mut src: impl Read,
+    total: u64,
     mac: Option<&Mac>,
     mut visit: impl FnMut(u64, &[u8], Record) -> Result<(), LedgerError>,
 ) -> Result<Scan, LedgerError> {
-    if !bytes.starts_with(MAGIC) {
+    let mut magic = [0; MAGIC.len()];
+    if total < MAGIC.len() as u64 || src.read_exact(&mut magic).is_err() || &magic != MAGIC {
         return Err(LedgerError::Unsupported);
     }
-    let (mut off, mut chain, mut seq) = (MAGIC.len(), GENESIS, 0);
-    while off < bytes.len() {
-        match frame_at(&bytes[off..], &chain, mac) {
+    let (mut off, mut chain, mut seq) = (MAGIC.len() as u64, GENESIS, 0);
+    let (mut window, mut at) = (Vec::with_capacity(CHUNK + MAX_FRAME), 0);
+    while off < total {
+        // Hold a whole frame, or everything up to the end of the file.
+        let need = (total - off).min(MAX_FRAME as u64) as usize;
+        if window.len() - at < need {
+            window.drain(..at);
+            at = 0;
+            let want = (total - off).min((CHUNK + MAX_FRAME) as u64) as usize;
+            let have = window.len();
+            window.resize(want, 0);
+            src.read_exact(&mut window[have..])?;
+        }
+        match frame_at(&window[at..], &chain, mac) {
             Frame::Valid {
                 payload,
                 record,
@@ -422,23 +441,24 @@ fn scan(
                 size,
             } => {
                 visit(seq, payload, record).map_err(|e| match e {
-                    LedgerError::Corrupt { .. } => LedgerError::Corrupt { offset: off as u64 },
+                    LedgerError::Corrupt { .. } => LedgerError::Corrupt { offset: off },
                     e => e,
                 })?;
                 chain = next;
-                off += size;
+                off += size as u64;
+                at += size;
                 seq += 1;
             }
-            Frame::Torn if bytes.len() - off <= MAX_BATCH => {
+            Frame::Torn if total - off <= MAX_BATCH as u64 => {
                 return Ok(Scan {
                     good: off,
                     chain,
-                    torn: (bytes.len() - off) as u64,
+                    torn: total - off,
                 });
             }
-            Frame::Mismatch => return Err(LedgerError::Tampered { offset: off as u64 }),
+            Frame::Mismatch => return Err(LedgerError::Tampered { offset: off }),
             Frame::Torn | Frame::Undecodable => {
-                return Err(LedgerError::Corrupt { offset: off as u64 });
+                return Err(LedgerError::Corrupt { offset: off });
             }
         }
     }
@@ -585,25 +605,30 @@ impl SideEffectLedger {
             std::fs::TryLockError::Error(e) => e.into(),
         })?;
         let mac = key.map(Mac::new);
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-        if bytes.len() < MAGIC.len() {
+        let mut total = file.metadata()?.len();
+        if total < MAGIC.len() as u64 {
             // Empty, or a creation that crashed before its header was flushed.
-            if !MAGIC.starts_with(&bytes) {
+            let mut start = Vec::new();
+            (&file).read_to_end(&mut start)?;
+            if !MAGIC.starts_with(&start) {
                 return Err(LedgerError::Unsupported);
             }
             file.set_len(0)?;
             file.write_all(MAGIC)?;
             sync(&file, policy)?;
             sync_parent(path)?;
-            bytes = MAGIC.to_vec();
+            total = MAGIC.len() as u64;
         }
         let mut book = Book::default();
-        let end = scan(&bytes, mac.as_ref(), |seq, payload, record| {
-            book.apply(seq, payload, &record)
-        })?;
+        // A separate handle reads from the start; the writer stays in append mode.
+        let end = scan(
+            File::open(path)?,
+            total,
+            mac.as_ref(),
+            |seq, payload, record| book.apply(seq, payload, &record),
+        )?;
         if end.torn > 0 {
-            file.set_len(end.good as u64)?;
+            file.set_len(end.good)?;
             sync(&file, policy)?;
         }
         let entries = book.tree.len();
@@ -813,11 +838,12 @@ impl SideEffectLedger {
 /// Read-only audit of a ledger file, safe to run on a copy. Reports a torn
 /// tail instead of trimming it. Use the same key the writer used.
 pub fn verify_file(path: impl AsRef<Path>, key: Option<&Hash>) -> Result<Audit, LedgerError> {
-    let bytes = std::fs::read(path)?;
+    let file = File::open(path)?;
+    let total = file.metadata()?.len();
     let mac = key.map(Mac::new);
     let mut book = Book::default();
     let mut records = Vec::new();
-    let end = scan(&bytes, mac.as_ref(), |seq, payload, record| {
+    let end = scan(file, total, mac.as_ref(), |seq, payload, record| {
         book.apply(seq, payload, &record)?;
         records.push(record);
         Ok(())

@@ -432,3 +432,28 @@ fn effect_hook_closes_refused_calls_and_keeps_cancelled_ones_in_doubt() {
     let (_, recovery) = open(&path, None);
     assert_eq!(recovery.in_doubt, vec![2]);
 }
+
+#[test]
+fn files_larger_than_one_read_window_reopen_and_trim_exactly() {
+    let (_dir, path) = temp();
+    let (ledger, _) = open(&path, Some(&KEY));
+    // About 3 MiB: several read windows, with frames crossing each boundary.
+    for turn in 0..24_000 {
+        ledger
+            .begin(EffectKey::new("agent", "main", turn, "t", b""), "t", b"")
+            .expect("begin");
+    }
+    let head = ledger.head().expect("head");
+    drop(ledger);
+    let full = fs::read(&path).expect("read");
+    assert!(full.len() > 2 * CHUNK);
+    fs::write(&path, &full[..full.len() - 7]).expect("tear");
+    let (ledger, recovery) = open(&path, Some(&KEY));
+    assert_eq!(recovery.entries, head.size - 1);
+    // Only the last frame goes: the file now ends where that frame began.
+    let kept = fs::read(&path).expect("read").len();
+    assert_eq!(recovery.dropped_bytes, (full.len() - 7 - kept) as u64);
+    assert_eq!(&full[..kept], &fs::read(&path).expect("read")[..]);
+    assert!(recovery.dropped_bytes < (LEN + MAX_PAYLOAD + HASH) as u64);
+    assert_eq!(ledger.head().expect("head").size, head.size - 1);
+}
