@@ -167,3 +167,63 @@ fn python_and_sqlite() {
         }
     }
 }
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[test]
+#[ignore = "requires verified Python fixtures and Linux process counters"]
+fn reclaim_repeated_forks() {
+    const CYCLES: usize = 32;
+    let (mut pool, mut parent) = python_world();
+    let (rc, text) = pool.exec_python(&mut parent, &format!("{PY_BRIDGE_SETUP}\n{STATE}"));
+    assert_eq!(rc, 0, "{text}");
+    let initial = pool.snapshot(&parent);
+    env_boot(&mut pool, &mut parent, &initial, 20261215, false, 1200);
+    drop(initial);
+    let snap = pool.snapshot(&parent);
+    let original = fingerprint(&mut pool, &mut parent);
+    pool.store.reclaim();
+    let base = pool.store.object_stats();
+    let mut slots = None;
+    let mut expected = None;
+    mark("BEFORE_CYCLES");
+    for cycle in 0..CYCLES {
+        let mut worlds = Vec::with_capacity(crate::ACT_DIM);
+        let mut hashes = Vec::with_capacity(crate::ACT_DIM);
+        for lane in 0..crate::ACT_DIM {
+            let mut world = pool.try_fork_world(&snap, 0).expect("image fork");
+            assert!(!env_step(&mut pool, &mut world, lane).done);
+            hashes.push(fingerprint(&mut pool, &mut world));
+            worlds.push(world);
+        }
+        assert_eq!(hashes.iter().collect::<BTreeSet<_>>().len(), crate::ACT_DIM);
+        assert_eq!(&hashes, expected.get_or_insert_with(|| hashes.clone()));
+        let active = query_process_memory_bytes();
+        drop(worlds);
+        assert!(pool.store.reclaim() > 0);
+        let stats = pool.store.object_stats();
+        assert_eq!(stats.total_live_objects(), base.total_live_objects());
+        assert_eq!(stats.table_elements_used, base.table_elements_used);
+        let capacity = stats.total_capacity_slots();
+        assert_eq!(capacity, *slots.get_or_insert(capacity));
+        assert_eq!(fingerprint(&mut pool, &mut parent), original);
+        println!(
+            "FORK_CYCLE {}",
+            json!([
+                cycle,
+                active,
+                query_process_memory_bytes(),
+                capacity,
+                stats.total_live_objects()
+            ])
+        );
+    }
+    println!("FORK_HASHES {}", json!(expected.unwrap()));
+    mark("BEFORE_TRIM");
+    // SAFETY: glibc accepts any padding. Probe unused allocator pages only
+    // after all cycles, outside the ordinary fork path and all timed turns.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+    mark("AFTER_TRIM");
+    assert_eq!(fingerprint(&mut pool, &mut parent), original);
+}

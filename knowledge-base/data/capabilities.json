@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:40:06Z",
+  "updated_at_utc": "2026-12-17T03:41:27Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -63,15 +63,26 @@
       "description": "Copy memory pages only when environments modify them.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/py_vm.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/base.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/engine/src/py_vm/linux_forks.rs",
+        "benchmarks/omniworld/LinuxPythonForks.md",
+        "benchmarks/wlk/linux_guest.py",
+        "benchmarks/omniworld/fork_probe.py",
+        "benchmarks/wlk/linux_python_forks.py"
       ],
       "evidence": [
-        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)"
+        "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)",
+        "records/CHK-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Complete Linux UFFDIO_WP / memfd dirty-page CoW parity (CHK-12)."
+      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 \u00b5s on physical Linux hosts."
     },
     {
       "id": "ENG-05",
@@ -224,12 +235,21 @@
       "tier": "P0-Launch",
       "status": "Implemented",
       "code_locations": [
-        "vendor/wasmer-engine/lib/vm/"
+        "vendor/wasmer-engine/lib/vm/",
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/engine/src/process_memory.rs",
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/process_memory/tests.rs",
+        "benchmarks/omniworld/LinuxCounters.md",
+        "benchmarks/wlk/linux_images.py",
+        "benchmarks/wlk/linux_guest.py",
+        "benchmarks/wlk/linux_counters.py"
       ],
       "evidence": [
-        "macOS arm64 validated; Linux sys backend present in repo"
+        "macOS arm64 validated; Linux sys backend present in repo",
+        "records/ENG-13a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts."
+      "gaps": "Run the full OmniWorld and RL validation suite on Linux x86-64 and ARM64, including full guest and learner execution."
     },
     {
       "id": "ENG-14",
@@ -580,14 +600,22 @@
       "description": "Identify and restore only modified memory pages.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/dirty.rs",
+        "benchmarks/wlk/linux_images.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/omniworld/LinuxDirtyPages.md",
+        "benchmarks/wlk/linux_dirty.py"
       ],
       "evidence": [
-        "Linux /proc/self/pagemap reader implemented in wasix/exec"
+        "Linux /proc/self/pagemap reader implemented in wasix/exec",
+        "records/CHK-11/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Add soft-dirty / UFFDIO_WP write-protect fast reset loop."
+      "gaps": ""
     },
     {
       "id": "CHK-12",
@@ -599,12 +627,20 @@
       "status": "Partially Implemented",
       "code_locations": [
         "vendor/wasmer-next/lib/wasix/exec/src/base.rs",
-        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs"
+        "vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/tests.rs",
+        "benchmarks/omniworld/LinuxImages.md",
+        "benchmarks/wlk/linux_guest.py",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/linux/measurement.rs",
+        "benchmarks/wlk/linux_images.py"
       ],
       "evidence": [
-        "Linux sealed memfd Base implemented"
+        "Linux sealed memfd Base implemented",
+        "records/CHK-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64."
+      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 \u00b5s on physical x86-64 and ARM64 Linux hosts."
     },
     {
       "id": "CHK-13",
@@ -1994,7 +2030,13 @@
         "benchmarks/omniworld/incident_grpo.py",
         "benchmarks/omniworld/test_incident_grpo.py",
         "benchmarks/omniworld/GroupTraining.md",
-        "benchmarks/wlk/group_training.py"
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/omniworld/incident_training.py",
+        "benchmarks/omniworld/test_incident_training.py",
+        "benchmarks/omniworld/TrainingResults.md",
+        "records/RL-12k/learning.csv",
+        "records/RL-12k/evaluation.csv",
+        "benchmarks/wlk/training_curves.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -2007,7 +2049,8 @@
         "records/RL-12g/02-experiment-and-benchmark.json",
         "records/RL-12h/02-experiment-and-benchmark.json",
         "records/RL-12i/02-experiment-and-benchmark.json",
-        "records/RL-12j/02-experiment-and-benchmark.json"
+        "records/RL-12j/02-experiment-and-benchmark.json",
+        "records/RL-12k/02-experiment-and-benchmark.json"
       ],
       "gaps": ""
     },
