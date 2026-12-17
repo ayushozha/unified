@@ -14,7 +14,8 @@ use std::time::Instant;
 
 use sha2::{Digest, Sha256};
 use wasmer_engine::{
-    CheckpointCompression, Engine, HibernateOptions, HibernationReceipt, Module, WakeOptions,
+    CheckpointCompression, Engine, HibernateOptions, HibernationBaseImage, HibernationReceipt,
+    Module, WakeOptions,
     WakeVerification, WorldCheckpointArchive, WorldSlot,
 };
 
@@ -119,6 +120,18 @@ fn wake(
     expected: [u8; 32],
     verification: WakeVerification,
 ) -> WorldSlot<PySlotContext> {
+    wake_over(engine, fs, path, None, expected, verification)
+}
+
+/// Wake a full image, or a delta image over `base`.
+fn wake_over(
+    engine: &Engine,
+    fs: &Arc<BaseMemFs>,
+    path: &Path,
+    base: Option<&HibernationBaseImage>,
+    expected: [u8; 32],
+    verification: WakeVerification,
+) -> WorldSlot<PySlotContext> {
     let options = WakeOptions {
         expected_world_state_digest: Some(expected),
         verification,
@@ -126,10 +139,26 @@ fn wake(
         ..WakeOptions::default()
     };
     let fs = Arc::clone(fs);
-    WorldSlot::wake_from_file(engine, path, &options, move |b| {
-        PySlotContext::decode(fs, b)
-    })
+    let decode = move |b: &[u8]| PySlotContext::decode(fs, b);
+    match base {
+        None => WorldSlot::wake_from_file(engine, path, &options, decode),
+        Some(base) => WorldSlot::wake_delta_from_file(engine, path, base, &options, decode),
+    }
     .expect("wake world")
+}
+
+fn allocated_bytes(path: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    fs::metadata(path).expect("image metadata").blocks() * 512
+}
+
+/// Time one hibernation written to a scratch path, then delete it.
+fn timed_scratch(f: impl FnOnce(&Path) -> HibernationReceipt, path: &Path) -> f64 {
+    let t = Instant::now();
+    f(path);
+    let elapsed = ms(t);
+    let _ = fs::remove_file(path);
+    elapsed
 }
 
 fn load_average() -> [f64; 3] {
@@ -365,6 +394,10 @@ pub fn run_agt21_benchmark(out: &Path) {
     let mut receipts: Vec<HibernationReceipt> = Vec::new();
     let mut hibernate_ms = Vec::new();
     let mut hibernate_nosync_ms = Vec::new();
+    let nosync = HibernateOptions {
+        durable: false,
+        ..HibernateOptions::default()
+    };
     for (i, slot) in slots.iter().enumerate() {
         let path = dir.join(format!("world-{i:02}.whib"));
         let t = Instant::now();
@@ -378,26 +411,55 @@ pub fn run_agt21_benchmark(out: &Path) {
         slot.hibernate_to_file(
             &engine,
             &scratch,
-            HibernateOptions {
-                durable: false,
-                drop_page_cache: false,
-            },
+            nosync,
             encode,
         )
         .expect("hibernate without fsync");
         hibernate_nosync_ms.push(ms(t));
         let _ = fs::remove_file(&scratch);
     }
+
+    // 2b. Delta images: only the host pages that differ from the image of
+    //     the base world every agent was started from.
+    let base_path = dir.join("base.whib");
+    let base_receipt = base
+        .hibernate_to_file(&engine, &base_path, HibernateOptions::default(), encode)
+        .expect("base image");
+    let base_image = HibernationBaseImage::open(&engine, &base_path).expect("open base");
+    let mut delta_receipts: Vec<HibernationReceipt> = Vec::new();
+    let mut delta_ms = Vec::new();
+    let mut delta_nosync_ms = Vec::new();
+    for (i, slot) in slots.iter().enumerate() {
+        let path = dir.join(format!("delta-{i:02}.whib"));
+        let t = Instant::now();
+        delta_receipts.push(
+            slot.hibernate_delta_to_file(
+                &engine,
+                &base_image,
+                &path,
+                HibernateOptions::default(),
+                encode,
+            )
+            .expect("delta hibernate"),
+        );
+        delta_ms.push(ms(t));
+        let scratch = dir.join(format!("scratch-{i:02}.whib"));
+        delta_nosync_ms.push(timed_scratch(
+            |p| {
+                slot.hibernate_delta_to_file(&engine, &base_image, p, nosync, encode)
+                    .expect("delta without fsync")
+            },
+            &scratch,
+        ));
+    }
     let used_bytes = slots[0].memory().byte_len() as u64;
     let (phys_live, rss_live) = query_process_memory_bytes();
     drop(slots);
     let (phys_idle, rss_idle) = query_process_memory_bytes();
-    let allocated: Vec<u64> = receipts
+    let allocated: Vec<u64> = receipts.iter().map(|r| allocated_bytes(&r.path)).collect();
+    let delta_allocated: Vec<u64> = delta_receipts
         .iter()
-        .map(|r| {
-            use std::os::unix::fs::MetadataExt;
-            fs::metadata(&r.path).expect("image metadata").blocks() * 512
-        })
+        .map(|r| allocated_bytes(&r.path))
         .collect();
 
     // 3. Correctness: wake every world in mixed order and compare full state.
@@ -486,8 +548,8 @@ pub fn run_agt21_benchmark(out: &Path) {
                 &engine,
                 &cold_path,
                 HibernateOptions {
-                    durable: true,
                     drop_page_cache: true,
+                    ..HibernateOptions::default()
                 },
                 encode,
             )
@@ -508,6 +570,121 @@ pub fn run_agt21_benchmark(out: &Path) {
         exec.mount_slot(&base);
         drop(slot);
         let _ = fs::remove_file(&cold_path);
+    }
+
+    // 5b. Delta images: parity, warm wake and cold wake (delta and base cold).
+    let mut delta_fp_ok = true;
+    let mut delta_state_ok = true;
+    for &i in &order {
+        let slot = wake_over(
+            &engine,
+            &fs,
+            &delta_receipts[i].path,
+            Some(&base_image),
+            delta_receipts[i].world_state_digest,
+            WakeVerification::Full,
+        );
+        delta_state_ok &= slot_state_sha(&slot) == states[i];
+        exec.mount_slot(&slot);
+        delta_fp_ok &= fingerprint(&mut exec) == fps[i];
+    }
+    exec.mount_slot(&base);
+    let mut d_wake = Vec::new();
+    let mut d_first_req = Vec::new();
+    let mut d_resident_after_wake = Vec::new();
+    let mut d_resident_after_req = Vec::new();
+    for round in 0..WAKE_ROUNDS {
+        for k in 0..WORLDS {
+            let i = (k * 5 + round) % WORLDS;
+            let r = &delta_receipts[i];
+            let (p0, _) = query_process_memory_bytes();
+            let t0 = Instant::now();
+            let slot = wake_over(
+                &engine,
+                &fs,
+                &r.path,
+                Some(&base_image),
+                r.world_state_digest,
+                WakeVerification::Metadata,
+            );
+            d_wake.push(ms(t0));
+            exec.mount_slot(&slot);
+            let (p1, _) = query_process_memory_bytes();
+            request(&mut exec, 7 + round);
+            d_first_req.push(ms(t0));
+            let (p2, _) = query_process_memory_bytes();
+            d_resident_after_wake.push(p1 as f64 - p0 as f64);
+            d_resident_after_req.push(p2 as f64 - p0 as f64);
+            exec.mount_slot(&base);
+            drop(slot);
+        }
+    }
+    let mut d_cold_wake = Vec::new();
+    let mut d_cold_first_req = Vec::new();
+    let mut d_cold_warm_base_first_req = Vec::new();
+    let uncached = HibernateOptions {
+        drop_page_cache: true,
+        ..HibernateOptions::default()
+    };
+    for s in 0..COLD_SAMPLES {
+        let i = s % WORLDS;
+        let slot = wake_over(
+            &engine,
+            &fs,
+            &delta_receipts[i].path,
+            Some(&base_image),
+            delta_receipts[i].world_state_digest,
+            WakeVerification::Metadata,
+        );
+        // A delta written without caching, then a fresh uncached copy of the
+        // base (same world digest), so neither file is in the page cache. The
+        // timed part includes opening the base, as a new worker would.
+        let cold_path = dir.join(format!("cold-delta-{s:02}.whib"));
+        let receipt = slot
+            .hibernate_delta_to_file(&engine, &base_image, &cold_path, uncached, encode)
+            .expect("cold delta");
+        // First a cold delta over the shared, warm base (the usual case).
+        let warm_base_path = dir.join(format!("cold-delta-b-{s:02}.whib"));
+        slot.hibernate_delta_to_file(&engine, &base_image, &warm_base_path, uncached, encode)
+            .expect("cold delta over warm base");
+        drop(slot);
+        let t0 = Instant::now();
+        let slot = wake_over(
+            &engine,
+            &fs,
+            &warm_base_path,
+            Some(&base_image),
+            receipt.world_state_digest,
+            WakeVerification::Metadata,
+        );
+        exec.mount_slot(&slot);
+        request(&mut exec, 11);
+        d_cold_warm_base_first_req.push(ms(t0));
+        exec.mount_slot(&base);
+        drop(slot);
+        let _ = fs::remove_file(&warm_base_path);
+        let cold_base = dir.join(format!("cold-base-{s:02}.whib"));
+        base.hibernate_to_file(&engine, &cold_base, uncached, encode)
+            .expect("cold base");
+        let t0 = Instant::now();
+        let cold_image = HibernationBaseImage::open(&engine, &cold_base).expect("cold base");
+        let slot = wake_over(
+            &engine,
+            &fs,
+            &cold_path,
+            Some(&cold_image),
+            receipt.world_state_digest,
+            WakeVerification::Metadata,
+        );
+        d_cold_wake.push(ms(t0));
+        exec.mount_slot(&slot);
+        request(&mut exec, 11);
+        d_cold_first_req.push(ms(t0));
+        exec.mount_slot(&base);
+        drop(slot);
+        drop(cold_image);
+        let _ = fs::remove_file(&cold_path);
+        let _ = fs::remove_file(&cold_base);
     }
 
     // 6. Steady state after wake vs. a world that never left RAM.
@@ -632,6 +809,30 @@ pub fn run_agt21_benchmark(out: &Path) {
             "eng08_wchk_lz4_load_restore_mount_first_request_ms": stats(wchk_req),
             "eng08_wchk_lz4_file_bytes": wchk_bytes,
         },
+        "durability": "durable mode flushes the image and its directory with File::sync_all, which Rust's standard library implements as F_FULLFSYNC on macOS (fsync on Linux); hibernate_durable_fsync_ms therefore already includes the drive-cache flush",
+        "delta_images": {
+            "base_image_file_bytes": base_receipt.file_bytes,
+            "base_image_allocated_disk_bytes_shared_by_all_worlds": allocated_bytes(&base_path),
+            "base_linear_memory_bytes": base.memory().byte_len(),
+            "host_page_bytes": wasmer_engine::host_page_size(),
+            "delta_file_bytes_per_world_mean": delta_receipts.iter().map(|r| r.file_bytes).sum::<u64>() as f64 / n as f64,
+            "delta_allocated_disk_bytes_per_world_mean": delta_allocated.iter().sum::<u64>() as f64 / n as f64,
+            "delta_stored_4k_chunks_world_00": delta_receipts[0].non_zero_chunks,
+            "delta_header_and_metadata_bytes": delta_receipts[0].header_bytes,
+            "hibernate_durable_fsync_ms": stats(delta_ms),
+            "hibernate_without_fsync_ms": stats(delta_nosync_ms),
+            "warm_wake_metadata_verified_ms": stats(d_wake),
+            "warm_wake_to_first_completed_request_ms": stats(d_first_req.clone()),
+            "cold_delta_warm_base_wake_to_first_completed_request_ms": stats(d_cold_warm_base_first_req),
+            "cold_delta_cold_base_open_plus_wake_ms": stats(d_cold_wake),
+            "cold_delta_cold_base_open_to_first_completed_request_ms": stats(d_cold_first_req),
+            "cold_method": "delta and a base copy both written through F_NOCACHE descriptors; timed from opening the base to the first completed request",
+            "phys_footprint_growth_wake_plus_mount_mean_bytes": d_resident_after_wake.iter().sum::<f64>() / d_resident_after_wake.len() as f64,
+            "phys_footprint_growth_after_first_request_mean_bytes": d_resident_after_req.iter().sum::<f64>() / d_resident_after_req.len() as f64,
+            "python_fingerprint_sha256_parity_all_worlds": delta_fp_ok,
+            "full_state_sha256_parity_all_worlds": delta_state_ok,
+            "world_digest_equals_full_image_digest": delta_receipts.iter().zip(&receipts).all(|(d, f)| d.world_state_digest == f.world_state_digest),
+        },
         "process_restart": restart,
         "correctness": {
             "python_fingerprint_sha256_parity_all_worlds": fp_ok,
@@ -644,7 +845,8 @@ pub fn run_agt21_benchmark(out: &Path) {
     });
     fs::write(out, serde_json::to_string_pretty(&json).expect("json")).expect("write results");
     println!("{}", serde_json::to_string_pretty(&json).expect("json"));
-    for r in &receipts {
+    let _ = fs::remove_file(&base_path);
+    for r in receipts.iter().chain(&delta_receipts) {
         let _ = fs::remove_file(&r.path);
     }
     let _ = fs::remove_file(&wchk_path);
@@ -675,12 +877,23 @@ mod tests {
             worlds.push((slot, fp, state));
         }
         let (live, _) = query_process_memory_bytes();
+        let base_path = dir.path().join("base.whib");
+        base.hibernate_to_file(&engine, &base_path, HibernateOptions::default(), encode)
+            .expect("base image");
+        let base_image = HibernationBaseImage::open(&engine, &base_path).expect("open base");
         let mut images = Vec::new();
+        let mut deltas = Vec::new();
         for (i, (slot, fp, state)) in worlds.drain(..).enumerate() {
             let path = dir.path().join(format!("w{i}.whib"));
             let r = slot
                 .hibernate_to_file(&engine, &path, HibernateOptions::default(), encode)
                 .expect("hibernate");
+            let delta = dir.path().join(format!("d{i}.whib"));
+            let d = slot
+                .hibernate_delta_to_file(&engine, &base_image, &delta, HibernateOptions::default(), encode)
+                .expect("delta hibernate");
+            assert!(d.file_bytes < r.file_bytes, "a delta stores less than a full image");
+            deltas.push(d);
             images.push((r, fp, state));
         }
         let (idle, _) = query_process_memory_bytes();
@@ -703,6 +916,19 @@ mod tests {
             exec.mount_slot(&slot);
             assert_eq!(&fingerprint(&mut exec), fp, "python state of world {i}");
             assert!(request(&mut exec, 5).starts_with("R|5|"));
+            exec.mount_slot(&base);
+            let d = &deltas[i];
+            let slot = wake_over(
+                &engine,
+                &fs,
+                &d.path,
+                Some(&base_image),
+                d.world_state_digest,
+                WakeVerification::Full,
+            );
+            assert_eq!(&slot_state_sha(&slot), state, "delta full state of world {i}");
+            exec.mount_slot(&slot);
+            assert_eq!(&fingerprint(&mut exec), fp, "delta python state of world {i}");
             exec.mount_slot(&base);
         }
 
@@ -736,3 +962,5 @@ mod tests {
         assert!(matches!(err, HibernationError::Corrupt(_)), "{err}");
     }
 }
+
+
