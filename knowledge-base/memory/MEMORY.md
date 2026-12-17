@@ -101,3 +101,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-095-branch-command.md](mem-095-branch-command.md) | **RL-22** · Eight continuations estimate the value of the first independent command. Only choices within that command receive credit. |
 | [mem-096-retry-groups.md](mem-096-retry-groups.md) | **RL-21** · One retry can branch up to two steps earlier when all eight grades agree below full score. |
 | [mem-097-training-curves.md](mem-097-training-curves.md) | **RL-12k** · The CPU run separates command savings from learning and wall time using matched replay and fresh greedy evaluations. |
+| [mem-098-linux-images.md](mem-098-linux-images.md) | **CHK-12a** · A sealed memory file can supply live private mappings to many children of the same paused Linux heap. |

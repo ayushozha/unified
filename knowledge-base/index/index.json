@@ -285,19 +285,19 @@
       "crate": "wasmer-vm",
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/vm",
-      "files": 33,
-      "lines": 18604,
-      "fns": 862,
-      "pub_fns": 401,
+      "files": 36,
+      "lines": 19167,
+      "fns": 881,
+      "pub_fns": 405,
       "flag_file_counts": {
-        "unsafe": 26,
-        "mmap-cow": 5,
+        "unsafe": 28,
+        "mmap-cow": 6,
         "globals": 5,
         "tables": 6,
         "dlopen": 0,
         "asyncify": 0,
         "locks": 8,
-        "panics": 20
+        "panics": 22
       }
     },
     {
