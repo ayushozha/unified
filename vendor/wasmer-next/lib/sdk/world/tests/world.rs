@@ -584,3 +584,57 @@ fn disarmed_deadlines_do_not_cancel_the_next_call() {
         Err(Error::Checkpoint(_))
     ));
 }
+
+#[cfg(unix)]
+#[test]
+fn call_until_rejects_late_work_without_spending_or_mutating() -> Result<(), Error> {
+    use std::time::{Duration, Instant};
+    use wasmer_world::AgentBudget;
+
+    let mut untimed = World::create(SOURCE)?;
+    let later = Instant::now() + Duration::from_secs(5);
+    assert!(matches!(
+        untimed.call_until("spin", &[], later),
+        Err(Error::Config(_))
+    ));
+    let mut w = World::builder(SOURCE)
+        .timeout(Duration::from_secs(2))
+        .create()?;
+    let credits = AgentBudget::new(100_000, 5);
+    w.attach_budget(credits.clone())?;
+    let image = w.snapshot();
+    let expired = Instant::now();
+    assert!(matches!(
+        w.call_until("step", &[Value::I32(5)], expired),
+        Err(Error::Timeout)
+    ));
+    assert_eq!(credits.remaining()?, (100_000, 5));
+    assert!(w.diff(&image)?.is_identical());
+    assert_eq!(call(&mut w, "step", 5), 6);
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn call_until_rearms_earlier_and_preserves_the_configured_ceiling() -> Result<(), Error> {
+    use std::time::{Duration, Instant};
+    const FUEL: u64 = 50_000_000_000;
+    let short = Duration::from_millis(30);
+    let long = Duration::from_secs(5);
+    for (limit, requested) in [(long, short), (short, long)] {
+        let mut world = World::builder(SOURCE).fuel(FUEL).timeout(limit).create()?;
+        assert_eq!(call(&mut world, "step", 2), 3);
+        let image = world.snapshot();
+        let started = Instant::now();
+        assert!(matches!(
+            world.call_until("spin", &[], started + requested),
+            Err(Error::Timeout)
+        ));
+        assert!(started.elapsed() < long / 2);
+        assert!(world.diff(&image)?.is_identical());
+        let next = world.call_until("step", &[Value::I32(4)], Instant::now() + long)?;
+        assert!(matches!(&*next, [Value::I32(8)]));
+        assert_eq!(call(&mut world, "read", 0), 6);
+    }
+    Ok(())
+}

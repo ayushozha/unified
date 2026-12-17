@@ -108,3 +108,50 @@ fn measure_admission() -> Result<(), Error> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "run with benchmarks/wlk/call_deadline.py"]
+fn measure_deadlines() -> Result<(), Error> {
+    use std::time::Duration;
+    use wasmer_world::World;
+
+    const COUNT: usize = 10_001;
+    let dynamic = std::env::var_os("WORLD_DYNAMIC_DEADLINE").is_some();
+    let start = memory();
+    let setup = Instant::now();
+    let mut world = World::builder(SOURCE)
+        .timeout(Duration::from_secs(2))
+        .create()?;
+    let mut digest = Sha256::new();
+    let mut times = Vec::with_capacity(COUNT);
+    let setup_ns = setup.elapsed().as_nanos();
+    let mut warm_start = Instant::now();
+    for turn in 1..=COUNT {
+        let begin = Instant::now();
+        if turn == 2 {
+            warm_start = begin;
+        }
+        let args = [Value::I32(2)];
+        let result = if dynamic {
+            let remaining = if turn % 2 == 0 { 250 } else { 1_000 };
+            world.call_until("step", &args, begin + Duration::from_millis(remaining))?
+        } else {
+            world.call("step", &args)?
+        };
+        times.push(begin.elapsed().as_nanos());
+        let [Value::I32(value)] = &*result else {
+            return Err(Error::Signature);
+        };
+        assert_eq!(*value, turn as i32 * 3);
+        digest.update(value.to_le_bytes());
+    }
+    let elapsed_ns = warm_start.elapsed().as_nanos();
+    let live = memory();
+    let sha256: [u8; 32] = digest.finalize().into();
+    let cold = times[0];
+    let warm = &times[1..];
+    println!(
+        r#"WLK_RESULT {{"dynamic":{dynamic},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
+    );
+    Ok(())
+}
