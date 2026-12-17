@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:22:30Z",
+  "updated_at_utc": "2026-12-17T04:28:46Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -4271,14 +4271,23 @@
       "description": "Operate without public internet access.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/py_vm.rs"
+        "benchmarks/omniworld/engine/src/py_vm.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/mirror.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/shell_image.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/test_mirror.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/OfflineMirror.md",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/README.md",
+        "benchmarks/wlk/image_mirror.py"
       ],
       "evidence": [
-        "Runs 100% from local pre-bundled rootfs & .wasmu"
+        "Runs 100% from local pre-bundled rootfs & .wasmu",
+        "records/INF-04/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Bundle offline WASIX wheel mirror tarball."
+      "gaps": ""
     },
     {
       "id": "INF-05",
