@@ -1,0 +1,2800 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-02a",
+  "capability_ids": [
+    "RT-02"
+  ],
+  "timestamp_utc": "2026-12-17T03:22:42Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/arrival_latency.py",
+  "method": "Each run holds 4,096 Python and SQLite worlds over eight workers. Schedule three live turns per world in a single stream, interleaving fixed owners from a common clock. Arrival time stays fixed through delays. Response includes wake-up, worker delay, restore, execution and the retained snapshot. Measure thresholds on raw durations before grouping. Verify results during the stream and fingerprints after the final memory sample. Initialization, scoring and whole-process CPU counters are separate. The first and last offered loads are the detailed baseline and candidate. Intermediate rates and run order are retained. No production target or competitor claim.",
+  "baseline_metrics": {
+    "arrivals_per_second": 500,
+    "trials": [
+      {
+        "active": [
+          [
+            293176520,
+            167854080
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 10096
+            },
+            {
+              "limit_ms": 5,
+              "over": 5569
+            },
+            {
+              "limit_ms": 10,
+              "over": 244
+            },
+            {
+              "limit_ms": 20,
+              "over": 28
+            },
+            {
+              "limit_ms": 100,
+              "over": 0
+            }
+          ],
+          "per_second": 500,
+          "response": {
+            "max": 41805375,
+            "n": 12288,
+            "p50": 4636671,
+            "p95": 8667135,
+            "p99": 11272191,
+            "p99.9": 25772031,
+            "p99.99": 37453823,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 58114890344,
+          "service_ns": 19080900780,
+          "wait": {
+            "max": 25805708,
+            "n": 12288,
+            "p50": 3137535,
+            "p95": 6930431,
+            "p99": 7512063,
+            "p99.9": 14090239,
+            "p99.99": 22380543,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 39033989564
+        },
+        "baseline": [
+          183747352,
+          205389824
+        ],
+        "fork_ns": 49106000,
+        "released": [
+          98353968,
+          177127424
+        ],
+        "restore": {
+          "max": 19892500,
+          "mean": 270006.6936035156,
+          "n": 12288,
+          "p50": 162303,
+          "p95": 609791,
+          "p99": 2123775,
+          "p99.9": 6221823,
+          "p99.99": 16408575,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 10571042,
+          "mean": 117831.73966471355,
+          "n": 12288,
+          "p50": 71039,
+          "p95": 211455,
+          "p99": 892927,
+          "p99.9": 5525503,
+          "p99.99": 7684095,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          279675744,
+          301285376
+        ],
+        "step": {
+          "max": 35388417,
+          "mean": 1164969.2473958333,
+          "n": 12288,
+          "p50": 852991,
+          "p95": 2502655,
+          "p99": 4263935,
+          "p99.9": 17760255,
+          "p99.99": 30982143,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          24581293792
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          13.90478515625,
+          15.2783203125,
+          13.3916015625
+        ],
+        "system_page_activity": {
+          "Decompressions": 2124908,
+          "Compressions": 2750476,
+          "Swapins": 2703,
+          "Swapouts": 219892
+        },
+        "total_process_seconds": 27.18812758300919,
+        "user_cpu_seconds": 6.641006,
+        "system_cpu_seconds": 19.323886,
+        "verified_steps_per_second": 499.89,
+        "warm_step_ns": {
+          "max": 35951917,
+          "mean": 1552807.6806640625,
+          "n": 12288,
+          "p50": 1110015,
+          "p95": 3301375,
+          "p99": 6356991,
+          "p99.9": 19775487,
+          "p99.99": 31309823,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23420.02,
+            "rss": 23412.0
+          },
+          "active": {
+            "ri_phys_footprint": 26716.11,
+            "rss": -9164.0
+          }
+        }
+      },
+      {
+        "active": [
+          [
+            287720504,
+            141344768
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 10201
+            },
+            {
+              "limit_ms": 5,
+              "over": 5737
+            },
+            {
+              "limit_ms": 10,
+              "over": 104
+            },
+            {
+              "limit_ms": 20,
+              "over": 5
+            },
+            {
+              "limit_ms": 100,
+              "over": 0
+            }
+          ],
+          "per_second": 500,
+          "response": {
+            "max": 28670917,
+            "n": 12288,
+            "p50": 4763647,
+            "p95": 8503295,
+            "p99": 9879551,
+            "p99.9": 15859711,
+            "p99.99": 27508735,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 57930236045,
+          "service_ns": 17576159555,
+          "wait": {
+            "max": 14614000,
+            "n": 12288,
+            "p50": 3336191,
+            "p95": 6950911,
+            "p99": 7467007,
+            "p99.9": 8069119,
+            "p99.99": 12779519,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 40354076490
+        },
+        "baseline": [
+          177734472,
+          199344128
+        ],
+        "fork_ns": 48459584,
+        "released": [
+          98157408,
+          185286656
+        ],
+        "restore": {
+          "max": 11214500,
+          "mean": 229250.57706705728,
+          "n": 12288,
+          "p50": 176639,
+          "p95": 479487,
+          "p99": 1230847,
+          "p99.9": 3739647,
+          "p99.99": 10256383,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 5112208,
+          "mean": 113244.66056315105,
+          "n": 12288,
+          "p50": 81087,
+          "p95": 221823,
+          "p99": 708095,
+          "p99.9": 2629631,
+          "p99.99": 4087807,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          273761168,
+          295337984
+        ],
+        "step": {
+          "max": 26995292,
+          "mean": 1087856.2886555989,
+          "n": 12288,
+          "p50": 881663,
+          "p95": 2187263,
+          "p99": 3338239,
+          "p99.9": 9273343,
+          "p99.99": 26542079,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          24576854625
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          13.03076171875,
+          14.494140625,
+          13.29736328125
+        ],
+        "system_page_activity": {
+          "Decompressions": 1999096,
+          "Compressions": 2208127,
+          "Swapins": 640,
+          "Swapouts": 1444
+        },
+        "total_process_seconds": 27.80074533302104,
+        "user_cpu_seconds": 7.245892000000012,
+        "system_cpu_seconds": 20.848187999999993,
+        "verified_steps_per_second": 499.98,
+        "warm_step_ns": {
+          "max": 27958625,
+          "mean": 1430351.5262858074,
+          "n": 12288,
+          "p50": 1167359,
+          "p95": 2799615,
+          "p99": 4591615,
+          "p99.9": 10928127,
+          "p99.99": 26935295,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23444.02,
+            "rss": 23436.0
+          },
+          "active": {
+            "ri_phys_footprint": 26852.06,
+            "rss": -14160.0
+          }
+        }
+      },
+      {
+        "active": [
+          [
+            280249400,
+            148013056
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 10051
+            },
+            {
+              "limit_ms": 5,
+              "over": 5659
+            },
+            {
+              "limit_ms": 10,
+              "over": 175
+            },
+            {
+              "limit_ms": 20,
+              "over": 32
+            },
+            {
+              "limit_ms": 100,
+              "over": 0
+            }
+          ],
+          "per_second": 500,
+          "response": {
+            "max": 47318250,
+            "n": 12288,
+            "p50": 4689919,
+            "p95": 8478719,
+            "p99": 10502143,
+            "p99.9": 31686655,
+            "p99.99": 45613055,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 57817564544,
+          "service_ns": 17877429254,
+          "wait": {
+            "max": 31318375,
+            "n": 12288,
+            "p50": 3299327,
+            "p95": 6897663,
+            "p99": 7507967,
+            "p99.9": 15687679,
+            "p99.99": 29605887,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 39940135290
+        },
+        "baseline": [
+          181584664,
+          203227136
+        ],
+        "fork_ns": 52652750,
+        "released": [
+          90866432,
+          181305344
+        ],
+        "restore": {
+          "max": 9870959,
+          "mean": 240202.38777669272,
+          "n": 12288,
+          "p50": 160255,
+          "p95": 514559,
+          "p99": 1729535,
+          "p99.9": 5038079,
+          "p99.99": 6807551,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 7178792,
+          "mean": 111647.89624023438,
+          "n": 12288,
+          "p50": 70975,
+          "p95": 218111,
+          "p99": 870911,
+          "p99.9": 3399679,
+          "p99.99": 7065599,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          278545248,
+          300154880
+        ],
+        "step": {
+          "max": 46915167,
+          "mean": 1103018.6331380208,
+          "n": 12288,
+          "p50": 815103,
+          "p95": 2291711,
+          "p99": 4052991,
+          "p99.9": 19972095,
+          "p99.99": 39583743,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          24579486000
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          11.89892578125,
+          14.06689453125,
+          13.18212890625
+        ],
+        "system_page_activity": {
+          "Decompressions": 1987851,
+          "Compressions": 2294634,
+          "Swapins": 2108,
+          "Swapouts": 26072
+        },
+        "total_process_seconds": 27.18474600004265,
+        "user_cpu_seconds": 6.639510999999999,
+        "system_cpu_seconds": 18.779245000000003,
+        "verified_steps_per_second": 499.93,
+        "warm_step_ns": {
+          "max": 47214500,
+          "mean": 1454868.917154948,
+          "n": 12288,
+          "p50": 1058815,
+          "p95": 3016703,
+          "p99": 5595135,
+          "p99.9": 20250623,
+          "p99.99": 40009727,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23672.02,
+            "rss": 23664.0
+          },
+          "active": {
+            "ri_phys_footprint": 24088.07,
+            "rss": -13480.0
+          }
+        }
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "arrivals_per_second": 5000,
+    "trials": [
+      {
+        "active": [
+          [
+            309969976,
+            301613056
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 11969
+            },
+            {
+              "limit_ms": 5,
+              "over": 11826
+            },
+            {
+              "limit_ms": 10,
+              "over": 11701
+            },
+            {
+              "limit_ms": 20,
+              "over": 11546
+            },
+            {
+              "limit_ms": 100,
+              "over": 10734
+            }
+          ],
+          "per_second": 5000,
+          "response": {
+            "max": 1858234000,
+            "n": 12288,
+            "p50": 691535871,
+            "p95": 1762656255,
+            "p99": 1837105151,
+            "p99.9": 1857028095,
+            "p99.99": 1858234000,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 9821892526867,
+          "service_ns": 34315301628,
+          "wait": {
+            "max": 1856634250,
+            "n": 12288,
+            "p50": 689438719,
+            "p95": 1759510527,
+            "p99": 1833959423,
+            "p99.9": 1855979519,
+            "p99.99": 1856634250,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 9787577225239
+        },
+        "baseline": [
+          179979080,
+          201588736
+        ],
+        "fork_ns": 48150459,
+        "released": [
+          100811616,
+          267272192
+        ],
+        "restore": {
+          "max": 4002959,
+          "mean": 447249.89436848956,
+          "n": 12288,
+          "p50": 299263,
+          "p95": 1276927,
+          "p99": 1906687,
+          "p99.9": 2734079,
+          "p99.99": 3448831,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 2292458,
+          "mean": 307530.96875,
+          "n": 12288,
+          "p50": 247295,
+          "p95": 741375,
+          "p99": 1266687,
+          "p99.9": 1760255,
+          "p99.99": 2281471,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          276169616,
+          297746432
+        ],
+        "step": {
+          "max": 11618791,
+          "mean": 2037805.532389323,
+          "n": 12288,
+          "p50": 1925119,
+          "p95": 2899967,
+          "p99": 4546559,
+          "p99.9": 8101887,
+          "p99.99": 11550719,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          4313786000
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          16.52978515625,
+          15.21533203125,
+          13.47314453125
+        ],
+        "system_page_activity": {
+          "Decompressions": 1053702,
+          "Compressions": 1203630,
+          "Swapins": 272,
+          "Swapouts": 0
+        },
+        "total_process_seconds": 5.84772050002357,
+        "user_cpu_seconds": 8.441633000000003,
+        "system_cpu_seconds": 30.413607999999996,
+        "verified_steps_per_second": 2848.54,
+        "warm_step_ns": {
+          "max": 12066959,
+          "mean": 2792586.3955078125,
+          "n": 12288,
+          "p50": 2568191,
+          "p95": 4382719,
+          "p99": 5582847,
+          "p99.9": 9109503,
+          "p99.99": 11993087,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23484.02,
+            "rss": 23476.0
+          },
+          "active": {
+            "ri_phys_footprint": 31736.06,
+            "rss": 24420.0
+          }
+        }
+      },
+      {
+        "active": [
+          [
+            310461496,
+            313180160
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 9712
+            },
+            {
+              "limit_ms": 5,
+              "over": 8584
+            },
+            {
+              "limit_ms": 10,
+              "over": 7916
+            },
+            {
+              "limit_ms": 20,
+              "over": 6936
+            },
+            {
+              "limit_ms": 100,
+              "over": 0
+            }
+          ],
+          "per_second": 5000,
+          "response": {
+            "max": 73716458,
+            "n": 12288,
+            "p50": 24805375,
+            "p95": 60719103,
+            "p99": 68288511,
+            "p99.9": 72286207,
+            "p99.99": 73662463,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 313659347594,
+          "service_ns": 18948474668,
+          "wait": {
+            "max": 72116708,
+            "n": 12288,
+            "p50": 23183359,
+            "p95": 59113471,
+            "p99": 66682879,
+            "p99.9": 70647807,
+            "p99.99": 72024063,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 294710872926
+        },
+        "baseline": [
+          182289200,
+          203915264
+        ],
+        "fork_ns": 45367875,
+        "released": [
+          98616136,
+          275972096
+        ],
+        "restore": {
+          "max": 3083500,
+          "mean": 198987.99267578125,
+          "n": 12288,
+          "p50": 169215,
+          "p95": 374271,
+          "p99": 656895,
+          "p99.9": 1765375,
+          "p99.99": 2535423,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 4167125,
+          "mean": 201892.15128580728,
+          "n": 12288,
+          "p50": 172927,
+          "p95": 346367,
+          "p99": 838655,
+          "p99.9": 2660351,
+          "p99.99": 3262463,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          278463352,
+          300056576
+        ],
+        "step": {
+          "max": 8624041,
+          "mean": 1141150.6721191406,
+          "n": 12288,
+          "p50": 1086463,
+          "p95": 1464319,
+          "p99": 2377727,
+          "p99.9": 6066175,
+          "p99.99": 8081407,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          2492342625
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          16.1669921875,
+          15.16162109375,
+          13.46435546875
+        ],
+        "system_page_activity": {
+          "Decompressions": 64148,
+          "Compressions": 117732,
+          "Swapins": 318,
+          "Swapouts": 0
+        },
+        "total_process_seconds": 3.6769422499928623,
+        "user_cpu_seconds": 5.362193999999995,
+        "system_cpu_seconds": 18.78437600000001,
+        "verified_steps_per_second": 4930.3,
+        "warm_step_ns": {
+          "max": 9083750,
+          "mean": 1542030.8160807292,
+          "n": 12288,
+          "p50": 1472511,
+          "p95": 2077695,
+          "p99": 3371007,
+          "p99.9": 6557695,
+          "p99.99": 8683519,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23480.02,
+            "rss": 23472.0
+          },
+          "active": {
+            "ri_phys_footprint": 31292.06,
+            "rss": 26676.0
+          }
+        }
+      },
+      {
+        "active": [
+          [
+            307790928,
+            329236480
+          ]
+        ],
+        "arrivals": {
+          "misses": [
+            {
+              "limit_ms": 2,
+              "over": 11814
+            },
+            {
+              "limit_ms": 5,
+              "over": 11572
+            },
+            {
+              "limit_ms": 10,
+              "over": 11449
+            },
+            {
+              "limit_ms": 20,
+              "over": 11211
+            },
+            {
+              "limit_ms": 100,
+              "over": 10088
+            }
+          ],
+          "per_second": 5000,
+          "response": {
+            "max": 664226667,
+            "n": 12288,
+            "p50": 276299775,
+            "p95": 619184127,
+            "p99": 654311423,
+            "p99.9": 662175743,
+            "p99.99": 664226667,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "response_ns": 3805621457909,
+          "service_ns": 24846938604,
+          "wait": {
+            "max": 662626875,
+            "n": 12288,
+            "p50": 274464767,
+            "p95": 617086975,
+            "p99": 652214271,
+            "p99.9": 660078591,
+            "p99.99": 662626875,
+            "significant_digits": 3,
+            "unit": "ns"
+          },
+          "wait_ns": 3780774519305
+        },
+        "baseline": [
+          179831624,
+          201441280
+        ],
+        "fork_ns": 50395083,
+        "released": [
+          98354016,
+          281821184
+        ],
+        "restore": {
+          "max": 5144917,
+          "mean": 246557.84399414062,
+          "n": 12288,
+          "p50": 227455,
+          "p95": 398335,
+          "p99": 568831,
+          "p99.9": 1337343,
+          "p99.99": 4493311,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "save": {
+          "max": 6558833,
+          "mean": 269441.71346028644,
+          "n": 12288,
+          "p50": 235007,
+          "p95": 390399,
+          "p99": 948735,
+          "p99.9": 6086655,
+          "p99.99": 6455295,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+        "standby": [
+          275792784,
+          297369600
+        ],
+        "step": {
+          "max": 3690916,
+          "mean": 1506049.4825846355,
+          "n": 12288,
+          "p50": 1486847,
+          "p95": 1824767,
+          "p99": 1972223,
+          "p99.9": 2469887,
+          "p99.99": 3403775,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "verified": 12288,
+        "wall_ns": [
+          3120415084
+        ],
+        "workers": 8,
+        "worlds": 4096,
+        "load_average_before": [
+          10.12744140625,
+          13.13330078125,
+          12.88916015625
+        ],
+        "system_page_activity": {
+          "Decompressions": 38518,
+          "Compressions": 38668,
+          "Swapins": 188,
+          "Swapouts": 0
+        },
+        "total_process_seconds": 4.4713899589842185,
+        "user_cpu_seconds": 7.221833000000004,
+        "system_cpu_seconds": 23.70416399999999,
+        "verified_steps_per_second": 3937.94,
+        "warm_step_ns": {
+          "max": 8454750,
+          "mean": 2022049.0400390625,
+          "n": 12288,
+          "p50": 1994751,
+          "p95": 2404351,
+          "p99": 3133439,
+          "p99.9": 7700479,
+          "p99.99": 8331263,
+          "significant_digits": 3,
+          "unit": "ns"
+        },
+        "memory_per_world_bytes": {
+          "standby": {
+            "ri_phys_footprint": 23428.02,
+            "rss": 23420.0
+          },
+          "active": {
+            "ri_phys_footprint": 31240.06,
+            "rss": 31200.0
+          }
+        }
+      }
+    ],
+    "intermediate": [
+      {
+        "arrivals_per_second": 1000,
+        "trials": [
+          {
+            "active": [
+              [
+                288933064,
+                281001984
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 8636
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 267
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 10
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 0
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 0
+                }
+              ],
+              "per_second": 1000,
+              "response": {
+                "max": 14349209,
+                "n": 12288,
+                "p50": 2910207,
+                "p95": 4587519,
+                "p99": 5681151,
+                "p99.9": 9445375,
+                "p99.99": 13336575,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 34619511772,
+              "service_ns": 15068402007,
+              "wait": {
+                "max": 6349334,
+                "n": 12288,
+                "p50": 1727487,
+                "p95": 3340287,
+                "p99": 3532799,
+                "p99.9": 3645439,
+                "p99.99": 5332991,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 19551109765
+            },
+            "baseline": [
+              178422552,
+              200065024
+            ],
+            "fork_ns": 53382125,
+            "released": [
+              98747208,
+              263421952
+            ],
+            "restore": {
+              "max": 5005250,
+              "mean": 203587.55037434897,
+              "n": 12288,
+              "p50": 145535,
+              "p95": 531455,
+              "p99": 1421311,
+              "p99.9": 2658303,
+              "p99.99": 4665343,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 6210083,
+              "mean": 107560.20043945312,
+              "n": 12288,
+              "p50": 76607,
+              "p95": 216191,
+              "p99": 771583,
+              "p99.9": 2035711,
+              "p99.99": 3790847,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              274629472,
+              296239104
+            ],
+            "step": {
+              "max": 13180834,
+              "mean": 915121.943766276,
+              "n": 12288,
+              "p50": 840703,
+              "p95": 1304575,
+              "p99": 2164735,
+              "p99.9": 6655999,
+              "p99.99": 10526719,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              12288407334
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              10.9208984375,
+              14.4345703125,
+              13.15087890625
+            ],
+            "system_page_activity": {
+              "Decompressions": 1386429,
+              "Compressions": 1269317,
+              "Swapins": 1084,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 14.535860500007402,
+            "user_cpu_seconds": 5.417137,
+            "system_cpu_seconds": 15.699265,
+            "verified_steps_per_second": 999.97,
+            "warm_step_ns": {
+              "max": 13945667,
+              "mean": 1226269.6945800781,
+              "n": 12288,
+              "p50": 1074175,
+              "p95": 2099199,
+              "p99": 3600383,
+              "p99.9": 7679999,
+              "p99.99": 11329535,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23488.02,
+                "rss": 23480.0
+              },
+              "active": {
+                "ri_phys_footprint": 26980.11,
+                "rss": 19760.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                293356768,
+                259358720
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 8738
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 948
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 316
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 138
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 0
+                }
+              ],
+              "per_second": 1000,
+              "response": {
+                "max": 47100291,
+                "n": 12288,
+                "p50": 2955263,
+                "p95": 6246399,
+                "p99": 21266431,
+                "p99.9": 41713663,
+                "p99.99": 46956543,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 41062930696,
+              "service_ns": 18329941123,
+              "wait": {
+                "max": 39100416,
+                "n": 12288,
+                "p50": 1703935,
+                "p95": 3489791,
+                "p99": 13262847,
+                "p99.9": 33718271,
+                "p99.99": 38961151,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 22732989573
+            },
+            "baseline": [
+              183124784,
+              204750848
+            ],
+            "fork_ns": 49626792,
+            "released": [
+              98943816,
+              185237504
+            ],
+            "restore": {
+              "max": 13360292,
+              "mean": 268762.8128255208,
+              "n": 12288,
+              "p50": 139391,
+              "p95": 714751,
+              "p99": 3028991,
+              "p99.9": 8519679,
+              "p99.99": 13246463,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 17898250,
+              "mean": 157103.2140299479,
+              "n": 12288,
+              "p50": 85887,
+              "p95": 293119,
+              "p99": 2154495,
+              "p99.9": 5558271,
+              "p99.99": 17727487,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              279380856,
+              300974080
+            ],
+            "step": {
+              "max": 44750416,
+              "mean": 1065828.4004720051,
+              "n": 12288,
+              "p50": 743423,
+              "p95": 2437119,
+              "p99": 5906431,
+              "p99.9": 25001983,
+              "p99.99": 44750416,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              12288025250
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              14.64599609375,
+              14.86328125,
+              13.404296875
+            ],
+            "system_page_activity": {
+              "Decompressions": 1709633,
+              "Compressions": 1854283,
+              "Swapins": 3867,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 14.33370937500149,
+            "user_cpu_seconds": 5.512546,
+            "system_cpu_seconds": 18.146453000000008,
+            "verified_steps_per_second": 1000.0,
+            "warm_step_ns": {
+              "max": 45129041,
+              "mean": 1491694.4273274739,
+              "n": 12288,
+              "p50": 974847,
+              "p95": 3870719,
+              "p99": 8790015,
+              "p99.9": 26181631,
+              "p99.99": 45129041,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23500.02,
+                "rss": 23492.0
+              },
+              "active": {
+                "ri_phys_footprint": 26912.11,
+                "rss": 13332.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                293799112,
+                177750016
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 8837
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 469
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 78
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 45
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 0
+                }
+              ],
+              "per_second": 1000,
+              "response": {
+                "max": 47216958,
+                "n": 12288,
+                "p50": 2945023,
+                "p95": 4751359,
+                "p99": 7958527,
+                "p99.9": 37486591,
+                "p99.99": 46006271,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 36758718251,
+              "service_ns": 16042286518,
+              "wait": {
+                "max": 39217417,
+                "n": 12288,
+                "p50": 1754111,
+                "p95": 3373055,
+                "p99": 3581951,
+                "p99.9": 29491199,
+                "p99.99": 38010879,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 20716431733
+            },
+            "baseline": [
+              183386952,
+              204996608
+            ],
+            "fork_ns": 50915542,
+            "released": [
+              99353464,
+              185516032
+            ],
+            "restore": {
+              "max": 5993834,
+              "mean": 250895.88484700522,
+              "n": 12288,
+              "p50": 145535,
+              "p95": 760319,
+              "p99": 2248703,
+              "p99.9": 4722687,
+              "p99.99": 5726207,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 4950709,
+              "mean": 116049.82185872395,
+              "n": 12288,
+              "p50": 71679,
+              "p95": 252927,
+              "p99": 1126399,
+              "p99.9": 3084287,
+              "p99.99": 4816895,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              279806864,
+              301383680
+            ],
+            "step": {
+              "max": 32816209,
+              "mean": 938578.9122721354,
+              "n": 12288,
+              "p50": 818687,
+              "p95": 1390591,
+              "p99": 2779135,
+              "p99.9": 18169855,
+              "p99.99": 32587775,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              12290726750
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              10.4453125,
+              13.416015625,
+              12.98193359375
+            ],
+            "system_page_activity": {
+              "Decompressions": 1657495,
+              "Compressions": 1746852,
+              "Swapins": 6343,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 13.989661708998028,
+            "user_cpu_seconds": 5.304231999999999,
+            "system_cpu_seconds": 17.807984999999974,
+            "verified_steps_per_second": 999.78,
+            "warm_step_ns": {
+              "max": 33131125,
+              "mean": 1305524.6189778645,
+              "n": 12288,
+              "p50": 1052671,
+              "p95": 2566143,
+              "p99": 5099519,
+              "p99.9": 18481151,
+              "p99.99": 33079295,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23540.02,
+                "rss": 23532.0
+              },
+              "active": {
+                "ri_phys_footprint": 26956.09,
+                "rss": -6652.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "arrivals_per_second": 2000,
+        "trials": [
+          {
+            "active": [
+              [
+                289948872,
+                190562304
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 7817
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 2827
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 2191
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 1666
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 53
+                }
+              ],
+              "per_second": 2000,
+              "response": {
+                "max": 116401500,
+                "n": 12288,
+                "p50": 2275327,
+                "p95": 57540607,
+                "p99": 90177535,
+                "p99.9": 110624767,
+                "p99.99": 115539967,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 116822914984,
+              "service_ns": 24495668371,
+              "wait": {
+                "max": 112401708,
+                "n": 12288,
+                "p50": 951295,
+                "p95": 53542911,
+                "p99": 86179839,
+                "p99.9": 106627071,
+                "p99.99": 111542271,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 92327246613
+            },
+            "baseline": [
+              179700504,
+              201342976
+            ],
+            "fork_ns": 48386583,
+            "released": [
+              104006448,
+              197738496
+            ],
+            "restore": {
+              "max": 35319083,
+              "mean": 389104.609375,
+              "n": 12288,
+              "p50": 191359,
+              "p95": 1149951,
+              "p99": 3649535,
+              "p99.9": 9666559,
+              "p99.99": 34963455,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 20585416,
+              "mean": 146038.791015625,
+              "n": 12288,
+              "p50": 104575,
+              "p95": 344831,
+              "p99": 825343,
+              "p99.9": 2750463,
+              "p99.99": 10485759,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              276005728,
+              297615360
+            ],
+            "step": {
+              "max": 56616250,
+              "mean": 1458319.1949055989,
+              "n": 12288,
+              "p50": 986111,
+              "p95": 3749887,
+              "p99": 8667135,
+              "p99.9": 27836415,
+              "p99.99": 34668543,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              6149543583
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              10.24267578125,
+              14.1044921875,
+              13.0546875
+            ],
+            "system_page_activity": {
+              "Decompressions": 1995350,
+              "Compressions": 2501336,
+              "Swapins": 352,
+              "Swapouts": 34620
+            },
+            "total_process_seconds": 8.825049499981105,
+            "user_cpu_seconds": 5.371376,
+            "system_cpu_seconds": 20.865164999999998,
+            "verified_steps_per_second": 1998.2,
+            "warm_step_ns": {
+              "max": 61779208,
+              "mean": 1993462.5952962239,
+              "n": 12288,
+              "p50": 1392639,
+              "p95": 4976639,
+              "p99": 9756671,
+              "p99.9": 29491199,
+              "p99.99": 61603839,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23512.02,
+                "rss": 23504.0
+              },
+              "active": {
+                "ri_phys_footprint": 26916.11,
+                "rss": -2632.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                287507632,
+                235339776
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 9215
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 2022
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 1215
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 808
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 0
+                }
+              ],
+              "per_second": 2000,
+              "response": {
+                "max": 65170167,
+                "n": 12288,
+                "p50": 2555903,
+                "p95": 26755071,
+                "p99": 50659327,
+                "p99.9": 61931519,
+                "p99.99": 65110015,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 67041756097,
+              "service_ns": 27292890762,
+              "wait": {
+                "max": 61170459,
+                "n": 12288,
+                "p50": 743935,
+                "p95": 22757375,
+                "p99": 46661631,
+                "p99.9": 57933823,
+                "p99.99": 61112319,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 39748865335
+            },
+            "baseline": [
+              175375104,
+              197033984
+            ],
+            "fork_ns": 50865125,
+            "released": [
+              99468056,
+              224116736
+            ],
+            "restore": {
+              "max": 8632833,
+              "mean": 390589.2138671875,
+              "n": 12288,
+              "p50": 244351,
+              "p95": 1193983,
+              "p99": 2140159,
+              "p99.9": 5402623,
+              "p99.99": 7122943,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 9709875,
+              "mean": 226798.97583007812,
+              "n": 12288,
+              "p50": 141567,
+              "p95": 597503,
+              "p99": 1987583,
+              "p99.9": 6516735,
+              "p99.99": 9682943,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              271663944,
+              293289984
+            ],
+            "step": {
+              "max": 19748083,
+              "mean": 1603712.9465332031,
+              "n": 12288,
+              "p50": 1442815,
+              "p95": 3301375,
+              "p99": 5079039,
+              "p99.9": 11345919,
+              "p99.99": 17235967,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              6166263167
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              14.615234375,
+              14.861328125,
+              13.39501953125
+            ],
+            "system_page_activity": {
+              "Decompressions": 1034705,
+              "Compressions": 1144113,
+              "Swapins": 1011,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 7.992208542011213,
+            "user_cpu_seconds": 7.315245999999995,
+            "system_cpu_seconds": 26.620449000000008,
+            "verified_steps_per_second": 1992.78,
+            "warm_step_ns": {
+              "max": 20200292,
+              "mean": 2221101.1362304688,
+              "n": 12288,
+              "p50": 1955839,
+              "p95": 4497407,
+              "p99": 7602175,
+              "p99.9": 11935743,
+              "p99.99": 17645567,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23508.02,
+                "rss": 23500.0
+              },
+              "active": {
+                "ri_phys_footprint": 27376.11,
+                "rss": 9352.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                313394304,
+                217956352
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 9929
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 2799
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 2196
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 1694
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 640
+                }
+              ],
+              "per_second": 2000,
+              "response": {
+                "max": 189359208,
+                "n": 12288,
+                "p50": 2793471,
+                "p95": 101318655,
+                "p99": 176816127,
+                "p99.9": 187039743,
+                "p99.99": 189267967,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 186218500568,
+              "service_ns": 29853363311,
+              "wait": {
+                "max": 185359333,
+                "n": 12288,
+                "p50": 748543,
+                "p95": 97320959,
+                "p99": 172752895,
+                "p99.9": 183107583,
+                "p99.99": 185204735,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 156365137257
+            },
+            "baseline": [
+              184419144,
+              206028800
+            ],
+            "fork_ns": 44408459,
+            "released": [
+              99550048,
+              180895744
+            ],
+            "restore": {
+              "max": 13365292,
+              "mean": 461573.1436360677,
+              "n": 12288,
+              "p50": 261759,
+              "p95": 1346559,
+              "p99": 3596287,
+              "p99.9": 7995391,
+              "p99.99": 12820479,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 3362584,
+              "mean": 195319.57739257812,
+              "n": 12288,
+              "p50": 157567,
+              "p95": 481535,
+              "p99": 1029119,
+              "p99.9": 2258943,
+              "p99.99": 3211263,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              281723792,
+              303300608
+            ],
+            "step": {
+              "max": 14869250,
+              "mean": 1772580.2046712239,
+              "n": 12288,
+              "p50": 1619967,
+              "p95": 3604479,
+              "p99": 6254591,
+              "p99.9": 11362303,
+              "p99.99": 13656063,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              6146009542
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              10.962890625,
+              13.66162109375,
+              13.0595703125
+            ],
+            "system_page_activity": {
+              "Decompressions": 1449446,
+              "Compressions": 1653611,
+              "Swapins": 7990,
+              "Swapouts": 14352
+            },
+            "total_process_seconds": 9.063236750022043,
+            "user_cpu_seconds": 7.698694000000003,
+            "system_cpu_seconds": 28.770076000000017,
+            "verified_steps_per_second": 1999.35,
+            "warm_step_ns": {
+              "max": 17854667,
+              "mean": 2429472.9256998696,
+              "n": 12288,
+              "p50": 2222079,
+              "p95": 4943871,
+              "p99": 8294399,
+              "p99.9": 13443071,
+              "p99.99": 16105471,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23756.02,
+                "rss": 23748.0
+              },
+              "active": {
+                "ri_phys_footprint": 31488.08,
+                "rss": 2912.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "arrivals_per_second": 3000,
+        "trials": [
+          {
+            "active": [
+              [
+                309724360,
+                250576896
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 8791
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 8661
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 8656
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 8644
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 7754
+                }
+              ],
+              "per_second": 3000,
+              "response": {
+                "max": 796278917,
+                "n": 12288,
+                "p50": 162660351,
+                "p95": 708313087,
+                "p99": 750256127,
+                "p99.9": 795344895,
+                "p99.99": 795869183,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 3057807646856,
+              "service_ns": 32816247234,
+              "wait": {
+                "max": 793612417,
+                "n": 12288,
+                "p50": 159907839,
+                "p95": 705167359,
+                "p99": 746586111,
+                "p99.9": 792723455,
+                "p99.99": 793247743,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 3024991399622
+            },
+            "baseline": [
+              179929880,
+              201572352
+            ],
+            "fork_ns": 48657209,
+            "released": [
+              103351088,
+              240566272
+            ],
+            "restore": {
+              "max": 17551958,
+              "mean": 520019.26253255206,
+              "n": 12288,
+              "p50": 316927,
+              "p95": 1496063,
+              "p99": 3094527,
+              "p99.9": 5631999,
+              "p99.99": 17104895,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 6041166,
+              "mean": 279818.27360026044,
+              "n": 12288,
+              "p50": 204159,
+              "p95": 761855,
+              "p99": 1951743,
+              "p99.9": 4130815,
+              "p99.99": 5574655,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              276071264,
+              297680896
+            ],
+            "step": {
+              "max": 15729250,
+              "mean": 1870755.5004882812,
+              "n": 12288,
+              "p50": 1817599,
+              "p95": 3414015,
+              "p99": 6090751,
+              "p99.9": 12599295,
+              "p99.99": 15466495,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              4863490375
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              11.611328125,
+              14.279296875,
+              13.12939453125
+            ],
+            "system_page_activity": {
+              "Decompressions": 1191241,
+              "Compressions": 1356828,
+              "Swapins": 932,
+              "Swapouts": 19252
+            },
+            "total_process_seconds": 7.077261542028282,
+            "user_cpu_seconds": 7.943582000000003,
+            "system_cpu_seconds": 31.058136000000005,
+            "verified_steps_per_second": 2526.58,
+            "warm_step_ns": {
+              "max": 19564541,
+              "mean": 2670593.0366210938,
+              "n": 12288,
+              "p50": 2627583,
+              "p95": 4976639,
+              "p99": 8265727,
+              "p99.9": 13680639,
+              "p99.99": 18726911,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23472.02,
+                "rss": 23464.0
+              },
+              "active": {
+                "ri_phys_footprint": 31688.11,
+                "rss": 11964.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                310117576,
+                168951808
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 9791
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 9630
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 9598
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 9567
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 8351
+                }
+              ],
+              "per_second": 3000,
+              "response": {
+                "max": 858207292,
+                "n": 12288,
+                "p50": 251658239,
+                "p95": 638058495,
+                "p99": 821559295,
+                "p99.9": 855638015,
+                "p99.99": 858207292,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 3172449864555,
+              "service_ns": 35214023177,
+              "wait": {
+                "max": 855540833,
+                "n": 12288,
+                "p50": 247595007,
+                "p95": 633339903,
+                "p99": 817364991,
+                "p99.9": 853016575,
+                "p99.99": 855540833,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 3137235841378
+            },
+            "baseline": [
+              182207256,
+              203849728
+            ],
+            "fork_ns": 43492459,
+            "released": [
+              98599728,
+              195379200
+            ],
+            "restore": {
+              "max": 16533459,
+              "mean": 507744.8612467448,
+              "n": 12288,
+              "p50": 373247,
+              "p95": 1389567,
+              "p99": 2089983,
+              "p99.9": 3874815,
+              "p99.99": 9191423,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 8827417,
+              "mean": 247577.07788085938,
+              "n": 12288,
+              "p50": 217215,
+              "p95": 562175,
+              "p99": 976383,
+              "p99.9": 1558527,
+              "p99.99": 3338239,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              278233952,
+              299843584
+            ],
+            "step": {
+              "max": 34353458,
+              "mean": 2110402.6032714844,
+              "n": 12288,
+              "p50": 2019327,
+              "p95": 4075519,
+              "p99": 6598655,
+              "p99.9": 10076159,
+              "p99.99": 32931839,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              4947750250
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              15.00390625,
+              14.9423828125,
+              13.40576171875
+            ],
+            "system_page_activity": {
+              "Decompressions": 1385556,
+              "Compressions": 1362181,
+              "Swapins": 1212,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 6.984708582982421,
+            "user_cpu_seconds": 8.658034999999998,
+            "system_cpu_seconds": 32.378285000000005,
+            "verified_steps_per_second": 2483.55,
+            "warm_step_ns": {
+              "max": 35290709,
+              "mean": 2865724.5423990884,
+              "n": 12288,
+              "p50": 2822143,
+              "p95": 5140479,
+              "p99": 7720959,
+              "p99.9": 12009471,
+              "p99.99": 35258367,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23444.02,
+                "rss": 23436.0
+              },
+              "active": {
+                "ri_phys_footprint": 31228.11,
+                "rss": -8520.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                310264936,
+                331694080
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 6465
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 5088
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 4617
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 4069
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 1199
+                }
+              ],
+              "per_second": 3000,
+              "response": {
+                "max": 184212667,
+                "n": 12288,
+                "p50": 2073599,
+                "p95": 136183807,
+                "p99": 167772159,
+                "p99.9": 181534719,
+                "p99.99": 183762943,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 327288659009,
+              "service_ns": 23119241387,
+              "wait": {
+                "max": 181546250,
+                "n": 12288,
+                "p50": 643071,
+                "p95": 133496831,
+                "p99": 165150719,
+                "p99.9": 178913279,
+                "p99.99": 181010431,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 304169417622
+            },
+            "baseline": [
+              180405040,
+              202031104
+            ],
+            "fork_ns": 45354334,
+            "released": [
+              99910496,
+              284196864
+            ],
+            "restore": {
+              "max": 14508666,
+              "mean": 268139.64404296875,
+              "n": 12288,
+              "p50": 190975,
+              "p95": 559103,
+              "p99": 2103295,
+              "p99.9": 7274495,
+              "p99.99": 8683519,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 14018000,
+              "mean": 321606.99104817706,
+              "n": 12288,
+              "p50": 166399,
+              "p95": 668159,
+              "p99": 4526079,
+              "p99.9": 8536063,
+              "p99.99": 13115391,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              276611960,
+              298205184
+            ],
+            "step": {
+              "max": 18113875,
+              "mean": 1291702.0454915364,
+              "n": 12288,
+              "p50": 1282047,
+              "p95": 1806335,
+              "p99": 3520511,
+              "p99.9": 11493375,
+              "p99.99": 15622143,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              4097297083
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              10.0517578125,
+              13.16943359375,
+              12.900390625
+            ],
+            "system_page_activity": {
+              "Decompressions": 168076,
+              "Compressions": 193772,
+              "Swapins": 2174,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 6.306747415976133,
+            "user_cpu_seconds": 6.834116000000009,
+            "system_cpu_seconds": 20.885194000000013,
+            "verified_steps_per_second": 2999.05,
+            "warm_step_ns": {
+              "max": 23127333,
+              "mean": 1881448.6805826824,
+              "n": 12288,
+              "p50": 1694719,
+              "p95": 3688447,
+              "p99": 8003583,
+              "p99.9": 15728639,
+              "p99.99": 21151743,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23488.02,
+                "rss": 23480.0
+              },
+              "active": {
+                "ri_phys_footprint": 31704.08,
+                "rss": 31656.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "arrivals_per_second": 4000,
+        "trials": [
+          {
+            "active": [
+              [
+                309806160,
+                282755072
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 12287
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 12062
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 10763
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 9665
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 7432
+                }
+              ],
+              "per_second": 4000,
+              "response": {
+                "max": 695985292,
+                "n": 12288,
+                "p50": 214040575,
+                "p95": 619184127,
+                "p99": 682098687,
+                "p99.9": 695205887,
+                "p99.99": 695985292,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 3012431632953,
+              "service_ns": 30057638015,
+              "wait": {
+                "max": 693985459,
+                "n": 12288,
+                "p50": 211156991,
+                "p95": 615514111,
+                "p99": 679477247,
+                "p99.9": 693108735,
+                "p99.99": 693985459,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 2982373994938
+            },
+            "baseline": [
+              181715808,
+              203309056
+            ],
+            "fork_ns": 73455542,
+            "released": [
+              98714488,
+              254967808
+            ],
+            "restore": {
+              "max": 21425292,
+              "mean": 342402.8622233073,
+              "n": 12288,
+              "p50": 268031,
+              "p95": 818175,
+              "p99": 1384447,
+              "p99.9": 3610623,
+              "p99.99": 8495103,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 39165542,
+              "mean": 361994.1592610677,
+              "n": 12288,
+              "p50": 265215,
+              "p95": 653823,
+              "p99": 2461695,
+              "p99.9": 8962047,
+              "p99.99": 39026687,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              278119336,
+              299679744
+            ],
+            "step": {
+              "max": 3692666,
+              "mean": 1741699.8221842449,
+              "n": 12288,
+              "p50": 1728511,
+              "p95": 2187263,
+              "p99": 2457599,
+              "p99.9": 2920447,
+              "p99.99": 3684351,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              3765015500
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              11.96240234375,
+              14.3076171875,
+              13.14599609375
+            ],
+            "system_page_activity": {
+              "Decompressions": 488185,
+              "Compressions": 533252,
+              "Swapins": 1359,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 5.674668291991111,
+            "user_cpu_seconds": 8.586926000000002,
+            "system_cpu_seconds": 29.161193999999995,
+            "verified_steps_per_second": 3263.73,
+            "warm_step_ns": {
+              "max": 41787041,
+              "mean": 2446096.8436686196,
+              "n": 12288,
+              "p50": 2322431,
+              "p95": 3459071,
+              "p99": 4935679,
+              "p99.9": 10903551,
+              "p99.99": 41779199,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23536.02,
+                "rss": 23528.0
+              },
+              "active": {
+                "ri_phys_footprint": 31272.06,
+                "rss": 19396.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                308741176,
+                296910848
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 8996
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 8562
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 8537
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 8514
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 7285
+                }
+              ],
+              "per_second": 4000,
+              "response": {
+                "max": 510310167,
+                "n": 12288,
+                "p50": 142606335,
+                "p95": 409468927,
+                "p99": 477888511,
+                "p99.9": 506200063,
+                "p99.99": 510310167,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 1945148885962,
+              "service_ns": 24068199804,
+              "wait": {
+                "max": 508310333,
+                "n": 12288,
+                "p50": 140378111,
+                "p95": 407371775,
+                "p99": 475791359,
+                "p99.9": 504365055,
+                "p99.99": 508297215,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 1921080686158
+            },
+            "baseline": [
+              179815192,
+              201457664
+            ],
+            "fork_ns": 46884750,
+            "released": [
+              98419504,
+              177487872
+            ],
+            "restore": {
+              "max": 6454458,
+              "mean": 316181.962890625,
+              "n": 12288,
+              "p50": 184447,
+              "p95": 939007,
+              "p99": 2160639,
+              "p99.9": 5095423,
+              "p99.99": 5816319,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 5520792,
+              "mean": 185849.419921875,
+              "n": 12288,
+              "p50": 137087,
+              "p95": 456447,
+              "p99": 1191935,
+              "p99.9": 2693119,
+              "p99.99": 4235263,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              276611936,
+              298221568
+            ],
+            "step": {
+              "max": 56608833,
+              "mean": 1456643.7314453125,
+              "n": 12288,
+              "p50": 1098751,
+              "p95": 3211263,
+              "p99": 6860799,
+              "p99.9": 19775487,
+              "p99.99": 56524799,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              3510881167
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              15.3525390625,
+              15.00927734375,
+              13.42041015625
+            ],
+            "system_page_activity": {
+              "Decompressions": 1407277,
+              "Compressions": 1728239,
+              "Swapins": 1644,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 5.090126333991066,
+            "user_cpu_seconds": 5.089910000000003,
+            "system_cpu_seconds": 19.943932999999987,
+            "verified_steps_per_second": 3499.98,
+            "warm_step_ns": {
+              "max": 57067292,
+              "mean": 1958675.1142578125,
+              "n": 12288,
+              "p50": 1567743,
+              "p95": 4251647,
+              "p99": 8065023,
+              "p99.9": 20152319,
+              "p99.99": 56983551,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23632.02,
+                "rss": 23624.0
+              },
+              "active": {
+                "ri_phys_footprint": 31476.07,
+                "rss": 23304.0
+              }
+            }
+          },
+          {
+            "active": [
+              [
+                309118128,
+                279412736
+              ]
+            ],
+            "arrivals": {
+              "misses": [
+                {
+                  "limit_ms": 2,
+                  "over": 10107
+                },
+                {
+                  "limit_ms": 5,
+                  "over": 9580
+                },
+                {
+                  "limit_ms": 10,
+                  "over": 8869
+                },
+                {
+                  "limit_ms": 20,
+                  "over": 8550
+                },
+                {
+                  "limit_ms": 100,
+                  "over": 8408
+                }
+              ],
+              "per_second": 4000,
+              "response": {
+                "max": 484575916,
+                "n": 12288,
+                "p50": 293601279,
+                "p95": 468189183,
+                "p99": 476577791,
+                "p99.9": 483917823,
+                "p99.99": 484442111,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "response_ns": 3139022198122,
+              "service_ns": 26939168328,
+              "wait": {
+                "max": 482576125,
+                "n": 12288,
+                "p50": 290979839,
+                "p95": 466092031,
+                "p99": 474480639,
+                "p99.9": 481820671,
+                "p99.99": 482344959,
+                "significant_digits": 3,
+                "unit": "ns"
+              },
+              "wait_ns": 3112083029794
+            },
+            "baseline": [
+              180110080,
+              201768960
+            ],
+            "fork_ns": 46680750,
+            "released": [
+              99271448,
+              252903424
+            ],
+            "restore": {
+              "max": 13146167,
+              "mean": 351052.515625,
+              "n": 12288,
+              "p50": 241791,
+              "p95": 789503,
+              "p99": 3088383,
+              "p99.9": 6172671,
+              "p99.99": 12673023,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "save": {
+              "max": 11160834,
+              "mean": 350109.3161621094,
+              "n": 12288,
+              "p50": 218495,
+              "p95": 739839,
+              "p99": 4399103,
+              "p99.9": 7622655,
+              "p99.99": 10485759,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "sha256": "adf470f91e8f5d1a41832aa24d87b2bfab2df42f3f773c064f45e0c36e63701c",
+            "standby": [
+              276923208,
+              298549248
+            ],
+            "step": {
+              "max": 27407166,
+              "mean": 1491153.2990722656,
+              "n": 12288,
+              "p50": 1424383,
+              "p95": 1963007,
+              "p99": 4206591,
+              "p99.9": 14049279,
+              "p99.99": 24461311,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "verified": 12288,
+            "wall_ns": [
+              3542705750
+            ],
+            "workers": 8,
+            "worlds": 4096,
+            "load_average_before": [
+              11.0068359375,
+              13.5751953125,
+              13.03515625
+            ],
+            "system_page_activity": {
+              "Decompressions": 506155,
+              "Compressions": 530334,
+              "Swapins": 4903,
+              "Swapouts": 0
+            },
+            "total_process_seconds": 4.848832666990347,
+            "user_cpu_seconds": 6.704539999999994,
+            "system_cpu_seconds": 22.796825000000013,
+            "verified_steps_per_second": 3468.54,
+            "warm_step_ns": {
+              "max": 27644792,
+              "mean": 2192315.130859375,
+              "n": 12288,
+              "p50": 1973247,
+              "p95": 3956735,
+              "p99": 7905279,
+              "p99.9": 16056319,
+              "p99.99": 24739839,
+              "significant_digits": 3,
+              "unit": "ns"
+            },
+            "memory_per_world_bytes": {
+              "standby": {
+                "ri_phys_footprint": 23636.02,
+                "rss": 23628.0
+              },
+              "active": {
+                "ri_phys_footprint": 31496.11,
+                "rss": 18956.0
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "order": [
+      500,
+      1000,
+      2000,
+      3000,
+      4000,
+      5000,
+      5000,
+      4000,
+      3000,
+      2000,
+      1000,
+      500,
+      500,
+      2000,
+      4000,
+      1000,
+      3000,
+      5000
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical terminal states",
+      "passed": true,
+      "detail": "All 18 processes checked 4096 ordered final states each, with the same open transactions and serial reference at every rate."
+    },
+    {
+      "name": "No omitted requests",
+      "passed": true,
+      "detail": "Each release process drained all 12288 scheduled turns. Verify timings, counts, lossless delay attribution and the last scheduled arrival."
+    }
+  ],
+  "verdict": "PASS"
+}
