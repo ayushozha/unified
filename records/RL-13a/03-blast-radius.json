@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-13a",
+  "timestamp_utc": "2026-12-17T00:33:13Z",
+  "touched_crates": [
+    "wasmer8-omniworld",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/LiveTree.md",
+    "benchmarks/omniworld/incident_grpo.py",
+    "benchmarks/omniworld/incident_rollout.py",
+    "benchmarks/omniworld/test_incident_tree.py",
+    "benchmarks/wlk/group_training.py",
+    "benchmarks/wlk/tree_training.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "incident_rollout.rollout with fork and replay",
+    "incident_grpo.trajectory_choices"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "At most nine saved handles are live, including the root. Superseded snapshots are replaced. Every completed training group is checked for leaked handles. Worker footprint and RSS are separate from the learner. Final physical footprint and RSS were 3,576,074,056 and 3,646,423,040 bytes, then 3,569,127,216 and 3,639,476,224 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Slot zero names either the clean opening or the common prefix. Replay verifies every prefix response before accepting the reconstructed state. The continuation streams are independent of the trunk and each other."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "No policy text is interpreted by the trusted interface. Replayed mismatches and terminal branch points end the group without recording grades. Commands stay inside the existing grammar."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Four CPU threads on macOS arm64 using an offline local model and verified guest fixtures. Other operating systems have not run these training cases."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No engine or compiler flags changed. One optimized binary supplies both paths."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The default fork depth remains zero. Regression tests run a complete flat update with the same interface."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "Each sample includes a full eight-member group, terminal grading and a CPU optimizer step. Only three warm observations per mode are available. This does not isolate checkpoint latency. Warm p50 / p95 / p99 were 12,996,656,583 / 14,666,092,375 / 14,666,092,375 ns, then 12,951,358,750 / 14,634,698,250 / 14,634,698,250 ns. Throughput was 0.09 and 0.09 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_incident_tree.py test_incident_grpo.py",
+      "passed": true,
+      "summary": "19 passed including live tree and flat training."
+    },
+    {
+      "command": "ruff check --line-length 110 on five changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on five changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/tree_training.py",
+      "passed": true,
+      "summary": "Both paths matched on traces, training and expected work saved."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

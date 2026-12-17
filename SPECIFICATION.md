@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:30:03Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:33:14Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -145,7 +145,7 @@
 | `RL-10` | **Grouped rollout execution** | Support GRPO-style groups of attempts. | `P0` | `P0-Launch` | **Validated** |
 | `RL-11` | **PPO integration** | Support policy-gradient training frameworks. | `P0` | `P0-Launch` | **Validated** |
 | `RL-12` | **GRPO integration** | Support language-model post-training. | `P0` | `P0-Launch` | **Validated** |
-| `RL-13` | **Tree-GRPO support** | Enable branching-based training algorithms. | `P1` | `P0-Launch` | **Partially Implemented** |
+| `RL-13` | **Tree-GRPO support** | Enable branching-based training algorithms. | `P1` | `P0-Launch` | **Validated** |
 | `RL-14` | **MCTS support** | Explore alternative decisions through tree search. | `P1` | `P1` | **Validated** |
 | `RL-15` | **Long-horizon episodes** | Support thousands of sequential actions. | `P0` | `P0-Launch` | **Validated** |
 | `RL-16` | **Multi-agent environments** | Support cooperating and competing agents. | `P1` | `P1` | **Partially Implemented** |
