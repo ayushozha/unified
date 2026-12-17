@@ -1,0 +1,723 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-06",
+  "capability_ids": [
+    "PAR-06"
+  ],
+  "timestamp_utc": "2026-12-17T04:08:29Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/episode_scheduling.py",
+  "method": "Two sets of four sequential macOS processes. Eight independent interpreter workers receive 16 seeds each at time zero. Fixed, stealing, stealing, fixed. The regular horizon is 40. The mixed run gives the first quarter of seeds 60 turns and the rest six. Both use mixed regime shifts and check alternatives on crises. Queue time includes worker setup from batch launch. Service includes environment boot and policy decisions. Total time measures completion from launch. Throughput includes joining workers and ordering outputs. Memory is sampled at eight fixed index completions. Values are not peaks. macOS compression can affect both readings.",
+  "baseline_metrics": {
+    "regular": {
+      "queue_ns": {
+        "n": 256,
+        "mean": 442872196.75,
+        "p50": 401310167,
+        "p95": 949962500,
+        "p99": 1085817584,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "service_ns": {
+        "n": 256,
+        "mean": 54847811.58,
+        "p50": 48537583,
+        "p95": 124039584,
+        "p99": 191236666,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "total_ns": {
+        "n": 256,
+        "mean": 497720008.33,
+        "p50": 463301667,
+        "p95": 1036559792,
+        "p99": 1134065542,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_episodes_per_second": 130.82,
+      "sha256": [
+        "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406"
+      ],
+      "stolen": 0,
+      "highest_sample_bytes": {
+        "ri_phys_footprint": 206988308.0,
+        "rss": 228401152.0
+      },
+      "runs": [
+        {
+          "counts": [
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "elapsed_ns": 801903000,
+          "released": [
+            96862952,
+            185843712
+          ],
+          "samples": [
+            [
+              207881200,
+              229310464
+            ],
+            [
+              203899864,
+              225361920
+            ],
+            [
+              204129192,
+              225624064
+            ],
+            [
+              202048424,
+              223510528
+            ],
+            [
+              205718416,
+              227229696
+            ],
+            [
+              202277728,
+              223821824
+            ],
+            [
+              203195232,
+              224739328
+            ],
+            [
+              202048328,
+              223608832
+            ]
+          ],
+          "setup_ns": 484546791,
+          "sha256": "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406",
+          "start": [
+            1737088,
+            3096576
+          ],
+          "stolen": 0,
+          "system_page_events": {
+            "Decompressions": 802,
+            "Compressions": 0,
+            "Swapins": 20,
+            "Swapouts": 0
+          }
+        },
+        {
+          "counts": [
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "elapsed_ns": 1155027292,
+          "released": [
+            98517712,
+            181796864
+          ],
+          "samples": [
+            [
+              206029976,
+              227344384
+            ],
+            [
+              202359912,
+              223723520
+            ],
+            [
+              206095416,
+              227491840
+            ],
+            [
+              200672264,
+              222117888
+            ],
+            [
+              205669336,
+              227131392
+            ],
+            [
+              202113960,
+              223608832
+            ],
+            [
+              197886840,
+              219414528
+            ],
+            [
+              198001480,
+              219561984
+            ]
+          ],
+          "setup_ns": 440264875,
+          "sha256": "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406",
+          "start": [
+            1753472,
+            3112960
+          ],
+          "stolen": 0,
+          "system_page_events": {
+            "Decompressions": 185,
+            "Compressions": 0,
+            "Swapins": 64,
+            "Swapouts": 0
+          }
+        }
+      ]
+    },
+    "mixed": {
+      "queue_ns": {
+        "n": 256,
+        "mean": 250387723.14,
+        "p50": 213595542,
+        "p95": 654118959,
+        "p99": 740889459,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "service_ns": {
+        "n": 256,
+        "mean": 31147004.9,
+        "p50": 27595541,
+        "p95": 66085291,
+        "p99": 92655209,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "total_ns": {
+        "n": 256,
+        "mean": 281534728.04,
+        "p50": 245707833,
+        "p95": 686721875,
+        "p99": 759870708,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_episodes_per_second": 164.93,
+      "sha256": [
+        "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae"
+      ],
+      "stolen": 0,
+      "highest_sample_bytes": {
+        "ri_phys_footprint": 205218860.0,
+        "rss": 226598912.0
+      },
+      "runs": [
+        {
+          "counts": [
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "elapsed_ns": 789295334,
+          "released": [
+            96813800,
+            180568064
+          ],
+          "samples": [
+            [
+              204522576,
+              225869824
+            ],
+            [
+              202179640,
+              223526912
+            ],
+            [
+              203064352,
+              224477184
+            ],
+            [
+              202032112,
+              223477760
+            ],
+            [
+              196166520,
+              217694208
+            ],
+            [
+              199066512,
+              220577792
+            ],
+            [
+              197084000,
+              218628096
+            ],
+            [
+              196936520,
+              218497024
+            ]
+          ],
+          "setup_ns": 438270708,
+          "sha256": "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae",
+          "start": [
+            1753472,
+            3112960
+          ],
+          "stolen": 0,
+          "system_page_events": {
+            "Decompressions": 98,
+            "Compressions": 0,
+            "Swapins": 40,
+            "Swapouts": 0
+          }
+        },
+        {
+          "counts": [
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16,
+            16
+          ],
+          "elapsed_ns": 762848125,
+          "released": [
+            96207544,
+            182140928
+          ],
+          "samples": [
+            [
+              204506168,
+              225869824
+            ],
+            [
+              205915144,
+              227328000
+            ],
+            [
+              203588568,
+              225017856
+            ],
+            [
+              200262568,
+              221757440
+            ],
+            [
+              199656360,
+              221151232
+            ],
+            [
+              199279504,
+              220790784
+            ],
+            [
+              200147808,
+              221691904
+            ],
+            [
+              198492976,
+              220069888
+            ]
+          ],
+          "setup_ns": 394434708,
+          "sha256": "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae",
+          "start": [
+            1737088,
+            3096576
+          ],
+          "stolen": 0,
+          "system_page_events": {
+            "Decompressions": 162,
+            "Compressions": 4190,
+            "Swapins": 0,
+            "Swapouts": 0
+          }
+        }
+      ]
+    }
+  },
+  "candidate_metrics": {
+    "regular": {
+      "queue_ns": {
+        "n": 256,
+        "mean": 430520830.07,
+        "p50": 394977708,
+        "p95": 935151708,
+        "p99": 1036879125,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "service_ns": {
+        "n": 256,
+        "mean": 54344673.86,
+        "p50": 45924167,
+        "p95": 128126833,
+        "p99": 199759417,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "total_ns": {
+        "n": 256,
+        "mean": 484865503.93,
+        "p50": 464465292,
+        "p95": 1027521000,
+        "p99": 1083781583,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_episodes_per_second": 141.41,
+      "sha256": [
+        "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406"
+      ],
+      "stolen": 17,
+      "highest_sample_bytes": {
+        "ri_phys_footprint": 206300192.0,
+        "rss": 227737600.0
+      },
+      "runs": [
+        {
+          "counts": [
+            14,
+            18,
+            15,
+            17,
+            15,
+            19,
+            15,
+            15
+          ],
+          "elapsed_ns": 710702417,
+          "released": [
+            98796288,
+            183123968
+          ],
+          "samples": [
+            [
+              207520944,
+              228818944
+            ],
+            [
+              202540208,
+              223903744
+            ],
+            [
+              199902384,
+              221233152
+            ],
+            [
+              204653744,
+              226000896
+            ],
+            [
+              200410264,
+              221773824
+            ],
+            [
+              208503984,
+              229834752
+            ],
+            [
+              198509528,
+              220020736
+            ],
+            [
+              199492472,
+              221052928
+            ]
+          ],
+          "setup_ns": 443738458,
+          "sha256": "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406",
+          "start": [
+            1753472,
+            3112960
+          ],
+          "stolen": 9,
+          "system_page_events": {
+            "Decompressions": 5385,
+            "Compressions": 0,
+            "Swapins": 79,
+            "Swapouts": 0
+          }
+        },
+        {
+          "counts": [
+            14,
+            16,
+            17,
+            17,
+            15,
+            19,
+            15,
+            15
+          ],
+          "elapsed_ns": 1099629917,
+          "released": [
+            95929040,
+            183582720
+          ],
+          "samples": [
+            [
+              203392056,
+              224772096
+            ],
+            [
+              201966672,
+              223346688
+            ],
+            [
+              199197776,
+              220610560
+            ],
+            [
+              198378552,
+              219807744
+            ],
+            [
+              198345808,
+              219742208
+            ],
+            [
+              196936688,
+              218333184
+            ],
+            [
+              204096400,
+              225640448
+            ],
+            [
+              202015536,
+              223625216
+            ]
+          ],
+          "setup_ns": 373177834,
+          "sha256": "29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406",
+          "start": [
+            1737088,
+            3096576
+          ],
+          "stolen": 8,
+          "system_page_events": {
+            "Decompressions": 734,
+            "Compressions": 0,
+            "Swapins": 56,
+            "Swapouts": 0
+          }
+        }
+      ]
+    },
+    "mixed": {
+      "queue_ns": {
+        "n": 256,
+        "mean": 201230286.76,
+        "p50": 184319291,
+        "p95": 443854542,
+        "p99": 491964792,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "service_ns": {
+        "n": 256,
+        "mean": 34621946.94,
+        "p50": 26335334,
+        "p95": 101337958,
+        "p99": 156190416,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "total_ns": {
+        "n": 256,
+        "mean": 235852233.7,
+        "p50": 214892541,
+        "p95": 538898959,
+        "p99": 575615625,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_episodes_per_second": 197.98,
+      "sha256": [
+        "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae"
+      ],
+      "stolen": 39,
+      "highest_sample_bytes": {
+        "ri_phys_footprint": 209282056.0,
+        "rss": 230711296.0
+      },
+      "runs": [
+        {
+          "counts": [
+            8,
+            10,
+            20,
+            18,
+            18,
+            20,
+            16,
+            18
+          ],
+          "elapsed_ns": 651920875,
+          "released": [
+            102564560,
+            185270272
+          ],
+          "samples": [
+            [
+              201278472,
+              222674944
+            ],
+            [
+              207193144,
+              228573184
+            ],
+            [
+              204489784,
+              225869824
+            ],
+            [
+              203834424,
+              225263616
+            ],
+            [
+              200229896,
+              221691904
+            ],
+            [
+              207160376,
+              228573184
+            ],
+            [
+              206357560,
+              227770368
+            ],
+            [
+              202032016,
+              223576064
+            ]
+          ],
+          "setup_ns": 371948333,
+          "sha256": "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae",
+          "start": [
+            1737088,
+            3096576
+          ],
+          "stolen": 19,
+          "system_page_events": {
+            "Decompressions": 19,
+            "Compressions": 0,
+            "Swapins": 4,
+            "Swapouts": 0
+          }
+        },
+        {
+          "counts": [
+            8,
+            10,
+            20,
+            18,
+            17,
+            21,
+            16,
+            18
+          ],
+          "elapsed_ns": 641132042,
+          "released": [
+            97682152,
+            184516608
+          ],
+          "samples": [
+            [
+              209339352,
+              230768640
+            ],
+            [
+              209126336,
+              230588416
+            ],
+            [
+              207406040,
+              228851712
+            ],
+            [
+              206619608,
+              228098048
+            ],
+            [
+              210682840,
+              232177664
+            ],
+            [
+              206963672,
+              228442112
+            ],
+            [
+              211370968,
+              232849408
+            ],
+            [
+              202392464,
+              223952896
+            ]
+          ],
+          "setup_ns": 434458916,
+          "sha256": "c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae",
+          "start": [
+            1753472,
+            3112960
+          ],
+          "stolen": 20,
+          "system_page_events": {
+            "Decompressions": 15,
+            "Compressions": 0,
+            "Swapins": 6,
+            "Swapouts": 0
+          }
+        }
+      ]
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Ordered outputs, regular horizons",
+      "passed": true,
+      "detail": "Each run checks 128 ordered policy results for the same seeds. Compare the bit patterns for reward, equity and survival. SHA-256 ['29ece0308fe258335af748c88523a757698886e1fe9c10e5ca4cb68b44d55406']."
+    },
+    {
+      "name": "Ordered outputs, mixed horizons",
+      "passed": true,
+      "detail": "Each run checks 128 ordered policy results for the same seeds. Compare the bit patterns for reward, equity and survival. SHA-256 ['c648f8147c79744a762d26fa3579b3eccb41e29647d167de5c7072715f162fae']."
+    },
+    {
+      "name": "Redistribution",
+      "passed": true,
+      "detail": "At least one unstarted job changed worker in the deliberately skewed comparison."
+    }
+  ],
+  "verdict": "PASS"
+}
