@@ -1,0 +1,176 @@
+//! A sealed file for a paused heap and private mappings of its original bytes.
+//! Only install fixed mappings into a fresh reservation. Never replace an
+//! existing guest's published base address with a newly allocated region.
+
+use super::{Arc, CowMemoryBuffer, Pages, RawRegion};
+use std::fs::File;
+use std::os::fd::{AsRawFd, FromRawFd};
+use std::os::unix::fs::FileExt;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub(super) struct View {
+    file: Arc<File>,
+    len: usize,
+    // An escaped raw pointer can still write after a subsequent restore. This
+    // bit only changes from true to false, even when the bytes agree again.
+    original: AtomicBool,
+}
+
+fn freeze(bytes: &[u8]) -> Option<Arc<File>> {
+    // SAFETY: a static C string, no writable shared mappings and no inherited fd.
+    let fd = unsafe {
+        libc::memfd_create(
+            c"wasmer-snapshot".as_ptr(),
+            libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING,
+        )
+    };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: the successful call returned a new owned file descriptor.
+    let file = unsafe { File::from_raw_fd(fd) };
+    file.set_len(bytes.len() as u64).ok()?;
+    // Keep holes in sparse zero-filled heaps. Coalesce adjacent nonzero pages
+    // into a single write without allocating a second copy of the payload.
+    let page_bytes = region::page::size();
+    let mut start = None;
+    for (i, chunk) in bytes.chunks(page_bytes).enumerate() {
+        let offset = i * page_bytes;
+        if chunk.iter().any(|&byte| byte != 0) {
+            start.get_or_insert(offset);
+        } else if let Some(first) = start.take() {
+            file.write_all_at(&bytes[first..offset], first as u64)
+                .ok()?;
+        }
+    }
+    if let Some(first) = start {
+        file.write_all_at(&bytes[first..], first as u64).ok()?;
+    }
+    let seals = libc::F_SEAL_GROW | libc::F_SEAL_SHRINK | libc::F_SEAL_WRITE | libc::F_SEAL_SEAL;
+    // SAFETY: the fd belongs to file and the third argument is a valid seal mask.
+    if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_ADD_SEALS, seals) } < 0 {
+        return None;
+    }
+    Some(Arc::new(file))
+}
+
+impl View {
+    pub(super) fn expose(&self) {
+        self.original.store(false, Ordering::Relaxed);
+    }
+
+    fn map(
+        file: Arc<File>,
+        len: usize,
+        accessible: usize,
+        reserved: usize,
+    ) -> Option<(RawRegion, Self)> {
+        if len == 0
+            || len > accessible
+            || accessible > reserved
+            || !len.is_multiple_of(region::page::size())
+        {
+            return None;
+        }
+        let region = RawRegion::allocate(reserved, accessible).ok()?;
+        let address = region.addr as *mut libc::c_void;
+        // SAFETY: the whole page-aligned prefix is in a new private reservation
+        // and has no aliases. The sealed file cannot shrink. On error the
+        // unpublished reservation drops, and the caller can still copy instead.
+        let mapped = unsafe {
+            libc::mmap(
+                address,
+                len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_PRIVATE | libc::MAP_FIXED,
+                file.as_raw_fd(),
+                0,
+            )
+        };
+        if mapped == libc::MAP_FAILED {
+            return None;
+        }
+        Some((
+            region,
+            Self {
+                file,
+                len,
+                original: AtomicBool::new(true),
+            },
+        ))
+    }
+}
+
+impl CowMemoryBuffer {
+    fn original_file(&self) -> Option<&Arc<File>> {
+        let view = self.view.as_ref()?;
+        (!self.zero_on_drop && view.len == self.byte_len() && view.original.load(Ordering::Relaxed))
+            .then_some(&view.file)
+    }
+
+    pub(super) fn linux_snapshot(&self) -> Option<Self> {
+        let len = self.byte_len();
+        if self.zero_on_drop || len == 0 {
+            return None;
+        }
+        let file = self
+            .original_file()
+            .cloned()
+            .or_else(|| freeze(self.as_slice()))?;
+        let (region, view) = View::map(file, len, len, len)?;
+        Some(Self {
+            region,
+            view: Some(view),
+            used_pages: self.used_pages,
+            reservation_pages: self.used_pages,
+            offset_guard_size: 0,
+            zero_on_drop: false,
+        })
+    }
+
+    /// Install a private view before this buffer is handed to the guest.
+    pub(super) fn share_initial(&mut self, src: &Self, used: Pages) -> bool {
+        let Some(file) = src.original_file() else {
+            return false;
+        };
+        let accessible = used.bytes().0;
+        if self.zero_on_drop || used > self.reservation_pages {
+            return false;
+        }
+        let Some((region, view)) = View::map(
+            Arc::clone(file),
+            accessible.min(src.byte_len()),
+            accessible,
+            self.region.total_bytes,
+        ) else {
+            return false;
+        };
+        self.region = region;
+        self.used_pages = used;
+        self.view = Some(view);
+        true
+    }
+
+    pub(super) fn restore_original(&mut self, src: &Self) -> bool {
+        let (Some(view), Some(file)) = (&self.view, src.original_file()) else {
+            return false;
+        };
+        if self.zero_on_drop
+            || !Arc::ptr_eq(file, &view.file)
+            || src.byte_len() != view.len
+            || self.byte_len() != view.len
+        {
+            return false;
+        }
+        // SAFETY: the entire range is still a private mapping of this exact
+        // immutable file. The caller has exclusive access to the paused guest.
+        // A failed discard falls back to a complete copy from the source.
+        unsafe {
+            libc::madvise(
+                self.region.addr as *mut libc::c_void,
+                view.len,
+                libc::MADV_DONTNEED,
+            ) == 0
+        }
+    }
+}

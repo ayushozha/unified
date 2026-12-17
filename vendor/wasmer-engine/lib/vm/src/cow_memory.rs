@@ -584,6 +584,8 @@ mod os_cow {
 
 use os_cow::RawRegion;
 
+#[cfg(target_os = "linux")]
+mod linux;
 mod pool;
 pub use pool::CowSnapshotPool;
 
@@ -598,6 +600,8 @@ static TOTAL_ZDR_SCRUBBED_MEMORY_BYTES: AtomicU64 = AtomicU64::new(0);
 /// scrubbed to `0x00` with volatile memory barriers prior to OS virtual-memory unmapping.
 pub struct CowMemoryBuffer {
     region: RawRegion,
+    #[cfg(target_os = "linux")]
+    view: Option<linux::View>,
     used_pages: Pages,
     reservation_pages: Pages,
     offset_guard_size: usize,
@@ -677,6 +681,8 @@ impl CowMemoryBuffer {
         let region = RawRegion::allocate(total_bytes, accessible_bytes)?;
         Ok(Self {
             region,
+            #[cfg(target_os = "linux")]
+            view: None,
             used_pages: initial_pages,
             reservation_pages,
             offset_guard_size: guard_aligned,
@@ -687,10 +693,16 @@ impl CowMemoryBuffer {
     /// Creates an independent Copy-on-Write snapshot of the currently committed `used_pages`
     /// (`0` physical bytes copied at fork time on macOS via `mach_vm_remap(..., copy = TRUE)`).
     pub fn fork_cow(&self) -> Result<Self, MemoryError> {
+        #[cfg(target_os = "linux")]
+        if let Some(snapshot) = self.linux_snapshot() {
+            return Ok(snapshot);
+        }
         let copy_bytes = self.used_pages.bytes().0;
         let region = self.region.fork_cow_compact(copy_bytes)?;
         Ok(Self {
             region,
+            #[cfg(target_os = "linux")]
+            view: None,
             used_pages: self.used_pages,
             reservation_pages: self.used_pages,
             offset_guard_size: 0,
@@ -708,6 +720,13 @@ impl CowMemoryBuffer {
                 current: self.reservation_pages,
                 attempted_delta: Pages::try_from_pages(diff).unwrap_or_else(|_| Pages::max_value()),
             });
+        }
+        #[cfg(target_os = "linux")]
+        {
+            if self.restore_original(snapshot) {
+                return Ok(());
+            }
+            self.view = None;
         }
         let snap_bytes = snapshot.used_pages.bytes().0;
         let prev_bytes = self.used_pages.bytes().0;
@@ -767,6 +786,10 @@ impl CowMemoryBuffer {
 
     /// Base virtual address of this mapping.
     pub fn base_ptr(&self) -> *mut u8 {
+        #[cfg(target_os = "linux")]
+        if let Some(view) = &self.view {
+            view.expose();
+        }
         self.region.addr as *mut u8
     }
 
@@ -776,7 +799,9 @@ impl CowMemoryBuffer {
         if len == 0 {
             return &[];
         }
-        unsafe { slice::from_raw_parts(self.base_ptr() as *const u8, len) }
+        // SAFETY: a read-only borrow of the committed prefix does not expose
+        // a writable pointer or invalidate a sealed Linux snapshot.
+        unsafe { slice::from_raw_parts(self.region.addr as *const u8, len) }
     }
 
     /// Creates a new Copy-on-Write buffer with `target_used_pages` committed and
@@ -791,6 +816,10 @@ impl CowMemoryBuffer {
     ) -> Result<Self, MemoryError> {
         let mut out = Self::allocate(target_reservation_pages, target_used_pages)?;
         out.zero_on_drop = self.zero_on_drop;
+        #[cfg(target_os = "linux")]
+        if out.share_initial(self, target_used_pages) {
+            return Ok(out);
+        }
         let prefix_bytes = self.byte_len().min(out.byte_len());
         out.region.remap_prefix_from(&self.region, prefix_bytes)?;
         Ok(out)
@@ -1005,6 +1034,19 @@ impl CowLinearMemory {
         let effective_res = reservation_pages.max(snapshot.used_pages());
         let mem = Self::new_with_style(ty, effective_res, style)?;
         mem.set_zero_on_drop(snapshot.zero_on_drop());
+        #[cfg(target_os = "linux")]
+        if ty.maximum().is_none_or(|max| snapshot.used_pages() <= max) {
+            let mut state = mem
+                .inner
+                .state
+                .lock()
+                .map_err(|_| MemoryError::Region("new linear memory lock poisoned".into()))?;
+            if state.buf.share_initial(snapshot, snapshot.used_pages()) {
+                mem.publish_definition_locked(&state);
+                drop(state);
+                return Ok(mem);
+            }
+        }
         mem.rewind_from(snapshot)?;
         Ok(mem)
     }
