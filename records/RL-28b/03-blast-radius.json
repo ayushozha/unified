@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28b",
+  "timestamp_utc": "2026-12-17T03:54:24Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/leaderboards/LiveCodeBench.md",
+    "benchmarks/leaderboards/guest_livecodebench.py",
+    "benchmarks/leaderboards/livecodebench.py",
+    "benchmarks/leaderboards/math500.py",
+    "benchmarks/leaderboards/pinned.py",
+    "benchmarks/leaderboards/test_livecodebench.py",
+    "benchmarks/wlk/board_grading.py",
+    "benchmarks/wlk/execution_grading.py",
+    "benchmarks/wlk/math500_grading.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "livecodebench.py {prepare,export,grade}"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound input and batch sizes before grading. Scope the guest to a single host context and take separate start and live samples. The readings include client and guest workload. Final physical footprint and RSS were 451,642,952 and 661,094,400 bytes, then 497,714,568 and 739,262,464 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Require a complete set of unique sample IDs. Parse only permitted output literals in the guest without executing the question code or submitted expression."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Use a bounded AST and literal evaluation only. Neither problem code nor model code is executed. Oversized, recursive, callable or unsupported expressions do not earn credit. Check source sizes and hashes before use. Keep downloaded inputs and references outside the repository."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Run local macOS ARM64 with the installed Python SDK and WASIX CPython. Network preparation and scoring are separate. No hosted leaderboard submission."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Use the existing python313 image and guest interpreter. No compiler changes or native execution of model output."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Provide a standalone JSON interface. Keep revision and split definitions explicit. Use strict identifiers and reject missing, extra or duplicate predictions."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Compare batches of 100 and 479 on the same reference workload. One warm operation below grades an entire selected split. Ten warm passes per process. Generation is excluded. Warm p50 / p95 / p99 were 517,654,792 / 571,643,541 / 571,643,541 ns, then 118,242,792 / 124,327,917 / 124,327,917 ns. Throughput was 1.88 and 8.63 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_livecodebench.py test_math500.py",
+      "passed": true,
+      "summary": "38 tests passed. Execution v2 and MATH-500 checks passed together. Coverage includes repeated questions, malformed submissions and private result handling."
+    },
+    {
+      "command": "ruff check changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --line-length 110 --check on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/execution_grading.py",
+      "passed": true,
+      "summary": "Each of two processes matched every reference and blank verdict across 11 passes over all 479 samples."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
