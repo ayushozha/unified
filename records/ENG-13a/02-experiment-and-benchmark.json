@@ -1,0 +1,190 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-13a",
+  "capability_ids": [
+    "ENG-13"
+  ],
+  "timestamp_utc": "2026-12-17T03:19:03Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/linux_counters.py",
+  "method": "Earlier code linked only on Darwin. Compare Linux full smaps summation with smaps_rollup in the same release OmniWorld test binary. One fresh offline two-vCPU ARM Linux HVF guest per trial. Measure the read and parse of both counters, excluding setup, writes and validation. Full, rollup, rollup, full order. Host physical footprint and RSS include the entire VM. Guest PSS and RSS are separate. No model inference or Python execution in this counter test.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 1224208.5,
+      "p50": 1122792,
+      "p95": 1325625,
+      "p99": 1325625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 81438,
+      "p50": 61042,
+      "p95": 101834,
+      "p99": 101834,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 2000,
+      "mean": 49752.53,
+      "p50": 50834,
+      "p95": 60125,
+      "p99": 73791,
+      "p99.9": 108607,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 20099.48,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 540148972.0,
+        "rss": 570286080.0
+      },
+      "live": {
+        "ri_phys_footprint": 543229176.0,
+        "rss": 573358080.0
+      }
+    },
+    "host_page_events": [
+      {
+        "Decompressions": 1311,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 144,
+        "Compressions": 4635,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    ],
+    "guest_pss_rss_bytes": [
+      {
+        "start": [
+          3983360,
+          3985408
+        ],
+        "live": [
+          12466176,
+          12468224
+        ]
+      },
+      {
+        "start": [
+          3983360,
+          3985408
+        ],
+        "live": [
+          12466176,
+          12468224
+        ]
+      }
+    ],
+    "sha256": "98c55d7db9d2bed2b07afec007f08a0bd5d67179eed9f3821272baee592c14fd"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 1058458,
+      "p50": 1038291,
+      "p95": 1078625,
+      "p99": 1078625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 24958,
+      "p50": 20708,
+      "p95": 29208,
+      "p99": 29208,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 2000,
+      "mean": 14233.79,
+      "p50": 13791,
+      "p95": 16958,
+      "p99": 17750,
+      "p99.9": 21839,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 70255.35,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 536888544.0,
+        "rss": 567033856.0
+      },
+      "live": {
+        "ri_phys_footprint": 543196408.0,
+        "rss": 573325312.0
+      }
+    },
+    "host_page_events": [
+      {
+        "Decompressions": 4736,
+        "Compressions": 0,
+        "Swapins": 60,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 369,
+        "Compressions": 16431,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    ],
+    "guest_pss_rss_bytes": [
+      {
+        "start": [
+          3983360,
+          3985408
+        ],
+        "live": [
+          12457984,
+          12460032
+        ]
+      },
+      {
+        "start": [
+          3983360,
+          3985408
+        ],
+        "live": [
+          12457984,
+          12460032
+        ]
+      }
+    ],
+    "sha256": "98c55d7db9d2bed2b07afec007f08a0bd5d67179eed9f3821272baee592c14fd"
+  },
+  "correctness_checks": [
+    {
+      "name": "Verified allocation",
+      "passed": true,
+      "detail": "Independent SHA-256 after touching the same 8 MiB heap in every trial is 98c55d7db9d2bed2b07afec007f08a0bd5d67179eed9f3821272baee592c14fd."
+    },
+    {
+      "name": "Valid counters",
+      "passed": true,
+      "detail": "Require positive guest PSS and RSS in every sample and valid separate host readings."
+    }
+  ],
+  "verdict": "PASS"
+}

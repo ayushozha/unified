@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T00:40:06Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T03:50:18Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -11,7 +11,7 @@
 | `ENG-01` | **Dynamic memory allocation** | Remove unnecessary virtual memory reservations for bounded workloads. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-02` | **Lightweight instances** | Reduce memory overhead per execution environment. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-03` | **Shared runtime memory** | Share unchanged runtime and library memory across environments. | `P0` | `P0-Launch` | **Validated** |
-| `ENG-04` | **Hardware Copy-on-Write** | Copy memory pages only when environments modify them. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `ENG-04` | **Hardware Copy-on-Write** | Copy memory pages only when environments modify them. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-05` | **Fast initialization** | Optimize cold and warm environment startup. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-06` | **Compiler optimization** | Evaluate Cranelift, LLVM and Singlepass defaults by workload. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-07` | **Precompiled artifacts** | Load compiled applications without recompiling them. | `P0` | `P0-Launch` | **Validated** |
@@ -45,7 +45,7 @@
 | `CHK-08` | **Environment branching** | Duplicate an existing environment into independent copies. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-09` | **Environment rewind** | Restore an earlier execution state. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-10` | **Recursive branching** | Support branches that create additional branches. | `P0` | `P0-Launch` | **Validated** |
-| `CHK-11` | **Dirty-page tracking** | Identify and restore only modified memory pages. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `CHK-11` | **Dirty-page tracking** | Identify and restore only modified memory pages. | `P0` | `P0-Launch` | **Validated** |
 | `CHK-12` | **Linux-native CoW** | Implement efficient checkpointing on production Linux infrastructure. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `CHK-13` | **Persistent checkpoints** | Save environments to disk or object storage. | `P1` | `P1` | **Validated** |
 | `CHK-14` | **Incremental checkpoints** | Store only changes since the previous checkpoint. | `P1` | `P1` | **Validated** |
@@ -199,7 +199,7 @@
 | `RT-01` | **Low-latency execution** | Minimize execution overhead. | `P0` | `P0-Launch` | **Validated** |
 | `RT-02` | **Predictable tail latency** | Reduce unexpected latency spikes. | `P0` | `P0-Launch` | **Validated** |
 | `RT-03` | **Preallocated memory** | Avoid expensive allocations during critical execution. | `P1` | `P1` | **Validated** |
-| `RT-04` | **CPU affinity** | Pin workloads to dedicated CPU cores. | `P1` | `P1` | **Not Implemented** |
+| `RT-04` | **CPU affinity** | Pin workloads to dedicated CPU cores. | `P1` | `P1` | **Validated** |
 | `RT-05` | **Priority execution queues** | Prioritize latency-sensitive operations. | `P1` | `P1` | **Validated** |
 | `RT-06` | **Deadline-aware scheduling** | Detect and handle missed execution deadlines. | `P1` | `P1` | **Validated** |
 | `RT-07` | **Low-overhead event processing** | Process continuous streams of events. | `P1` | `P1` | **Not Implemented** |
