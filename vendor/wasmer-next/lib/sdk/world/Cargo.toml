@@ -7,6 +7,12 @@ license.workspace = true
 publish = false
 description = "Branchable, metered WebAssembly environments for native applications"
 
+[features]
+embed-reactor = ["dep:wasmer"]
+
+[build-dependencies]
+wasmer = { workspace = true, features = ["sys", "cranelift"], optional = true }
+
 [dependencies]
 rayon = "1.12"
 wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
