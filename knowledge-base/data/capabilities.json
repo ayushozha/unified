@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T03:41:27Z",
+  "updated_at_utc": "2026-12-17T03:50:18Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2739,10 +2739,22 @@
       "description": "Pin workloads to dedicated CPU cores.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add Linux pthread_setaffinity_np / macOS QoS pinning."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch/placement.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/batch/placement/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "benchmarks/wlk/pool_admission.py",
+        "benchmarks/wlk/worker_placement.py"
+      ],
+      "evidence": [
+        "records/RT-04/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RT-05",
