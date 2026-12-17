@@ -689,6 +689,10 @@ impl<Fut: Future + ?Sized> HostFutureBox for Pin<Box<Fut>> {
 pub(crate) struct FutureBlock(Cell<Option<(NonNull<u8>, Layout)>>);
 
 impl FutureBlock {
+    #[cfg(test)]
+    pub(crate) fn has_spare(&self) -> bool {
+        self.0.get().is_some()
+    }
     /// Moves `future` to the heap, in the kept block if there is one of its
     /// layout.
     #[inline]

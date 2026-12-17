@@ -1810,3 +1810,42 @@ impl_host_function!([C] S23, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, 
 impl_host_function!([C] S24, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24);
 impl_host_function!([C] S25, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25);
 impl_host_function!([C] S26, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26);
+
+#[cfg(all(
+    test,
+    feature = "async",
+    feature = "cranelift",
+    not(feature = "v8-default")
+))]
+mod first_poll_tests {
+    use super::*;
+    use crate::{Function, Store};
+
+    #[test]
+    fn synchronous_entries_leave_no_retained_future_storage() {
+        fn call<F: AsyncHostFunction<i32, (), i32, ReturnsFuture>>(body: F) {
+            let mut store = Store::default();
+            let env = FunctionEnv::new(&mut store, 10);
+            let f = Function::new_typed_async(&mut store, &env, body);
+            for n in 11..14 {
+                assert_eq!(f.call(&mut store, &[]).unwrap()[0].unwrap_i32(), n);
+            }
+            let vm = f
+                .as_sys()
+                .handle
+                .get(store.as_store_ref().objects().as_sys());
+            let data = vm.host_data.downcast_ref::<HostFunctionData>().unwrap();
+            let registered = data
+                ._state
+                .downcast_ref::<AsyncFunction<AsyncHost<F>, i32>>()
+                .unwrap();
+            assert!(!registered.func.block.has_spare());
+        }
+        call(async |cx: &mut AsyncEnv<i32>| {
+            cx.with(|mut env| {
+                *env.data_mut() += 1;
+                *env.data()
+            })
+        });
+    }
+}
