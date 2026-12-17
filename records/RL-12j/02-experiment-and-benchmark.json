@@ -1,0 +1,457 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12j",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:30:03Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/group_training.py",
+  "method": "Fresh CPU processes with four training cases and eight trajectories per case. Same opening snapshot and same per-lane seed for each group. Serial mode asks for one policy command at a time. Batch mode groups active requests. Each step includes sampling, guest execution, terminal grades and the entire optimizer update. Shared opening setup is charged in each step. The first step is separate. Only three warm samples per process. Process physical footprint and RSS measured separately for the learner and worker. System page counters include all processes.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 19342717167,
+      "p50": 19342717167,
+      "p95": 19342717167,
+      "p99": 19342717167,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 14742199417,
+      "p50": 14742199417,
+      "p95": 14742199417,
+      "p99": 14742199417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3,
+      "mean": 12354243944.33,
+      "p50": 10721347375,
+      "p95": 16491546500,
+      "p99": 16491546500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.08,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 13304288,
+        "rss": 24936448
+      },
+      "live": {
+        "ri_phys_footprint": 3605335856,
+        "rss": 3676389376
+      }
+    },
+    "sha256": "6af954b48a2a9354fa8e2448e455fa0e71b1ac838a0117346d454736db243682",
+    "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+    "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+    "adapter_after": "24ae633badef1be549b75d8f1901821c75965d7aa99756c0279c2c654f94db7a",
+    "groups": [
+      {
+        "case": 0,
+        "elapsed_ns": 14742199417,
+        "sampling_ns": 8401323917,
+        "learning_ns": 6340875500,
+        "stats": {
+          "update": 1,
+          "loss": 0.0,
+          "kl": 0.0,
+          "gradient": 3.3470587730407715,
+          "learning_rate": 5e-05,
+          "clipped": 0,
+          "max_logp_error": 1.0728836059570312e-05,
+          "decisions": 64,
+          "zero_advantage": false
+        },
+        "memory": [
+          3337555664,
+          3407511552
+        ],
+        "worker": {
+          "memory": [
+            956532416,
+            1101266944
+          ],
+          "saved": 0,
+          "turns": 37
+        },
+        "rewards": [
+          1.5,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.5
+        ]
+      },
+      {
+        "case": 3,
+        "elapsed_ns": 16491546500,
+        "sampling_ns": 9698838500,
+        "learning_ns": 6792708000,
+        "stats": {
+          "update": 2,
+          "loss": 0.0021113622933626175,
+          "kl": 0.052799876022618264,
+          "gradient": 5.645394802093506,
+          "learning_rate": 4.267766952966369e-05,
+          "clipped": 0,
+          "max_logp_error": 7.987022399902344e-06,
+          "decisions": 77,
+          "zero_advantage": false
+        },
+        "memory": [
+          3688026168,
+          3758850048
+        ],
+        "worker": {
+          "memory": [
+            966346432,
+            1111113728
+          ],
+          "saved": 0,
+          "turns": 79
+        },
+        "rewards": [
+          0.3,
+          0.3,
+          0.9,
+          0.3,
+          0.3,
+          0.6,
+          0.6,
+          0.0
+        ]
+      },
+      {
+        "case": 2,
+        "elapsed_ns": 9849837958,
+        "sampling_ns": 6112735917,
+        "learning_ns": 3737102041,
+        "stats": {
+          "update": 3,
+          "loss": 0.005903640761971474,
+          "kl": 0.14762478019110858,
+          "gradient": 3.878596305847168,
+          "learning_rate": 2.5e-05,
+          "clipped": 0,
+          "max_logp_error": 2.586841583251953e-05,
+          "decisions": 49,
+          "zero_advantage": false
+        },
+        "memory": [
+          3277901520,
+          3348987904
+        ],
+        "worker": {
+          "memory": [
+            963249856,
+            1108017152
+          ],
+          "saved": 0,
+          "turns": 111
+        },
+        "rewards": [
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          1.4,
+          0.9
+        ]
+      },
+      {
+        "case": 1,
+        "elapsed_ns": 10721347375,
+        "sampling_ns": 6259437500,
+        "learning_ns": 4461909875,
+        "stats": {
+          "update": 4,
+          "loss": 0.01103400532156229,
+          "kl": 0.2758493763394654,
+          "gradient": 3.624286413192749,
+          "learning_rate": 7.3223304703363135e-06,
+          "clipped": 0,
+          "max_logp_error": 1.2159347534179688e-05,
+          "decisions": 48,
+          "zero_advantage": false
+        },
+        "memory": [
+          3605335856,
+          3676389376
+        ],
+        "worker": {
+          "memory": [
+            965117632,
+            1109884928
+          ],
+          "saved": 0,
+          "turns": 145
+        },
+        "rewards": [
+          1.5,
+          1.5,
+          2.0,
+          1.4,
+          0.9,
+          2.0,
+          1.5,
+          1.4
+        ]
+      }
+    ],
+    "system_page_events": {
+      "Decompressions": 76052,
+      "Compressions": 145942,
+      "Swapins": 156,
+      "Swapouts": 0
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 17935807041,
+      "p50": 17935807041,
+      "p95": 17935807041,
+      "p99": 17935807041,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 11626132041,
+      "p50": 11626132041,
+      "p95": 11626132041,
+      "p99": 11626132041,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3,
+      "mean": 9721981222.33,
+      "p50": 8793856500,
+      "p95": 12742015709,
+      "p99": 12742015709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.1,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 13255136,
+        "rss": 24887296
+      },
+      "live": {
+        "ri_phys_footprint": 3584479048,
+        "rss": 3655434240
+      }
+    },
+    "sha256": "6af954b48a2a9354fa8e2448e455fa0e71b1ac838a0117346d454736db243682",
+    "base": "c694464cf7e7bccc6b3801280b73007b01e951fc1f6e157c2853f16b8f3f55fd",
+    "adapter_before": "991caac47cc4cb2ec3399b44e22cade4c3b175fc965c2aa9634b5318c5aa7ee3",
+    "adapter_after": "bb0e3131305cdce4f142db6d10fe4ee6576bf0a8c4a10037b094ced7b43e389d",
+    "groups": [
+      {
+        "case": 0,
+        "elapsed_ns": 11626132041,
+        "sampling_ns": 5279479208,
+        "learning_ns": 6346652833,
+        "stats": {
+          "update": 1,
+          "loss": -2.2351741790771484e-07,
+          "kl": 0.0,
+          "gradient": 3.347062826156616,
+          "learning_rate": 5e-05,
+          "clipped": 0,
+          "max_logp_error": 9.5367431640625e-06,
+          "decisions": 64,
+          "zero_advantage": false
+        },
+        "memory": [
+          3331804856,
+          3401646080
+        ],
+        "worker": {
+          "memory": [
+            952665744,
+            1097433088
+          ],
+          "saved": 0,
+          "turns": 37
+        },
+        "rewards": [
+          1.5,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.2,
+          1.5
+        ]
+      },
+      {
+        "case": 3,
+        "elapsed_ns": 12742015709,
+        "sampling_ns": 5909149334,
+        "learning_ns": 6832866375,
+        "stats": {
+          "update": 2,
+          "loss": 0.0021115411072969437,
+          "kl": 0.052799580502323806,
+          "gradient": 5.645390510559082,
+          "learning_rate": 4.267766952966369e-05,
+          "clipped": 0,
+          "max_logp_error": 4.231929779052734e-06,
+          "decisions": 77,
+          "zero_advantage": false
+        },
+        "memory": [
+          3569553344,
+          3640066048
+        ],
+        "worker": {
+          "memory": [
+            963954320,
+            1108754432
+          ],
+          "saved": 0,
+          "turns": 79
+        },
+        "rewards": [
+          0.3,
+          0.3,
+          0.9,
+          0.3,
+          0.3,
+          0.6,
+          0.6,
+          0.0
+        ]
+      },
+      {
+        "case": 2,
+        "elapsed_ns": 7630071458,
+        "sampling_ns": 3810141208,
+        "learning_ns": 3819930250,
+        "stats": {
+          "update": 3,
+          "loss": 0.005904914811253548,
+          "kl": 0.14762435108423233,
+          "gradient": 3.878551483154297,
+          "learning_rate": 2.5e-05,
+          "clipped": 0,
+          "max_logp_error": 1.1444091796875e-05,
+          "decisions": 49,
+          "zero_advantage": false
+        },
+        "memory": [
+          3230535304,
+          3301441536
+        ],
+        "worker": {
+          "memory": [
+            960743056,
+            1105543168
+          ],
+          "saved": 0,
+          "turns": 111
+        },
+        "rewards": [
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          1.4,
+          0.9
+        ]
+      },
+      {
+        "case": 1,
+        "elapsed_ns": 8793856500,
+        "sampling_ns": 4317887583,
+        "learning_ns": 4475968917,
+        "stats": {
+          "update": 4,
+          "loss": 0.011033604387193918,
+          "kl": 0.27584657771512866,
+          "gradient": 3.624281167984009,
+          "learning_rate": 7.3223304703363135e-06,
+          "clipped": 0,
+          "max_logp_error": 1.049041748046875e-05,
+          "decisions": 48,
+          "zero_advantage": false
+        },
+        "memory": [
+          3584479048,
+          3655434240
+        ],
+        "worker": {
+          "memory": [
+            961824400,
+            1106624512
+          ],
+          "saved": 0,
+          "turns": 145
+        },
+        "rewards": [
+          1.5,
+          1.5,
+          2.0,
+          1.4,
+          0.9,
+          2.0,
+          1.5,
+          1.4
+        ]
+      }
+    ],
+    "system_page_events": {
+      "Decompressions": 71526,
+      "Compressions": 68209,
+      "Swapins": 64,
+      "Swapouts": 0
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Complete commands and grades",
+      "passed": true,
+      "detail": "Compare all emitted command tokens, public results and terminal private grades across all four training tiers."
+    },
+    {
+      "name": "Frozen base",
+      "passed": true,
+      "detail": "Each process checks every frozen weight again after its last update. Learned adapters can differ in low bits."
+    },
+    {
+      "name": "On-policy learning",
+      "passed": true,
+      "detail": "Each group verified recorded log probabilities and a finite nonzero gradient."
+    }
+  ],
+  "verdict": "PASS"
+}
