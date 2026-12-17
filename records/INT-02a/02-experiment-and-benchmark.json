@@ -1,0 +1,380 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02a",
+  "capability_ids": [
+    "INT-02",
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-17T10:59:06Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/compiled_sessions.py",
+  "method": "Install the release SDK and pydantic-monty==1.7.0, put its worker on PATH and set WASMER_TEST_FILES. Run the six execution orders sequentially. Time pool plus checkout separately. The first call per workload includes compilation. The remaining seven per process include validation, Python feed and result delivery. Monty uses skip_type_check as in the earlier comparison. Throughput excludes setup and close. Both memory counters cover only the host process, excluding the separate Monty worker. These four shared-source cases are distinct from upstream Criterion. This check measures output parity, not a universal lead.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 6,
+      "mean": 2304210402.67,
+      "p50": 2320261875,
+      "p95": 2365179667,
+      "p99": 2365179667,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "close_ns": {
+      "n": 6,
+      "mean": 11740708.33,
+      "p50": 11399875,
+      "p95": 12470250,
+      "p99": 12470250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_ns": {
+      "add": {
+        "n": 6,
+        "mean": 276909.67,
+        "p50": 277500,
+        "p95": 314375,
+        "p99": 314375,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "call": {
+        "n": 6,
+        "mean": 295076.33,
+        "p50": 291750,
+        "p95": 329250,
+        "p99": 329250,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math": {
+        "n": 6,
+        "mean": 10676680.67,
+        "p50": 10583042,
+        "p95": 11597958,
+        "p99": 11597958,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math_call": {
+        "n": 6,
+        "mean": 10186055.67,
+        "p50": 9942875,
+        "p95": 11033542,
+        "p99": 11033542,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    },
+    "warm_ns": {
+      "add": {
+        "n": 42,
+        "mean": 92571.4,
+        "p50": 86167,
+        "p95": 118875,
+        "p99": 237375,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "call": {
+        "n": 42,
+        "mean": 160118.1,
+        "p50": 147875,
+        "p95": 212750,
+        "p99": 308833,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math": {
+        "n": 42,
+        "mean": 9231976.14,
+        "p50": 9216625,
+        "p95": 10357667,
+        "p99": 10580333,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math_call": {
+        "n": 42,
+        "mean": 9194327.43,
+        "p50": 9225084,
+        "p95": 10271333,
+        "p99": 10556000,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    },
+    "warm_feeds_per_second": 214.14,
+    "host_process_median_bytes": {
+      "start": {
+        "physical": 18481680.0,
+        "rss": 30031872.0
+      },
+      "live": {
+        "physical": 475268272.0,
+        "rss": 688955392.0
+      }
+    },
+    "sha256": "da627d78f98080aae18f9a11ae9b5ec4f414e90874256d5286e08eb04da52411"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 6,
+      "mean": 11715.5,
+      "p50": 11333,
+      "p95": 13250,
+      "p99": 13250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "close_ns": {
+      "n": 6,
+      "mean": 45333.33,
+      "p50": 44875,
+      "p95": 59625,
+      "p99": 59625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_ns": {
+      "add": {
+        "n": 6,
+        "mean": 2638298.5,
+        "p50": 2636000,
+        "p95": 2762458,
+        "p99": 2762458,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "call": {
+        "n": 6,
+        "mean": 1172868.17,
+        "p50": 1115250,
+        "p95": 1393042,
+        "p99": 1393042,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math": {
+        "n": 6,
+        "mean": 1889902.83,
+        "p50": 1800625,
+        "p95": 2111500,
+        "p99": 2111500,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math_call": {
+        "n": 6,
+        "mean": 1789187.67,
+        "p50": 1788708,
+        "p95": 1882334,
+        "p99": 1882334,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    },
+    "warm_ns": {
+      "add": {
+        "n": 42,
+        "mean": 11492.02,
+        "p50": 7875,
+        "p95": 30500,
+        "p99": 38250,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "call": {
+        "n": 42,
+        "mean": 17495.1,
+        "p50": 14833,
+        "p95": 30250,
+        "p99": 38292,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math": {
+        "n": 42,
+        "mean": 180743.07,
+        "p50": 184375,
+        "p95": 214042,
+        "p99": 222375,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "math_call": {
+        "n": 42,
+        "mean": 191750.98,
+        "p50": 194875,
+        "p95": 250666,
+        "p99": 256041,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    },
+    "warm_feeds_per_second": 9963.11,
+    "host_process_median_bytes": {
+      "start": {
+        "physical": 18973200.0,
+        "rss": 30523392.0
+      },
+      "live": {
+        "physical": 20857456.0,
+        "rss": 43827200.0
+      }
+    },
+    "sha256": "da627d78f98080aae18f9a11ae9b5ec4f414e90874256d5286e08eb04da52411",
+    "pydantic_monty_1_7": {
+      "setup_ns": {
+        "n": 6,
+        "mean": 2057986.33,
+        "p50": 1570209,
+        "p95": 4405875,
+        "p99": 4405875,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "close_ns": {
+        "n": 6,
+        "mean": 583187.5,
+        "p50": 435458,
+        "p95": 1150625,
+        "p99": 1150625,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_ns": {
+        "add": {
+          "n": 6,
+          "mean": 4908298.67,
+          "p50": 2798500,
+          "p95": 15307250,
+          "p99": 15307250,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "call": {
+          "n": 6,
+          "mean": 633437.5,
+          "p50": 265209,
+          "p95": 2444834,
+          "p99": 2444834,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "math": {
+          "n": 6,
+          "mean": 815173.33,
+          "p50": 673125,
+          "p95": 1531041,
+          "p99": 1531041,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "math_call": {
+          "n": 6,
+          "mean": 784125.17,
+          "p50": 751625,
+          "p95": 932333,
+          "p99": 932333,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        }
+      },
+      "warm_ns": {
+        "add": {
+          "n": 42,
+          "mean": 53996,
+          "p50": 53042,
+          "p95": 67042,
+          "p99": 71291,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "call": {
+          "n": 42,
+          "mean": 143560.62,
+          "p50": 140459,
+          "p95": 183791,
+          "p99": 231833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "math": {
+          "n": 42,
+          "mean": 634480.24,
+          "p50": 634125,
+          "p95": 663000,
+          "p99": 676792,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "math_call": {
+          "n": 42,
+          "mean": 717667.69,
+          "p50": 719542,
+          "p95": 742208,
+          "p99": 753000,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        }
+      },
+      "warm_feeds_per_second": 2581.14,
+      "host_process_median_bytes": {
+        "start": {
+          "physical": 28254664.0,
+          "rss": 40198144.0
+        },
+        "live": {
+          "physical": 28951008.0,
+          "rss": 42188800.0
+        }
+      },
+      "sha256": "da627d78f98080aae18f9a11ae9b5ec4f414e90874256d5286e08eb04da52411"
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Identical results and ordered host arguments",
+      "passed": true,
+      "detail": "18 new processes, 32 feeds each. Verified every integer and both calls in each cycle."
+    }
+  ],
+  "verdict": "PASS"
+}
