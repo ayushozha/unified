@@ -12,7 +12,10 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use wasmer_types::{MemoryError, Pages, Type};
-pub use wasmer_vm::{CowLinearMemory, CowMemoryBuffer, CowSnapshotPool};
+pub use wasmer_vm::{
+    CowLinearMemory, CowMemoryBuffer, CowSnapshotPool, HostViewAccess, HostViewError, HostViewGrant,
+    host_view_landing_offset,
+};
 
 use crate::{
     CheckpointCompression, CowOverlayVfs, Engine, IncrementalWorldDelta, Instance,

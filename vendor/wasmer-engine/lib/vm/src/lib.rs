@@ -38,7 +38,8 @@ pub mod libcalls;
 use std::ptr::NonNull;
 
 pub use crate::cow_memory::{
-    COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer, CowSnapshotPool,
+    COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer, CowSnapshotPool, HostViewAccess,
+    HostViewError, HostViewGrant, host_view_landing_offset,
 };
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;
