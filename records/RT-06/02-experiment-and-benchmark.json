@@ -1,0 +1,181 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-06",
+  "capability_ids": [
+    "RT-06"
+  ],
+  "timestamp_utc": "2026-12-17T00:04:24Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/call_deadline.py",
+  "method": "Alternate the two deadline policies for 3 rounds, starting fresh processes sequentially. Both compile the same guest with a two second execution limit. Compare ordinary calls against calls alternating one second and 250 ms of remaining time. Record one cold call and 10,000 warm calls per process through checkpoint publication. Rate includes validation. Final memory covers the live executor and timer thread. These are successful calls on a compressing system. Interruption accuracy on a busy machine is a separate question.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 4877986,
+      "p50": 4167958,
+      "p95": 7075709,
+      "p99": 7075709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 33805.33,
+      "p50": 34416,
+      "p95": 37542,
+      "p99": 37542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 30000,
+      "mean": 7114.77,
+      "p50": 6583,
+      "p95": 10208,
+      "p99": 13500,
+      "p99.9": 38015,
+      "p99.99": 64223,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 139807.75,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1704320,
+        "rss": 2899968
+      },
+      "live": {
+        "ri_phys_footprint": 3998176,
+        "rss": 13746176
+      }
+    },
+    "sha256": [
+      "da7a020484d1b60930f37d60acca6e5294d53f03e3b18931c38a28b16d405556"
+    ],
+    "runs": [
+      {
+        "n": 10000,
+        "mean": 6996.0,
+        "p50": 6417,
+        "p95": 10125,
+        "p99": 13208,
+        "p99.9": 30303,
+        "p99.99": 51487,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 10000,
+        "mean": 7267.52,
+        "p50": 6833,
+        "p95": 9667,
+        "p99": 13000,
+        "p99.9": 44543,
+        "p99.99": 93759,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 10000,
+        "mean": 7080.77,
+        "p50": 6416,
+        "p95": 10583,
+        "p99": 14000,
+        "p99.9": 37087,
+        "p99.99": 50943,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 3,
+      "mean": 3272430.33,
+      "p50": 2845916,
+      "p95": 4162042,
+      "p99": 4162042,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 3,
+      "mean": 43333.67,
+      "p50": 33625,
+      "p95": 63417,
+      "p99": 63417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 30000,
+      "mean": 6997.21,
+      "p50": 6417,
+      "p95": 10000,
+      "p99": 12875,
+      "p99.9": 35679,
+      "p99.99": 96063,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 142116.73,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1720704,
+        "rss": 2916352
+      },
+      "live": {
+        "ri_phys_footprint": 4063688,
+        "rss": 13811712
+      }
+    },
+    "sha256": [
+      "da7a020484d1b60930f37d60acca6e5294d53f03e3b18931c38a28b16d405556"
+    ],
+    "runs": [
+      {
+        "n": 10000,
+        "mean": 7126.23,
+        "p50": 6417,
+        "p95": 10375,
+        "p99": 14500,
+        "p99.9": 40447,
+        "p99.99": 147839,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 10000,
+        "mean": 6996.85,
+        "p50": 6500,
+        "p95": 9916,
+        "p99": 12542,
+        "p99.9": 27711,
+        "p99.99": 42111,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 10000,
+        "mean": 6868.55,
+        "p50": 6375,
+        "p95": 9459,
+        "p99": 12291,
+        "p99.9": 31599,
+        "p99.99": 84799,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Full sequence of stateful writes",
+      "passed": true,
+      "detail": "All 60,006 transitions advanced the hidden global and guest memory. Checked every return value and complete digest da7a020484d1b60930f37d60acca6e5294d53f03e3b18931c38a28b16d405556."
+    }
+  ],
+  "verdict": "PASS"
+}

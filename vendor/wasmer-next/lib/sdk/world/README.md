@@ -50,8 +50,18 @@ or `Program::with_config(source, WorldConfig { limits, timeout })` for an
 optional per-call wall deadline on Unix. Each timed worker has one timer
 thread. Use fuel for consistent scoring. A busy host can hit a deadline
 sooner in guest instructions. Late results leave the last committed image
-intact and consume the full granted budget. Deadlines exclude queueing
-and checkpoint creation. They cannot guarantee a precise return time.
+intact and consume the full granted budget. The fixed timeout excludes
+queueing and checkpoint creation.
+
+For requests with a specific deadline, compute a monotonic
+`std::time::Instant` before dispatch and call
+`world.call_until(name, args, deadline)` on a timed program. The earlier
+of the request deadline and the configured timeout ends guest execution.
+A stale request is refused without charging it. A shared budget that is
+already in use returns an I/O error of kind `WouldBlock`. Retrying requires
+the original deadline. Late results are discarded even if time ran out
+while capturing the new checkpoint. The caller can still return late
+because guest polls, the operating system and checkpoint capture take time.
 
 Native metering changes the checkpoint identity. Older files created with
 middleware globals are incompatible and will be rejected. Keep the matching

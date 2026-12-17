@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-06",
+  "timestamp_utc": "2026-12-17T00:04:58Z",
+  "touched_crates": [
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/call_deadline.py",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/budget.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/deadline.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/world.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_world::World::call_until(name, args, deadline)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Each timed executor keeps one timer thread and the existing Store. Deadlines do not spawn per-call threads. A late result can build a temporary checkpoint which is dropped before publication. Final physical footprint and RSS were 3,998,176 and 13,746,176 bytes, then 4,063,688 and 13,811,712 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "An expired or interrupted call cannot replace the last committed image. The timer submits an interrupt under its lock and disarms before the next Store entry. Tests read back hidden and linear state and reuse the executor."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "The host supplies the deadline. A caller cannot extend the program timeout, bypass instruction metering or refund credit after interruption. Pre-admission failure is free."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "macOS arm64 ran the full release suite. An emulated Linux x86_64 guest checked interruption, scheduling and admission. Linux arm64 timing and functionality are unverified."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Compiler",
+      "verification": "Programs must enable the existing native Cranelift poll path at compile time. The timer can interrupt a polling guest. It cannot guarantee a precise host return time or preempt every straight-line instruction."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The fixed timeout and ordinary calls remain available. A caller requesting an explicit deadline must use a timed program. A busy shared budget returns the existing WouldBlock I/O error. Checkpoint identity and guest imports are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Call latency",
+      "verification": "The first design compared with the previous request and added 1.83 microseconds at the median. Tracking the worker's scheduled check removed that observed penalty. Fixed and variable p99 ranges overlapped. The final p99.99 estimate rose from 64.22 to 96.06 microseconds. These times include state publication on successful calls. They do not establish a hard bound. Warm p50 / p95 / p99 were 6,583 / 10,208 / 13,500 ns, then 6,417 / 10,000 / 12,875 ns. Throughput was 139807.75 and 142116.73 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test -p wasmer-world --release --locked --offline -- --test-threads=1",
+      "passed": true,
+      "summary": "Seven unit tests, 30 integration tests and two doctests passed. Three measurements are opt-in."
+    },
+    {
+      "command": "cargo +nightly check --release --offline --locked -p wasmer-world",
+      "passed": true,
+      "summary": "Build check passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked -p wasmer-world --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "No Clippy diagnostics in this crate."
+    },
+    {
+      "command": "Run the release world test binary for x86_64-unknown-linux-gnu under QEMU with the call_until filter",
+      "passed": true,
+      "summary": "Both deadline integration tests passed under emulation."
+    },
+    {
+      "command": "Run the wasmer-world release unit test binary for x86_64-unknown-linux-gnu under QEMU",
+      "passed": true,
+      "summary": "Seven Linux unit tests passed."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/lib.rs tests/world.rs tests/measure.rs",
+      "passed": true,
+      "summary": "Rustfmt passed."
+    },
+    {
+      "command": "ruff check benchmarks/wlk/call_deadline.py",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 benchmarks/wlk/call_deadline.py",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/call_deadline.py",
+      "passed": true,
+      "summary": "30,000 warm calls and three cold calls per policy with zero mismatches."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
