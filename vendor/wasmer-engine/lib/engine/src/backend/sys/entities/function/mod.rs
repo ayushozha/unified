@@ -107,7 +107,7 @@ impl Function {
                 }
                 let env = env::FunctionEnvMut {
                     store_mut,
-                    func_env: func_env.clone(),
+                    func_env: std::borrow::Cow::Borrowed(&func_env),
                 }
                 .into();
                 let result = func(env, &args);
@@ -1592,7 +1592,7 @@ macro_rules! impl_host_function {
                         )*
                         let f_env = crate::backend::sys::function::env::FunctionEnvMut {
                             store_mut: store,
-                            func_env: env.env.as_sys().clone(),
+                            func_env: std::borrow::Cow::Borrowed(env.env.as_sys()),
                         }.into();
                         let result = (env.func)(f_env, $($x),* ).into_result();
                         // The host function was given the store with its
