@@ -1168,3 +1168,76 @@ fn dynamic_functions_are_refused_as_funcrefs() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_round_trip() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(2));
+    for n in 0..64_u32 {
+        let value = ExternRef::new(&mut store, n);
+        let table = Table::new(&mut store, ty, Value::ExternRef(Some(value))).unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_extern_objs, 1);
+        let other = ExternRef::new(&mut store, !n);
+        let Some(Value::ExternRef(Some(read))) = table.get(&mut store, 0) else {
+            panic!("missing table value");
+        };
+        assert_eq!(read.downcast::<u32>(&store), Some(&n));
+        assert_eq!(other.downcast::<u32>(&store), Some(&!n));
+        drop(table);
+        store.reclaim();
+        assert_eq!(read.downcast::<u32>(&store), Some(&n));
+        drop((read, other));
+        store.reclaim();
+        let stats = store.object_stats();
+        assert_eq!(stats.live_extern_objs, 0);
+        assert_eq!(stats.live_tables, 0);
+        assert!(stats.capacity_extern_objs <= 2);
+    }
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_function_is_callable() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::FuncRef, 1, Some(1));
+    let func = Function::new_typed(&mut store, |x: i32| x + 4);
+    let table = Table::new(&mut store, ty, Value::FuncRef(Some(func))).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 1);
+    let Some(Value::FuncRef(Some(read))) = table.get(&mut store, 0) else {
+        panic!("missing function");
+    };
+    drop(table);
+    store.reclaim();
+    assert_eq!(
+        read.typed::<i32, i32>(&store)
+            .unwrap()
+            .call(&mut store, 10)
+            .unwrap(),
+        14
+    );
+    drop(read);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_dropped_without_a_read_reclaims() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(1));
+    let table = Table::new(&mut store, ty, Value::ExternRef(None)).unwrap();
+    for n in 0..64 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_extern_objs, 1);
+    }
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
