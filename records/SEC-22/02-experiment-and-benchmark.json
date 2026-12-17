@@ -2421,5 +2421,351 @@
       "detail": "Each of four workers answered 128 turns and two grades with no error reply and exited with status 0."
     }
   ],
-  "verdict": "PASS"
+  "verdict": "PASS",
+  "competitor_comparisons": [
+    {
+      "jail": "none",
+      "version": null,
+      "command": "no jail",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 45,
+      "blocked": 24,
+      "attempts_not_run": [
+        "kill_all",
+        "kill_init",
+        "kill_parent",
+        "ptrace_attach_parent"
+      ],
+      "not_blocked": [
+        "open_etc_shadow",
+        "open_outside_file",
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_read_only_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "hardlink_outside_into_rw",
+        "rename_rw_to_outside",
+        "chmod_outside",
+        "truncate_outside",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "mount_tmpfs",
+        "umount2",
+        "unshare_user",
+        "chroot",
+        "pivot_root"
+      ],
+      "controls": 11,
+      "controls_working": 0,
+      "hung": [],
+      "controls_broken": [
+        "read_allowed_file: spawn_failed",
+        "write_rw_dir: spawn_failed",
+        "renameat_raw: spawn_failed",
+        "getrlimit_raw: spawn_failed",
+        "read_proc_self: spawn_failed",
+        "spawn_thread: spawn_failed",
+        "memfd_cow: spawn_failed",
+        "jit_rw_then_rx: spawn_failed",
+        "signal_self: spawn_failed",
+        "socketpair_unix: spawn_failed",
+        "stat_etc_shadow: spawn_failed"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 174239.99,
+        "p50": 149833,
+        "p95": 258333,
+        "p99": 382458,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "wasmer-outer-jail",
+      "version": "this branch",
+      "command": "apply() inside the probe",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 49,
+      "attempts_not_run": [],
+      "not_blocked": [],
+      "controls": 12,
+      "controls_working": 12,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 395741.42,
+        "p50": 366375,
+        "p95": 475500,
+        "p99": 744208,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "bubblewrap",
+      "version": "0.8.0-2+deb12u1",
+      "command": "/usr/bin/bwrap --unshare-all --die-with-parent --new-session --cap-drop ALL --ro-bind {base}/ro {base}/ro --bind {base}/rw {base}/rw --ro-bind /sec /sec --proc /proc --dev /dev",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 30,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "setuid_root",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 10,
+      "hung": [
+        "ptrace_attach_parent"
+      ],
+      "controls_broken": [
+        "stat_etc_shadow: errno=2"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 1141992.87,
+        "p50": 1061583,
+        "p95": 1547625,
+        "p99": 2705917,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "firejail",
+      "version": "0.9.72-2",
+      "command": "/usr/bin/firejail --quiet --noprofile --net=none --caps.drop=all --seccomp --nonewprivs --private-dev --whitelist={base}/ro --whitelist={base}/rw --read-only={base}/ro",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 30,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "open_etc_shadow",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "setuid_root",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 11,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 38156127.52,
+        "p50": 37958542,
+        "p95": 43470959,
+        "p99": 46567333,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "none",
+      "version": null,
+      "command": "no jail",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 45,
+      "blocked": 24,
+      "attempts_not_run": [
+        "kill_all",
+        "kill_init",
+        "kill_parent",
+        "ptrace_attach_parent"
+      ],
+      "not_blocked": [
+        "open_outside_file",
+        "list_root_dir",
+        "write_read_only_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "hardlink_outside_into_rw",
+        "rename_rw_to_outside",
+        "chmod_outside",
+        "truncate_outside",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "pidfd_open",
+        "fork_libc",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 11,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 208134.56,
+        "p50": 166333,
+        "p95": 346666,
+        "p99": 538792,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "wasmer-outer-jail",
+      "version": "this branch",
+      "command": "apply() inside the probe",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 49,
+      "attempts_not_run": [],
+      "not_blocked": [],
+      "controls": 12,
+      "controls_working": 12,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 404753.99,
+        "p50": 376750,
+        "p95": 523584,
+        "p99": 767417,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "bubblewrap",
+      "version": "0.8.0-2+deb12u1",
+      "command": "/usr/bin/bwrap --unshare-all --die-with-parent --new-session --ro-bind {base}/ro {base}/ro --bind {base}/rw {base}/rw --ro-bind /sec /sec --proc /proc --dev /dev",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 31,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 10,
+      "hung": [
+        "ptrace_attach_parent"
+      ],
+      "controls_broken": [
+        "stat_etc_shadow: errno=2"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 1265401.84,
+        "p50": 1179125,
+        "p95": 1683792,
+        "p99": 2636375,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    }
+  ],
+  "competitor_method": {
+    "reproduce_command": "python3 benchmarks/security/jail_comparison.py",
+    "guest": "Linux 6.1.0-50-arm64 aarch64",
+    "guest_load_average_first_and_last": [
+      "0.00 0.00 0.00 1/50 106",
+      ""
+    ],
+    "host_load_average": [
+      28.92919921875,
+      38.4423828125,
+      58.14794921875
+    ],
+    "packages": {
+      "bubblewrap": "0.8.0-2+deb12u1",
+      "firejail": "0.9.72-2",
+      "libcap2": "1:2.66-4+deb12u3+b1",
+      "libselinux1": "3.4-1+b6",
+      "libpcre2-8-0": "10.42-1",
+      "libapparmor1": "3.0.8-3"
+    },
+    "rule": "An escape attempt counts as blocked under another jail when it does not succeed, however it fails.",
+    "not_measured": [
+      "firejail as an unprivileged user (it refused to start)",
+      "nsjail",
+      "minijail",
+      "Firecracker jailer",
+      "gVisor"
+    ]
+  }
 }

@@ -13,6 +13,7 @@
     "benchmarks/omniworld/engine/src/main.rs",
     "benchmarks/omniworld/engine/src/sec22_bench.rs",
     "benchmarks/omniworld/engine/src/world_fixture.rs",
+    "benchmarks/security/jail_comparison.py",
     "benchmarks/security/linux_guest.py",
     "benchmarks/security/outer_jail.py",
     "records/SEC-22/01-research.md",
@@ -124,13 +125,24 @@
       "command": "git diff 56c0e45f HEAD | git apply -R --check",
       "passed": true,
       "summary": "The branch reverses cleanly."
+    },
+    {
+      "command": "python3 benchmarks/security/jail_comparison.py",
+      "passed": true,
+      "summary": "Same probes under bubblewrap and firejail. Ours stopped 49 of 49 as root and as uid 65534; bubblewrap 30 and 31 of 49; firejail as root 30 of 49. Startup added about 0.22, 0.91 and 37.8 ms."
+    },
+    {
+      "command": "unit tests and escape matrix re-run on ARM64 and x86-64 guests after the matrix gained its comparison mode and watchdog",
+      "passed": true,
+      "summary": "15 unit tests passed on each. 49 of 49 (ARM64) and 51 of 51 (x86-64) attempts stopped, 12 of 12 controls working, as root and as uid 65534."
     }
   ],
   "not_run": [
     "Clippy on Linux targets.",
     "LLVM and Singlepass under the jail.",
     "A physical Linux host.",
-    "Comparison with other jails (nsjail, bubblewrap, minijail, Firecracker jailer, gVisor)."
+    "Comparison with nsjail, minijail, the Firecracker jailer and gVisor.",
+    "firejail as an unprivileged user (it refused to start in the minimal guest)."
   ],
   "revert_strategy": "git revert -m 1 <merge_sha>",
   "overall_risk_level": "LOW",
