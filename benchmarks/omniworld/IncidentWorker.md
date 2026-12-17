@@ -27,7 +27,7 @@ with IncidentWorker() as worker:
 
 Only send public tool responses to a policy. The worker accepts one bounded JSON line per command on a private pipe. The trusted client sends a two-element array containing a command and its argument. It never interprets text from the policy as a control command. The maximum frame size including the newline is 32 KiB. The worker announces its limits before accepting input.
 
-Slots 0 through 8 can hold a common prefix and eight independent continuations. Saving replaces a slot. Restoring retains it and restores the terminal flag. Opening another case discards every slot. Use `grade()` on a finished incident only, and `stats()` to count all tool work including replay. Discard an interrupted group after a worker failure. An invalid protocol command, a failed process and a policy error are three different outcomes.
+Slots 0 through 8 can hold a common prefix and eight independent continuations. A worker with eleven slots also supports two optional [recovery points](RetryGroups.md) in slots 9 and 10. Saving replaces a slot. Restoring retains it and restores the terminal flag. Opening another case discards every slot. Use `grade()` on a finished incident only, and `stats()` to count all tool work including replay. Discard an interrupted group after a worker failure. An invalid protocol command, a failed process and a policy error are three different outcomes.
 
 ## Paired run on Apple M3 Max
 

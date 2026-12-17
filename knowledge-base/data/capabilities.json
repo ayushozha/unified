@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:35:22Z",
+  "updated_at_utc": "2026-12-17T00:40:06Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2147,10 +2147,20 @@
       "description": "Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Implement rolling turn-snapshot ring buffer + automatic dead-group rewind."
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/incident_rollout.py",
+        "benchmarks/omniworld/test_incident_recovery.py",
+        "benchmarks/omniworld/RetryGroups.md",
+        "benchmarks/omniworld/IncidentWorker.md",
+        "benchmarks/omniworld/test_chronolab_worker.py",
+        "benchmarks/wlk/retry_groups.py"
+      ],
+      "evidence": [
+        "records/RL-21/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RL-22",

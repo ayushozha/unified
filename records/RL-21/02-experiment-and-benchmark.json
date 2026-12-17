@@ -1,0 +1,427 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-21",
+  "capability_ids": [
+    "RL-21"
+  ],
+  "timestamp_utc": "2026-12-17T00:40:05Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/retry_groups.py",
+  "method": "Force one failed prefix and eight identical submissions. Resample eight real Qwen continuations two commands earlier, using the same independent random streams on each path. Include all tool calls and private grades. No optimizer time. One cold and three warm group pairs. This measures recovery on deliberate failures and does not estimate their natural frequency. Report trainer and worker memory separately with system-wide page pressure.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 11404685750,
+      "p50": 11404685750,
+      "p95": 11404685750,
+      "p99": 11404685750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 7632586334,
+      "p50": 7632586334,
+      "p95": 7632586334,
+      "p99": 7632586334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3,
+      "mean": 7815276958.67,
+      "p50": 7570978792,
+      "p95": 8470383792,
+      "p99": 8470383792,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.13,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 317277240,
+        "rss": 374095872
+      },
+      "live": {
+        "ri_phys_footprint": 2585136128,
+        "rss": 2649489408
+      }
+    },
+    "sha256": "f2fb953cd5256011229ecdb05920991533c1982c760399e0f1c172025af29588",
+    "cases": [
+      {
+        "case": 3,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.0,
+          0.0,
+          0.6,
+          0.9,
+          0.0,
+          0.0,
+          0.8,
+          0.6
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            958351064,
+            1103118336
+          ],
+          "saved": 0,
+          "turns": 46
+        },
+        "learner": [
+          2499955640,
+          2564358144
+        ]
+      },
+      {
+        "case": 7,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.6,
+          0.8,
+          0.6,
+          0.6,
+          0.0,
+          0.6,
+          0.3,
+          0.6
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            1011386072,
+            1156153344
+          ],
+          "saved": 0,
+          "turns": 92
+        },
+        "learner": [
+          2539490256,
+          2603876352
+        ]
+      },
+      {
+        "case": 11,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.6,
+          0.6,
+          0.3,
+          0.9,
+          0.3,
+          0.6,
+          0.9,
+          0.3
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            959645400,
+            1104412672
+          ],
+          "saved": 0,
+          "turns": 140
+        },
+        "learner": [
+          2584890368,
+          2649243648
+        ]
+      },
+      {
+        "case": 15,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.3,
+          0.0,
+          0.8,
+          0.6,
+          0.9,
+          0.0,
+          0.0,
+          0.3
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            964167384,
+            1108934656
+          ],
+          "saved": 0,
+          "turns": 183
+        },
+        "learner": [
+          2585136128,
+          2649489408
+        ]
+      }
+    ],
+    "system_page_events": {
+      "Decompressions": 37829,
+      "Compressions": 0,
+      "Swapins": 247,
+      "Swapouts": 0
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 10707007875,
+      "p50": 10707007875,
+      "p95": 10707007875,
+      "p99": 10707007875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 7687494667,
+      "p50": 7687494667,
+      "p95": 7687494667,
+      "p99": 7687494667,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 3,
+      "mean": 7896093347.33,
+      "p50": 7650628334,
+      "p95": 8569916875,
+      "p99": 8569916875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.13,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 317391880,
+        "rss": 374243328
+      },
+      "live": {
+        "ri_phys_footprint": 2586266624,
+        "rss": 2650587136
+      }
+    },
+    "sha256": "f2fb953cd5256011229ecdb05920991533c1982c760399e0f1c172025af29588",
+    "cases": [
+      {
+        "case": 3,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.0,
+          0.0,
+          0.6,
+          0.9,
+          0.0,
+          0.0,
+          0.8,
+          0.6
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            965658256,
+            1110474752
+          ],
+          "saved": 0,
+          "turns": 45
+        },
+        "learner": [
+          2507180960,
+          2571567104
+        ]
+      },
+      {
+        "case": 7,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.6,
+          0.8,
+          0.6,
+          0.6,
+          0.0,
+          0.6,
+          0.3,
+          0.6
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            1020266128,
+            1165082624
+          ],
+          "saved": 0,
+          "turns": 90
+        },
+        "learner": [
+          2540784592,
+          2605137920
+        ]
+      },
+      {
+        "case": 11,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.6,
+          0.6,
+          0.3,
+          0.9,
+          0.3,
+          0.6,
+          0.9,
+          0.3
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            967984784,
+            1112801280
+          ],
+          "saved": 0,
+          "turns": 137
+        },
+        "learner": [
+          2586119168,
+          2650439680
+        ]
+      },
+      {
+        "case": 15,
+        "first": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "retry": [
+          0.3,
+          0.0,
+          0.8,
+          0.6,
+          0.9,
+          0.0,
+          0.0,
+          0.3
+        ],
+        "recovered": true,
+        "worker": {
+          "memory": [
+            968459920,
+            1113276416
+          ],
+          "saved": 0,
+          "turns": 179
+        },
+        "learner": [
+          2586266624,
+          2650587136
+        ]
+      }
+    ],
+    "system_page_events": {
+      "Decompressions": 41568,
+      "Compressions": 0,
+      "Swapins": 1292,
+      "Swapouts": 0
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Real terminal grades",
+      "passed": true,
+      "detail": "Check every failed command, retry, response and private terminal grade against full restart and replay."
+    },
+    {
+      "name": "All work counted",
+      "passed": true,
+      "detail": "Each pair includes eight failed and eight retried continuations. Restart replays one healthy inspection per group."
+    },
+    {
+      "name": "Relative signal",
+      "passed": true,
+      "detail": "Variable grades recovered in 4 of 4 deliberately collapsed groups."
+    }
+  ],
+  "verdict": "PASS"
+}
