@@ -678,6 +678,9 @@ impl Function {
     }
 
     pub(crate) unsafe fn from_vm_funcref(store: &mut impl AsStoreMut, funcref: VMFuncRef) -> Self {
+        if let Some(handle) = store.objects_mut().as_sys_mut().retain_guest_funcref(funcref) {
+            return Self { handle };
+        }
         let signature = {
             let anyfunc = unsafe { funcref.0.as_ref() };
             store

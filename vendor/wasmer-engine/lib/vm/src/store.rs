@@ -1116,6 +1116,30 @@ impl StoreObjects {
         }
     }
 
+    /// Resolve a guest callback through its defining instance's lazy export map.
+    /// Every conversion retains the same slot. The map owns no external leases.
+    /// Host callbacks are outside the local function slice and use the host path.
+    #[doc(hidden)]
+    pub fn retain_guest_funcref(
+        &mut self,
+        reference: crate::VMFuncRef,
+    ) -> Option<StoreHandle<VMFunction>> {
+        for guest in &mut self.instances {
+            let Some(local) = guest.local_funcref_index(reference) else {
+                continue;
+            };
+            guest.mark_funcrefs_may_escape();
+            let index = guest.module_ref().func_index(local);
+            let crate::export::VMExtern::Function(handle) =
+                guest.lookup_by_declaration(wasmer_types::ExportIndex::Function(index))
+            else {
+                unreachable!("a function declaration resolves to a function")
+            };
+            return Some(StoreHandle::retain_internal(self, handle));
+        }
+        None
+    }
+
     /// Inserts a `VMFunction` backed by `owner` (`VMInstance::lookup_by_declaration`) directly
     /// into the `functions` arena without borrowing `self.instances`.
     pub(crate) fn insert_instance_owned_function(
@@ -1136,7 +1160,7 @@ impl StoreObjects {
     /// `anyfunc` is `MaybeInstanceOwned::Instance(ptr)` to its defining `VMInstance` or
     /// standalone host `VMFunction`.
     fn bind_inserted_function_owner(&mut self, fn_handle: InternalStoreHandle<VMFunction>) {
-        let ptr_addr = {
+        let reference = {
             let Some(slot) = self.functions.slot(fn_handle) else {
                 return;
             };
@@ -1148,7 +1172,7 @@ impl StoreObjects {
             };
             match vm_func.anyfunc {
                 MaybeInstanceOwned::Host(_) => return,
-                MaybeInstanceOwned::Instance(p) => p.as_ptr() as usize,
+                MaybeInstanceOwned::Instance(p) => crate::VMFuncRef(p),
             }
         };
 
@@ -1157,13 +1181,7 @@ impl StoreObjects {
             let SlotState::Occupied(ref vm_inst) = inst_slot.state else {
                 continue;
             };
-            let local_slice = vm_inst.local_funcrefs_slice();
-            if local_slice.is_empty() {
-                continue;
-            }
-            let base = local_slice.as_ptr() as usize;
-            let end = base + std::mem::size_of_val(local_slice);
-            if ptr_addr >= base && ptr_addr < end {
+            if vm_inst.local_funcref_index(reference).is_some() {
                 let inst_handle = InternalStoreHandle {
                     idx: NonZeroUsize::new(idx + 1).unwrap(),
                     marker: PhantomData,
@@ -1194,7 +1212,7 @@ impl StoreObjects {
             let SlotState::Occupied(ref host_fn) = host_slot.state else {
                 continue;
             };
-            if host_fn.anyfunc.as_ptr().as_ptr() as usize == ptr_addr {
+            if host_fn.anyfunc.as_ptr() == reference.0 {
                 host_slot.importer_count += 1;
                 host_slot.mark_escaped();
                 let parent_handle = InternalStoreHandle {
