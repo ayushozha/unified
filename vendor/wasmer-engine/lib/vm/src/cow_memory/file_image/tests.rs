@@ -145,12 +145,26 @@ fn layers_put_delta_pages_over_a_base_and_survive_rewind_and_fork() {
     delta_body.extend(vec![0xD2u8; page]);
     let (_d, delta) = image_file(0, &delta_body);
     let extents = [
-        FileExtent { memory_offset: page as u64, file_offset: 0, len: page as u64 },
+        FileExtent {
+            memory_offset: page as u64,
+            file_offset: 0,
+            len: page as u64,
+        },
         // Above the base: memory between the base and this page must be zero.
-        FileExtent { memory_offset: 3 * 65536, file_offset: page as u64, len: page as u64 },
+        FileExtent {
+            memory_offset: 3 * 65536,
+            file_offset: page as u64,
+            len: page as u64,
+        },
     ];
     let buf = CowMemoryBuffer::map_file_layers(
-        Arc::clone(&base), 0, base_body.len(), Some(Arc::clone(&delta)), &extents, pages(4), pages(6),
+        Arc::clone(&base),
+        0,
+        base_body.len(),
+        Some(Arc::clone(&delta)),
+        &extents,
+        pages(4),
+        pages(6),
     )
     .expect("map layers");
     let mut expect = base_body.clone();
@@ -171,7 +185,21 @@ fn layers_put_delta_pages_over_a_base_and_survive_rewind_and_fork() {
     mem.rewind_from(&buf).expect("rewind");
     mem.with_slice(|s| assert_eq!(s, &expect[..]));
 
-    let bad = [FileExtent { memory_offset: 1, file_offset: 0, len: page as u64 }];
-    assert!(CowMemoryBuffer::map_file_layers(base, 0, base_body.len(), Some(delta), &bad, pages(4), pages(4)).is_err());
+    let bad = [FileExtent {
+        memory_offset: 1,
+        file_offset: 0,
+        len: page as u64,
+    }];
+    assert!(
+        CowMemoryBuffer::map_file_layers(
+            base,
+            0,
+            base_body.len(),
+            Some(delta),
+            &bad,
+            pages(4),
+            pages(4)
+        )
+        .is_err()
+    );
 }
-

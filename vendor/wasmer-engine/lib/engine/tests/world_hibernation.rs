@@ -6,9 +6,9 @@ use std::path::Path;
 
 use wasmer_engine::sys::{BaseTunables, NativeEngineExt};
 use wasmer_engine::{
-    Engine, HibernateOptions, HibernationError, Imports, Instance, InstanceGroupMultiplexer,
-    Memory, MemoryStyle, MemoryType, Module, Pages, Store, Table, TableType, Type, Value,
-    HibernationBaseImage, WakeOptions, WakeVerification, WorldExecutor, WorldSlot,
+    Engine, HibernateOptions, HibernationBaseImage, HibernationError, Imports, Instance,
+    InstanceGroupMultiplexer, Memory, MemoryStyle, MemoryType, Module, Pages, Store, Table,
+    TableType, Type, Value, WakeOptions, WakeVerification, WorldExecutor, WorldSlot,
     verify_hibernation_image,
 };
 
@@ -407,7 +407,10 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let full = slot
         .hibernate_to_file(&engine, &full_path, fast_options(), encode)
         .unwrap();
-    assert_eq!(receipt.world_state_digest, full.world_state_digest, "same world");
+    assert_eq!(
+        receipt.world_state_digest, full.world_state_digest,
+        "same world"
+    );
     let page = wasmer_engine::host_page_size() as u64;
     assert_eq!(
         receipt.non_zero_chunks * 4096,
@@ -488,4 +491,3 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let err = WorldSlot::wake_delta_from_file(&engine, &bad, &base_image, &fast, decode).err();
     assert!(matches!(err, Some(HibernationError::Corrupt(_))), "{err:?}");
 }
-

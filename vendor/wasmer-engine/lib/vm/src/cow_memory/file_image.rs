@@ -105,7 +105,11 @@ fn apply_layers(
     }
     let rw = libc::PROT_READ | libc::PROT_WRITE;
     for (i, layer) in layers.iter().enumerate() {
-        if layer.memory_offset.checked_add(layer.len).is_none_or(|e| e > used) {
+        if layer
+            .memory_offset
+            .checked_add(layer.len)
+            .is_none_or(|e| e > used)
+        {
             return Err(MemoryError::Region("file layer outside memory".to_string()));
         }
         // SAFETY: the layer lies inside `[0, used)`, which is inside the
@@ -132,7 +136,14 @@ fn apply_layers(
     if prev_accessible > used {
         // SAFETY: same reservation; the tail becomes inaccessible zero pages
         // so a later grow cannot see stale bytes.
-        unsafe { map_fixed(region.addr + used, prev_accessible - used, libc::PROT_NONE, None)? };
+        unsafe {
+            map_fixed(
+                region.addr + used,
+                prev_accessible - used,
+                libc::PROT_NONE,
+                None,
+            )?
+        };
     }
     Ok(())
 }

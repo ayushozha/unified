@@ -15,8 +15,7 @@ use std::time::Instant;
 use sha2::{Digest, Sha256};
 use wasmer_engine::{
     CheckpointCompression, Engine, HibernateOptions, HibernationBaseImage, HibernationReceipt,
-    Module, WakeOptions,
-    WakeVerification, WorldCheckpointArchive, WorldSlot,
+    Module, WakeOptions, WakeVerification, WorldCheckpointArchive, WorldSlot,
 };
 
 use crate::py_vm::{
@@ -145,6 +144,11 @@ fn wake_over(
         Some(base) => WorldSlot::wake_delta_from_file(engine, path, base, &options, decode),
     }
     .expect("wake world")
+}
+
+/// Mean of `after[i] - before[i]`.
+fn mean_gap(after: &[f64], before: &[f64]) -> f64 {
+    after.iter().zip(before).map(|(a, b)| a - b).sum::<f64>() / after.len() as f64
 }
 
 fn allocated_bytes(path: &Path) -> u64 {
@@ -408,13 +412,8 @@ pub fn run_agt21_benchmark(out: &Path) {
         hibernate_ms.push(ms(t));
         let scratch = dir.join(format!("nodurable-{i:02}.whib"));
         let t = Instant::now();
-        slot.hibernate_to_file(
-            &engine,
-            &scratch,
-            nosync,
-            encode,
-        )
-        .expect("hibernate without fsync");
+        slot.hibernate_to_file(&engine, &scratch, nosync, encode)
+            .expect("hibernate without fsync");
         hibernate_nosync_ms.push(ms(t));
         let _ = fs::remove_file(&scratch);
     }
@@ -762,6 +761,45 @@ pub fn run_agt21_benchmark(out: &Path) {
     let released_rss_per_world = (rss_live as i64 - rss_idle as i64) / n;
     let wake_stats = stats(t_first_req.clone());
     let p99_first_req = wake_stats["p99_ms"].as_f64().unwrap();
+    let memory_json = serde_json::json!({
+        "live_worlds_phys_footprint_delta_per_world_bytes": live_phys_per_world,
+        "live_worlds_rss_delta_per_world_bytes": live_rss_per_world,
+        "released_on_hibernate_phys_footprint_per_world_bytes": released_phys_per_world,
+        "released_on_hibernate_rss_per_world_bytes": released_rss_per_world,
+        "process_phys_footprint_with_worlds_live_bytes": phys_live,
+        "process_phys_footprint_with_worlds_hibernated_bytes": phys_idle,
+        "process_phys_footprint_before_building_worlds_bytes": phys_base,
+        "host_handle_bytes_per_hibernated_world": std::mem::size_of::<HibernationReceipt>() + receipts[0].path.as_os_str().len(),
+        "phys_footprint_growth_wake_plus_mount_mean_bytes": resident_after_wake.iter().sum::<f64>() / resident_after_wake.len() as f64,
+        "phys_footprint_growth_after_first_request_mean_bytes": resident_after_req.iter().sum::<f64>() / resident_after_req.len() as f64,
+        "growth_from_mount_to_first_request_mean_bytes": mean_gap(&resident_after_req, &resident_after_wake),
+        "counters": crate::process_memory::COUNTERS,
+        "note": "growth is measured from a point where the base world is mounted; on Linux, mounting the woken world releases the base's resident pages first, so growth from wake can be negative. growth_from_mount_to_first_request isolates what the first request makes resident. macOS phys_footprint does not count clean file-backed pages; Linux PSS/RSS do",
+    });
+    let delta_images_json = serde_json::json!({
+        "base_image_file_bytes": base_receipt.file_bytes,
+        "base_image_allocated_disk_bytes_shared_by_all_worlds": allocated_bytes(&base_path),
+        "base_linear_memory_bytes": base.memory().byte_len(),
+        "host_page_bytes": wasmer_engine::host_page_size(),
+        "delta_file_bytes_per_world_mean": delta_receipts.iter().map(|r| r.file_bytes).sum::<u64>() as f64 / n as f64,
+        "delta_allocated_disk_bytes_per_world_mean": delta_allocated.iter().sum::<u64>() as f64 / n as f64,
+        "delta_stored_4k_chunks_world_00": delta_receipts[0].non_zero_chunks,
+        "delta_header_and_metadata_bytes": delta_receipts[0].header_bytes,
+        "hibernate_durable_fsync_ms": stats(delta_ms),
+        "hibernate_without_fsync_ms": stats(delta_nosync_ms),
+        "warm_wake_metadata_verified_ms": stats(d_wake),
+        "warm_wake_to_first_completed_request_ms": stats(d_first_req.clone()),
+        "cold_delta_warm_base_wake_to_first_completed_request_ms": stats(d_cold_warm_base_first_req),
+        "cold_delta_cold_base_open_plus_wake_ms": stats(d_cold_wake),
+        "cold_delta_cold_base_open_to_first_completed_request_ms": stats(d_cold_first_req),
+        "cold_method": "delta and a base copy both written through F_NOCACHE descriptors; timed from opening the base to the first completed request",
+        "phys_footprint_growth_wake_plus_mount_mean_bytes": d_resident_after_wake.iter().sum::<f64>() / d_resident_after_wake.len() as f64,
+        "phys_footprint_growth_after_first_request_mean_bytes": d_resident_after_req.iter().sum::<f64>() / d_resident_after_req.len() as f64,
+        "growth_from_mount_to_first_request_mean_bytes": mean_gap(&d_resident_after_req, &d_resident_after_wake),
+        "python_fingerprint_sha256_parity_all_worlds": delta_fp_ok,
+        "full_state_sha256_parity_all_worlds": delta_state_ok,
+        "world_digest_equals_full_image_digest": delta_receipts.iter().zip(&receipts).all(|(d, f)| d.world_state_digest == f.world_state_digest),
+    });
     let json = serde_json::json!({
         "load_average_before": load_before,
         "load_average_after": load_after,
@@ -776,18 +814,7 @@ pub fn run_agt21_benchmark(out: &Path) {
         "image_non_zero_4k_chunks": receipts[0].non_zero_chunks,
         "hibernate_durable_fsync_ms": stats(hibernate_ms),
         "hibernate_without_fsync_ms": stats(hibernate_nosync_ms),
-        "memory": {
-            "live_worlds_phys_footprint_delta_per_world_bytes": live_phys_per_world,
-            "live_worlds_rss_delta_per_world_bytes": live_rss_per_world,
-            "released_on_hibernate_phys_footprint_per_world_bytes": released_phys_per_world,
-            "released_on_hibernate_rss_per_world_bytes": released_rss_per_world,
-            "process_phys_footprint_with_worlds_live_bytes": phys_live,
-            "process_phys_footprint_with_worlds_hibernated_bytes": phys_idle,
-            "process_phys_footprint_before_building_worlds_bytes": phys_base,
-            "host_handle_bytes_per_hibernated_world": std::mem::size_of::<HibernationReceipt>() + receipts[0].path.as_os_str().len(),
-            "phys_footprint_growth_wake_plus_mount_mean_bytes": resident_after_wake.iter().sum::<f64>() / resident_after_wake.len() as f64,
-            "phys_footprint_growth_after_first_request_mean_bytes": resident_after_req.iter().sum::<f64>() / resident_after_req.len() as f64,
-        },
+        "memory": memory_json,
         "warm_page_cache": {
             "wake_metadata_verified_ms": stats(t_wake),
             "wake_fully_verified_ms": stats(t_wake_full),
@@ -810,29 +837,7 @@ pub fn run_agt21_benchmark(out: &Path) {
             "eng08_wchk_lz4_file_bytes": wchk_bytes,
         },
         "durability": "durable mode flushes the image and its directory with File::sync_all, which Rust's standard library implements as F_FULLFSYNC on macOS (fsync on Linux); hibernate_durable_fsync_ms therefore already includes the drive-cache flush",
-        "delta_images": {
-            "base_image_file_bytes": base_receipt.file_bytes,
-            "base_image_allocated_disk_bytes_shared_by_all_worlds": allocated_bytes(&base_path),
-            "base_linear_memory_bytes": base.memory().byte_len(),
-            "host_page_bytes": wasmer_engine::host_page_size(),
-            "delta_file_bytes_per_world_mean": delta_receipts.iter().map(|r| r.file_bytes).sum::<u64>() as f64 / n as f64,
-            "delta_allocated_disk_bytes_per_world_mean": delta_allocated.iter().sum::<u64>() as f64 / n as f64,
-            "delta_stored_4k_chunks_world_00": delta_receipts[0].non_zero_chunks,
-            "delta_header_and_metadata_bytes": delta_receipts[0].header_bytes,
-            "hibernate_durable_fsync_ms": stats(delta_ms),
-            "hibernate_without_fsync_ms": stats(delta_nosync_ms),
-            "warm_wake_metadata_verified_ms": stats(d_wake),
-            "warm_wake_to_first_completed_request_ms": stats(d_first_req.clone()),
-            "cold_delta_warm_base_wake_to_first_completed_request_ms": stats(d_cold_warm_base_first_req),
-            "cold_delta_cold_base_open_plus_wake_ms": stats(d_cold_wake),
-            "cold_delta_cold_base_open_to_first_completed_request_ms": stats(d_cold_first_req),
-            "cold_method": "delta and a base copy both written through F_NOCACHE descriptors; timed from opening the base to the first completed request",
-            "phys_footprint_growth_wake_plus_mount_mean_bytes": d_resident_after_wake.iter().sum::<f64>() / d_resident_after_wake.len() as f64,
-            "phys_footprint_growth_after_first_request_mean_bytes": d_resident_after_req.iter().sum::<f64>() / d_resident_after_req.len() as f64,
-            "python_fingerprint_sha256_parity_all_worlds": delta_fp_ok,
-            "full_state_sha256_parity_all_worlds": delta_state_ok,
-            "world_digest_equals_full_image_digest": delta_receipts.iter().zip(&receipts).all(|(d, f)| d.world_state_digest == f.world_state_digest),
-        },
+        "delta_images": delta_images_json,
         "process_restart": restart,
         "correctness": {
             "python_fingerprint_sha256_parity_all_worlds": fp_ok,
@@ -890,9 +895,18 @@ mod tests {
                 .expect("hibernate");
             let delta = dir.path().join(format!("d{i}.whib"));
             let d = slot
-                .hibernate_delta_to_file(&engine, &base_image, &delta, HibernateOptions::default(), encode)
+                .hibernate_delta_to_file(
+                    &engine,
+                    &base_image,
+                    &delta,
+                    HibernateOptions::default(),
+                    encode,
+                )
                 .expect("delta hibernate");
-            assert!(d.file_bytes < r.file_bytes, "a delta stores less than a full image");
+            assert!(
+                d.file_bytes < r.file_bytes,
+                "a delta stores less than a full image"
+            );
             deltas.push(d);
             images.push((r, fp, state));
         }
@@ -926,9 +940,17 @@ mod tests {
                 d.world_state_digest,
                 WakeVerification::Full,
             );
-            assert_eq!(&slot_state_sha(&slot), state, "delta full state of world {i}");
+            assert_eq!(
+                &slot_state_sha(&slot),
+                state,
+                "delta full state of world {i}"
+            );
             exec.mount_slot(&slot);
-            assert_eq!(&fingerprint(&mut exec), fp, "delta python state of world {i}");
+            assert_eq!(
+                &fingerprint(&mut exec),
+                fp,
+                "delta python state of world {i}"
+            );
             exec.mount_slot(&base);
         }
 
@@ -962,5 +984,3 @@ mod tests {
         assert!(matches!(err, HibernationError::Corrupt(_)), "{err}");
     }
 }
-
-

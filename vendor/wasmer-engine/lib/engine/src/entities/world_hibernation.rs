@@ -430,8 +430,8 @@ fn diff_against_base(
             "unsupported host page size {page}"
         )));
     }
-    let base_len = usize::try_from(base_header.memory_bytes)
-        .map_err(|_| corrupt("base memory too large"))?;
+    let base_len =
+        usize::try_from(base_header.memory_bytes).map_err(|_| corrupt("base memory too large"))?;
     let window = VERIFY_READ_BYTES.max(page) / page * page;
     let mut buf = vec![0u8; window];
     let mut extents: Vec<(u64, u64)> = Vec::new();
@@ -516,7 +516,11 @@ fn parse_image(
         let memory_digest = r.read_array_32()?;
         let world_digest = r.read_array_32()?;
         let base = if flags & FLAG_DELTA != 0 {
-            Some((r.read_array_32()?, r.read_u64_usize()? as u64, r.read_u64_usize()?))
+            Some((
+                r.read_array_32()?,
+                r.read_u64_usize()? as u64,
+                r.read_u64_usize()?,
+            ))
         } else {
             None
         };
@@ -609,7 +613,11 @@ fn parse_image(
     let extents_at = fixed_end + group_len + context_len;
     let (extents, base) = match base {
         None => (
-            if memory_bytes == 0 { Vec::new() } else { vec![(0, memory_bytes)] },
+            if memory_bytes == 0 {
+                Vec::new()
+            } else {
+                vec![(0, memory_bytes)]
+            },
             None,
         ),
         Some((base_digest, base_bytes, _)) => {
@@ -1046,7 +1054,9 @@ impl<C> WorldSlot<C> {
                     });
                 }
                 if base.header.memory_bytes != wanted.memory_bytes {
-                    return Err(corrupt("base memory length differs from the delta's record"));
+                    return Err(corrupt(
+                        "base memory length differs from the delta's record",
+                    ));
                 }
                 Some(base)
             }
