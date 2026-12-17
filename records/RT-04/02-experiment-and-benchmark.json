@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-04",
+  "capability_ids": [
+    "RT-04"
+  ],
+  "timestamp_utc": "2026-12-17T03:50:12Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/worker_placement.py",
+  "method": "Four fresh processes in default, explicit, explicit, default order. Four native threads and 64 live Wasm lanes per batch. One cold and 5,000 warm batches per process. Use the same process memory and lane guard. Compare inherited scheduling with explicit macOS user-initiated quality of service. This measures a scheduling request, not exclusive CPUs. Linux binding is tested separately. Throughput includes output checks and hashing. No speed target in the correctness verdict.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 14479395.5,
+      "p50": 2429958,
+      "p95": 26528833,
+      "p99": 26528833,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 264729,
+      "p50": 196583,
+      "p95": 332875,
+      "p99": 332875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 282412.43,
+      "p50": 267875,
+      "p95": 420958,
+      "p99": 585291,
+      "p99.9": 2062335,
+      "p99.99": 8015871,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 3537.48,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1712512.0,
+        "rss": 2908160.0
+      },
+      "live": {
+        "ri_phys_footprint": 4268572.0,
+        "rss": 13959168.0
+      }
+    },
+    "sha256": [
+      "3bc9f9f39edf31b7860d2420e53d01082d8b912fbd84389d15c27f57986fbafd"
+    ],
+    "verified_lanes_per_second": 226398.43,
+    "ordered_batches_per_run": [
+      {
+        "n": 5000,
+        "mean": 269892.9,
+        "p50": 227042,
+        "p95": 485667,
+        "p99": 633208,
+        "p99.9": 1894399,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 5000,
+        "mean": 294931.95,
+        "p50": 278959,
+        "p95": 377750,
+        "p99": 451000,
+        "p99.9": 2062335,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 2844417,
+      "p50": 2820125,
+      "p95": 2868709,
+      "p99": 2868709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 286187.5,
+      "p50": 258875,
+      "p95": 313500,
+      "p99": 313500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10000,
+      "mean": 327916.4,
+      "p50": 260042,
+      "p95": 513916,
+      "p99": 1305375,
+      "p99.9": 5332991,
+      "p99.99": 9289727,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 3047.0,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1712512.0,
+        "rss": 2908160.0
+      },
+      "live": {
+        "ri_phys_footprint": 4334096.0,
+        "rss": 13090816.0
+      }
+    },
+    "sha256": [
+      "3bc9f9f39edf31b7860d2420e53d01082d8b912fbd84389d15c27f57986fbafd"
+    ],
+    "verified_lanes_per_second": 195008.04,
+    "ordered_batches_per_run": [
+      {
+        "n": 5000,
+        "mean": 391387.2,
+        "p50": 286291,
+        "p95": 760500,
+        "p99": 2079750,
+        "p99.9": 7069695,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      {
+        "n": 5000,
+        "mean": 264445.6,
+        "p50": 256334,
+        "p95": 349750,
+        "p99": 424125,
+        "p99.9": 611839,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Ordered lane updates",
+      "passed": true,
+      "detail": "Check the counters, observations, rewards, termination flags and admission release for 1,280,256 transitions. Expected per-run SHA-256 is 3bc9f9f39edf31b7860d2420e53d01082d8b912fbd84389d15c27f57986fbafd."
+    },
+    {
+      "name": "Complete scheduling runs",
+      "passed": true,
+      "detail": "Pool construction must confirm each requested macOS thread class before any guest work."
+    }
+  ],
+  "verdict": "PASS"
+}
