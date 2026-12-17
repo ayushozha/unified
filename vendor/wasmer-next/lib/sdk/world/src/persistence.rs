@@ -10,6 +10,7 @@ use wasmer::{CheckpointCompression, WorldCheckpointArchive, WorldSlot};
 
 mod periodic;
 pub use periodic::Checkpointed;
+mod recovery;
 mod suspend;
 pub use suspend::{SuspendedWorld, TransitionError};
 

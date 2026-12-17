@@ -384,3 +384,46 @@ if !result.terminated && !result.truncated {
 A failed required write leaves the world at its previous step. Guest work still counts against the shared budget. The handle borrows the world exclusively. Once it goes out of scope, ordinary steps have no automatic writes. Restore the saved file with `World::restore` and attach the interval again to continue from its stored turn. Use the original host budget when resuming.
 
 The path belongs to a single writer in a trusted directory. The last successful file replaces the previous one. A flush leaves the periodic schedule unchanged. A crash can lose turns since the last save. This mechanism cannot guarantee recovery after power loss or make an external action safe to repeat.
+
+## Recover a worker process
+
+`World::supervise` reads a trusted branch checkpoint, starts a worker and restores
+the last committed turn after each exit. The checkpoint is authoritative even on
+the first call. Use `world.save_new(&path)?` once to start a new episode. The
+worker creates the same program with the same limits, restores this path and
+uses `checkpoint_every` to save progress. Its exit is successful only if the
+checkpoint is terminal or truncated. A final save followed by a crash is complete.
+
+```rust,no_run
+# use wasmer_world::{World, Error};
+# use std::{path::Path, process::Command, time::Duration};
+# fn run(world: &mut World, path: &Path, executable: &Path) -> Result<(), Error> {
+let restarts = world.supervise(path, 2, Duration::from_secs(30), |file, _attempt| {
+    let mut child = Command::new(executable);
+    child.env_clear().arg(file);
+    child
+})?;
+assert!(world.episode().1);
+assert!(restarts <= 2);
+# Ok(())
+# }
+```
+
+The host selects the executable and controls its environment. Use a trusted,
+non-daemonizing process without piped output. The per-attempt timeout starts
+after spawn. The supervisor terminates and waits for a timed-out child before
+reading the checkpoint. An abnormal exit or timeout may trigger a retry. A
+missing file, invalid restore, rollback, changed state at the same turn, launch
+error or successful exit without a final checkpoint stops recovery. A valid
+checkpoint remains available in memory after retries run out.
+
+Use a private directory, a unique file per episode and a filesystem that supports
+advisory locks. Keep the sibling `.lock` file in place. The lock covers all attempts
+and only coordinates cooperating supervisors. It does not protect against a
+writer using a different path or a surviving child after supervisor loss.
+Subprocesses cannot share an in-process spending ledger, so the API rejects
+worlds with a budget attached. Unsaved work can run again. External effects
+require their own protection against duplicate operations.
+
+Run `python3 benchmarks/wlk/worker_recovery.py` on macOS to compare clean worker
+exits with one restart after the first unsaved turn.
