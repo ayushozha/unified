@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-21",
+  "timestamp_utc": "2026-12-17T00:40:06Z",
+  "touched_crates": [
+    "wasmer8-omniworld",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/IncidentWorker.md",
+    "benchmarks/omniworld/RetryGroups.md",
+    "benchmarks/omniworld/engine/src/incident.rs",
+    "benchmarks/omniworld/incident_rollout.py",
+    "benchmarks/omniworld/test_chronolab_worker.py",
+    "benchmarks/omniworld/test_incident_recovery.py",
+    "benchmarks/wlk/retry_groups.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "incident_rollout.recover",
+    "incident_rollout.Attempt.original, retry and selected",
+    "wasmer8-omniworld --chronolab announces eleven available slots"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The two additional optional handles in the worker are initially empty. Replacing a ring entry releases the prior snapshot. Release all retained history after a group and check cleanup across episodes. Worker readings are separate from the learner. Final physical footprint and RSS were 2,585,136,128 and 2,649,489,408 bytes, then 2,586,266,624 and 2,650,587,136 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Every retained state has a known depth. Only a prefix without a rejected command is eligible. Retry lanes use a disjoint random stream. A fresh opening clears all saved handles."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "A missing or invalid grade is a failed operation. The controller cannot convert a crashed guest or a broken pipe into a training reward. Intentional failure fixtures are confined to the benchmark."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "This run exercises local pipes and CPU inference on macOS arm64 only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The release worker uses the original validated guest binary. Two more optional handles are the only Rust change. No compiler change was required."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Workers advertise their capacity. Ordinary flat and tree runs continue to use nine slots. A retry requires eleven. Existing replay and cross-episode tests still pass."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "One measurement includes the forced failure, all private grades and eight newly sampled continuations. Restart replays one healthy inspection after rebuilding the guest. Three warm samples per process. No optimizer step is timed. Warm p50 / p95 / p99 were 7,570,978,792 / 8,470,383,792 / 8,470,383,792 ns, then 7,650,628,334 / 8,569,916,875 / 8,569,916,875 ns. Throughput was 0.13 and 0.13 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly build --bin wasmer8-omniworld --release --locked --offline",
+      "passed": true,
+      "summary": "Optimized binary built."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Nine unit tests and one fleet test passed. 29 ignored tests were not run."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics. 43 existing locations."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/incident.rs",
+      "passed": true,
+      "summary": "Passed."
+    },
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_incident_recovery.py test_chronolab_worker.py test_incident_tree.py",
+      "passed": true,
+      "summary": "34 passed including recovery with a real update, all slots, teardown and replay."
+    },
+    {
+      "command": "ruff check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/retry_groups.py",
+      "passed": true,
+      "summary": "All original and retry transcripts and grades matched the restart control."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
