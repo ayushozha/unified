@@ -66,3 +66,6 @@ impl SuspendedWorld {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+mod measure;

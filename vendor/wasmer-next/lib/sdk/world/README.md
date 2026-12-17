@@ -76,6 +76,40 @@ the guest in compressed form, without encryption or a producer signature.
 Saving atomically replaces the destination after syncing the new file.
 A failed restore preserves all state of the running world.
 
+## Pause an idle branch
+
+Use `suspend` at a turn boundary to move one branch into a private temporary
+file. A successful transfer consumes the old owner. On error, recover the
+unchanged owner in `failure.state` and inspect `failure.error`. A retry can
+use another directory or the same handle after fixing a read error.
+
+```rust
+use wasmer_world::{SuspendedWorld, TransitionError, World};
+use std::path::Path;
+
+fn pause(world: World, private_dir: &Path) -> Result<SuspendedWorld, TransitionError<World>> {
+    world.suspend(private_dir)
+}
+
+fn wake(idle: SuspendedWorld) -> Result<World, TransitionError<SuspendedWorld>> {
+    idle.resume()
+}
+```
+
+The directory must be private, trusted and stable for the handle's lifetime.
+The archive is compressed and unencrypted. The handle owns its path and
+expected digest and closes the file descriptor while idle. Resuming checks
+the archive before applying any state. A successful resume or dropping the
+handle removes the file on a best-effort basis. A process crash can leave
+files behind. Use `save` and `restore` for restart recovery.
+
+A suspended handle keeps the program and any attached host budget. Siblings
+can continue to spend that budget. The handle releases the branch's committed
+image. Other snapshots, shared program memory, per-thread executors and the
+operating system's file cache can remain resident. Resuming reads the entire
+bounded archive. To reproduce the memory and wake measurements, run
+`python3 benchmarks/wlk/suspend_world.py` from the repository root on macOS.
+
 ## Limit concurrent batches
 
 Use one `PoolAdmission` value across all cooperating pools. Each construction,
