@@ -111,7 +111,6 @@ fn fast_options() -> HibernateOptions {
     HibernateOptions {
         durable: false,
         drop_page_cache: false,
-        ..HibernateOptions::default()
     }
 }
 
