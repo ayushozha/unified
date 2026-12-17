@@ -65,3 +65,48 @@ fn a_replaced_environment_is_refused() {
     let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| *env.as_ref(&store)));
     assert!(read.is_err());
 }
+
+#[cfg(all(
+    feature = "sys",
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn a_handle_taken_from_a_callback_keeps_the_environment_alive() {
+    use std::sync::{Arc, Mutex};
+
+    for dynamic in [false, true] {
+        let mut store = Store::default();
+        let state = FunctionEnv::new(&mut store, 13i32);
+        let outside = Arc::new(Mutex::new(None));
+        let save = outside.clone();
+        let capture = move |mut env: FunctionEnvMut<'_, i32>, v: i32| {
+            let mut alias = env.as_mut();
+            *alias.data_mut() += v;
+            *save.lock().unwrap() = Some(alias.as_ref());
+            *env.data()
+        };
+        let callback = if dynamic {
+            Function::new_with_env(
+                &mut store,
+                &state,
+                ([Type::I32], [Type::I32]),
+                move |view, args| Ok(vec![Value::I32(capture(view, args[0].unwrap_i32()))]),
+            )
+        } else {
+            Function::new_typed_with_env(&mut store, &state, capture)
+        };
+        drop(state);
+        let result = callback.call(&mut store, &[Value::I32(7)]).unwrap();
+        assert_eq!(result[0].unwrap_i32(), 20);
+        let saved = outside.lock().unwrap().take().unwrap();
+        drop(callback);
+        store.reclaim();
+        assert_eq!(*saved.as_ref(&store), 20);
+        *saved.as_mut(&mut store) = 21;
+        assert_eq!(*saved.as_ref(&store), 21);
+        drop(saved);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_function_environments, 0);
+    }
+}
