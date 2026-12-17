@@ -116,3 +116,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-110-arrival-latency.md](mem-110-arrival-latency.md) | **RT-02a** · Measure each retained Python turn from its fixed arrival as well as service start. A busy worker cannot postpone scheduled arrivals. |
 | [mem-111-offline-images.md](mem-111-offline-images.md) | **INF-04** · A selected WASIX image can move between hosts in one deterministic archive with its transitive wheels and runtime fixtures. |
 | [mem-112-slurm-worker.md](mem-112-slurm-worker.md) | **INF-02a** · A single Slurm task can run the offline ChronoLab worker from a staged directory or an Apptainer image. |
+| [mem-113-side-effect-ledger.md](mem-113-side-effect-ledger.md) | **AGT-17** · Sync an intent before an irreversible call. After a crash an intent without an outcome is in doubt: reconcile, never retry blindly. |

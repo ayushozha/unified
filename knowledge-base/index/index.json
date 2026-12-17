@@ -1285,19 +1285,19 @@
       "crate": "wlk-record",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/record",
-      "files": 8,
-      "lines": 1667,
-      "fns": 63,
-      "pub_fns": 22,
+      "files": 10,
+      "lines": 3071,
+      "fns": 118,
+      "pub_fns": 35,
       "flag_file_counts": {
-        "unsafe": 0,
+        "unsafe": 1,
         "mmap-cow": 0,
         "globals": 0,
         "tables": 0,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 1,
-        "panics": 3
+        "locks": 2,
+        "panics": 4
       }
     },
     {

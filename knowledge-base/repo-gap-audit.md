@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `7` | `2.5%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `92` | `33.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -23,7 +23,7 @@
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
 | 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
-| 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
+| 7. Long-Horizon Agent Infrastructure | **25** | 5 | 1 | 0 | 4 | 15 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
@@ -214,7 +214,7 @@
 | `AGT-14` | Scheduled execution | `P1` | **Not Implemented** | — | Add cron trigger waking hibernated checkpoints. |
 | `AGT-15` | Human approval gates | `P1` | **Not Implemented** | — | Checkpoint & suspend on policy-flagged external actions until approved. |
 | `AGT-16` | Idempotent tool execution | `P0-Scale` | **Not Implemented** | — | Deduplicate outbound tool calls by (agent_id, turn, call_hash). |
-| `AGT-17` | Side-effect tracking | `P0-Scale` | **Not Implemented** | — | Append irreversible external calls to tamper-evident side-effect ledger. |
+| `AGT-17` | Side-effect tracking | `P0-Scale` | **Implemented** | `vendor/wasmer-next/wlk/crates/record/src/ledger.rs`, `vendor/wasmer-next/wlk/crates/record/src/ledger/tests.rs`, `vendor/wasmer-next/lib/sdk/world/tests/side_effects.rs` | Single-writer latency at F_FULLFSYNC ties a plain fsync'd JSONL chain and SQLite WAL (all at the ~4.2 ms device flush), so not Validated. Not yet wired into the rl-python host RPC. Inclusion proofs only, no consistency proofs. Trillian/Tessera not measured (needs Go toolchain approval). Linux untested. |
 | `AGT-18` | Transaction compensation | `P1` | **Not Implemented** | — | Register saga compensation handlers for committed external calls. |
 | `AGT-19` | Agent resource budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `vendor/wasmer-next/lib/sdk/world/src/budget.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs` | Cumulative host fuel and invocation limits verified on scalar guests. Persistence of a host balance across process restarts is external. |
 | `AGT-20` | Persistent execution history | `P1` | **Not Implemented** | — | Build timeline viewer over saved checkpoints & tool logs. |
