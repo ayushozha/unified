@@ -20,7 +20,7 @@ use wasmer::{
 mod deadline;
 use deadline::Watchdog;
 mod admission;
-pub use admission::PoolAdmission;
+pub use admission::{BatchPriority, PoolAdmission};
 mod batch;
 mod budget;
 pub use budget::AgentBudget;

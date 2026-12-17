@@ -1,12 +1,16 @@
-//! Shared limits for outstanding batch work, including queued lanes.
+//! Shared limits for admitted batch work, including lanes queued inside Rayon.
 
+mod priority;
 use super::Error;
+pub use priority::BatchPriority;
+use priority::Queue;
 use std::{
     io,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Instant,
 };
 
 /// Share a single lane and memory limit across any number of pools.
@@ -19,6 +23,26 @@ struct Limits {
     outstanding: AtomicUsize,
     max_lanes: usize,
     max_memory_bytes: Option<u64>,
+    queue: Option<Queue>,
+}
+
+fn busy() -> Error {
+    io::Error::new(io::ErrorKind::WouldBlock, "pool admission unavailable").into()
+}
+
+impl Limits {
+    fn try_take(&self, lanes: usize) -> bool {
+        // Only the count is shared. It never publishes guest state.
+        self.outstanding
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |active| {
+                active.checked_add(lanes).filter(|&n| n <= self.max_lanes)
+            })
+            .is_ok()
+    }
+
+    fn release(&self, lanes: usize) {
+        self.outstanding.fetch_sub(lanes, Ordering::Relaxed);
+    }
 }
 
 pub(super) struct Reservation<'a> {
@@ -28,16 +52,46 @@ pub(super) struct Reservation<'a> {
 
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
-        self.limits
-            .outstanding
-            .fetch_sub(self.lanes, Ordering::Relaxed);
+        if let Some(queue) = &self.limits.queue {
+            queue.release(self.limits, self.lanes);
+        } else {
+            self.limits.release(self.lanes);
+        }
     }
 }
 
 impl PoolAdmission {
-    /// The lane limit includes running and queued work. An optional process
+    /// The lane limit includes running and internally queued work. An optional process
     /// memory threshold checks RSS, plus physical footprint on macOS.
     pub fn new(max_lanes: usize, max_memory_bytes: Option<u64>) -> Result<Self, Error> {
+        Self::build(max_lanes, max_memory_bytes, None)
+    }
+
+    /// Add two FIFO queues. At most `urgent_burst` urgent admissions may
+    /// overtake a waiting normal batch. Bound waiting callers by `max_waiting`.
+    pub fn with_priority(
+        max_lanes: usize,
+        max_memory_bytes: Option<u64>,
+        max_waiting: usize,
+        urgent_burst: usize,
+    ) -> Result<Self, Error> {
+        Self::build(
+            max_lanes,
+            max_memory_bytes,
+            Some(Queue::new(max_waiting, urgent_burst)?),
+        )
+    }
+
+    /// Batches still awaiting admission. They hold no lane permits.
+    pub fn waiting(&self) -> usize {
+        self.0.queue.as_ref().map_or(0, Queue::len)
+    }
+
+    fn build(
+        max_lanes: usize,
+        max_memory_bytes: Option<u64>,
+        queue: Option<Queue>,
+    ) -> Result<Self, Error> {
         if max_lanes == 0 || max_memory_bytes == Some(0) {
             return Err(Error::Config("admission limits must be positive"));
         }
@@ -45,6 +99,7 @@ impl PoolAdmission {
             outstanding: AtomicUsize::new(0),
             max_lanes,
             max_memory_bytes,
+            queue,
         })))
     }
 
@@ -54,14 +109,22 @@ impl PoolAdmission {
     }
 
     pub(super) fn reserve(&self, lanes: usize) -> Result<Reservation<'_>, Error> {
+        self.admit(lanes, None)
+    }
+
+    pub(super) fn admit(
+        &self,
+        lanes: usize,
+        wait: Option<(BatchPriority, Instant)>,
+    ) -> Result<Reservation<'_>, Error> {
         let limits = &self.0;
-        // Only the count is shared. It never publishes guest state.
-        limits
-            .outstanding
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |active| {
-                active.checked_add(lanes).filter(|&n| n <= limits.max_lanes)
-            })
-            .map_err(|_| io::Error::new(io::ErrorKind::WouldBlock, "pool lane limit reached"))?;
+        if let Some(queue) = &limits.queue {
+            queue.acquire(limits, lanes, wait)?;
+        } else if wait.is_some() {
+            return Err(Error::Config("priority queue not configured"));
+        } else if !limits.try_take(lanes) {
+            return Err(busy());
+        }
         let reservation = Reservation { limits, lanes };
         if let Some(cap) = limits.max_memory_bytes
             && memory_bytes()? >= cap
@@ -69,6 +132,9 @@ impl PoolAdmission {
             return Err(
                 io::Error::new(io::ErrorKind::WouldBlock, "pool memory limit reached").into(),
             );
+        }
+        if wait.is_some_and(|(_, deadline)| deadline <= Instant::now()) {
+            return Err(priority::expired());
         }
         Ok(reservation)
     }

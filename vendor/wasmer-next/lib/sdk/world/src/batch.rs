@@ -1,5 +1,6 @@
-use super::{Error, PoolAdmission, Step, World};
+use super::{BatchPriority, Error, PoolAdmission, Step, World};
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
+use std::time::Instant;
 
 mod placement;
 pub use placement::WorkerPlacement;
@@ -103,16 +104,17 @@ impl Pool {
     fn apply<I: Sync, O: Send>(
         &mut self,
         inputs: &[I],
+        wait: Option<(BatchPriority, Instant)>,
         operation: impl Fn(&mut World, &I) -> Result<O, Error> + Sync,
     ) -> Result<Vec<O>, Error> {
         if inputs.len() != self.size() {
             return Err(Error::Config("expected one input per environment"));
         }
-        let _reservation = self
-            .admission
-            .as_ref()
-            .map(|a| a.reserve(inputs.len()))
-            .transpose()?;
+        let _reservation = match &self.admission {
+            Some(a) => Some(a.admit(inputs.len(), wait)?),
+            None if wait.is_some() => return Err(Error::Config("pool admission not configured")),
+            None => None,
+        };
         // Indexed collection preserves ordering even when multiple lanes fail.
         let stage = |(lane, (world, input)): (usize, (&World, &I))| {
             let mut next = world.fork();
@@ -151,12 +153,26 @@ impl Pool {
 
     /// Perform exactly one transition per environment.
     pub fn step_batch(&mut self, actions: &[i32]) -> Result<Vec<Step>, Error> {
-        self.apply(actions, |world, action| world.step(*action))
+        self.apply(actions, None, |world, action| world.step(*action))
+    }
+
+    /// Block the caller until the entire batch is admitted or its wait
+    /// deadline passes. Requires a shared `PoolAdmission::with_priority`.
+    /// Once admitted, guest execution uses its separate fuel and time limits.
+    pub fn step_batch_queued(
+        &mut self,
+        actions: &[i32],
+        priority: BatchPriority,
+        admit_by: Instant,
+    ) -> Result<Vec<Step>, Error> {
+        self.apply(actions, Some((priority, admit_by)), |world, action| {
+            world.step(*action)
+        })
     }
 
     /// Reset seeded lanes. A missing seed leaves a lane untouched and returns None.
     pub fn reset_batch(&mut self, seeds: &[Option<u64>]) -> Result<Vec<Option<i32>>, Error> {
-        self.apply(seeds, |world, seed| {
+        self.apply(seeds, None, |world, seed| {
             seed.map(|s| world.reset_episode(s)).transpose()
         })
     }

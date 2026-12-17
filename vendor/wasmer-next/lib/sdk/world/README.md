@@ -134,3 +134,36 @@ and `WorkerPlacement::Utility` for longer work. These classes guide the
 scheduler. They do not bind a thread to a specific processor. An
 unsupported request returns `Error::Unsupported`. The host can change
 its scheduling policy after initialization.
+
+## Admit urgent steps first
+
+Give cooperating pools a shared `PoolAdmission::with_priority` guard.
+Use the queued method on the calling thread. Its deadline covers admission,
+including the memory check. After admission, the configured guest fuel and
+execution deadlines still apply. A running batch finishes before another
+batch can use its lanes.
+
+```rust
+use std::time::{Duration, Instant};
+use wasmer_world::{BatchPriority, Error, Pool, PoolAdmission, World};
+
+fn run(world: &World) -> Result<(), Error> {
+    let policy = PoolAdmission::with_priority(8, None, 32, 3)?;
+    let mut urgent = Pool::with_admission(world, 8, None, policy.clone())?;
+    let admit_by = Instant::now() + Duration::from_millis(20);
+    let _results = urgent.step_batch_queued(&[1; 8], BatchPriority::Urgent, admit_by)?;
+    Ok(())
+}
+```
+
+This example allows eight admitted lanes and 32 waiting batches. Up to
+three urgent batches can pass a waiting normal batch. Each class keeps
+arrival order. The next eligible batch waits for all its lanes, which can
+leave some lanes idle while a larger request waits. `waiting()` counts
+blocked callers. `outstanding()` counts admitted lanes.
+
+Full queues, oversized claims and memory pressure return
+`Error::Io(WouldBlock)`. An expired wait returns `Error::Io(TimedOut)`.
+Neither consumes guest budget. The immediate methods still return without
+queueing and cannot pass an existing waiter. A queued step requires a
+priority guard. Use a separate caller per concurrent pool.
