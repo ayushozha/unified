@@ -1,0 +1,11 @@
+# Move selected WASIX image bundles to offline workers
+
+Private main 81d8d91 does not yet contain the local Python image SDK. Here, `vendor/wasmer-next/lib/sdk/rl-python/images/wheels.py::assets` (21) resolves layer dependencies. `prepare` (53) downloads and verifies individual files. `wasix_image.py::_session` (67) also expects a fixture tree, with a fallback interpreter for bundles without a runtime. `shell_image.py::shell_packages` (25) reads a separate command bundle and the built dash and Git archives. The image README suggests copying the directories by hand. A search of current and merged private PRs, main, local tools, the domain chapters and Linear found no offline WASIX wheel tarball command. SRE-1220 concerns another mirror.
+
+## Design
+
+Extend the existing image directory with an offline pack and restore CLI. Select bundles explicitly, reuse each pinned manifest and verify shared files only once per export or import. Include the separate WebC fixtures and prebuilt shell tools when needed. Do not copy unrelated cache contents, executable permissions, environment variables, arbitrary host paths, model data or credentials. Use [Python TarInfo.tobuf](https://docs.python.org/3/library/tarfile.html#tarfile.TarInfo.tobuf) to generate deterministic standard USTAR headers. Match headers to the trusted local bundle selection in fixed order. Do not consult archive paths or embedded metadata for extraction decisions. Stream and check even the largest WebC within bounded memory. Expose no output until the entire stream passes. Never replace a preexisting export or installed image. This path must work without pip, a registry, a network or the compiler.
+
+## Verification
+
+Check duplicate assets, wrong bundle, malformed paths, links, changed headers and bytes, wrong sizes, trailing data, truncation, symlinks, prior outputs, reproducibility and temporary cleanup. Exercise the pinned package inventory from both roots with the existing installed SDK, including an offline guest import and command. Compare verified materialization from a directory with a sequential tar stream. Time setup, cold and warm copies separately and record both process memory counters. Keep source caches, archives and unpacked files outside Git. The target still needs its own host-compatible SDK.
