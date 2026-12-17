@@ -301,3 +301,32 @@ delivery at the head. Use a trusted transport that cannot be interrupted
 after reservation. If transport execution traps, discard the affected
 queue. Use a separate ring per trust domain. Messages and cursors are
 volatile and outside the scope of guest checkpointing.
+
+## Two-way byte streams
+
+DuplexStream::pair creates a nonblocking host stream and two imports for
+one guest. Each direction uses a separate fixed queue. Choose a power of
+two from 2 through 2048 as the number of **words** per direction. The two
+backing pages occupy 128 KiB in total, before compiled code and Store costs.
+
+- Import unified_stream.send with two i64 arguments for length and payload.
+  A result of 1 means accepted. On 0 retain the word and try again later.
+- Import unified_stream.receive with no arguments and results i32, i64 and
+  i64. A leading 1 means a word follows. A leading 0 means no word is ready.
+- Use length 1 through 8 and pack bytes into the low end of a little-endian
+  word. All unused bytes must be zero. Length and payload both zero close
+  that direction after earlier messages. A malformed word faults the stream.
+
+The host uses std::io::Read and Write. A call transfers up to eight bytes.
+Keep an offset across partial operations. WouldBlock indicates no progress
+and is different from a read of zero on a nonempty buffer, which means the
+guest ended its stream. A successful write immediately publishes one word.
+Use close_write and retry on WouldBlock until the end marker is sent. The
+other direction remains readable. Dropping an endpoint does not enqueue
+a marker. Manage receiver lifetimes and host deadlines explicitly.
+
+Pass the returned imports to a trusted guest module in the original Store.
+For untrusted guest code the host must impose execution limits and discard
+the channel if a transport call traps after reservation. The example guest
+in src/stream/tests.rs retains a pending reply under backpressure. Neither
+channel is rolled back with a world snapshot.

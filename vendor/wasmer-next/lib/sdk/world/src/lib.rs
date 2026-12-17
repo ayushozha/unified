@@ -28,6 +28,8 @@ mod events;
 pub use events::{Command, Event, EventQueue, EventTiming, Outcome, TimedEvent, TimedOutcome};
 mod parity;
 mod persistence;
+mod stream;
+pub use stream::DuplexStream;
 mod ring;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
