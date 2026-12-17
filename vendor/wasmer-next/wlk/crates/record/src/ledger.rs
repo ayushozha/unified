@@ -641,8 +641,11 @@ impl SideEffectLedger {
         )?;
         if end.torn > 0 {
             file.set_len(end.good)?;
-            sync(&file, policy)?;
         }
+        // A writer killed between its write and its flush leaves entries in the
+        // OS cache that no caller was told were durable. Flush once so every
+        // entry reported from here on survives power loss as well.
+        sync(&file, policy)?;
         let entries = book.tree.len();
         let recovery = Recovery {
             entries,
