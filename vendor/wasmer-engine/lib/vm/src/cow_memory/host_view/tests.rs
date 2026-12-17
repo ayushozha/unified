@@ -296,3 +296,113 @@ fn invalid_requests_return_typed_errors() {
         Err(HostViewError::UnknownGrant(_))
     ));
 }
+
+fn eager() -> HostViewOptions {
+    HostViewOptions {
+        prefault_threads: HOST_VIEW_PREFAULT_THREADS,
+        copy_below_bytes: 0,
+    }
+}
+
+#[test]
+fn eager_view_matches_lazy_view_byte_for_byte() {
+    let host = HostBuf::new(64 * page());
+    let mem = memory(32);
+    // SAFETY: `host` is live for the call.
+    let grant = unsafe {
+        mem.map_host_view_with(
+            0,
+            host.ptr,
+            host.len,
+            HostViewAccess::ReadOnlySnapshot,
+            eager(),
+        )
+    }
+    .expect("map");
+    assert_eq!(grant.mapped_bytes(), host.len);
+    assert_eq!(grant.copied_bytes(), 0);
+    assert_eq!(guest(&mem, &grant), host.bytes());
+    mem.release_host_view(grant).expect("release");
+}
+
+#[test]
+fn rewind_and_drop_wait_for_background_prefault() {
+    let host = HostBuf::new(256 * page());
+    let pages = |n| Pages::try_from_pages(n).expect("pages");
+    let ty = MemoryType::new(pages(1), Some(pages(100)), false).expect("type");
+    let mut mem = CowLinearMemory::new(ty, pages(100)).expect("memory");
+    let small = mem.snapshot_cow().expect("snapshot");
+    mem.grow(pages(80)).expect("grow");
+    for _ in 0..8 {
+        // SAFETY: `host` is live for the call.
+        let grant = unsafe {
+            mem.map_host_view_with(
+                page(),
+                host.ptr,
+                host.len,
+                HostViewAccess::ReadOnlySnapshot,
+                eager(),
+            )
+        }
+        .expect("map");
+        // Rewinding to one wasm page protects the mapped range while threads may still touch it.
+        mem.rewind_from(&small).expect("rewind");
+        assert!(matches!(
+            mem.release_host_view(grant),
+            Ok(()) | Err(HostViewError::UnknownGrant(_))
+        ));
+        mem.grow(pages(80)).expect("grow");
+    }
+    // SAFETY: `host` is live for the call.
+    let _grant = unsafe {
+        mem.map_host_view_with(
+            0,
+            host.ptr,
+            host.len,
+            HostViewAccess::ReadOnlySnapshot,
+            eager(),
+        )
+    }
+    .expect("map");
+    drop(mem);
+}
+
+#[test]
+fn small_read_only_range_is_copied_whole_at_any_offset() {
+    let host = HostBuf::new(8 * page());
+    let mem = memory(4);
+    let options = HostViewOptions {
+        prefault_threads: 0,
+        copy_below_bytes: HOST_VIEW_COPY_BELOW_BYTES,
+    };
+    // Offset 7 does not match the host's page offset; a mapped view would be refused.
+    // SAFETY: `host` is live for the call.
+    let grant = unsafe {
+        mem.map_host_view_with(
+            7,
+            host.ptr,
+            host.len,
+            HostViewAccess::ReadOnlySnapshot,
+            options,
+        )
+    }
+    .expect("copy");
+    assert_eq!(grant.mapped_bytes(), 0);
+    assert_eq!(grant.copied_bytes(), host.len);
+    assert_eq!(guest(&mem, &grant), host.bytes());
+    mem.release_host_view(grant).expect("release");
+    // Shared views never fall back to a copy.
+    // SAFETY: `host` is live for the call.
+    let shared = unsafe {
+        mem.map_host_view_with(
+            0,
+            host.ptr,
+            host.len,
+            HostViewAccess::SharedReadWrite,
+            options,
+        )
+    }
+    .expect("map");
+    assert_eq!(shared.mapped_bytes(), host.len);
+    mem.release_host_view(shared).expect("release");
+}
