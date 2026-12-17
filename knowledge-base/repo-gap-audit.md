@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:40:06Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T02:57:37Z`
 
 ## 1. Executive Summary by Status
 
@@ -78,7 +78,7 @@
 | `CHK-09` | Environment rewind | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `31.58 us p50 / 101.33 us p99 over 1,000 live SQLite+Python rewinds` | Port to Linux UFFDIO_WP / memfd (CHK-12). |
 | `CHK-10` | Recursive branching | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/chronolab.rs`, `benchmarks/omniworld/engine/src/chronolab/branches.rs` |  |
 | `CHK-11` | Dirty-page tracking | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/pagemap.rs`, `Linux /proc/self/pagemap reader implemented in wasix/exec` | Add soft-dirty / UFFDIO_WP write-protect fast reset loop. |
-| `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `Linux sealed memfd Base implemented` | Benchmark and tune <30 us turn-boundary CoW rewind on Linux x86_64/arm64. |
+| `CHK-12` | Linux-native CoW | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/base.rs`, `vendor/wasmer-next/lib/wasix/exec/src/memory_image.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` | Verify full Python instance creation and turn-boundary rewind under 30 µs on physical x86-64 and ARM64 Linux hosts. |
 | `CHK-13` | Persistent checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-14` | Incremental checkpoints | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
 | `CHK-15` | Checkpoint compression | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/world_checkpoint.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/tests/persistent_world_images.rs` |  |
