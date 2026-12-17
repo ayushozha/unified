@@ -92,3 +92,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-086-live-guest-services.md](mem-086-live-guest-services.md) | **RL-12e** · Nine service faults were repaired in a running WASIX interpreter. Each child passed the public checks, then reproduced the parent after rewind. |
 | [mem-087-priority-lanes.md](mem-087-priority-lanes.md) | **RT-05** · Only trusted request state selects the priority lane. Under continuous mixed arrivals, waiting batch requests take a slot after at most three priority grants. |
 | [mem-088-call-deadline.md](mem-088-call-deadline.md) | **RT-06** · A timed world can now honor an earlier monotonic cutoff supplied before queueing. Expired requests cannot publish late state. |
+| [mem-089-chronolab-tools.md](mem-089-chronolab-tools.md) | **RL-12f** · The guest processes one bounded SQL, Python, repair, public test or submission command per turn. The same nine incidents matched across 144 tool calls. |

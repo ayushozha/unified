@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:04:58Z",
+  "updated_at_utc": "2026-12-17T00:09:29Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1966,7 +1966,12 @@
         "benchmarks/omniworld/engine/src/chronolab/services.rs",
         "benchmarks/omniworld/GuestServices.md",
         "benchmarks/omniworld/chronolab_contract.py",
-        "benchmarks/wlk/chrono_services.py"
+        "benchmarks/wlk/chrono_services.py",
+        "benchmarks/omniworld/chronolab_tools.py",
+        "benchmarks/omniworld/test_chronolab_tools.py",
+        "benchmarks/omniworld/engine/src/chronolab/tools.rs",
+        "benchmarks/omniworld/ToolTurns.md",
+        "benchmarks/wlk/chrono_tools.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -1974,9 +1979,10 @@
         "records/RL-12b/02-experiment-and-benchmark.json",
         "records/RL-12c/02-experiment-and-benchmark.json",
         "records/RL-12d/02-experiment-and-benchmark.json",
-        "records/RL-12e/02-experiment-and-benchmark.json"
+        "records/RL-12e/02-experiment-and-benchmark.json",
+        "records/RL-12f/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Checkout, pricing, risk and public pytest are verified in the guest. Tool turns, independent grading and multi-turn Qwen training are pending."
+      "gaps": "Public tool turns are verified inside the live guest. Independent scoring and actual multi-turn Qwen training remain pending."
     },
     {
       "id": "RL-13",
