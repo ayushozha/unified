@@ -1,7 +1,9 @@
 """Group-relative policy gradients for verified, constrained commands on CPU."""
 
 import math
+from collections import defaultdict
 from itertools import batched
+from statistics import fmean
 
 import torch
 from incident_rollout import GROUP
@@ -52,6 +54,36 @@ def trajectory_choices(lanes):
     ]
 
 
+def turn_credit(lanes):
+    """Use only the command at the fork. Later decisions estimate its return."""
+    if len(lanes) != GROUP:
+        raise ValueError("expected a complete branch group")
+    fork = lanes[0].prefix
+    if type(fork) is not int or fork < 1:
+        raise ValueError("expected a shared prefix")
+    commands = []
+    by_command = defaultdict(list)
+    for lane in lanes:
+        if (
+            lane.prefix != fork
+            or len(lane.steps) <= fork
+            or any(lane.steps[i] is not lanes[0].steps[i] for i in range(fork))
+        ):
+            raise ValueError("unrelated branch states")
+        if not lane.steps[-1].reply["done"] or lane.grade is None:
+            raise ValueError("missing terminal grade")
+        reward = lane.grade["reward"]
+        if not 0 <= reward <= 2:
+            raise ValueError("out-of-range grade")
+        command = lane.steps[fork].command
+        if not command.choices or (commands and command.choices[0].node != commands[0].choices[0].node):
+            raise ValueError("mismatched decision context")
+        commands.append(command)
+        by_command[command.tokens].append(reward)
+    returns = {tokens: fmean(grades) for tokens, grades in by_command.items()}
+    return [c.choices for c in commands], [returns[c.tokens] for c in commands]
+
+
 class Learner:
     def __init__(self, policy, updates):
         if type(updates) is not int or updates < 1:
@@ -64,6 +96,9 @@ class Learner:
 
     def train(self, lanes):
         return self.update(trajectory_choices(lanes), [lane.grade["reward"] for lane in lanes])
+
+    def train_turn(self, lanes):
+        return self.update(*turn_credit(lanes))
 
     def update(self, trajectories, rewards):
         """One optimizer step. Normalize inside each trajectory, then across the group."""
