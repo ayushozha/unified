@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02c",
+  "timestamp_utc": "2026-12-17T11:23:38Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/record_folds.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_records.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/record_folds.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_records.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_rl.compiled.Monty",
+    "Session.feed_run"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound field count, block width and JSON response size. Copy responses before the caller can mutate them. Physical and RSS counters cover the driver only. Final physical footprint and RSS were 30,990,888 and 44,539,904 bytes, then 22,733,472 and 45,727,744 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Keep only immutable compiled code in the shared pool. Feed state and grants are private to a checkout. Verify later transfer to the WASIX guest."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Never insert field names into Wasm text. Accept only integers, guard expressions and stop at the first invalid reply or trap. Do not retry effects."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Tested on ARM64 macOS with Python 3.12 for the local suite and 3.14 for the upstream comparison."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Group up to 62 scalar inputs per call. Pass the exact count and skip inactive rows. Preserve order for noncommutative operations."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "No change to the original API. Compiled sessions cannot recover a wider Python result after an external effect, so they fail closed."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "All responses contain 100 dictionaries with five fields. Time one checkout, 20 calls and complete release. The first run includes compilation and the candidate was slightly slower there. Warm p50 / p95 / p99 were 4,469,500 / 5,783,584 / 13,276,500 ns, then 3,066,208 / 3,387,625 / 3,542,792 ns. Throughput was 209.2 and 334.95 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -m pytest -p no:cacheprovider -q tests",
+      "passed": true,
+      "summary": "The isolated SDK copy completed the full local suite. 223 passed, 11 skipped."
+    },
+    {
+      "command": "ruff check changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 changed Python sources and benchmark",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/record_folds.py",
+      "passed": true,
+      "summary": "Result equality, latency, throughput and host process memory were recorded in the experiment."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_code_mode.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. FastMCP 3.4.16 requires Monty 0.0.17 and failed when initially paired with 1.7.0. Its pinned pair passed."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_openenv.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. Tests passed."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_trl.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. Tests passed."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_verifiers.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. Tests passed."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_verl.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. Tests passed."
+    },
+    {
+      "command": "python -m pytest -q -rs tests/test_fusion.py tests/test_fusion_server.py tests/test_worker_admission.py tests/test_worker_metrics.py",
+      "passed": true,
+      "summary": "Optional integration suite in its local environment. Tests passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
