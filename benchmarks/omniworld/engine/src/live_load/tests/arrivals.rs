@@ -61,3 +61,59 @@ pub(super) fn report(rate: NonZeroU32, waits: &[u64], service: &[[u64; 4]]) -> V
         "misses":misses
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_workers_share_one_clock_without_rounding_drift() {
+        let rate = NonZeroU32::new(3).unwrap();
+        let mut all: Vec<_> = (0..4).flat_map(|id| schedule(rate, id, 4, 12)).collect();
+        all.sort_unstable();
+        let actual: Vec<_> = all.iter().map(Duration::as_nanos).collect();
+        assert_eq!(actual.len(), 12);
+        for (i, &t) in actual.iter().enumerate() {
+            assert_eq!(t, i as u128 * 1_000_000_000 / 3);
+        }
+        assert_eq!(all[3], Duration::from_secs(1));
+        assert_eq!(all[9], Duration::from_secs(3));
+    }
+
+    #[test]
+    #[should_panic]
+    fn an_incomplete_worker_round_is_invalid() {
+        let _ = schedule(NonZeroU32::new(10).unwrap(), 1, 3, 8);
+    }
+
+    #[test]
+    fn an_already_late_turn_keeps_its_original_arrival() {
+        let now = Instant::now();
+        let earlier = now - Duration::from_millis(1);
+        let started = wait_until(earlier);
+        assert!(started >= now);
+        assert!(started.duration_since(earlier) >= Duration::from_millis(1));
+    }
+
+    #[test]
+    fn add_each_wait_to_its_own_service_before_taking_quantiles() {
+        let mut service = [[0; 4]; 4];
+        for (s, ms) in service.iter_mut().zip([1, 5, 1, 2]) {
+            s[3] = ms * 1_000_000;
+        }
+        let delays = [1_000_000, 0, 4_000_001, 100_000_000];
+        let r = report(NonZeroU32::new(10).unwrap(), &delays, &service);
+        assert_eq!(r["response"]["max"], 102_000_000);
+        assert_eq!(r["wait"]["n"], 4);
+        assert_eq!(r["response_ns"], 114_000_001);
+        assert_eq!(r["service_ns"], 9_000_000);
+        assert_eq!(r["wait_ns"], 105_000_001);
+        let misses: Vec<_> = r["misses"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["over"].as_u64().unwrap())
+            .collect();
+        assert_eq!(misses, [3, 2, 1, 1, 1]);
+    }
+}

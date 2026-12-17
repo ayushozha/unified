@@ -53,7 +53,10 @@ def profile(rows):
         validate(row, rate)
 
     def group(rate):
-        return dict(arrivals_per_second=rate, trials=[r for r in rows if r["arrivals"]["per_second"] == rate])
+        return {
+            "arrivals_per_second": rate,
+            "trials": [r for r in rows if r["arrivals"]["per_second"] == rate],
+        }
 
     save(
         "RT-02a",
