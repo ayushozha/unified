@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12h",
+  "capability_ids": [
+    "RL-12"
+  ],
+  "timestamp_utc": "2026-12-17T00:18:39Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/incident_worker.py",
+  "method": "Run two sequential release workers with the verified Python fixtures. Each runs eight branches of three scenarios. Replay opens a case and repeats the same first three commands each time. Sharing saves the prefix once per case. Per-branch time includes initialization or restore, the three continuation calls, transport and private grade. The shared prefix is outside the branch sample but included in group_ns and overall_branches_per_second. Worker startup and training are excluded. Read physical footprint and RSS in the worker after startup and after all groups. Page counts are system-wide. Only 23 warm branch times per mode.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 9794635375,
+      "p50": 9794635375,
+      "p95": 9794635375,
+      "p99": 9794635375,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 324205042,
+      "p50": 324205042,
+      "p95": 324205042,
+      "p99": 324205042,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 23,
+      "mean": 331109762.65,
+      "p50": 325271000,
+      "p95": 350731667,
+      "p99": 360755750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 3.02,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 970966648,
+        "rss": 1104052224
+      },
+      "live": {
+        "ri_phys_footprint": 957810344,
+        "rss": 1101889536
+      }
+    },
+    "sha256": "2b288c5cb8a79a67e552947cd0386269fcb320c960dd1d91dbc0340ac30ba073",
+    "tool_calls": 144,
+    "group_ns": [
+      2585839333,
+      2590176833,
+      2764430167
+    ],
+    "overall_branches_per_second": 3.023,
+    "system_page_events": {
+      "Decompressions": 4379,
+      "Compressions": 0,
+      "Swapins": 60,
+      "Swapouts": 0
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 9847445042,
+      "p50": 9847445042,
+      "p95": 9847445042,
+      "p99": 9847445042,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 237198625,
+      "p50": 237198625,
+      "p95": 237198625,
+      "p99": 237198625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 23,
+      "mean": 232930010.87,
+      "p50": 232206000,
+      "p95": 239274417,
+      "p99": 247094458,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.29,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 971769440,
+        "rss": 1104871424
+      },
+      "live": {
+        "ri_phys_footprint": 952583824,
+        "rss": 1096679424
+      }
+    },
+    "sha256": "2b288c5cb8a79a67e552947cd0386269fcb320c960dd1d91dbc0340ac30ba073",
+    "tool_calls": 81,
+    "group_ns": [
+      1943996959,
+      1993964125,
+      1993493791
+    ],
+    "overall_branches_per_second": 4.046,
+    "system_page_events": {
+      "Decompressions": 12115,
+      "Compressions": 0,
+      "Swapins": 56,
+      "Swapouts": 0
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Controlled terminal states",
+      "passed": true,
+      "detail": "Matched all 24 paired continuations, including independent private grades, across three compound incidents."
+    },
+    {
+      "name": "All work counted",
+      "passed": true,
+      "detail": "Counted 144 public tool calls with replay and 81 with checkpoints."
+    }
+  ],
+  "verdict": "PASS"
+}
