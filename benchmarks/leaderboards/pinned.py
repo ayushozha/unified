@@ -71,3 +71,21 @@ def read_predictions(stream, ids, *, limit, key="unique_id"):
     if stream.read(1):
         raise ValueError("extra predictions")
     return list(expected.values())
+
+
+def grade_batches(execute, guest, pairs, batch, *, maximum, allow_unscored=False):
+    if not 1 <= batch <= maximum or not pairs:
+        raise ValueError("empty or invalid batch")
+    source = guest.read_text()
+    results = []
+    for pos in range(0, len(pairs), batch):
+        chunk = pairs[pos : pos + batch]
+        outputs = json.loads(execute(source, json.dumps(chunk, allow_nan=False).encode()))
+        if (
+            not isinstance(outputs, list)
+            or len(outputs) != len(chunk)
+            or not all(type(v) is bool or (allow_unscored and v is None) for v in outputs)
+        ):
+            raise RuntimeError("unexpected grader output")
+        results.extend(outputs)
+    return results

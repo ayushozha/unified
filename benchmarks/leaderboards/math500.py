@@ -9,7 +9,7 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from pinned import Asset, read_predictions
+from pinned import Asset, grade_batches, read_predictions
 
 REVISION = "7ecc794703b2877f63226f2477a49b34f9b25163"
 RAW = f"https://raw.githubusercontent.com/openai/prm800k/{REVISION}/prm800k/grading"
@@ -93,21 +93,7 @@ def install(execute, cache):
 
 
 def score(execute, pairs, batch=BATCH):
-    if not 1 <= batch <= BATCH or not pairs:
-        raise ValueError("empty or invalid batch")
-    source = GUEST.read_text()
-    results = []
-    for pos in range(0, len(pairs), batch):
-        chunk = pairs[pos : pos + batch]
-        outputs = json.loads(execute(source, json.dumps(chunk).encode()))
-        if (
-            not isinstance(outputs, list)
-            or len(outputs) != len(chunk)
-            or not all(type(v) is bool or v is None for v in outputs)
-        ):
-            raise RuntimeError("unexpected grader output")
-        results.extend(outputs)
-    return results
+    return grade_batches(execute, GUEST, pairs, batch, maximum=BATCH, allow_unscored=True)
 
 
 def report(rows, verdicts):
