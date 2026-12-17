@@ -112,7 +112,7 @@ fn forge(dir: &Path, scratch: &Path) {
         }
     }
     let base = arena.base;
-    let mut run = |id: u32, store: &mut Store| -> (i32, ForgeIO) {
+    let run = |id: u32, store: &mut Store| -> (i32, ForgeIO) {
         // SAFETY: the arena slot is the instance's linear memory (one 64 KiB
         // page reserved by MmapArena) and ForgeIO fits at FORGE_IO_OFFSET.
         unsafe {
