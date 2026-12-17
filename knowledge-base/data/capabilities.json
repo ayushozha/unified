@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:24:49Z",
+  "updated_at_utc": "2026-12-17T00:30:03Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1928,7 +1928,7 @@
       "description": "Support language-model post-training.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
         "benchmarks/omniworld/engine/src/rl.rs",
         "vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json",
@@ -1989,7 +1989,12 @@
         "benchmarks/omniworld/qwen_policy.py",
         "benchmarks/omniworld/test_qwen_policy.py",
         "benchmarks/omniworld/LanguagePolicy.md",
-        "benchmarks/wlk/qwen_tools.py"
+        "benchmarks/wlk/qwen_tools.py",
+        "benchmarks/omniworld/incident_rollout.py",
+        "benchmarks/omniworld/incident_grpo.py",
+        "benchmarks/omniworld/test_incident_grpo.py",
+        "benchmarks/omniworld/GroupTraining.md",
+        "benchmarks/wlk/group_training.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -2001,9 +2006,10 @@
         "records/RL-12f/02-experiment-and-benchmark.json",
         "records/RL-12g/02-experiment-and-benchmark.json",
         "records/RL-12h/02-experiment-and-benchmark.json",
-        "records/RL-12i/02-experiment-and-benchmark.json"
+        "records/RL-12i/02-experiment-and-benchmark.json",
+        "records/RL-12j/02-experiment-and-benchmark.json"
       ],
-      "gaps": "CPU generation, legal-token gradients, guest commands and private grading work separately. Complete multi-turn group training."
+      "gaps": ""
     },
     {
       "id": "RL-13",

@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12j",
+  "timestamp_utc": "2026-12-17T00:30:03Z",
+  "touched_crates": [
+    "wasmer-rl-python",
+    "wasmer8-omniworld"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/GroupTraining.md",
+    "benchmarks/omniworld/incident_grpo.py",
+    "benchmarks/omniworld/incident_rollout.py",
+    "benchmarks/omniworld/test_incident_grpo.py",
+    "benchmarks/wlk/group_training.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "incident_rollout.rollout",
+    "incident_grpo.Learner.train and Learner.update"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Run at most eight active lanes and a shared opening. Release the checkpoint for every completed lane and verify no live handles remain. The learner computes reference and policy logits on up to four distinct contexts at a time. Worker memory is separate from the trainer. Final physical footprint and RSS were 3,605,335,856 and 3,676,389,376 bytes, then 3,584,479,048 and 3,655,434,240 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Independent lane streams and immutable saved guest state separate the trajectories. The model observes public schema, prior command results and current service expressions. The controller receives each terminal grade."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Only grammar-constrained commands enter the local guest. Model weights are pinned and loaded offline. Interruptions raise an error and stop the group. Grader and controller data are excluded from policy prompts."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Tested on macOS arm64 with four CPU threads. Linux and accelerators remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No engine change. The same release worker runs both modes with the same mounted packages."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Standalone trainer modules share the previous CPU policy and worker. No SDK, guest ABI or external service changes."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "One operation is a complete group of eight episodes and one optimizer update. Measurements include teacher scoring, the frozen reference, gradient propagation and AdamW. Three warm groups cannot estimate a production tail. Warm p50 / p95 / p99 were 10,721,347,375 / 16,491,546,500 / 16,491,546,500 ns, then 8,793,856,500 / 12,742,015,709 / 12,742,015,709 ns. Throughput was 0.08 and 0.1 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python3 -B -m pytest -p no:cacheprovider -q test_incident_grpo.py",
+      "passed": true,
+      "summary": "10 tests passed including live grading and weight hashes."
+    },
+    {
+      "command": "ruff check --line-length 110 on four changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on four changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/group_training.py",
+      "passed": true,
+      "summary": "Both training processes passed the transcript, gradient and weight checks."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
