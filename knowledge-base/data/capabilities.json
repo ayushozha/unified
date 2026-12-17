@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:09:29Z",
+  "updated_at_utc": "2026-12-17T00:13:47Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1971,7 +1971,13 @@
         "benchmarks/omniworld/test_chronolab_tools.py",
         "benchmarks/omniworld/engine/src/chronolab/tools.rs",
         "benchmarks/omniworld/ToolTurns.md",
-        "benchmarks/wlk/chrono_tools.py"
+        "benchmarks/wlk/chrono_tools.py",
+        "benchmarks/omniworld/chronolab_verifier.py",
+        "benchmarks/omniworld/chronolab_inspect.py",
+        "benchmarks/omniworld/test_chronolab_verifier.py",
+        "benchmarks/omniworld/engine/src/chronolab/vault.rs",
+        "benchmarks/omniworld/PrivateGrades.md",
+        "benchmarks/wlk/chrono_grades.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -1980,9 +1986,10 @@
         "records/RL-12c/02-experiment-and-benchmark.json",
         "records/RL-12d/02-experiment-and-benchmark.json",
         "records/RL-12e/02-experiment-and-benchmark.json",
-        "records/RL-12f/02-experiment-and-benchmark.json"
+        "records/RL-12f/02-experiment-and-benchmark.json",
+        "records/RL-12g/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Public tool turns are verified inside the live guest. Independent scoring and actual multi-turn Qwen training remain pending."
+      "gaps": "Tool turns and isolated terminal scores are checked. Complete the controller and real multi-turn LoRA training."
     },
     {
       "id": "RL-13",

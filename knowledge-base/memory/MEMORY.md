@@ -93,3 +93,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-087-priority-lanes.md](mem-087-priority-lanes.md) | **RT-05** · Only trusted request state selects the priority lane. Under continuous mixed arrivals, waiting batch requests take a slot after at most three priority grants. |
 | [mem-088-call-deadline.md](mem-088-call-deadline.md) | **RT-06** · A timed world can now honor an earlier monotonic cutoff supplied before queueing. Expired requests cannot publish late state. |
 | [mem-089-chronolab-tools.md](mem-089-chronolab-tools.md) | **RL-12f** · The guest processes one bounded SQL, Python, repair, public test or submission command per turn. The same nine incidents matched across 144 tool calls. |
+| [mem-090-private-grades.md](mem-090-private-grades.md) | **RL-12g** · A private interpreter scores typed evidence from a read-only copy of a completed world. All 36 grades agreed. |
