@@ -36,8 +36,8 @@ pub(crate) struct Vault {
 }
 
 impl Vault {
-    pub(crate) fn new() -> Result<Self, String> {
-        let (mut pool, mut world) = crate::world_fixture::service_world();
+    pub(crate) fn new(cache: Option<&std::path::Path>) -> Result<Self, String> {
+        let (mut pool, mut world) = crate::world_fixture::service_world(cache);
         let bootstrap = concat!(
             "import sys\nsys.path.insert(0,'/testing')\n",
             include_str!("../../../chronolab_verifier.py"),

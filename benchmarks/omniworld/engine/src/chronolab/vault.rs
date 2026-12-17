@@ -38,7 +38,7 @@ fn prepare(
 #[ignore = "requires the verified guest and public cases"]
 fn private_grades() -> Result<(), String> {
     let (mut pool, mut world, mut cases) = services::setup();
-    let mut vault = Vault::new()?;
+    let mut vault = Vault::new(None)?;
     let case = &mut cases[0];
     tools::start(&mut pool, &mut world, case);
     let open = pool.snapshot_multi_instance(&world);
@@ -87,7 +87,7 @@ fn measure_grades() -> Result<(), String> {
     let first = memory();
     let timer = Instant::now();
     let (mut worker, mut world, mut cases) = services::setup();
-    let mut vault = Vault::new()?;
+    let mut vault = Vault::new(None)?;
     let setup = timer.elapsed().as_nanos();
     let mut samples = Vec::new();
     let mut digest = Sha256::new();

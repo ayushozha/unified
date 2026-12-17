@@ -37,7 +37,7 @@ pub(super) fn setup() -> (ThreadWorldPool, PooledPythonWorld, Vec<Value>) {
     let fixtures = std::fs::read(path).expect("cases");
     let cases: Vec<Value> = serde_json::from_slice(&fixtures).expect("manifest");
     assert_eq!(cases.len(), 9);
-    let (mut pool, mut world) = crate::test_world::service_world();
+    let (mut pool, mut world) = crate::test_world::service_world(None);
     exec(&mut pool, &mut world, START);
     (pool, world, cases)
 }

@@ -17,6 +17,7 @@ wasmer-types = { path = "../../../vendor/wasmer-engine/lib/types", default-featu
 wasmer-vm = { path = "../../../vendor/wasmer-engine/lib/vm" }
 libc = "0.2"
 sha2 = "0.10.9"
+tempfile = "3.27.0"
 
 [dev-dependencies]
 wlk-abi = { path = "../../../vendor/wasmer-next/wlk/crates/abi" }

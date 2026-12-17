@@ -1,6 +1,6 @@
 //! Shared loader for verified interpreter, service and test fixtures.
 use super::{BaseMemFs, PooledPythonWorld, ThreadWorldPool, build_engine_and_module};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[cfg(test)]
 pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
@@ -9,22 +9,27 @@ pub(crate) fn python_world() -> (ThreadWorldPool, PooledPythonWorld) {
 
 #[cfg(test)]
 pub(crate) fn with_wheels(wheels: Option<&str>) -> (ThreadWorldPool, PooledPythonWorld) {
-    build(wheels, false)
+    build(wheels, false, None)
 }
 
-pub(crate) fn service_world() -> (ThreadWorldPool, PooledPythonWorld) {
-    build(Some("chronolab-wheels"), true)
+pub(crate) fn service_world(cache: Option<&Path>) -> (ThreadWorldPool, PooledPythonWorld) {
+    build(Some("chronolab-wheels"), true, cache)
 }
 
-fn build(wheels: Option<&str>, services: bool) -> (ThreadWorldPool, PooledPythonWorld) {
+fn build(
+    wheels: Option<&str>,
+    services: bool,
+    cache: Option<&Path>,
+) -> (ThreadWorldPool, PooledPythonWorld) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let dir = std::env::var_os("UNIFIED_OMNI_FIXTURES")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("../../../fixtures"));
+    let cache = cache.unwrap_or(&dir);
     let wasm = dir.join("python313_unmodified.wasm");
     crate::verify_unmodified_python_wasm(&wasm);
     let (engine, module, _, _) =
-        build_engine_and_module(&wasm, &dir.join("python313_unmodified_wasmer8.wasmu"));
+        build_engine_and_module(&wasm, &cache.join("python313_unmodified_wasmer8.wasmu"));
     let wheel_path = wheels.map(|name| dir.join(name));
     let mut mounts = Vec::new();
     if let Some(path) = wheel_path.as_deref() {
@@ -83,7 +88,7 @@ fn build(wheels: Option<&str>, services: bool) -> (ThreadWorldPool, PooledPython
         BaseMemFs::load_from_host_dir_with_mounts(&dir.join("python313-rootfs"), &mounts, &modules);
     let mut pool = if wheels.is_some() {
         let cache =
-            wasmer_engine::ContentAddressedArtifactCache::open(dir.join("extension-cache"), None)
+            wasmer_engine::ContentAddressedArtifactCache::open(cache.join("extension-cache"), None)
                 .expect("private compiled wheel cache");
         let extensions = crate::py_vm::SharedDylinkCache::with_artifact_cache(&engine, cache);
         ThreadWorldPool::new_with_dylink(&engine, &module, extensions)

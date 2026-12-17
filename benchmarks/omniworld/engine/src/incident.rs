@@ -49,8 +49,8 @@ fn reject(message: &str) -> Value {
 }
 
 impl Worker {
-    fn new() -> Result<Self, String> {
-        let (mut pool, mut active) = world_fixture::service_world();
+    fn new(cache: Option<&std::path::Path>) -> Result<Self, String> {
+        let (mut pool, mut active) = world_fixture::service_world(cache);
         let (code, reason) = pool
             .try_exec_python(&mut active, BOOT)
             .map_err(|e| e.to_string())?;
@@ -62,7 +62,7 @@ impl Worker {
             pool,
             active,
             clean,
-            vault: Vault::new()?,
+            vault: Vault::new(cache)?,
             settings: None,
             done: false,
             saved: std::array::from_fn(|_| None),
@@ -172,7 +172,25 @@ fn next_line(input: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
 }
 
 pub(crate) fn serve() -> Result<(), String> {
-    let mut worker = Worker::new()?;
+    // The active world and private verifier may share artifacts within this
+    // process. In a cluster never deserialize an input directory's cache.
+    let scratch = std::env::var_os("UNIFIED_OMNI_SCRATCH")
+        .map(|root| {
+            if root.is_empty() {
+                return Err(io::Error::other("empty scratch root"));
+            }
+            let mut builder = tempfile::Builder::new();
+            builder.prefix("unified-");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                builder.permissions(std::fs::Permissions::from_mode(0o700));
+            }
+            builder.tempdir_in(root)
+        })
+        .transpose()
+        .map_err(|e| format!("private scratch directory: {e}"))?;
+    let mut worker = Worker::new(scratch.as_ref().map(|dir| dir.path()))?;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     let mut send = |value: Value| {

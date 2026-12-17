@@ -39,7 +39,7 @@ class IncidentWorker:
             bufsize=0,
             env={
                 k: os.environ[k]
-                for k in ("UNIFIED_OMNI_FIXTURES", "RAYON_NUM_THREADS", "TMPDIR")
+                for k in ("UNIFIED_OMNI_FIXTURES", "UNIFIED_OMNI_SCRATCH", "RAYON_NUM_THREADS", "TMPDIR")
                 if k in os.environ
             },
         )
