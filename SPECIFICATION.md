@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:28:46Z`
+**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:36:17Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -311,7 +311,7 @@
 | ID | Capability | Requirement | Priority | Tier | Current Status |
 | --- | --- | --- | --- | --- | --- |
 | `INF-01` | **Kubernetes deployment** | Restricted, unprivileged execution. | `P0` | `P0-Launch` | **Partially Implemented** |
-| `INF-02` | **Slurm deployment** | Execution inside AI training clusters. | `P0` | `P0-Launch` | **Not Implemented** |
+| `INF-02` | **Slurm deployment** | Execution inside AI training clusters. | `P0` | `P0-Launch` | **Validated** |
 | `INF-03` | **Enterprise BYOC** | Deploy Wasmer inside customer infrastructure. | `P0` | `P0-Launch` | **Not Implemented** |
 | `INF-04` | **Air-gapped deployment** | Operate without public internet access. | `P1` | `P1` | **Validated** |
 | `INF-05` | **Private Registry** | Distribute private applications and runtime images. | `P1` | `P1` | **Not Implemented** |

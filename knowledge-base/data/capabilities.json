@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:28:46Z",
+  "updated_at_utc": "2026-12-17T04:36:17Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -4247,10 +4247,27 @@
       "description": "Execution inside AI training clusters.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Ship static Linux binary + Apptainer/srun launch script."
+      "status": "Validated",
+      "code_locations": [
+        "benchmarks/omniworld/engine/Cargo.toml",
+        "benchmarks/omniworld/engine/Cargo.lock",
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/incident/grading.rs",
+        "benchmarks/omniworld/engine/src/world_fixture.rs",
+        "benchmarks/omniworld/engine/src/chronolab/services.rs",
+        "benchmarks/omniworld/engine/src/chronolab/vault.rs",
+        "benchmarks/omniworld/chronolab_worker.py",
+        "benchmarks/omniworld/deploy/static_worker.py",
+        "benchmarks/omniworld/deploy/slurm.sh",
+        "benchmarks/omniworld/deploy/Apptainer.def",
+        "benchmarks/omniworld/deploy/test_static_worker.py",
+        "benchmarks/omniworld/deploy/README.md",
+        "benchmarks/wlk/worker_scratch.py"
+      ],
+      "evidence": [
+        "records/INF-02a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "INF-03",

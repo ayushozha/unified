@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:28:46Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:36:17Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `147` | `53.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `94` | `34.1%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -29,7 +29,7 @@
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
-| 13. Production Infrastructure & Commercialization | **18** | 3 | 0 | 0 | 2 | 13 |
+| 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
 | 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
@@ -343,7 +343,7 @@
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
 | `INF-01` | Kubernetes deployment | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `Non-root lockdown verified on macOS` | Ship Helm chart tested under K8s PodSecurity=restricted. |
-| `INF-02` | Slurm deployment | `P0-Launch` | **Not Implemented** | — | Ship static Linux binary + Apptainer/srun launch script. |
+| `INF-02` | Slurm deployment | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/Cargo.toml`, `benchmarks/omniworld/engine/Cargo.lock`, `benchmarks/omniworld/engine/src/incident.rs` |  |
 | `INF-03` | Enterprise BYOC | `P0-Launch` | **Not Implemented** | — | Package offline-capable binary + license key verification. |
 | `INF-04` | Air-gapped deployment | `P1` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-next/lib/sdk/rl-python/images/mirror.py`, `vendor/wasmer-next/lib/sdk/rl-python/images/wasix_image.py` |  |
 | `INF-05` | Private Registry | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/backend-api/` | Support private registry auth & local OCI/webc mirror. |

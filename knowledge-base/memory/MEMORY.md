@@ -115,3 +115,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-109-grader-integrity.md](mem-109-grader-integrity.md) | **RL-25a** · A denied integrity attempt disqualifies its own branch. A damaged interpreter aborts evaluation and ordinary application errors retain partial rewards. |
 | [mem-110-arrival-latency.md](mem-110-arrival-latency.md) | **RT-02a** · Measure each retained Python turn from its fixed arrival as well as service start. A busy worker cannot postpone scheduled arrivals. |
 | [mem-111-offline-images.md](mem-111-offline-images.md) | **INF-04** · A selected WASIX image can move between hosts in one deterministic archive with its transitive wheels and runtime fixtures. |
+| [mem-112-slurm-worker.md](mem-112-slurm-worker.md) | **INF-02a** · A single Slurm task can run the offline ChronoLab worker from a staged directory or an Apptainer image. |
