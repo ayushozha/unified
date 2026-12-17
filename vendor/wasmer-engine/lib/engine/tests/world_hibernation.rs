@@ -110,6 +110,7 @@ fn fast_options() -> HibernateOptions {
     HibernateOptions {
         durable: false,
         drop_page_cache: false,
+        ..HibernateOptions::default()
     }
 }
 
@@ -370,4 +371,136 @@ fn rehibernating_replaces_the_image_atomically_while_old_mapping_lives() {
         .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
         .collect();
     assert!(leftovers.is_empty(), "no temporary files left behind");
+}
+
+#[test]
+fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine();
+    let module = Module::new(&Store::new(engine.clone()), WAT).unwrap();
+    // The base: a world with data in many pages, at 16 Wasm pages.
+    let mut exec = executor(&engine, &module);
+    for page in 0..16 {
+        call(&mut exec, "write_word", page * 65536 + 100, page + 1);
+    }
+    let base_slot = exec.checkpoint_slot(b"base".to_vec()).unwrap();
+    let base = dir.path().join("base.whib");
+    let base_receipt = base_slot
+        .hibernate_to_file(&engine, &base, fast_options(), encode)
+        .unwrap();
+    // The world: one page changed, one page cleared, memory grown past the base.
+    exec.mount_slot(&base_slot).unwrap();
+    call(&mut exec, "write_word", 3 * 65536 + 100, -3);
+    call(&mut exec, "write_word", 5 * 65536 + 100, 0);
+    assert_eq!(call(&mut exec, "grow_mem", 2, 0), 16);
+    call(&mut exec, "write_word", 17 * 65536 + 12, 77);
+    call(&mut exec, "bump", 5, 0);
+    let slot = exec.checkpoint_slot(b"ctx-delta".to_vec()).unwrap();
+    let original = slot.memory().as_slice().to_vec();
+    let path = dir.path().join("delta.whib");
+    let full_path = dir.path().join("full.whib");
+    let receipt = slot
+        .hibernate_delta_to_file(&engine, &base, &path, fast_options(), encode)
+        .unwrap();
+    let full = slot
+        .hibernate_to_file(&engine, &full_path, fast_options(), encode)
+        .unwrap();
+    assert_eq!(receipt.world_state_digest, full.world_state_digest, "same world");
+    let page = wasmer_engine::host_page_size() as u64;
+    assert_eq!(
+        receipt.non_zero_chunks * 4096,
+        3 * page,
+        "three changed host pages are stored"
+    );
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().len(),
+        receipt.header_bytes + 3 * page
+    );
+    drop(slot);
+
+    call(&mut exec, "write_word", 3 * 65536 + 100, 1);
+    for verification in [WakeVerification::Metadata, WakeVerification::Full] {
+        let options = WakeOptions {
+            expected_world_state_digest: Some(receipt.world_state_digest),
+            verification,
+            ..WakeOptions::default()
+        };
+        let woken =
+            WorldSlot::wake_delta_from_file(&engine, &path, &base, &options, decode).unwrap();
+        assert!(woken.memory().is_file_backed());
+        assert_eq!(woken.memory().as_slice(), &original[..]);
+        assert_eq!(woken.context(), b"ctx-delta");
+        exec.mount_slot(&woken).unwrap();
+        assert_eq!(call(&mut exec, "read_word", 3 * 65536 + 100, 0), -3);
+        assert_eq!(call(&mut exec, "read_word", 5 * 65536 + 100, 0), 0);
+        assert_eq!(call(&mut exec, "read_word", 9 * 65536 + 100, 0), 10);
+        assert_eq!(call(&mut exec, "read_word", 17 * 65536 + 12, 0), 77);
+        assert_eq!(call(&mut exec, "bump", 0, 0), 1005);
+        // A fork of the woken world maps the same files.
+        let fork = woken.memory().fork_cow().unwrap();
+        assert_eq!(fork.as_slice(), &original[..]);
+    }
+
+    // Wrong entry points and a wrong base are refused before mapping.
+    let fast = WakeOptions::default();
+    assert!(matches!(
+        wake(&engine, &path, &fast),
+        Err(HibernationError::Incompatible(_))
+    ));
+    assert!(matches!(
+        WorldSlot::wake_delta_from_file(&engine, &full_path, &base, &fast, decode),
+        Err(HibernationError::Incompatible(_))
+    ));
+    assert!(matches!(
+        WorldSlot::wake_delta_from_file(&engine, &path, &full_path, &fast, decode),
+        Err(HibernationError::StateMismatch { .. })
+    ));
+    assert!(matches!(
+        WorldSlot::wake_delta_from_file(&engine, &path, &path, &fast, decode),
+        Err(HibernationError::Incompatible(_))
+    ));
+    assert!(verify_hibernation_image(&path).is_err());
+    assert_ne!(base_receipt.world_state_digest, receipt.world_state_digest);
+
+    // A changed stored byte is caught by full verification; a cut file and a
+    // damaged extent table are caught by the metadata check.
+    let full_check = WakeOptions {
+        verification: WakeVerification::Full,
+        ..WakeOptions::default()
+    };
+    let bad = dir.path().join("bad.whib");
+    corrupt_copy(&path, &bad, |f, _| flip(f, receipt.header_bytes + 7));
+    assert!(matches!(
+        WorldSlot::wake_delta_from_file(&engine, &bad, &base, &full_check, decode),
+        Err(HibernationError::Corrupt(_))
+    ));
+    corrupt_copy(&path, &bad, |f, len| f.set_len(len - 4096).unwrap());
+    assert!(matches!(
+        WorldSlot::wake_delta_from_file(&engine, &bad, &base, &fast, decode),
+        Err(HibernationError::Truncated { .. })
+    ));
+    let bytes = std::fs::read(&path).unwrap();
+    let extents_at = bytes.windows(9).position(|w| w == b"ctx-delta").unwrap() as u64 + 9;
+    corrupt_copy(&path, &bad, |f, _| flip(f, extents_at + 1));
+    let err = WorldSlot::wake_delta_from_file(&engine, &bad, &base, &fast, decode).err();
+    assert!(matches!(err, Some(HibernationError::Corrupt(_))), "{err:?}");
+}
+
+#[test]
+fn power_loss_safe_images_wake_like_any_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine();
+    let module = Module::new(&Store::new(engine.clone()), WAT).unwrap();
+    let (_, slot) = build_world(&engine, &module, 2);
+    let path = dir.path().join("w.whib");
+    let options = HibernateOptions {
+        power_loss_safe: true,
+        ..HibernateOptions::default()
+    };
+    let receipt = slot
+        .hibernate_to_file(&engine, &path, options, encode)
+        .unwrap();
+    let woken = wake(&engine, &path, &WakeOptions::default()).unwrap();
+    assert_eq!(woken.memory().as_slice(), slot.memory().as_slice());
+    assert_eq!(receipt.file_bytes, std::fs::metadata(&path).unwrap().len());
 }
