@@ -148,3 +148,90 @@ fn limited_boot_and_unsupported_modules_never_reach_checkout() {
     }
     assert!(Reactor::compile(MODULE.as_bytes(), Limits { pages: 4, fuel: 0 }).is_err());
 }
+
+#[test]
+fn zero_fill_after_growth_and_switch() {
+    let module = MODULE.replace(
+        "(i64.const 12884901889)",
+        r#"
+        (i32.store8 (i32.const 65539) (memory.size))
+        (if (i32.eq (memory.size) (i32.const 3))
+            (then (drop (memory.grow (i32.const 1)))))
+        (i32.store8 (i32.const 65540) (i32.load8_u (i32.const 196608)))
+        (i32.store8 (i32.const 196608) (global.get $g))
+        (i64.const 21474836481)"#,
+    );
+    let reactor = Reactor::compile(module.as_bytes(), limits()).unwrap();
+    let mut a = reactor.checkout();
+    let mut b = reactor.checkout();
+    for (session, byte) in [(&mut a, 7), (&mut b, 11)] {
+        assert_eq!(
+            session.call(&[byte], 0, deadline()).unwrap().output,
+            [4, 98, 1, 3, 0]
+        );
+    }
+    for (session, byte) in [(&mut a, 7), (&mut b, 11)] {
+        assert_eq!(
+            session.call(&[55], 0, deadline()).unwrap().output,
+            [byte, byte, 2, 4, byte]
+        );
+    }
+}
+
+#[test]
+fn use_from_another_thread_after_the_first_call_finishes() {
+    let pool = compile();
+    let mut a = pool.checkout();
+    a.call(&[8], 0, deadline()).unwrap();
+    let b = pool.clone();
+    std::thread::spawn(move || {
+        assert_eq!(
+            b.checkout().call(&[3], 0, deadline()).unwrap().output,
+            [4, 98, 1]
+        );
+    })
+    .join()
+    .unwrap();
+    assert_eq!(a.call(&[6], 0, deadline()).unwrap().output, [8, 8, 2]);
+}
+
+#[test]
+fn alternating_programs_save_live_sessions_including_during_compilation() {
+    let first = compile();
+    let mut a = first.checkout();
+    a.call(&[41], 0, deadline()).unwrap();
+    let second = Reactor::compile(
+        MODULE
+            .replace("(i32.const 98)", "(i32.const 77)")
+            .as_bytes(),
+        limits(),
+    )
+    .unwrap();
+    let mut b = second.checkout();
+    assert_eq!(b.call(&[12], 0, deadline()).unwrap().output, [4, 77, 1]);
+    assert_eq!(a.call(&[52], 0, deadline()).unwrap().output, [41, 41, 2]);
+    assert_eq!(b.call(&[15], 0, deadline()).unwrap().output, [12, 12, 2]);
+    drop(b);
+    drop(second);
+    assert_eq!(a.call(&[20], 0, deadline()).unwrap().output, [52, 52, 2]);
+}
+
+#[test]
+fn a_session_cannot_migrate_to_another_thread() {
+    let pool = compile();
+    let mut owner = pool.checkout();
+    owner.call(&[21], 0, deadline()).unwrap();
+    let mut owner = std::thread::spawn(move || {
+        assert!(matches!(
+            owner.call(&[20], 0, deadline()),
+            Err(Error::Transition(_))
+        ));
+        owner
+    })
+    .join()
+    .unwrap();
+    assert_eq!(
+        owner.call(&[22], 0, deadline()).unwrap().output,
+        [21, 21, 2]
+    );
+}
