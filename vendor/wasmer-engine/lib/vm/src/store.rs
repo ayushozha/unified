@@ -3180,6 +3180,32 @@ mod tests {
     }
 
     #[test]
+    fn dropped_handles_queue_once_per_slot_until_collection() {
+        let mut objects = StoreObjects::default();
+        let first = StoreHandle::new(&mut objects, VMFunctionEnvironment::new(10u32));
+        let second = StoreHandle::new(&mut objects, VMFunctionEnvironment::new(20u32));
+        let a = first.internal_handle();
+        let b = second.internal_handle();
+        drop((first, second));
+        for _ in 0..1024 {
+            drop(StoreHandle::retain_internal(&objects, a));
+            drop(StoreHandle::retain_internal(&objects, b));
+        }
+        assert_eq!(objects.tracker.pending.lock().len(), 2);
+        // A revived slot must survive the pending notification and queue a
+        // fresh one once its final external handle is released again.
+        let held = StoreHandle::retain_internal(&objects, a);
+        assert_eq!(objects.reclaim_unused(), 1);
+        assert!(objects.function_environments.get_occupied(a).is_some());
+        assert!(objects.function_environments.get_occupied(b).is_none());
+        assert!(objects.tracker.pending.lock().is_empty());
+        drop(held);
+        assert_eq!(objects.tracker.pending.lock().len(), 1);
+        assert_eq!(objects.reclaim_unused(), 1);
+        assert!(objects.function_environments.is_empty());
+    }
+
+    #[test]
     fn arena_reclaims_dropped_handles_and_increments_generations() {
         let mut objects = StoreObjects::default();
         let h1 = StoreHandle::new(&mut objects, VMFunctionEnvironment::new(10u32));
