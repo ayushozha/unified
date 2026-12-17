@@ -59,3 +59,6 @@ impl Checkpointed<'_> {
         self.world.save(&self.path)
     }
 }
+
+#[cfg(test)]
+mod tests;
