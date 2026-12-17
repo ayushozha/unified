@@ -367,3 +367,23 @@ impl ReactorSession {
         })
     }
 }
+
+#[cfg(all(test, wasmer_embedded_reactor))]
+mod embedded_tests {
+    use super::*;
+
+    #[test]
+    fn require_exact_source_and_page_limit_before_using_native_code() {
+        let pages = Pages::try_from_pages(embedded::MAX_PAGES).unwrap();
+        let engine = compiler::engine(pages);
+        let guest = embedded::SOURCE;
+        assert!(embedded::load(&engine, guest, pages).is_some());
+        let mut other = guest.to_vec();
+        let last = other.len() - 1;
+        other[last] ^= 1;
+        assert!(embedded::load(&engine, &other, pages).is_none());
+        let other_limit = if pages.pages() == 1 { 2 } else { 1 };
+        let pages = Pages::try_from_pages(other_limit).unwrap();
+        assert!(embedded::load(&engine, guest, pages).is_none());
+    }
+}
