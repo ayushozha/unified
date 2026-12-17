@@ -9,26 +9,36 @@ use std::{
 enum State {
     Idle,
     Running(Instant),
-    Cancelled(Instant),
     Closed,
 }
 
+struct Schedule {
+    request: State,
+    next_check: Option<Instant>,
+}
+
+impl Schedule {
+    fn needs_wake(&self, new: &State) -> bool {
+        match new {
+            State::Closed => true,
+            State::Idle => false,
+            State::Running(end) => self.next_check.is_none_or(|at| *end < at),
+        }
+    }
+}
+
 struct Timer {
-    state: Mutex<State>,
+    state: Mutex<Schedule>,
     changed: Condvar,
 }
 
 impl Timer {
     fn set(&self, new: State) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        // A disarmed worker may still be sleeping until its previous cutoff.
-        // Wake it if the new cutoff moves earlier. An earlier check can stand.
-        let wake = match (&*state, &new) {
-            (_, State::Closed) | (State::Idle, State::Running(_)) => true,
-            (State::Cancelled(old), State::Running(next)) => next < old,
-            _ => false,
-        };
-        *state = new;
+        // Several calls can finish before the timer wakes. Compare against
+        // its actual scheduled check, not the previous request's cutoff.
+        let wake = state.needs_wake(&new);
+        state.request = new;
         if wake {
             self.changed.notify_one();
         }
@@ -44,7 +54,10 @@ impl Watchdog {
     #[cfg(unix)]
     pub(super) fn new(store: &wasmer::Store) -> Result<Self, Error> {
         let timer = Arc::new(Timer {
-            state: Mutex::new(State::Idle),
+            state: Mutex::new(Schedule {
+                request: State::Idle,
+                next_check: None,
+            }),
             changed: Condvar::new(),
         });
         let worker = timer.clone();
@@ -54,10 +67,10 @@ impl Watchdog {
             .spawn(move || {
                 let mut state = worker.state.lock().unwrap_or_else(|e| e.into_inner());
                 loop {
-                    state = match *state {
+                    state = match state.request {
                         State::Closed => break,
-                        State::Idle | State::Cancelled(_) => {
-                            *state = State::Idle;
+                        State::Idle => {
+                            state.next_check = None;
                             worker
                                 .changed
                                 .wait(state)
@@ -71,6 +84,9 @@ impl Watchdog {
                                 interrupt.interrupt();
                                 // A preempted caller might not have entered Wasm yet.
                                 remaining = Duration::from_millis(1);
+                                state.next_check = Instant::now().checked_add(remaining);
+                            } else {
+                                state.next_check = Some(end);
                             }
                             worker
                                 .changed
@@ -127,6 +143,27 @@ impl Armed<'_> {
 
 impl Drop for Armed<'_> {
     fn drop(&mut self) {
-        self.0.set(State::Cancelled(self.1));
+        self.0.set(State::Idle);
     }
+}
+
+#[test]
+fn earlier_scheduled_check_covers_alternating_requests() {
+    let now = Instant::now();
+    let first = now + Duration::from_millis(50);
+    let later = now + Duration::from_secs(1);
+    let schedule = Schedule {
+        request: State::Idle,
+        next_check: Some(first),
+    };
+    assert!(!schedule.needs_wake(&State::Running(later)));
+    assert!(!schedule.needs_wake(&State::Running(first)));
+    assert!(schedule.needs_wake(&State::Running(now)));
+    assert!(!schedule.needs_wake(&State::Idle));
+    assert!(schedule.needs_wake(&State::Closed));
+    let asleep = Schedule {
+        request: State::Idle,
+        next_check: None,
+    };
+    assert!(asleep.needs_wake(&State::Running(later)));
 }
