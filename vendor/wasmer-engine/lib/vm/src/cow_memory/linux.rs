@@ -174,3 +174,6 @@ impl CowMemoryBuffer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
