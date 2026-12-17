@@ -143,3 +143,18 @@ With monitoring enabled, `wasmer_rl_waiting_jobs` counts queued callers.
 wait (`expired`), process size (`rss`), host reserve (`available`) and
 a failed memory reading (`sample_error`). These labels never contain
 client data.
+
+### Prioritize short requests
+
+An embedding application can set `scope["state"]["wasmer_realtime"] = True`
+in trusted ASGI middleware for a latency-sensitive request. Use a separate
+state dictionary per request. Classify on the server using authenticated
+information. Never copy a client-supplied flag. The standalone worker
+does not give special treatment to headers, URLs or request fields.
+
+Set `max_queue` above zero for waiting requests. Each lane runs in arrival
+order. While both lanes have work, the server grants up to three priority
+slots and then one ordinary slot. A full queue still returns 503. Both
+lanes share the same concurrency limit, wait timeout and memory checks.
+No running job is interrupted. A long job can still delay both lanes.
+Plain requests all use the ordinary lane.

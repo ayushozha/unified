@@ -10,6 +10,7 @@ ORDER_LAYOUTS = {
     "wholesale": ("quantity", "rate_cents", "invoice_cents"),
 }
 ACCOUNTS = ("cash", "stock", "capital", "debt", "revenue", "cost", "expenses")
+LOT_COSTS = range(100, 500)
 TABLES = ("accounts", "orders", "inventory_lots", "ledger", "incidents")
 
 
@@ -75,7 +76,7 @@ class SettlementBook:
         self.post("opening", 0, "cash", "capital", rng.randrange(90_000, 120_000))
         self.post("loan", 0, "cash", "debt", 20_000)
         for lot in (1, 2):
-            cost = rng.randrange(100, 500)
+            cost = rng.choice(LOT_COSTS)
             units = rng.randrange(24, 40)
             self.db.execute("INSERT INTO inventory_lots VALUES(?,?,?)", (lot, units, cost))
             self.post(f"purchase/{lot}", 0, "stock", "cash", units * cost)

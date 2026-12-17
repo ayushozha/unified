@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-05",
+  "capability_ids": [
+    "RT-05"
+  ],
+  "timestamp_utc": "2026-12-17T00:02:58Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/priority_lanes.py",
+  "method": "One event loop and one synchronous echo worker, FIFO then trusted priority. Each burst has an occupied worker, then eight normal and eight time-sensitive requests. Queue delay starts at release of the held upload and stops as each waiting request starts its upload. Exclude one warmup burst. Rate counts queued replies through final response including the leading job's work. This measures the application route with a small fixed reply, excluding sockets and guest execution. Memory is process-wide with possible allocator reuse and compression. The separate live WASIX check is untimed.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 53917,
+      "p50": 53917,
+      "p95": 53917,
+      "p99": 53917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 11783458,
+      "p50": 11783458,
+      "p95": 11783458,
+      "p99": 11783458,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 20000,
+      "mean": 1421330.44,
+      "p50": 1427167,
+      "p95": 2589333,
+      "p99": 2806542,
+      "p99.9": 3227647,
+      "p99.99": 3596287,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 5640.37,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 43418176,
+        "rss": 58408960
+      },
+      "live": {
+        "ri_phys_footprint": 45810264,
+        "rss": 60866560
+      }
+    },
+    "batch_ns": {
+      "n": 10000,
+      "mean": 770892.16,
+      "p50": 790375,
+      "p95": 1345708,
+      "p99": 1505875,
+      "p99.9": 1825791,
+      "p99.99": 2154495,
+      "hdr_significant_digits": 3
+    },
+    "realtime_ns": {
+      "n": 10000,
+      "mean": 2071768.72,
+      "p50": 2069125,
+      "p95": 2670625,
+      "p99": 2913708,
+      "p99.9": 3342335,
+      "p99.99": 3614719,
+      "hdr_significant_digits": 3
+    },
+    "sha256": "51005947eda6f995528e284a5e1ef06bec2a722be4bb3ee528217bf164680232"
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 93584,
+      "p50": 93584,
+      "p95": 93584,
+      "p99": 93584,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1153792,
+      "p50": 1153792,
+      "p95": 1153792,
+      "p99": 1153792,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 20000,
+      "mean": 1435314.86,
+      "p50": 1436875,
+      "p95": 2612500,
+      "p99": 2898375,
+      "p99.9": 3448831,
+      "p99.99": 4034559,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 5581.31,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 46563952,
+        "rss": 61587456
+      },
+      "live": {
+        "ri_phys_footprint": 46596720,
+        "rss": 61620224
+      }
+    },
+    "batch_ns": {
+      "n": 10000,
+      "mean": 1949923.95,
+      "p50": 2081334,
+      "p95": 2725958,
+      "p99": 3071041,
+      "p99.9": 3604479,
+      "p99.99": 4153343,
+      "hdr_significant_digits": 3
+    },
+    "realtime_ns": {
+      "n": 10000,
+      "mean": 920705.77,
+      "p50": 951667,
+      "p95": 1692500,
+      "p99": 1920833,
+      "p99.9": 2355199,
+      "p99.99": 2629631,
+      "hdr_significant_digits": 3
+    },
+    "sha256": "51005947eda6f995528e284a5e1ef06bec2a722be4bb3ee528217bf164680232"
+  },
+  "correctness_checks": [
+    {
+      "name": "FIFO within lanes and bounded batch progress",
+      "passed": true,
+      "detail": "Verified the grant order and every reply across 1250 measured bursts with 8 requests per lane plus a held worker per burst in each mode."
+    },
+    {
+      "name": "Independent guest jobs",
+      "passed": true,
+      "detail": "Five real WASIX jobs returned the expected numeric result on the correct request after reordering."
+    }
+  ],
+  "verdict": "PASS"
+}

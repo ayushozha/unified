@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-16T23:57:09Z",
+  "updated_at_utc": "2026-12-17T00:03:50Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1958,16 +1958,25 @@
         "benchmarks/omniworld/engine/src/chronolab/scenarios.rs",
         "benchmarks/omniworld/Scenarios.md",
         "benchmarks/omniworld/scenario_probe.py",
-        "benchmarks/wlk/chrono_scenarios.py"
+        "benchmarks/wlk/chrono_scenarios.py",
+        "benchmarks/omniworld/chronolab_services.py",
+        "benchmarks/omniworld/chronolab_sources.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py",
+        "benchmarks/omniworld/test_chronolab_services.py",
+        "benchmarks/omniworld/engine/src/chronolab/services.rs",
+        "benchmarks/omniworld/GuestServices.md",
+        "benchmarks/omniworld/chronolab_contract.py",
+        "benchmarks/wlk/chrono_services.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
         "records/RL-12a/02-experiment-and-benchmark.json",
         "records/RL-12b/02-experiment-and-benchmark.json",
         "records/RL-12c/02-experiment-and-benchmark.json",
-        "records/RL-12d/02-experiment-and-benchmark.json"
+        "records/RL-12d/02-experiment-and-benchmark.json",
+        "records/RL-12e/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verified both numerical case sets. Service repairs, private scoring and multi-turn policy updates are still pending."
+      "gaps": "Checkout, pricing, risk and public pytest are verified in the guest. Tool turns, independent grading and multi-turn Qwen training are pending."
     },
     {
       "id": "RL-13",
@@ -2643,10 +2652,17 @@
       "description": "Prioritize latency-sensitive operations.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add real-time vs batch lane scheduler."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+        "benchmarks/wlk/priority_lanes.py"
+      ],
+      "evidence": [
+        "records/RT-05/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RT-06",

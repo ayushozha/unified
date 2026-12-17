@@ -198,3 +198,63 @@ def test_local_pressure_signal_and_status():
         assert stats["wasmer_rl_rejections_total", (("reason", "rss"),)] == 1
         assert stats["wasmer_rl_waiting_jobs", ()] == 0
         assert stats["wasmer_rl_active_jobs", ()] == 0
+
+
+def test_priority_is_server_only_and_batch_progresses():
+    async def run():
+        worker = Worker()
+        worker.release.set()
+        order = []
+        ready = asyncio.Event()
+
+        def job(index, flag=False):
+            async def read():
+                order.append(index)
+                if index == 0:
+                    await ready.wait()
+                return {"type": "http.request", "body": BODY}
+
+            item = request(receive=read)
+            item.scope["state"] = {"wasmer_realtime": flag}
+            if index == 2:
+                item.scope["headers"].append((b"x-wasmer-realtime", b"true"))
+                item.scope["query_string"] = b"wasmer_realtime=1"
+            return item
+
+        queued = [job(1), job(2, "true"), job(3, 1)] + [job(i, True) for i in range(4, 11)]
+        call = route(worker, max_queue=len(queued))
+        tasks = [asyncio.create_task(call(item)) for item in [job(0), *queued]]
+        await asyncio.sleep(0)
+        assert order == [0]
+        extra = request(None)
+        extra.scope["state"] = {"wasmer_realtime": True}
+        assert (await call(extra)).status_code == 503
+        ready.set()
+        assert all(response.status_code == 200 for response in await asyncio.gather(*tasks))
+        assert order == [0, 4, 5, 6, 1, 7, 8, 9, 2, 10, 3]
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("after_grant", [False, True])
+def test_cancelled_priority_waiter_hands_off_exactly_one_slot(after_grant):
+    async def run():
+        admission = gate.Admission(1, 2, None, None, None)
+        admission.available = 0
+        realtime = asyncio.create_task(admission._wait(True))
+        batch = asyncio.create_task(admission._wait(False))
+        await asyncio.sleep(0)
+        if after_grant:
+            admission._release()
+        realtime.cancel()
+        if not after_grant:
+            admission._release()
+        with pytest.raises(asyncio.CancelledError):
+            await realtime
+        await asyncio.wait_for(batch, timeout=1)
+        assert not admission.batch and not admission.realtime
+        assert admission.available == 0
+        admission._release()
+        assert admission.available == 1
+
+    asyncio.run(run())

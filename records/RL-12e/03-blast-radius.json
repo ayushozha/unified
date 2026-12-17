@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-12e",
+  "timestamp_utc": "2026-12-17T00:03:26Z",
+  "touched_crates": [
+    "wasmer8-omniworld",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/omniworld/GuestServices.md",
+    "benchmarks/omniworld/chronolab_contract.py",
+    "benchmarks/omniworld/chronolab_env.py",
+    "benchmarks/omniworld/chronolab_ledger.py",
+    "benchmarks/omniworld/chronolab_services.py",
+    "benchmarks/omniworld/chronolab_sources.py",
+    "benchmarks/omniworld/engine/src/chronolab.rs",
+    "benchmarks/omniworld/engine/src/chronolab/actions.rs",
+    "benchmarks/omniworld/engine/src/chronolab/services.rs",
+    "benchmarks/omniworld/engine/src/test_world.rs",
+    "benchmarks/omniworld/test_chronolab_services.py",
+    "benchmarks/wlk/chrono_services.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/images/guest_pytest.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "Services(settings, files)",
+    "Services.patch(path, source)",
+    "Services.files()",
+    "Services.run_pytest()",
+    "guest_pytest.run_suite(module, workspace)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "The caller provides three bounded Python functions. The guest holds one installed revision per file and uses temporary paths for replacement and testing. Tests reclaim the dropped branch. Real package imports and fitting can cause system compression. Final physical footprint and RSS were 493,782,072 and 569,933,824 bytes, then 494,830,648 and 570,982,400 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Nine incidents changed a child without changing the parent. Rewind restored the earlier files, function objects, decisions, open orders and model. The next two steps matched the original branch."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Only three paths and signatures are accepted. Patch size, arithmetic, expression depth by node count, result range and risk output shape are checked. Execution takes place in the guest. The source generator and expected answers are absent from its mounts. Public examples never decide a private grade."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "Native macOS arm64 executed the WASIX guest. The guest has no /dev/null in this setup, so the test logger can use the suite's temporary directory. Linux x86_64 and arm64 were not measured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The existing native runtime and unmodified guest compiled all three approved service bodies. This check does not cover alternative Wasm compiler backends."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "The existing image entry point still reads one test module on stdin. Test reports retain their JSON fields. The default workspace and numerical actions are unchanged."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Latency",
+      "verification": "The comparison includes live business and model steps after patch installation. It excludes installation, pytest, the initial fit and policy inference. Only 23 warm samples per path. Neither p99 nor smaller fractions should be treated as stable. Warm p50 / p95 / p99 were 21,366,333 / 23,876,500 / 24,416,708 ns, then 20,650,291 / 22,752,333 / 22,836,000 ns. Throughput was 46.46 and 48.18 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -m pytest -p no:cacheprovider -q test_chronolab_services.py test_chronolab_scenarios.py test_chronolab_env.py test_chronolab_ledger.py",
+      "passed": true,
+      "summary": "120 host tests passed."
+    },
+    {
+      "command": "python -I -B -m pytest -p no:cacheprovider -q --durations=3 test_testing_image.py test_prepare_bridge.py test_chronolab_image.py",
+      "passed": true,
+      "summary": "13 image tests passed, including the real Python testing and numerical stacks."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_services.py --test",
+      "passed": true,
+      "summary": "Nine native incidents passed. Each case checks the failed public example, the repaired child, parent isolation and replay."
+    },
+    {
+      "command": "cargo +nightly test --release --locked --offline --all-targets -- --test-threads=1",
+      "passed": true,
+      "summary": "Eight unit tests and the fleet integration test passed."
+    },
+    {
+      "command": "cargo +nightly clippy --release --offline --locked --no-deps --all-targets and check changed lines",
+      "passed": true,
+      "summary": "No new diagnostics on changed lines."
+    },
+    {
+      "command": "rustfmt +nightly --edition 2024 --check src/test_world.rs src/chronolab.rs",
+      "passed": true,
+      "summary": "Rustfmt passed."
+    },
+    {
+      "command": "ruff check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Ruff passed."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/chrono_services.py",
+      "passed": true,
+      "summary": "The two active runs and final state checks matched."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

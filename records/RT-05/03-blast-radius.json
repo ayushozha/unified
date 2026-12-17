@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-05",
+  "timestamp_utc": "2026-12-17T00:03:50Z",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/priority_lanes.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py"
+  ],
+  "public_symbols_added_or_changed": [
+    "ASGI scope['state']['wasmer_realtime'] set to True by trusted middleware",
+    "Admission.dispatch"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Memory",
+      "verification": "Two ordered lists hold one future per waiter. Removing a cancelled request and granting a queued slot are constant-time operations. The wait bound covers both lists. The service reads bodies only after admission. The benchmark retains measurements across both paths. Final physical footprint and RSS were 45,810,264 and 60,866,560 bytes, then 46,596,720 and 61,620,224 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Scheduling",
+      "verification": "Each lane keeps arrival order. If both have work, three urgent grants are followed by an ordinary grant. A caller cancelled just after wakeup passes the grant to the next waiter."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Only a literal True in application-owned request state selects priority. No priority header, payload property or query switch is accepted. Trusted middleware must classify each request independently."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "The Python loop and WASIX jobs were exercised on macOS arm64. Linux x86_64 and arm64 are unmeasured."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "The change is in Python request dispatch. Five arithmetic responses were also verified with a real local release guest."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "API",
+      "verification": "The route and request fields are unchanged. With no classification, queued jobs retain ordinary arrival order. No reservation or preemption is implied."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Queue delay",
+      "verification": "The urgent median dropped from 2.07 to 0.95 ms. The batch median grew from 0.79 to 2.08 ms. Overall throughput dropped 1.0%. These are echo route delays with a backlog. A preliminary burst of five real jobs hit a 503 under load. Both the traced rerun and the final real guest check passed with the ten second queue timeout unchanged. Warm p50 / p95 / p99 were 1,427,167 / 2,589,333 / 2,806,542 ns, then 1,436,875 / 2,612,500 / 2,898,375 ns. Throughput was 5640.37 and 5581.31 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "python -B -m pytest -p no:cacheprovider -q tests/test_worker_admission.py tests/test_worker_metrics.py tests/test_fusion_server.py tests/test_fusion.py",
+      "passed": true,
+      "summary": "All 70 worker tests passed."
+    },
+    {
+      "command": "Trace a mixed burst of five real Python jobs on the same priority route",
+      "passed": true,
+      "summary": "All five passed on rerun. The last job waited 8.49 seconds for the slot."
+    },
+    {
+      "command": "ruff check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "No Ruff findings."
+    },
+    {
+      "command": "ruff format --check --line-length 110 on changed Python files",
+      "passed": true,
+      "summary": "Ruff formatting passed."
+    },
+    {
+      "command": "python3 -B benchmarks/wlk/priority_lanes.py",
+      "passed": true,
+      "summary": "Queue ordering, all matched results and the real guest burst passed."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}
