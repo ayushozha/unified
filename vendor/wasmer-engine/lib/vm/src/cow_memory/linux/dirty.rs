@@ -14,7 +14,10 @@ const ENTRY: usize = size_of::<u64>();
 const READ_BYTES: usize = 4096;
 // Bound both scratch space and the number of kernel calls under fragmentation.
 // A single run can still cover the entire heap.
-pub(super) const MAX_RUNS: usize = 64;
+const MAX_RUNS: usize = 64;
+// Retaining a range copies bytes without a separate discard syscall. Give
+// those ranges a 4 KiB scratch budget. The per-rewind syscall limit is unchanged.
+pub(super) const MAX_SNAPSHOT_RUNS: usize = 4096 / size_of::<(usize, usize)>();
 
 fn private(entry: u64) -> bool {
     entry & SWAPPED != 0 || entry & (PRESENT | FILE_OR_SHARED) == PRESENT
@@ -96,7 +99,7 @@ pub(super) fn private_ranges(
     src: &CowMemoryBuffer,
     image: &Arc<Image>,
 ) -> Option<Box<[(usize, usize)]>> {
-    let mut runs = [(0, 0); MAX_RUNS];
+    let mut runs = [(0, 0); MAX_SNAPSHOT_RUNS];
     let count = Reader::current(image)?.runs(src.region.addr, src.byte_len(), &mut runs)?;
     Some(runs[..count].into())
 }

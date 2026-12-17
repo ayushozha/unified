@@ -142,17 +142,28 @@ fn resized_and_scrubbed_heaps_copy_only_the_valid_prefix() {
 #[test]
 fn fragmented_or_unrelated_state_uses_an_independent_image() {
     let page = region::page::size();
-    let len = (2 * dirty::MAX_RUNS + 1) * page;
+    let len = (2 * dirty::MAX_SNAPSHOT_RUNS + 1) * page;
     let size = pages(len.div_ceil(WASM_PAGE_SIZE) as u32);
     let base = CowMemoryBuffer::allocate(size, size)
         .expect("heap")
         .fork_cow()
         .expect("original");
     let mut active = base.fork_cow().expect("child");
-    for offset in (0..len).step_by(2 * page) {
+    for offset in (0..len - 2 * page).step_by(2 * page) {
         active.write_bytes(offset, &[37]).expect("modify");
     }
+    let limit = active.retain_private().expect("bounded private ranges");
+    assert_eq!(
+        limit.known_view().expect("view").changes.len(),
+        dirty::MAX_SNAPSHOT_RUNS
+    );
+    assert_eq!(limit.as_slice(), active.as_slice());
+    assert!(base.shares_origin(&limit));
+    active
+        .write_bytes(len - page, &[61])
+        .expect("one extra range");
     assert!(active.retain_private().is_none());
+    assert_eq!(limit.as_slice()[len - page], 0);
     let saved = active.fork_cow().expect("fallback");
     assert!(!base.shares_origin(&saved));
     assert_eq!(saved.as_slice(), active.as_slice());
