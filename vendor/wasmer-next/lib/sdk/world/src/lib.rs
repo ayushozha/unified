@@ -28,8 +28,10 @@ mod events;
 pub use events::{Command, Event, EventQueue, EventTiming, Outcome, TimedEvent, TimedOutcome};
 mod parity;
 mod persistence;
+mod ring;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
+pub use ring::{Message, RingPort, SharedRing};
 pub use wasmer::{Type, Value};
 
 /// A failed call leaves the last committed snapshot intact.

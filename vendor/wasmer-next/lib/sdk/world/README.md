@@ -259,3 +259,45 @@ of steps. It checks the entire frame format before executing that episode,
 including steps after an expected mismatch. A malformed stream returns an
 error. A valid stream with a divergence returns the first mismatch and counts
 one failure per affected episode. Use the JSON line reader for streaming files.
+
+## Shared messages between Stores
+
+SharedRing reserves one 64 KiB shared WebAssembly page. Choose a capacity
+of 2 through 2048, inclusive, and use a power of two. Each message contains
+an opaque 64-bit ID and a 64-bit payload. Only a private transport instance
+sees the underlying page. For each participating Store on the same engine,
+attach a RingPort once and reuse it. The channel is external to individual
+worlds. The import restrictions on transactional World calls still apply.
+
+```rust
+use wasmer::{Engine, Store, sys::{Cranelift, EngineBuilder}};
+use wasmer_world::{Error, Message, SharedRing};
+
+fn send() -> Result<(), Error> {
+    let engine: Engine = EngineBuilder::new(Cranelift::default()).into();
+    let mut writer = Store::new(engine.clone());
+    let mut reader = Store::new(engine);
+    let queue = SharedRing::new(&mut writer, 64)?;
+    let tx = queue.attach(&mut writer)?;
+    let rx = queue.attach(&mut reader)?;
+    let msg = Message { id: 7, data: 42 };
+    assert!(tx.try_push(&mut writer, msg)?);
+    assert_eq!(rx.try_pop(&mut reader)?, Some(msg));
+    Ok(())
+}
+```
+
+Grant a guest only the capabilities it needs. Import sender() as
+`(param i64 i64) (result i32)` and receiver() as `(result i32 i64 i64)`.
+Success returns 1. On a failed read the two payload words are zero.
+A failed push leaves the item with the caller. Never treat a failed call
+as confirmation that the channel is permanently empty or closed.
+
+Multiple producers and consumers can attach to the same page. Each call
+attempts one atomic reservation. The caller chooses whether to retry on
+contention, retry later, or report backpressure. A producer can have a
+reserved position while another finishes. A stalled publisher can delay
+delivery at the head. Use a trusted transport that cannot be interrupted
+after reservation. If transport execution traps, discard the affected
+queue. Use a separate ring per trust domain. Messages and cursors are
+volatile and outside the scope of guest checkpointing.
