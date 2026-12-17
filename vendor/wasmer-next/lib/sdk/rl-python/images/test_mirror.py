@@ -4,9 +4,8 @@ import hashlib
 import tarfile
 from pathlib import Path
 
-import pytest
-
 import mirror
+import pytest
 import wheels
 
 
