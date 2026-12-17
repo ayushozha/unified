@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:13:47Z",
+  "updated_at_utc": "2026-12-17T00:20:36Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -1585,7 +1585,7 @@
       "code_locations": [
         "benchmarks/omniworld/engine/src/py_vm.rs",
         "benchmarks/omniworld/engine/src/py_vm/exchange.rs",
-        "benchmarks/omniworld/engine/src/test_world.rs",
+        "benchmarks/omniworld/engine/src/world_fixture.rs",
         "benchmarks/wlk/omni_trial.py",
         "benchmarks/wlk/omni_bytes.py",
         "benchmarks/omniworld/engine/src/step_frame.rs",
@@ -1935,7 +1935,7 @@
         "vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py",
         "vendor/wasmer-next/lib/sdk/rl-python/images/test_prepare_bridge.py",
         "benchmarks/omniworld/engine/src/main.rs",
-        "benchmarks/omniworld/engine/src/test_world.rs",
+        "benchmarks/omniworld/engine/src/world_fixture.rs",
         "benchmarks/omniworld/engine/src/chronolab.rs",
         "benchmarks/omniworld/chronolab.py",
         "benchmarks/omniworld/ChronoLab.md",
@@ -1977,7 +1977,13 @@
         "benchmarks/omniworld/test_chronolab_verifier.py",
         "benchmarks/omniworld/engine/src/chronolab/vault.rs",
         "benchmarks/omniworld/PrivateGrades.md",
-        "benchmarks/wlk/chrono_grades.py"
+        "benchmarks/wlk/chrono_grades.py",
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/incident/grading.rs",
+        "benchmarks/omniworld/chronolab_worker.py",
+        "benchmarks/omniworld/test_chronolab_worker.py",
+        "benchmarks/omniworld/IncidentWorker.md",
+        "benchmarks/wlk/incident_worker.py"
       ],
       "evidence": [
         "Tree-GRPO advantage math validated on neural policy",
@@ -1987,9 +1993,10 @@
         "records/RL-12d/02-experiment-and-benchmark.json",
         "records/RL-12e/02-experiment-and-benchmark.json",
         "records/RL-12f/02-experiment-and-benchmark.json",
-        "records/RL-12g/02-experiment-and-benchmark.json"
+        "records/RL-12g/02-experiment-and-benchmark.json",
+        "records/RL-12h/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Tool turns and isolated terminal scores are checked. Complete the controller and real multi-turn LoRA training."
+      "gaps": "The bounded local worker and full terminal grade are live. Complete actual multi-turn Qwen LoRA post-training."
     },
     {
       "id": "RL-13",

@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:13:47Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:20:36Z`
 
 ## 1. Executive Summary by Status
 
@@ -149,7 +149,7 @@
 | `PAR-02` | Vectorized environments | `P0-Launch` | **Validated** | `benchmarks/forge-1m/`, `benchmarks/omniworld/`, `1M robotic arms @ 159,908 eps/s; 32,768 Python+SQLite worlds` | Wrap in Gymnasium VectorEnv Python interface. |
 | `PAR-03` | Batch stepping | `P0-Launch` | **Validated** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `benchmarks/omniworld/engine/src/main.rs`, `Batch stepping verified across 16 threads` | Expose zero-copy batch action/obs tensors in PyO3. |
 | `PAR-04` | Batch verification | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `1,000 reward programs graded in 27.1 ms (150 crashes isolated)` | Add Python/SQL/JS polyglot batch grader API. |
-| `PAR-05` | Shared-memory communication | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/engine/src/py_vm/exchange.rs`, `benchmarks/omniworld/engine/src/test_world.rs` | OmniWorld uses checked binary results with a snapshot-aware ring in guest memory. This path has one owner per Store. |
+| `PAR-05` | Shared-memory communication | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `benchmarks/omniworld/engine/src/py_vm/exchange.rs`, `benchmarks/omniworld/engine/src/world_fixture.rs` | OmniWorld uses checked binary results with a snapshot-aware ring in guest memory. This path has one owner per Store. |
 | `PAR-06` | Work-stealing scheduler | `P1` | **Partially Implemented** | `benchmarks/forge-1m/src_shared/forge_runner.rs`, `Rayon / atomic work-stealing in Forge-1M & RL-Bench` | Build Store-affine work-stealing queue for variable-length Python turns. |
 | `PAR-07` | Asynchronous execution | `P0-Scale` | **Implemented** | `vendor/wasmer-engine/lib/engine/src/entities/store/async_.rs`, `Async call_async support in wasmer-engine` | Integrate async suspension with GPU inference batching. |
 | `PAR-08` | Priority scheduling | `P1` | **Not Implemented** | — | Add multi-queue priority admission in worker pool. |
@@ -176,7 +176,7 @@
 | `RL-09` | Infrastructure fault handling | `P0-Launch` | **Validated** | `benchmarks/rl-bench/bench4_locked_servers_and_crashes.py`, `150/150 fatal C traps isolated and tagged cleanly` | Standardize FaultKind enum in SDK responses. |
 | `RL-10` | Grouped rollout execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `8-way counterfactual group rollouts per state` | Wire directly into Qwen2.5 LoRA GRPO loop. |
 | `RL-11` | PPO integration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `5-seed clipped PPO + GAE bit-matched against Native Python (18.791 vs 18.791)` | Add PyTorch Recurrent PPO & CleanRL/TRL wrappers. |
-| `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py` | Tool turns and isolated terminal scores are checked. Complete the controller and real multi-turn LoRA training. |
+| `RL-12` | GRPO integration | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py` | The bounded local worker and full terminal grade are live. Complete actual multi-turn Qwen LoRA post-training. |
 | `RL-13` | Tree-GRPO support | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift` | Validate Tree-GRPO on real multi-turn LLM LoRA post-training. |
 | `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
 | `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 live turns with the guest horizon checked at each step (INF-09a)` | Stress-test 5,000-turn episodes for zero heap drift. |
