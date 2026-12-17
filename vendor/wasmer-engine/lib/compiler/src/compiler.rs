@@ -3,7 +3,7 @@
 
 mod buckets;
 
-use std::cmp::Reverse;
+pub use buckets::build_function_buckets;
 use std::collections::HashMap;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -362,41 +362,6 @@ impl<'a> FunctionBucket<'a> {
             size: 0,
         }
     }
-}
-
-/// Build buckets sized by function length to keep compilation units balanced for parallel compilation.
-pub fn build_function_buckets<'a>(
-    function_body_inputs: &'a PrimaryMap<LocalFunctionIndex, FunctionBodyData<'a>>,
-    bucket_threshold_size: u64,
-) -> Vec<FunctionBucket<'a>> {
-    let mut function_bodies = function_body_inputs
-        .iter()
-        .sorted_by_key(|(id, body)| Reverse((body.data.len(), id.as_u32())))
-        .collect_vec();
-
-    let mut buckets = Vec::new();
-
-    while !function_bodies.is_empty() {
-        let mut next_function_body = Vec::with_capacity(function_bodies.len());
-        let mut bucket = FunctionBucket::new();
-
-        for (fn_index, fn_body) in function_bodies.into_iter() {
-            if bucket.size + fn_body.data.len() <= bucket_threshold_size as usize
-                // Huge functions must fit into a bucket!
-                || bucket.size == 0
-            {
-                bucket.size += fn_body.data.len();
-                bucket.functions.push((fn_index, fn_body));
-            } else {
-                next_function_body.push((fn_index, fn_body));
-            }
-        }
-
-        function_bodies = next_function_body;
-        buckets.push(bucket);
-    }
-
-    buckets
 }
 
 /// Represents a function that has been compiled by the backend compiler.
