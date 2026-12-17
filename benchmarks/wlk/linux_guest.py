@@ -45,7 +45,7 @@ def test_executable(root, package, *, binary=False):
     return exe
 
 
-def guest(binary, command, *, markers, timeout=180):
+def guest(binary, command, *, markers, timeout=180, fixtures=None, ram_mib=1024):
     """Run a fixed test command and sample the host at guest serial markers."""
     qemu = Path(os.environ["UNIFIED_QEMU"]).resolve()
     kernel, base = (
@@ -61,6 +61,7 @@ def guest(binary, command, *, markers, timeout=180):
         init.write_text(
             "#!/bin/busybox sh\n"
             "/bin/busybox mount -t proc proc /proc || /bin/busybox poweroff -f\n"
+            "/bin/busybox mount -t devtmpfs devtmpfs /dev\n"
             "/bin/busybox uname -srmo\n"
             f"{command}\n"
             'echo "IMAGE_EXIT=$?"\n'
@@ -69,9 +70,19 @@ def guest(binary, command, *, markers, timeout=180):
         init.chmod(0o755)
         image = work / "guest.cpio"
         shutil.copyfile(base, image)
+        entries = [Path("init"), Path("probe")]
+        if fixtures is not None:
+            root = work / "fixtures"
+            shutil.copytree(fixtures, root, symlinks=True)
+            entries.append(Path("fixtures"))
+            entries.extend(path.relative_to(work) for path in sorted(root.rglob("*")))
         with image.open("ab") as target:
             subprocess.run(
-                ["cpio", "-o", "-H", "newc"], input=b"init\nprobe\n", cwd=work, stdout=target, check=True
+                ["cpio", "-o", "-0", "-H", "newc"],
+                input=b"".join(os.fsencode(item) + b"\0" for item in entries),
+                cwd=work,
+                stdout=target,
+                check=True,
             )
         args = [
             qemu,
@@ -84,7 +95,7 @@ def guest(binary, command, *, markers, timeout=180):
             "-cpu",
             "host",
             "-m",
-            "1024",
+            str(ram_mib),
             "-smp",
             "2",
             "-nic",

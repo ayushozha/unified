@@ -209,3 +209,74 @@ fn no_file_descriptors_left_uses_an_independent_memory_copy() {
     assert!(copy.view.is_none());
     assert_eq!(&copy.as_slice()[..3], b"abc");
 }
+
+#[test]
+fn startup_never_observes_sparse_or_truncated_image_contents() {
+    let page = region::page::size();
+    let size = (2 * MAX_INITIAL_RUNS + 12) * page;
+    let n = pages(size.div_ceil(wasmer_types::WASM_PAGE_SIZE) as u32);
+    let mut live = CowMemoryBuffer::allocate(n, n).expect("heap");
+    for offset in (0..size).step_by(2 * page) {
+        live.write_bytes(offset, b"parent").expect("write");
+    }
+    live.write_bytes(live.byte_len() - 1, &[1]).expect("last");
+    let root = live.fork_cow().expect("freeze");
+    let image = root.original_image().expect("image");
+    assert_eq!(image.initialized.len(), MAX_INITIAL_RUNS);
+    for count in [n, pages(1), pages(n.pages() - 1)] {
+        let snapshot = root.fork_cow_resized(count, n).expect("resize");
+        let ty = MemoryType::new(count, Some(n), false).expect("type");
+        let memory = CowLinearMemory::new_zeroed_for_snapshot(
+            &snapshot,
+            ty,
+            n,
+            MemoryStyle::Dynamic {
+                offset_guard_size: 65536,
+            },
+        )
+        .expect("fresh heap");
+        let base = memory.base_ptr();
+        memory.with_slice(|bytes| assert!(bytes.iter().all(|&b| b == 0)));
+        memory.with_slice_mut(|bytes| bytes[page + 1] = 88);
+        memory.rewind_from(&snapshot).expect("restore");
+        memory.with_slice(|bytes| assert_eq!(bytes, snapshot.as_slice()));
+        assert_eq!(memory.base_ptr(), base);
+        assert!(
+            memory
+                .inner
+                .state
+                .lock()
+                .expect("state")
+                .buf
+                .shares_origin(&snapshot)
+        );
+    }
+    assert_eq!(root.as_slice(), live.as_slice());
+}
+
+#[test]
+fn startup_keeps_declared_size_and_respects_private_scrubbing() {
+    let mut snapshot = image();
+    let style = MemoryStyle::Dynamic {
+        offset_guard_size: 0,
+    };
+    for minimum in [pages(1), pages(4)] {
+        let ty = MemoryType::new(minimum, Some(pages(4)), false).expect("type");
+        let memory = CowLinearMemory::new_zeroed_for_snapshot(&snapshot, ty, pages(4), style)
+            .expect("initial size");
+        assert_eq!(memory.used_pages(), minimum);
+        memory.with_slice(|bytes| assert!(bytes.iter().all(|&b| b == 0)));
+        assert_eq!(memory.rewind_dirty_from(&snapshot).expect("reset"), None);
+        memory.with_slice(|bytes| assert_eq!(bytes, snapshot.as_slice()));
+    }
+    snapshot.set_zero_on_drop(true);
+    let ty = MemoryType::new(pages(3), Some(pages(4)), false).expect("type");
+    let memory =
+        CowLinearMemory::new_zeroed_for_snapshot(&snapshot, ty, pages(4), style).expect("private");
+    assert!(memory.zero_on_drop());
+    assert_eq!(
+        memory.rewind_dirty_from(&snapshot).expect("private copy"),
+        None
+    );
+    memory.with_slice(|bytes| assert_eq!(bytes, snapshot.as_slice()));
+}

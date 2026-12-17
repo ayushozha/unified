@@ -5,6 +5,8 @@ mod exchange;
 mod memory;
 mod weak_imports;
 #[cfg(test)]
+mod linux_forks;
+#[cfg(test)]
 mod reclaim;
 
 use memory::IoBuffers;
