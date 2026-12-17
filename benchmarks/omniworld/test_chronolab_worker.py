@@ -82,3 +82,12 @@ def test_eight_live_lanes_and_cross_episode_reset():
         stats = worker.stats()
         assert stats["turns"] == 13 and min(stats["memory"]) > 0
     assert worker.child.returncode == 0
+
+
+@pytest.mark.parametrize("greeting", ["print('bad input')", "print('{}')", "import time; time.sleep(5)"])
+def test_invalid_startup_is_a_worker_failure(tmp_path, greeting):
+    binary = tmp_path / "test_worker"
+    binary.write_text(f"#!{sys.executable}\n{greeting}\n")
+    binary.chmod(0o700)
+    with pytest.raises(WorkerFault):
+        IncidentWorker(binary, timeout=0.5)

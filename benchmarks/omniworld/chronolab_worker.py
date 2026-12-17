@@ -55,8 +55,10 @@ class IncidentWorker:
             ):
                 raise WorkerFault("wrong worker protocol")
             self.slots = ready["slots"]
-        except BaseException:
+        except BaseException as exc:
             self._stop()
+            if isinstance(exc, (OSError, ValueError, RecursionError)):
+                raise WorkerFault("worker failed during startup") from exc
             raise
 
     def _receive(self, until):
@@ -90,7 +92,7 @@ class IncidentWorker:
             reply = self._receive(until)
             if set(reply) not in ({"result"}, {"error"}):
                 raise WorkerFault("unexpected worker reply")
-        except (OSError, WorkerFault, ValueError) as exc:
+        except (OSError, WorkerFault, ValueError, RecursionError) as exc:
             self._stop()
             raise WorkerFault(f"worker failed during {name}") from exc
         if "error" in reply:
