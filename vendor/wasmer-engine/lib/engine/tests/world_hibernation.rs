@@ -486,21 +486,3 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     assert!(matches!(err, Some(HibernationError::Corrupt(_))), "{err:?}");
 }
 
-#[test]
-fn power_loss_safe_images_wake_like_any_other() {
-    let dir = tempfile::tempdir().unwrap();
-    let engine = engine();
-    let module = Module::new(&Store::new(engine.clone()), WAT).unwrap();
-    let (_, slot) = build_world(&engine, &module, 2);
-    let path = dir.path().join("w.whib");
-    let options = HibernateOptions {
-        power_loss_safe: true,
-        ..HibernateOptions::default()
-    };
-    let receipt = slot
-        .hibernate_to_file(&engine, &path, options, encode)
-        .unwrap();
-    let woken = wake(&engine, &path, &WakeOptions::default()).unwrap();
-    assert_eq!(woken.memory().as_slice(), slot.memory().as_slice());
-    assert_eq!(receipt.file_bytes, std::fs::metadata(&path).unwrap().len());
-}

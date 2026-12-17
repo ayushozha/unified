@@ -42,7 +42,7 @@ pub use crate::cow_memory::{
 };
 #[cfg(unix)]
 pub use crate::cow_memory::{
-    FileExtent, drop_file_cache, ensure_hole, full_sync, host_page_size, prefetch_file_range,
+    FileExtent, drop_file_cache, ensure_hole, host_page_size, prefetch_file_range,
 };
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;

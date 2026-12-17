@@ -362,22 +362,6 @@ pub fn host_page_size() -> usize {
     region::page::size()
 }
 
-/// Flush `file` to stable storage so it survives power loss. On macOS this is
-/// `F_FULLFSYNC` (plain `fsync` only reaches the drive's volatile cache); on
-/// other systems it is `fsync`, which already asks the drive to flush.
-pub fn full_sync(file: &File) -> std::io::Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        // SAFETY: valid open descriptor and a command without an argument.
-        if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_FULLFSYNC) } == -1 {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(())
-    }
-    #[cfg(not(target_os = "macos"))]
-    file.sync_all()
-}
-
 /// Make sure `[offset, offset + len)` of a file that was extended with
 /// `set_len` occupies no disk blocks. Linux file systems already leave such
 /// ranges as holes; APFS zero-fills gaps below 16 MiB, so macOS punches them.

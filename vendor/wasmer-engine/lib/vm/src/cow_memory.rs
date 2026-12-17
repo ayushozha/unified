@@ -589,7 +589,7 @@ mod linux;
 #[cfg(unix)]
 mod file_image;
 #[cfg(unix)]
-pub use file_image::{FileExtent, drop_file_cache, ensure_hole, full_sync, host_page_size, prefetch_file_range};
+pub use file_image::{FileExtent, drop_file_cache, ensure_hole, host_page_size, prefetch_file_range};
 mod pool;
 pub use pool::CowSnapshotPool;
 

@@ -17,9 +17,11 @@
 //! and lays the changed pages over it, so wake stays demand-paged and many
 //! worlds share the base pages in the page cache.
 //!
-//! Durability: by default an image is `fsync`ed and renamed, so it survives
-//! the process being killed. On macOS `fsync` does not flush the drive's
-//! cache; set [`HibernateOptions::power_loss_safe`] to use `F_FULLFSYNC`.
+//! Durability: with [`HibernateOptions::durable`] (the default) the image and
+//! its directory are flushed with `File::sync_all` before and after the
+//! rename. On macOS the standard library implements that with `F_FULLFSYNC`,
+//! which flushes the drive's write cache, so the image survives power loss
+//! as well as a process kill; on Linux it is `fsync`.
 //!
 //! An image is immutable: each hibernation writes a new file and renames it
 //! into place. Keep image directories private to the worker. The header
@@ -140,13 +142,9 @@ fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> HibernationError + '_
 /// Options for [`WorldSlot::hibernate_to_file`].
 #[derive(Clone, Copy, Debug)]
 pub struct HibernateOptions {
-    /// `fsync` the image and its directory before returning, so the image
-    /// survives the process being killed. Default `true`.
+    /// Flush the image and its directory to stable storage before returning
+    /// (`F_FULLFSYNC` on macOS, `fsync` on Linux). Default `true`.
     pub durable: bool,
-    /// With `durable`, flush through the drive's write cache so the image also
-    /// survives power loss (`F_FULLFSYNC` on macOS; plain `fsync` elsewhere).
-    /// Slower. Default `false`.
-    pub power_loss_safe: bool,
     /// Ask the kernel not to keep the written pages cached, so the idle world
     /// also leaves the page cache. The next wake then reads from disk.
     /// Default `false`.
@@ -157,7 +155,6 @@ impl Default for HibernateOptions {
     fn default() -> Self {
         Self {
             durable: true,
-            power_loss_safe: false,
             drop_page_cache: false,
         }
     }
@@ -382,21 +379,13 @@ fn write_non_zero_runs(
     Ok(non_zero)
 }
 
-fn sync_file(file: &File, options: HibernateOptions) -> std::io::Result<()> {
-    if options.power_loss_safe {
-        wasmer_vm::full_sync(file)
-    } else {
-        file.sync_all()
-    }
-}
-
-fn sync_dir(path: &Path, options: HibernateOptions) -> Result<(), HibernationError> {
+fn sync_dir(path: &Path) -> Result<(), HibernationError> {
     let dir = match path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
     };
     File::open(dir)
-        .and_then(|d| sync_file(&d, options))
+        .and_then(|d| d.sync_all())
         .map_err(io_error(dir))
 }
 
@@ -942,7 +931,7 @@ impl<C> WorldSlot<C> {
             header.extend_from_slice(mac.as_bytes());
             file.write_all_at(&header, 0).map_err(io_error(&tmp))?;
             if options.durable {
-                sync_file(&file, options).map_err(io_error(&tmp))?;
+                file.sync_all().map_err(io_error(&tmp))?;
             }
             if options.drop_page_cache {
                 wasmer_vm::drop_file_cache(&file).map_err(io_error(&tmp))?;
@@ -960,7 +949,7 @@ impl<C> WorldSlot<C> {
         .and_then(|receipt| {
             fs::rename(&tmp, path).map_err(io_error(path))?;
             if options.durable {
-                sync_dir(path, options)?;
+                sync_dir(path)?;
             }
             Ok(receipt)
         });

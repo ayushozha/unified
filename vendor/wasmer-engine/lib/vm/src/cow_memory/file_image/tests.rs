@@ -175,8 +175,3 @@ fn layers_put_delta_pages_over_a_base_and_survive_rewind_and_fork() {
     assert!(CowMemoryBuffer::map_file_layers(base, 0, base_body.len(), Some(delta), &bad, pages(4), pages(4)).is_err());
 }
 
-#[test]
-fn full_sync_flushes_a_regular_file() {
-    let (_tmp, file) = image_file(0, &patterned(4096));
-    full_sync(&file).expect("full sync");
-}
