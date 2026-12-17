@@ -1,12 +1,17 @@
 # Crate Index: `wasmer-world` (`vendor/wasmer-next/lib/sdk/world`)
 
-- **Source tree:** `wasmer-next` · **Files:** `8` · **Lines:** `1511` · **Functions:** `74` (`47` public)
+- **Source tree:** `wasmer-next` · **Files:** `13` · **Lines:** `2299` · **Functions:** `116` (`59` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
+| `src/admission/priority/tests/measure.rs` | 97 | 1 (0) | `panics` | — |
+| `src/admission/priority/tests.rs` | 154 | 8 (0) | `panics` | — |
+| `src/admission/priority.rs` | 149 | 9 (5) | `locks` | Caller-side wait queues. The lock covers selection, permit changes and wakeups. |
 | `src/admission/tests.rs` | 126 | 6 (0) | `panics` | — |
-| `src/admission.rs` | 125 | 8 (3) | `unsafe` | Shared limits for outstanding batch work, including queued lanes. |
-| `src/batch.rs` | 138 | 8 (6) | — | Maximum number of independent environments in one pool. |
+| `src/admission.rs` | 197 | 16 (6) | `unsafe` | Shared limits for admitted batch work, including lanes queued inside Rayon. |
+| `src/batch/placement/tests.rs` | 150 | 8 (0) | `panics` | — |
+| `src/batch/placement.rs` | 124 | 6 (2) | `unsafe` | Worker-local scheduling for a pool that has not yet accepted work. |
+| `src/batch.rs` | 180 | 10 (8) | — | Maximum number of independent environments in one pool. |
 | `src/budget.rs` | 73 | 6 (5) | `locks` | Host-owned spending shared by all attached worlds and their descendants. |
 | `src/deadline.rs` | 170 | 9 (4) | `locks` | One sleeping timer per timed executor. Never transfer the Store to a peer. |
 | `src/lib.rs` | 611 | 29 (24) | — | Native Wasmer environments with isolated branches and transactional calls. |

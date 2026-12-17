@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28a",
+  "capability_ids": [
+    "RL-28"
+  ],
+  "timestamp_utc": "2026-12-17T03:53:29Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/math500_grading.py",
+  "method": "Two sequential fresh Python guest sessions. A step grades 500 answers, including guest invocation, stdin, PRM800K normalization and JSON decoding. First split separate, ten warm splits per process. Batch 100 then 500. No model inference or symbolic fallback timed. Counts measure scoring overhead only. Memory sampled after last grade while the sandbox is still alive. System-wide compression may affect physical and resident bytes.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2878250500,
+      "p50": 2878250500,
+      "p95": 2878250500,
+      "p99": 2878250500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1193954750,
+      "p50": 1193954750,
+      "p95": 1193954750,
+      "p99": 1193954750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 1190946183.4,
+      "p50": 1178135708,
+      "p95": 1253024875,
+      "p99": 1253024875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.84,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 20693544,
+        "rss": 32358400
+      },
+      "live": {
+        "ri_phys_footprint": 416515248,
+        "rss": 378142720
+      }
+    },
+    "sha256": "88d8f74d61dd5587ba2b9916b2f7d0eb11b7fe96c61d26b7db6c1caf1b5de883",
+    "system_page_events": {
+      "Decompressions": 336337,
+      "Compressions": 384080,
+      "Swapins": 863,
+      "Swapouts": 5584
+    },
+    "answers_per_second": 419.83,
+    "batch": 100
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2572968250,
+      "p50": 2572968250,
+      "p95": 2572968250,
+      "p99": 2572968250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 261161791,
+      "p50": 261161791,
+      "p95": 261161791,
+      "p99": 261161791,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 10,
+      "mean": 240662087.5,
+      "p50": 237915834,
+      "p95": 262804084,
+      "p99": 262804084,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 4.16,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 20464144,
+        "rss": 32145408
+      },
+      "live": {
+        "ri_phys_footprint": 332973112,
+        "rss": 578945024
+      }
+    },
+    "sha256": "88d8f74d61dd5587ba2b9916b2f7d0eb11b7fe96c61d26b7db6c1caf1b5de883",
+    "system_page_events": {
+      "Decompressions": 18067,
+      "Compressions": 45372,
+      "Swapins": 40,
+      "Swapouts": 0
+    },
+    "answers_per_second": 2077.6,
+    "batch": 500
+  },
+  "correctness_checks": [
+    {
+      "name": "Every ordered verdict matched",
+      "detail": "All 5500 answers per mode checked individually, including the cold split. Three rotating masks choose references or blanks.",
+      "passed": true
+    }
+  ],
+  "verdict": "PASS"
+}

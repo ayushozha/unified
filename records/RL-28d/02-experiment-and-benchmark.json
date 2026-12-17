@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-28d",
+  "capability_ids": [
+    "RL-28"
+  ],
+  "timestamp_utc": "2026-12-17T03:58:52Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/tau_replay.py",
+  "method": "Two sequential isolated guests. For the first retail task the simulator supplies a stop after the agent uses the calculator and responds. Compare consuming that transcript one action at a time with a single full replay. Includes guest startup per invocation, database loading and both hashes at termination. One cold, five warm samples per process. No model requests. Memory is sampled before closing the last guest. System compression may skew these figures.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2499363708,
+      "p50": 2499363708,
+      "p95": 2499363708,
+      "p99": 2499363708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1546217709,
+      "p50": 1546217709,
+      "p95": 1546217709,
+      "p99": 1546217709,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 1011407533.2,
+      "p50": 1022538083,
+      "p95": 1029103291,
+      "p99": 1029103291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 0.99,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 19055144,
+        "rss": 30654464
+      },
+      "live": {
+        "ri_phys_footprint": 405849240,
+        "rss": 690634752
+      }
+    },
+    "sha256": "f1daeff0cf35dfc73f952f90fc436cf2148e8b5361e6f1958cf7184adf203928",
+    "system_page_events": {
+      "Decompressions": 23258,
+      "Compressions": 0,
+      "Swapins": 495,
+      "Swapouts": 0
+    }
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 1,
+      "mean": 2199152750,
+      "p50": 2199152750,
+      "p95": 2199152750,
+      "p99": 2199152750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 1,
+      "mean": 1121683708,
+      "p50": 1121683708,
+      "p95": 1121683708,
+      "p99": 1121683708,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 5,
+      "mean": 594205491.8,
+      "p50": 583398834,
+      "p95": 642842292,
+      "p99": 642842292,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 1.68,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 18907688,
+        "rss": 30507008
+      },
+      "live": {
+        "ri_phys_footprint": 415122608,
+        "rss": 696369152
+      }
+    },
+    "sha256": "f1daeff0cf35dfc73f952f90fc436cf2148e8b5361e6f1958cf7184adf203928",
+    "system_page_events": {
+      "Decompressions": 18644,
+      "Compressions": 0,
+      "Swapins": 236,
+      "Swapouts": 0
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Ordered tool results, stops and final rewards",
+      "detail": "Each run checks 6 transcripts. No exchange was submitted so the required database change is absent and the official reward must be zero.",
+      "passed": true
+    }
+  ],
+  "verdict": "PASS"
+}

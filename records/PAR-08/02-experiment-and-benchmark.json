@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "PAR-08",
+  "capability_ids": [
+    "PAR-08"
+  ],
+  "timestamp_utc": "2026-12-17T04:07:47Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/priority_batches.py",
+  "method": "Four sequential release processes in FIFO, priority, priority, FIFO order. One warm-up and 500 timed rounds per process. Three persistent caller threads each own a 32-lane single-worker Wasm pool. Hold all 32 shared lane permits until the three batches have queued in order, then release. Measure each caller from submission through execution and return, including the controlled wait. Only the final caller changes priority. Warm step latency describes it. Normal latency includes the first two callers. Throughput counts complete rounds with request dispatch, synchronization and verification. Memory sampled before releasing any pool. Compression can affect macOS readings. No tail target assumed.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 2693687,
+      "p50": 2459958,
+      "p95": 2927416,
+      "p99": 2927416,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 741291.5,
+      "p50": 679833,
+      "p95": 802750,
+      "p99": 802750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 1000,
+      "mean": 759143.75,
+      "p50": 728416,
+      "p95": 924417,
+      "p99": 1011000,
+      "p99.9": 1338367,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 1287.84,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1712512.0,
+        "rss": 2990080.0
+      },
+      "live": {
+        "ri_phys_footprint": 3899896.0,
+        "rss": 13582336.0
+      }
+    },
+    "normal_request_ns": {
+      "n": 2000,
+      "mean": 388033.24,
+      "p50": 408250,
+      "p95": 636500,
+      "p99": 716291,
+      "p99.9": 955391,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "sha256": [
+      "5d027e6dba19bd7f20ecac77818b8357f73ed88ecbca9d1cdec70d450b6c1537"
+    ],
+    "transitions_per_second": 123632.2
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 2558291.5,
+      "p50": 2434125,
+      "p95": 2682458,
+      "p99": 2682458,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 258271,
+      "p50": 256584,
+      "p95": 259958,
+      "p99": 259958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 1000,
+      "mean": 237828.17,
+      "p50": 233291,
+      "p95": 277709,
+      "p99": 341583,
+      "p99.9": 399871,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 1313.78,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1712512.0,
+        "rss": 2990080.0
+      },
+      "live": {
+        "ri_phys_footprint": 3965444.0,
+        "rss": 13639680.0
+      }
+    },
+    "normal_request_ns": {
+      "n": 2000,
+      "mean": 638939.49,
+      "p50": 647125,
+      "p95": 847833,
+      "p99": 946417,
+      "p99.9": 1184767,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "sha256": [
+      "5d027e6dba19bd7f20ecac77818b8357f73ed88ecbca9d1cdec70d450b6c1537"
+    ],
+    "transitions_per_second": 126122.55
+  },
+  "correctness_checks": [
+    {
+      "name": "Every pool and transition matched the serial expectation",
+      "passed": true,
+      "detail": "Each of 192,384 steps checks lane observation, reward, counter and flags. SHA-256 for an entire run is 5d027e6dba19bd7f20ecac77818b8357f73ed88ecbca9d1cdec70d450b6c1537. The queue and admitted count must drain after every round."
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -10,6 +10,7 @@ from chronolab_scenarios import SIZES, TIERS, scenario
 from incident_rollout import GROUP, Lane, Step
 from incident_training import SEED, UPDATES, checksum, group_record, run, schedule
 from qwen_policy import Command
+from training_curves import compare, generated_tokens
 
 
 def test_protocol_balances_cases_and_depths():
@@ -37,10 +38,35 @@ def test_repeated_prefix_counted_once():
     row = group_record(lanes)
     assert row["tokens"] == 3 + 2 * GROUP
     assert {e["tokens"] for e in row["episodes"]} == {5}
+    assert generated_tokens([row]) == 3 + 2 * GROUP
+    assert generated_tokens([row, row]) == 3 + 4 * GROUP
+    assert (
+        generated_tokens([row, group_record([Lane([b], {"reward": 0.9}, 0) for _ in range(GROUP)])])
+        == 3 + 4 * GROUP
+    )
+    with pytest.raises(ValueError, match="token"):
+        generated_tokens([row, dict(row, tokens=row["tokens"] + 1)])
     assert {e["equity"] for e in row["episodes"]} == {42}
     lanes[0].steps.pop()
     with pytest.raises(RuntimeError, match="terminal"):
         group_record(lanes)
+
+
+def test_pair_exact_counts_and_reject_missing_cases():
+    left = [{"case": i, "equity": 0, "reward": 0.9} for i in range(6)]
+    right = [dict(item, reward=2.0, equity=20) for item in reversed(left)]
+    assert compare(left, right) == {
+        "new_solves": 6,
+        "lost_solves": 0,
+        "p_two_sided": 1 / 32,
+        "paired_mean_equity_delta_cents": 20,
+    }
+    assert compare(right, left)["lost_solves"] == 6
+    assert compare(left, left)["p_two_sided"] == 1
+    with pytest.raises(ValueError, match="unpaired"):
+        compare(left, right[:-1])
+    with pytest.raises(ValueError, match="unpaired"):
+        compare(left, left + [left[0]])
 
 
 def test_prevent_overwrite_and_nonfinite_output(tmp_path):
