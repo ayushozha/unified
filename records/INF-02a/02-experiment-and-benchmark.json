@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INF-02a",
+  "capability_ids": [
+    "INF-02"
+  ],
+  "timestamp_utc": "2026-12-17T04:30:26Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/worker_scratch.py",
+  "method": "Four macOS ARM64 releases, warmed original cache, fresh private scratch twice, original cache. Time process launch through ready. Time 32 accepted commands per worker, excluding restores and grading. Record worker physical and resident bytes. System counters include other processes. Linux ELF and Slurm launcher checks are separate. No hosted scheduler performance is inferred.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 10993642750,
+      "p50": 10907797292,
+      "p95": 11079488208,
+      "p99": 11079488208,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 32550479.5,
+      "p50": 31549709,
+      "p95": 33551250,
+      "p99": 33551250,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 62,
+      "mean": 29533423.37,
+      "p50": 23814750,
+      "p95": 45631541,
+      "p99": 46110292,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 33.86,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 971097720.0,
+        "rss": 1104297984.0
+      },
+      "live": {
+        "ri_phys_footprint": 943867560.0,
+        "rss": 1088045056.0
+      }
+    },
+    "sha256": [
+      "b1a09c03696d7c46a7f3a8503eedb77b56c2e8342e5a5413cf36d61c673d7896"
+    ],
+    "scratch_bytes": [
+      0,
+      0
+    ],
+    "system_page_events": [
+      {
+        "Decompressions": 59161,
+        "Compressions": 46008,
+        "Swapins": 165,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 145188,
+        "Compressions": 96766,
+        "Swapins": 52557,
+        "Swapouts": 52485
+      }
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 2,
+      "mean": 31364958729,
+      "p50": 29836969333,
+      "p95": 32892948125,
+      "p99": 32892948125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 2,
+      "mean": 32118729.5,
+      "p50": 31767000,
+      "p95": 32470459,
+      "p99": 32470459,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 62,
+      "mean": 30963595.44,
+      "p50": 27482334,
+      "p95": 48555875,
+      "p99": 57993291,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 32.3,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1190193300.0,
+        "rss": 1212088320.0
+      },
+      "live": {
+        "ri_phys_footprint": 1201440928.0,
+        "rss": 1128652800.0
+      }
+    },
+    "sha256": [
+      "b1a09c03696d7c46a7f3a8503eedb77b56c2e8342e5a5413cf36d61c673d7896"
+    ],
+    "scratch_bytes": [
+      394372784,
+      394372784
+    ],
+    "system_page_events": [
+      {
+        "Decompressions": 93584,
+        "Compressions": 232433,
+        "Swapins": 592,
+        "Swapouts": 0
+      },
+      {
+        "Decompressions": 386818,
+        "Compressions": 489840,
+        "Swapins": 40113,
+        "Swapouts": 21013
+      }
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Guest outcome and grade",
+      "passed": true,
+      "detail": "All four workers matched on every response and both private grades. Each finished without retained handles."
+    },
+    {
+      "name": "Fresh private compilation",
+      "passed": true,
+      "detail": "Each private worker wrote its own artifacts and removed them at EOF."
+    }
+  ],
+  "verdict": "PASS"
+}
