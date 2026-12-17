@@ -1,6 +1,9 @@
 use super::{Error, PoolAdmission, Step, World};
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
 
+mod placement;
+pub use placement::WorkerPlacement;
+
 /// Maximum number of independent environments in one pool.
 pub const MAX_BATCH_SIZE: usize = 65_536;
 
@@ -15,7 +18,7 @@ pub struct Pool {
 impl Pool {
     /// Fork the template at its current episode position. The template is unaffected.
     pub fn new(template: &World, size: usize, workers: Option<usize>) -> Result<Self, Error> {
-        Self::build(template, size, workers, None)
+        Self::build(template, size, workers, None, None)
     }
 
     /// Enforce a shared limit before pool construction and each operation.
@@ -26,7 +29,26 @@ impl Pool {
         workers: Option<usize>,
         admission: PoolAdmission,
     ) -> Result<Self, Error> {
-        Self::build(template, size, workers, Some(admission))
+        Self::build(template, size, workers, Some(admission), None)
+    }
+
+    /// Create one dedicated worker thread per entry. Apply and verify each
+    /// request before forking any worlds. Failure drops the new pool and
+    /// releases the optional admission reservation without changing the caller.
+    /// Linux CPU masks do not exclude other processes from those CPUs.
+    pub fn with_placement(
+        template: &World,
+        size: usize,
+        placements: &[WorkerPlacement],
+        admission: Option<PoolAdmission>,
+    ) -> Result<Self, Error> {
+        Self::build(
+            template,
+            size,
+            Some(placements.len()),
+            admission,
+            Some(placements),
+        )
     }
 
     fn build(
@@ -34,6 +56,7 @@ impl Pool {
         size: usize,
         workers: Option<usize>,
         admission: Option<PoolAdmission>,
+        placements: Option<&[WorkerPlacement]>,
     ) -> Result<Self, Error> {
         if !(1..=MAX_BATCH_SIZE).contains(&size) {
             return Err(Error::Config("batch size outside the supported range"));
@@ -55,6 +78,9 @@ impl Pool {
             .num_threads(count)
             .build()
             .map_err(|e| Error::State(e.to_string()))?;
+        if let Some(placements) = placements {
+            placement::configure(&workers, placements)?;
+        }
         let worlds = (0..size).map(|_| template.fork()).collect();
         drop(reservation);
         Ok(Self {

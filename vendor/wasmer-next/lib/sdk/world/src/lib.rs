@@ -26,7 +26,7 @@ mod budget;
 pub use budget::AgentBudget;
 mod parity;
 mod persistence;
-pub use batch::{MAX_BATCH_SIZE, Pool};
+pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
 pub use wasmer::{Type, Value};
 
