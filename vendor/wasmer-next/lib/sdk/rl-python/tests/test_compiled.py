@@ -5,9 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import get_ident
 
 import pytest
-
-from wasmer_rl import RpcCancellation
-from wasmer_rl import monty
+from wasmer_rl import RpcCancellation, monty
 
 
 @pytest.fixture
@@ -39,7 +37,7 @@ def test_one_template_different_inputs_and_isolation(fast):
         def run(seed):
             with pool.checkout() as s:
                 lo, hi, mod = seed - 30, seed + 90, seed + 3
-                assert s.feed_run(code, inputs=dict(seed=seed, lo=lo, hi=hi, mod=mod)) == seed + sum(
+                assert s.feed_run(code, inputs={"seed": seed, "lo": lo, "hi": hi, "mod": mod}) == seed + sum(
                     i * i % mod for i in range(lo, hi, 2)
                 )
                 assert s.feed_run("i") == hi - 2
@@ -165,3 +163,110 @@ def test_cancellation_and_budget(fast):
         fast(request_timeout=0)
     with pytest.raises(ValueError, match="package"):
         fast(package=b"invalid")
+
+
+def test_returned_json_is_not_a_live_guest_reference(fast):
+    with fast() as pool, pool.checkout() as s:
+        result = s.feed_run("v=load()\nv", external_lookup={"load": lambda: {"a": [1]}})
+        result["a"].append(2)
+        assert s.feed_run("v") == {"a": [1]}
+
+
+def test_compiled_limit_closes_and_does_not_invoke(fast):
+    calls = []
+    with fast() as pool, pool.checkout() as s:
+        for _ in range(62):
+            assert s.feed_run("2") == 2
+        with pytest.raises(monty.MontyRuntimeError, match="limit"):
+            s.feed_run("notify(3)", external_lookup={"notify": calls.append})
+        with pytest.raises(RuntimeError, match="closed"):
+            s.feed_run("2")
+        assert calls == []
+
+
+def test_loop_cannot_rebind_range_mid_iteration():
+    from wasmer_rl._numeric import lower
+
+    assert lower("for a in range(2):\n for b in range(3):\n  range = b") is None
+
+
+def test_shared_reply_size_limit(fast):
+    calls = []
+
+    def blob():
+        calls.append(1)
+        return "a" * (monty.MAX_MESSAGE - 2)
+
+    with fast() as pool, pool.checkout() as s:
+        with pytest.raises(monty.MontyRuntimeError, match="limit"):
+            s.feed_run("blob()", external_lookup={"blob": blob})
+        assert calls == [1]
+
+
+def test_deadline_spent_before_host_grant(fast, monkeypatch):
+    import wasmer_rl.compiled as module
+
+    t = [0.0]
+    monkeypatch.setattr(module, "monotonic", lambda: t[0])
+    calls = []
+    with fast(request_timeout=2) as pool, pool.checkout() as s:
+        t[0] = 3.5
+        with pytest.raises(TimeoutError):
+            s.feed_run("run(1)", external_lookup={"run": calls.append})
+        assert not calls
+
+
+def test_integer_edges_keep_exact_results_or_defer():
+    from itertools import product
+
+    from wasmer_rl._numeric import I64_MAX, I64_MIN, Unsupported, lower
+
+    values = (I64_MIN, I64_MIN + 1, -(1 << 32), -997, -1, 0, 1, 997, 1 << 32, I64_MAX - 1, I64_MAX)
+    for token, evaluate in (
+        ("+", operator.add),
+        ("-", operator.sub),
+        ("*", operator.mul),
+        ("//", operator.floordiv),
+        ("%", operator.mod),
+        ("&", operator.and_),
+        ("|", operator.or_),
+        ("^", operator.xor),
+    ):
+        plan = lower(f"a {token} b")
+        for left, right in product(values, repeat=2):
+            try:
+                expected = evaluate(left, right)
+            except ZeroDivisionError:
+                expected = None
+            values_in = {"a": left, "b": right}
+            if expected is None or not I64_MIN <= expected <= I64_MAX:
+                with pytest.raises(Unsupported):
+                    plan.run(values_in, {})
+            else:
+                assert plan.run(values_in, {}) == ({}, (expected,))
+
+
+def test_over_budget_guest_source_cannot_be_parsed_by_host(monkeypatch):
+    from wasmer_rl import _numeric
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("unbounded input reached the parser")
+
+    monkeypatch.setattr(_numeric.ast, "parse", forbidden)
+    for source in ("x" * (_numeric.MAX_SOURCE + 1), "-" * (_numeric.MAX_NODES + 1) + "4"):
+        assert _numeric.lower(source) is None
+
+
+def test_authorization_is_checked_on_every_checkout(fast):
+    seen = []
+    with fast() as pool:
+        for k in range(5):
+            with pool.checkout() as s:
+
+                def record(value, k=k):
+                    seen.append((k, value))
+                    return value + k
+
+                assert s.feed_run("out=f(x)\nout", inputs={"x": k}, external_lookup={"f": record}) == 2 * k
+                assert s.backend == "wasm"
+    assert seen == [(k, k) for k in range(5)]

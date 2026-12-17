@@ -63,6 +63,25 @@ def _check_timeout(seconds):
     return seconds
 
 
+def _request(code, inputs, external_lookup, print_callback, filename, *, cell=False):
+    if not isinstance(code, str) or (print_callback is not None and not callable(print_callback)):
+        raise TypeError("expected source text and an optional print callback")
+    inputs = {} if inputs is None else inputs
+    bindings = {} if external_lookup is None else external_lookup
+    for mapping in (inputs, bindings):
+        if not isinstance(mapping, dict) or any(
+            not isinstance(k, str) or not k.isidentifier() for k in mapping
+        ):
+            raise ValueError("expected a dictionary of Python names")
+    bindings = bindings.copy()
+    flags = {name: callable(value) for name, value in bindings.items()}
+    payload = [code, inputs, flags, filename]
+    if cell:
+        payload.append(True)
+    request = _encode(payload)
+    return request, inputs, bindings
+
+
 class Monty:
     """Each checkout owns a fresh sandbox with a single wall-clock deadline."""
 
@@ -84,14 +103,17 @@ class Monty:
     def __exit__(self, *args):
         self._active = False
 
-    @contextmanager
     def checkout(self, *, script_name="main.py", cancel=None):
+        return self._checkout(script_name, cancel, 64)
+
+    @contextmanager
+    def _checkout(self, script_name, cancel, max_calls):
         if not self._active:
             raise RuntimeError("pool is closed")
         if not isinstance(script_name, str) or not script_name or "\0" in script_name:
             raise ValueError("invalid script name")
         session = MontySession(script_name, self._timeout)
-        worker = Thread(target=session._run, args=(self._package, cancel))
+        worker = Thread(target=session._run, args=(self._package, cancel, max_calls))
         worker.start()
         try:
             if session._receive() != ("feed", b""):
@@ -122,12 +144,12 @@ class MontySession:
         self._events.put((kind, data))
         return self._replies.get(timeout=self._timeout)
 
-    def _run(self, package, cancel):
+    def _run(self, package, cancel, max_calls):
         try:
             config = WorldConfig(timeout_ms=int(self._timeout * 1000), output_bytes=MAX_MESSAGE)
             tools = {kind: partial(self._exchange, kind) for kind in ("feed", "lookup")}
             with config.sandbox([package]) as world:
-                report = world.exec_rpc(GUEST, tools=tools, max_calls=64, cancel=cancel)
+                report = world.exec_rpc(GUEST, tools=tools, max_calls=max_calls, cancel=cancel)
             self.tape = report["tape"]
             self._events.put(("end", report["reason"]))
         except BaseException as exc:  # noqa: BLE001 - re-raise worker failures on the caller
@@ -154,21 +176,9 @@ class MontySession:
     def _submit(self, code, inputs, external_lookup, print_callback, *, cell):
         if self._closing.is_set() or self._busy or get_ident() != self._thread:
             raise RuntimeError("session closed, busy or owned by another thread")
-        if not isinstance(code, str) or (print_callback is not None and not callable(print_callback)):
-            raise TypeError("expected source text and an optional print callback")
-        inputs = {} if inputs is None else inputs
-        bindings = {} if external_lookup is None else external_lookup
-        for mapping in (inputs, bindings):
-            if not isinstance(mapping, dict) or any(
-                not isinstance(k, str) or not k.isidentifier() for k in mapping
-            ):
-                raise ValueError("expected a dictionary of Python names")
-        bindings = bindings.copy()
-        flags = {name: callable(value) for name, value in bindings.items()}
-        payload = [code, inputs, flags, self._filename]
-        if cell:
-            payload.append(True)
-        request = _encode(payload)
+        request, _, bindings = _request(
+            code, inputs, external_lookup, print_callback, self._filename, cell=cell
+        )
         self._busy = True
         try:
             self._replies.put(request)

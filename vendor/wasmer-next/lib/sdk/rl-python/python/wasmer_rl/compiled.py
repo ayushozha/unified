@@ -1,0 +1,167 @@
+"""Opt-in Monty interface with a checked Wasm tier and ordinary WASIX fallback."""
+
+import json
+from contextlib import ExitStack, contextmanager
+from functools import lru_cache
+from threading import get_ident
+from time import monotonic
+
+from . import monty as sdk
+from ._native import RpcCancellation
+from ._numeric import Unsupported, integer, lower
+
+MAX_PLANS = 64
+MAX_EXCHANGES = 63
+MAX_GLOBALS = 256
+# Empty error and print fields still occupy space on the WASIX wire.
+RESULT_OVERHEAD = len(sdk._encode([None, None, []])) - len(b"null")
+
+
+class Monty:
+    """Share compiled code between sessions, never inputs, replies or mutable worlds."""
+
+    def __init__(self, *, package=None, request_timeout=30.0):
+        self._timeout = sdk._check_timeout(request_timeout)
+        if package is not None:
+            sdk.Monty(package=package)
+        self._package = package
+        self._compile = lru_cache(maxsize=MAX_PLANS)(lower)
+        self._active = False
+
+    def __enter__(self):
+        if self._active:
+            raise RuntimeError("pool already entered")
+        self._active = True
+        return self
+
+    def __exit__(self, *args):
+        self._active = False
+        self._compile.cache_clear()
+
+    @contextmanager
+    def checkout(self, *, script_name="main.py", cancel=None):
+        if not self._active:
+            raise RuntimeError("pool is closed")
+        if not isinstance(script_name, str) or not script_name or "\0" in script_name:
+            raise ValueError("invalid script name")
+        if cancel is not None and not isinstance(cancel, RpcCancellation):
+            raise TypeError("expected RpcCancellation")
+        session = Session(self, script_name, cancel)
+        try:
+            yield session
+        finally:
+            session._close()
+
+
+class Session:
+    def __init__(self, pool, filename, cancel):
+        self._pool = pool
+        self._filename = filename
+        self._cancel = cancel
+        self._owner = get_ident()
+        self._deadline = monotonic() + pool._timeout
+        self._busy = self._closed = False
+        self._stack = None
+        self._guest = None
+        self._scope = {}
+        self._remaining = MAX_EXCHANGES
+        self._history = []
+        self.tape = None
+
+    @property
+    def backend(self):
+        return "wasix" if self._guest is not None else "wasm"
+
+    def _check(self):
+        if self._cancel is not None and self._cancel.cancelled:
+            raise RuntimeError("cancelled")
+        if monotonic() >= self._deadline:
+            raise TimeoutError("guest session expired")
+
+    def _close(self):
+        self._closed = True
+        if self._stack is not None:
+            self._stack.close()
+        # The numeric transcript and the WASIX binary tape are different
+        # formats. Never present the former as a replayable WASIX recording.
+        self.tape = (tuple(self._history), self._guest.tape if self._guest else None)
+        self._history.clear()
+        self._scope.clear()
+
+    def _python(self, code, inputs, bindings, printer):
+        # Only JSON globals cross the boundary, in one message. Do not
+        # re-run earlier source or prior callbacks to rebuild the session.
+        merged = {**self._scope, **inputs}
+        sdk._request(code, merged, bindings, printer, self._filename)
+        remaining = self._deadline - monotonic()
+        if remaining < 0.001:
+            raise TimeoutError("guest session expired")
+        pool = sdk.Monty(package=self._pool._package, request_timeout=remaining)
+        with ExitStack() as stack:
+            stack.enter_context(pool)
+            self._guest = stack.enter_context(
+                pool._checkout(self._filename, self._cancel, self._remaining + 1)
+            )
+            self._stack = stack.pop_all()
+        self._scope.clear()
+        self._check()
+        return self._guest.feed_run(code, inputs=merged, external_lookup=bindings, print_callback=printer)
+
+    def _ensure_credit(self):
+        if not self._remaining:
+            self._closed = True
+            raise sdk.MontyRuntimeError("call limit")
+
+    def feed_run(self, code, *, inputs=None, external_lookup=None, print_callback=None):
+        if self._closed or self._busy or get_ident() != self._owner:
+            raise RuntimeError("session closed, busy or owned by another thread")
+        self._check()
+        self._busy = True
+        try:
+            if self._guest is not None:
+                return self._guest.feed_run(
+                    code, inputs=inputs, external_lookup=external_lookup, print_callback=print_callback
+                )
+            request, inputs, bindings = sdk._request(
+                code, inputs, external_lookup, print_callback, self._filename
+            )
+            self._ensure_credit()
+            scope = self._scope | inputs
+            try:
+                if type(code) is not str or any(
+                    k.startswith("__") or not integer(v) for k, v in inputs.items()
+                ):
+                    raise Unsupported
+                plan = self._pool._compile(code)
+                if plan is None or len(scope) + len(plan.writes) > MAX_GLOBALS:
+                    raise Unsupported
+                updates, values = plan.run(scope, bindings)
+            except Unsupported:
+                return self._python(code, inputs, bindings, print_callback)
+
+            self._check()
+            self._remaining -= 1
+            self._history.append(("feed", request))
+            scope.update(updates)
+            self._scope = scope
+            if plan.tool:
+                self._ensure_credit()
+                self._remaining -= 1
+                pos = len(values) - len(plan.keywords)
+                kwargs = dict(zip(plan.keywords, values[pos:], strict=True))
+                call = sdk._encode([plan.tool, values[:pos], kwargs])
+                reply = sdk._lookup(call, bindings)
+                self._history.append(("lookup", call, reply))
+                self._check()
+                if not reply:
+                    raise sdk.MontyRuntimeError("RuntimeError: external call failed")
+                value = json.loads(reply)
+                if plan.target is not None:
+                    # A returned JSON container must not alias session storage.
+                    self._scope[plan.target] = json.loads(reply) if isinstance(value, (dict, list)) else value
+                if plan.returns and len(reply) + RESULT_OVERHEAD > sdk.MAX_MESSAGE:
+                    raise sdk.MontyRuntimeError("ValueError: message limit")
+                return value if plan.returns else None
+            return values[0] if plan.returns else None
+        finally:
+            self._busy = False
