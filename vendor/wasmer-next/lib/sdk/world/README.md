@@ -107,3 +107,30 @@ A missing or invalid sample returns an error. Other platforms support
 the lane limit alone. Leave enough room for the new batch and other
 processes. The limit cannot prevent allocations after the sample or
 guarantee host memory availability.
+
+## Set worker placement
+
+`Pool::with_placement` takes one request per persistent thread. It checks
+each request in that worker before the pool accepts work. The optional
+admission policy still limits the entire batch. Default constructors
+inherit host scheduling as before.
+
+```rust
+use wasmer_world::{Error, Pool, PoolAdmission, WorkerPlacement, World};
+
+fn place(world: &World, request: WorkerPlacement) -> Result<Pool, Error> {
+    let guard = PoolAdmission::new(16, None)?;
+    Pool::with_placement(world, 16, &[request], Some(guard))
+}
+```
+
+On Linux use `WorkerPlacement::allowed_cpus()?` to inspect the calling
+thread's mask, then choose distinct `WorkerPlacement::Cpu(id)` values
+from it. A container time quota can limit the worker count even when more
+CPU IDs are visible. Other jobs can still run on the same processors.
+
+macOS accepts `WorkerPlacement::UserInitiated` for interactive requests
+and `WorkerPlacement::Utility` for longer work. These classes guide the
+scheduler. They do not bind a thread to a specific processor. An
+unsupported request returns `Error::Unsupported`. The host can change
+its scheduling policy after initialization.

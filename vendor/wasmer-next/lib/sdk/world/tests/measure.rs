@@ -62,26 +62,46 @@ fn measure_create() -> Result<(), Error> {
 #[test]
 #[ignore = "run with benchmarks/wlk/pool_admission.py"]
 fn measure_admission() -> Result<(), Error> {
-    use wasmer_world::{Pool, PoolAdmission, World};
+    measure_batches(std::env::var_os("WORLD_ADMISSION").is_some(), false, 1025)
+}
+
+#[test]
+#[ignore = "run with benchmarks/wlk/worker_placement.py"]
+fn measure_placement() -> Result<(), Error> {
+    measure_batches(
+        true,
+        std::env::var_os("WORLD_USER_INITIATED").is_some(),
+        5001,
+    )
+}
+
+fn measure_batches(guarded: bool, placed: bool, steps: usize) -> Result<(), Error> {
+    use wasmer_world::{Pool, PoolAdmission, WorkerPlacement, World};
 
     const LANES: usize = 64;
-    const STEPS: usize = 1025;
-    let guarded = std::env::var_os("WORLD_ADMISSION").is_some();
+    const WORKERS: usize = 4;
     let start = memory();
     let setup = Instant::now();
     let template = World::create(include_bytes!("fixtures/episode.wat"))?;
     let policy = PoolAdmission::new(LANES, Some(u64::MAX))?;
-    let mut pool = if guarded {
-        Pool::with_admission(&template, LANES, Some(4), policy.clone())?
+    let mut pool = if placed {
+        Pool::with_placement(
+            &template,
+            LANES,
+            &[WorkerPlacement::UserInitiated; WORKERS],
+            Some(policy.clone()),
+        )?
+    } else if guarded {
+        Pool::with_admission(&template, LANES, Some(WORKERS), policy.clone())?
     } else {
-        Pool::new(&template, LANES, Some(4))?
+        Pool::new(&template, LANES, Some(WORKERS))?
     };
     let setup_ns = setup.elapsed().as_nanos();
     let actions: Vec<i32> = (0..LANES).map(|i| (i % 7) as i32 + 4).collect();
     let mut digest = Sha256::new();
-    let mut times = Vec::with_capacity(STEPS);
+    let mut times = Vec::with_capacity(steps);
     let mut warm_start = Instant::now();
-    for turn in 1..=STEPS {
+    for turn in 1..=steps {
         let timer = Instant::now();
         if turn == 2 {
             warm_start = timer;
@@ -104,7 +124,7 @@ fn measure_admission() -> Result<(), Error> {
     let cold = times[0];
     let warm = &times[1..];
     println!(
-        r#"WLK_RESULT {{"guarded":{guarded},"lanes":{LANES},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
+        r#"WLK_RESULT {{"guarded":{guarded},"placed":{placed},"lanes":{LANES},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
     );
     Ok(())
 }

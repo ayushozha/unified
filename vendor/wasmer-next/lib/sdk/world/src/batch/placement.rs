@@ -118,3 +118,6 @@ fn current_qos() -> Result<(u32, i32), Error> {
     }
     Ok((class as u32, priority))
 }
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+mod tests;

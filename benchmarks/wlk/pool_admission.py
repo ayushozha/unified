@@ -27,10 +27,18 @@ def summary(runs):
         metrics,
         sha256=sorted({bytes(r["sha256"]).hex() for r in runs}),
         verified_lanes_per_second=round(
-            LANES * WARM * len(runs) * 1e9 / sum(r["elapsed_ns"] for r in runs), 2
+            LANES * sum(len(r["warm"]) for r in runs) * 1e9 / sum(r["elapsed_ns"] for r in runs), 2
         ),
         ordered_batches_per_run=[step_summary([r])["warm_step_ns"] for r in runs],
     )
+
+
+def expected(warm):
+    digest = hashlib.sha256()
+    for turn in range(1, warm + 2):
+        for lane in range(LANES):
+            digest.update(pack("<i", turn * (4 + lane % 7)))
+    return digest.hexdigest()
 
 
 if __name__ == "__main__":
@@ -39,9 +47,7 @@ if __name__ == "__main__":
         for guarded in [False, True] if i % 2 == 0 else [True, False]:
             runs[guarded].append(run(guarded))
     before, after = summary(runs[False]), summary(runs[True])
-    digest = hashlib.sha256(
-        b"".join(pack("<i", turn * (4 + lane % 7)) for turn in range(1, WARM + 2) for lane in range(LANES))
-    ).hexdigest()
+    digest = expected(WARM)
     save(
         "PAR-09b",
         __file__,
