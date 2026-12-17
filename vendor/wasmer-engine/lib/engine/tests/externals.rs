@@ -1349,3 +1349,66 @@ fn fifty_thousand_table_writes_reuse_two_external_slots() {
     store.reclaim();
     assert_eq!(store.object_stats().live_extern_objs, 0);
 }
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn one_live_exception_does_not_retain_unrelated_table_values() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let object = ExternRef::new(&mut store, 77u32);
+    let exception = Exception::new(&mut store, &tag, &[Value::ExternRef(Some(object))]).unwrap();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(None),
+    )
+    .unwrap();
+    for n in 0..1_024 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+    }
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_extern_objs, 2);
+    assert!(
+        stats.capacity_extern_objs <= 3,
+        "grew to {} slots",
+        stats.capacity_extern_objs
+    );
+    let values = exception.payload(&mut store);
+    let [Value::ExternRef(Some(saved))] = values.as_slice() else {
+        panic!("missing payload");
+    };
+    assert_eq!(saved.downcast::<u32>(&store), Some(&77));
+    drop((values, exception, table));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn scalar_exception_payload_is_not_a_reference() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::I32]).unwrap();
+    let exception = Exception::new(&mut store, &tag, &[Value::I32(1)]).unwrap();
+    drop(tag);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 1);
+    let object = ExternRef::new(&mut store, 11u32);
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(Some(object)),
+    )
+    .unwrap();
+    store.reclaim();
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+    assert_eq!(exception.payload(&mut store), vec![Value::I32(1)]);
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 0);
+}
