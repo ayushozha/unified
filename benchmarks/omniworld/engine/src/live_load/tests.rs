@@ -59,7 +59,7 @@ fn measure_density() {
         .expect("world count")
         .parse()
         .expect("count");
-    assert!(matches!(workers, 1 | 2 | 4 | 8 | 16) && matches!(count, 256 | 1024 | 4096 | 8192));
+    assert!(matches!(workers, 1 | 2 | 4 | 8 | 16) && matches!(count, 32 | 256 | 1024 | 4096 | 8192));
     let (mut master, mut world, base) = setup();
     env_boot(&mut master, &mut world, &base, 20261215, false, 1200);
     let snap = master.snapshot(&world);
