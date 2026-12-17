@@ -92,7 +92,9 @@ pub enum HostViewError {
     #[error("host range overflows the address space")]
     HostOverflow,
     /// Guest and host addresses differ in their offset within a host page.
-    #[error("guest offset {guest_offset} and host address {host_addr:#x} differ modulo the {page_size}-byte page")]
+    #[error(
+        "guest offset {guest_offset} and host address {host_addr:#x} differ modulo the {page_size}-byte page"
+    )]
     LandingMisaligned {
         /// Requested guest offset.
         guest_offset: usize,
@@ -210,7 +212,11 @@ impl CowLinearMemory {
             return Err(HostViewError::Empty);
         }
         platform::supported()?;
-        let mut g = self.inner.state.lock().map_err(|_| HostViewError::Poisoned)?;
+        let mut g = self
+            .inner
+            .state
+            .lock()
+            .map_err(|_| HostViewError::Poisoned)?;
         let memory_len = g.buf.byte_len();
         let guest_end = guest_offset
             .checked_add(len)
@@ -230,10 +236,14 @@ impl CowLinearMemory {
         let page = region::page::size();
         let host = host_ptr as usize;
         let host_end = host.checked_add(len).ok_or(HostViewError::HostOverflow)?;
-        if access == HostViewAccess::SharedReadWrite && (host % page != 0 || len % page != 0) {
+        if access == HostViewAccess::SharedReadWrite
+            && (!host.is_multiple_of(page) || !len.is_multiple_of(page))
+        {
             return Err(HostViewError::SharedNotPageAligned { page_size: page });
         }
-        let first_full = host.checked_next_multiple_of(page).ok_or(HostViewError::HostOverflow)?;
+        let first_full = host
+            .checked_next_multiple_of(page)
+            .ok_or(HostViewError::HostOverflow)?;
         let last_full = host_end - host_end % page;
         let mapped_bytes = last_full.saturating_sub(first_full);
         if mapped_bytes > 0 && guest_offset % page != host % page {
@@ -244,7 +254,11 @@ impl CowLinearMemory {
             });
         }
         let base = g.buf.base_ptr() as usize;
-        let head = if mapped_bytes == 0 { len } else { first_full - host };
+        let head = if mapped_bytes == 0 {
+            len
+        } else {
+            first_full - host
+        };
         let mapped_guest_offset = guest_offset + head;
         if mapped_bytes > 0 {
             // SAFETY: `base + mapped_guest_offset` is page aligned (same page offset as
@@ -260,7 +274,11 @@ impl CowLinearMemory {
                 )?;
             }
         }
-        let tail = if mapped_bytes == 0 { 0 } else { host_end - last_full };
+        let tail = if mapped_bytes == 0 {
+            0
+        } else {
+            host_end - last_full
+        };
         // SAFETY: source bytes lie inside the caller's readable host range; destinations lie
         // inside committed linear memory (bounds checked above) and never overlap the host range
         // because the guest reservation is memory this crate allocated.
@@ -296,7 +314,11 @@ impl CowLinearMemory {
     /// longer reach host memory. A read-only view is already private guest memory, so its
     /// bytes are left in place (a rewind may have reassigned that range to other guest data).
     pub fn release_host_view(&self, grant: HostViewGrant) -> Result<(), HostViewError> {
-        let mut g = self.inner.state.lock().map_err(|_| HostViewError::Poisoned)?;
+        let mut g = self
+            .inner
+            .state
+            .lock()
+            .map_err(|_| HostViewError::Poisoned)?;
         let index = g
             .host_views
             .iter()
@@ -330,7 +352,12 @@ mod platform {
         HostViewError::Kernel { op, code }
     }
 
-    pub(super) unsafe fn remap(dst: usize, src: usize, len: usize, copy: bool) -> Result<(), HostViewError> {
+    pub(super) unsafe fn remap(
+        dst: usize,
+        src: usize,
+        len: usize,
+        copy: bool,
+    ) -> Result<(), HostViewError> {
         // SAFETY: forwarded from the caller.
         unsafe { super::super::os_cow::remap_fixed(dst, src, len, copy) }.map_err(kernel)
     }
@@ -345,7 +372,8 @@ mod platform {
 mod platform {
     use super::HostViewError;
 
-    const WHY: &str = "ENG-19 maps host pages with mach_vm_remap; Linux needs a memfd-backed buffer";
+    const WHY: &str =
+        "ENG-19 maps host pages with mach_vm_remap; Linux needs a memfd-backed buffer";
 
     pub(super) fn supported() -> Result<(), HostViewError> {
         Err(HostViewError::Unsupported(WHY))

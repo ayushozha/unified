@@ -13,8 +13,8 @@ use std::sync::{Arc, OnceLock};
 
 use wasmer_types::{MemoryError, Pages, Type};
 pub use wasmer_vm::{
-    CowLinearMemory, CowMemoryBuffer, CowSnapshotPool, HostViewAccess, HostViewError, HostViewGrant,
-    host_view_landing_offset,
+    CowLinearMemory, CowMemoryBuffer, CowSnapshotPool, HostViewAccess, HostViewError,
+    HostViewGrant, host_view_landing_offset,
 };
 
 use crate::{
