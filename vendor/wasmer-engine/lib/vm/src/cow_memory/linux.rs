@@ -20,9 +20,10 @@ struct Image {
 pub(super) struct View {
     image: Arc<Image>,
     len: usize,
-    // An escaped raw pointer can still write after a subsequent restore. This
-    // bit only changes from true to false, even when the bytes agree again.
-    original: AtomicBool,
+    // Recorded changes are trustworthy only until a mutable pointer escapes.
+    // Even a later restore must not re-enable this bit.
+    unexposed: AtomicBool,
+    changes: Box<[(usize, usize)]>,
 }
 
 fn freeze(bytes: &[u8]) -> Option<Arc<Image>> {
@@ -79,7 +80,7 @@ fn freeze(bytes: &[u8]) -> Option<Arc<Image>> {
 
 impl View {
     pub(super) fn expose(&self) {
-        self.original.store(false, Ordering::Relaxed);
+        self.unexposed.store(false, Ordering::Relaxed);
     }
 
     fn map(
@@ -118,17 +119,26 @@ impl View {
             Self {
                 image,
                 len,
-                original: AtomicBool::new(true),
+                unexposed: AtomicBool::new(true),
+                changes: Box::default(),
             },
         ))
     }
 }
 
 impl CowMemoryBuffer {
-    fn original_image(&self) -> Option<&Arc<Image>> {
+    fn known_view(&self) -> Option<&View> {
         let view = self.view.as_ref()?;
-        (!self.zero_on_drop && view.len == self.byte_len() && view.original.load(Ordering::Relaxed))
-            .then_some(&view.image)
+        (!self.zero_on_drop
+            && view.len == self.byte_len()
+            && view.unexposed.load(Ordering::Relaxed))
+        .then_some(view)
+    }
+
+    fn original_image(&self) -> Option<&Arc<Image>> {
+        self.known_view()
+            .filter(|v| v.changes.is_empty())
+            .map(|v| &v.image)
     }
 
     pub(super) fn linux_snapshot(&self) -> Option<Self> {
@@ -151,18 +161,15 @@ impl CowMemoryBuffer {
         })
     }
 
-    /// Install a private view before this buffer is handed to the guest.
-    pub(super) fn share_initial(&mut self, src: &Self, used: Pages) -> bool {
-        let Some(file) = src.original_image() else {
-            return false;
-        };
+    /// Install only the sealed origin before a new buffer reaches the guest.
+    fn install_origin(&mut self, file: &Arc<Image>, size: usize, used: Pages) -> bool {
         let accessible = used.bytes().0;
         if self.zero_on_drop || used > self.reservation_pages {
             return false;
         }
         let Some((region, view)) = View::map(
             Arc::clone(file),
-            accessible.min(src.byte_len()),
+            accessible.min(size),
             accessible,
             self.region.total_bytes,
         ) else {
@@ -174,13 +181,29 @@ impl CowMemoryBuffer {
         true
     }
 
+    pub(super) fn share_initial(&mut self, src: &Self, used: Pages) -> bool {
+        let Some(source) = src.known_view() else {
+            return false;
+        };
+        // Resizing an overlay uses the ordinary bounded prefix copy.
+        if !source.changes.is_empty() && used != src.used_pages {
+            return false;
+        }
+        self.install_origin(&source.image, source.len, used)
+            && self.copy_ranges(src, &source.changes).is_ok()
+    }
+
     /// Run before the new buffer or its pointer leaves the allocator. Startup
     /// code must see zeroes, even if the future parent contains secrets.
     pub(super) fn start_blank(&mut self, src: &Self) -> Result<bool, super::MemoryError> {
-        let Some(image) = src.original_image() else {
+        let Some(source) = src.known_view() else {
             return Ok(false);
         };
-        if self.used_pages != src.used_pages || !self.share_initial(src, self.used_pages) {
+        // Ignore private changes during startup, even in holes of the file.
+        let image = &source.image;
+        if self.used_pages != src.used_pages
+            || !self.install_origin(image, source.len, self.used_pages)
+        {
             return Ok(false);
         }
         // A truncated image can share a longer file, including its run list.
@@ -195,22 +218,32 @@ impl CowMemoryBuffer {
     }
 
     fn shares_origin(&self, src: &Self) -> bool {
-        let (Some(view), Some(file)) = (&self.view, src.original_image()) else {
+        let (Some(view), Some(source)) = (&self.view, src.known_view()) else {
             return false;
         };
         !self.zero_on_drop
-            && Arc::ptr_eq(file, &view.image)
+            && Arc::ptr_eq(&source.image, &view.image)
             && src.byte_len() == view.len
             && self.byte_len() == view.len
     }
 
     pub(super) fn restore_original(&mut self, src: &Self) -> bool {
-        self.shares_origin(src) && self.discard(0, self.byte_len())
+        let Some(source) = src.known_view() else {
+            return false;
+        };
+        self.shares_origin(src)
+            && self.discard(0, self.byte_len())
+            && self.copy_ranges(src, &source.changes).is_ok()
     }
 
     fn discard(&mut self, start: usize, end: usize) -> bool {
         if start >= end || end > self.byte_len() {
             return false;
+        }
+        if let Some(view) = &self.view
+            && !view.changes.is_empty()
+        {
+            view.expose();
         }
         // SAFETY: the entire range is still a private mapping of this exact
         // immutable file. The caller has exclusive access to the paused guest.
@@ -226,6 +259,7 @@ impl CowMemoryBuffer {
 }
 
 mod dirty;
+mod retained;
 
 #[cfg(test)]
 mod measurement;

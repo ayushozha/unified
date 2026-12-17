@@ -14,7 +14,7 @@ const ENTRY: usize = size_of::<u64>();
 const READ_BYTES: usize = 4096;
 // Bound both scratch space and the number of kernel calls under fragmentation.
 // A single run can still cover the entire heap.
-const MAX_RUNS: usize = 64;
+pub(super) const MAX_RUNS: usize = 64;
 
 fn private(entry: u64) -> bool {
     entry & SWAPPED != 0 || entry & (PRESENT | FILE_OR_SHARED) == PRESENT
@@ -90,6 +90,15 @@ impl Reader {
         }
         Some(used)
     }
+}
+
+pub(super) fn private_ranges(
+    src: &CowMemoryBuffer,
+    image: &Arc<Image>,
+) -> Option<Box<[(usize, usize)]>> {
+    let mut runs = [(0, 0); MAX_RUNS];
+    let count = Reader::current(image)?.runs(src.region.addr, src.byte_len(), &mut runs)?;
+    Some(runs[..count].into())
 }
 
 impl CowMemoryBuffer {

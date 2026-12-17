@@ -1207,6 +1207,10 @@ impl CowLinearMemory {
     /// Captures an immutable Copy-on-Write point-in-time snapshot of this memory.
     pub fn snapshot_cow(&self) -> Result<Arc<CowMemoryBuffer>, MemoryError> {
         let g = self.inner.state.lock().unwrap();
+        #[cfg(target_os = "linux")]
+        if let Some(retained) = g.buf.retain_private() {
+            return Ok(Arc::new(retained));
+        }
         Ok(Arc::new(g.buf.fork_cow()?))
     }
 
