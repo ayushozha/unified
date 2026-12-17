@@ -27,3 +27,7 @@ wlk-syscalls = { version = "=0.0.2", path = "../syscalls" }
 futures.workspace = true
 tempfile.workspace = true
 wlk-vnet-switch = { path = "../vnet-switch" }
+
+[[example]]
+name = "ledger_bench"
+required-features = ["ledger"]
