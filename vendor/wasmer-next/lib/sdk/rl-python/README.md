@@ -245,6 +245,8 @@ allows that name with no prefix match or wildcard expansion. Each name has a
 128-byte UTF-8 limit. Supplying a manifest without `host_tools` denies every
 host tool, including replies from earlier recordings. A tool must also be
 provided by the host for live execution. This grant cannot open a socket.
+To make host HTTP calls survive a crash without being sent twice, wrap them in
+a [durable cassette](cassette.md).
 
 The command list controls the top-level launches through this interface.
 Trust the complete contents of each permitted package, including guest

@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -151,6 +152,49 @@ def test_one_process_owns_a_journal(tmp_path):
         HttpCassette(path, b"agent")
     HttpCassette(path, b"agent").close()
     assert oct(path.stat().st_mode & 0o777) == "0o600"
+
+
+def test_standby_takes_over_when_the_owner_closes(tmp_path, peer):
+    path = tmp_path / "j"
+    owner = HttpCassette(path, b"agent")
+    owner.tools({"charge": HttpOperation(peer.url)})["charge"](body(0))
+    taken = []
+    standby = threading.Thread(target=lambda: taken.append(HttpCassette(path, b"agent", wait=True)))
+    standby.start()
+    standby.join(0.3)
+    assert standby.is_alive() and not taken
+    owner.close()
+    standby.join(10)
+    with taken[0] as cassette:
+        assert len(cassette) == 1
+        assert cassette.tools({"charge": HttpOperation(peer.url)})["charge"](body(0))[:3] == b"200"
+    assert peer.stats()["requests"] == 1
+
+
+def test_standby_guest_resumes_after_owner_is_killed(tmp_path, peer):
+    path = tmp_path / "j"
+    env = {**os.environ, "WASMER_TEST_FILES": str(FIXTURES)}
+    command = [sys.executable, str(AGENT), str(path), peer.url, "5", "s"]
+    primary = subprocess.Popen(command, stdout=subprocess.PIPE, env=env)
+    held = threading.Event()
+    release = threading.Event()
+
+    def hold(index, when):
+        if index == 3 and when == "before":
+            held.set()
+            release.wait(120)
+            os.kill(primary.pid, signal.SIGKILL)
+
+    peer.hook = hold
+    assert held.wait(120)
+    spare = subprocess.Popen([*command, "standby"], stdout=subprocess.PIPE, env=env)
+    assert spare.stdout.readline() == b"ready\n"
+    release.set()
+    primary.wait(120)
+    out, _ = spare.communicate(timeout=120)
+    assert primary.returncode == -signal.SIGKILL and spare.returncode == 0
+    assert json.loads(out) == [1, 2, 3, 4, 5]
+    assert peer.stats()["duplicate_effects"] == 0
 
 
 @pytest.mark.parametrize(
