@@ -660,7 +660,10 @@ use os_cow::RawRegion;
 mod linux;
 mod host_view;
 mod pool;
-pub use host_view::{HostViewAccess, HostViewError, HostViewGrant, host_view_landing_offset};
+pub use host_view::{
+    HOST_VIEW_COPY_BELOW_BYTES, HOST_VIEW_PREFAULT_THREADS, HostViewAccess, HostViewError,
+    HostViewGrant, HostViewOptions, host_view_landing_offset,
+};
 pub use pool::CowSnapshotPool;
 
 static TOTAL_ZDR_SCRUBBED_MEMORY_BYTES: AtomicU64 = AtomicU64::new(0);
@@ -1030,10 +1033,14 @@ struct CowMemoryState {
     bound_vmctx_def: Option<NonNull<VMMemoryDefinition>>,
     /// ENG-19 host buffers currently mapped into this memory.
     host_views: Vec<host_view::LiveView>,
+    /// ENG-19 background page touch started by the last eager host view, joined before any
+    /// operation that can make guest pages inaccessible.
+    host_view_prefault: Option<host_view::Prefault>,
 }
 
 impl Drop for CowMemoryState {
     fn drop(&mut self) {
+        self.settle_host_view_prefault();
         self.detach_shared_views();
     }
 }
@@ -1113,6 +1120,7 @@ impl CowLinearMemory {
                     buf,
                     bound_vmctx_def: None,
                     host_views: Vec::new(),
+                    host_view_prefault: None,
                 }),
                 host_vm_def: Box::new(SyncVmDefCell(UnsafeCell::new(def))),
                 decl_ty: ty,
@@ -1330,6 +1338,8 @@ impl CowLinearMemory {
             .lock()
             .map_err(|_| MemoryError::Region("linear memory lock poisoned".into()))?;
         g.refuse_if_shared("rewind")?;
+        // A rewind can protect pages past the snapshot's length; stop touching them first.
+        g.settle_host_view_prefault();
         let result = apply(&mut g.buf, snapshot)?;
         self.publish_definition_locked(&g);
         Ok(result)

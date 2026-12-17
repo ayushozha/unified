@@ -16,11 +16,105 @@
 //!   range. While one is live, snapshots, rewinds and copies of the memory are refused with
 //!   [`MemoryError::UnsupportedOperation`], and releasing it maps fresh zero pages over the range.
 //!
+//! Mapping is lazy: the kernel enters each 16 KiB page into the guest's page table on its
+//! first touch. [`CowLinearMemory::map_host_view_with`] can instead start host threads that touch
+//! every mapped page while the guest already runs, and can copy small read-only ranges, where a
+//! copy is cheaper than faults. See [`HostViewOptions`].
+//!
 //! macOS only for now; other platforms return [`HostViewError::Unsupported`].
 
 use super::{CowLinearMemory, CowMemoryState};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::thread::JoinHandle;
 use wasmer_types::MemoryError;
+
+/// Threads that touch mapped pages in the background. Measured on an Apple M3 Max
+/// (records/ENG-19/02-experiment-and-benchmark.json, `prefault_experiments`): 6 threads gave the
+/// lowest map-plus-first-pass time from 16 MiB to 1 GiB; more threads contend on the kernel's
+/// VM object lock and get slower.
+pub const HOST_VIEW_PREFAULT_THREADS: usize = 6;
+
+/// Read-only ranges shorter than this are copied instead of mapped by
+/// [`HostViewOptions::default`]. Measured crossover of map-plus-first-pass against a copy into
+/// warm guest pages on an Apple M3 Max (same record, `crossover_sweep`): the copy won at 1, 2 and
+/// 4 MiB, results were mixed at 8 and 16 MiB, and the prefaulted map won both sweeps at 24 MiB.
+pub const HOST_VIEW_COPY_BELOW_BYTES: usize = 24 << 20;
+
+/// Policy for [`CowLinearMemory::map_host_view_with`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostViewOptions {
+    /// Host threads that touch every mapped page after the call returns; 0 keeps faults lazy.
+    pub prefault_threads: usize,
+    /// [`HostViewAccess::ReadOnlySnapshot`] ranges shorter than this are copied, not mapped.
+    pub copy_below_bytes: usize,
+}
+
+impl HostViewOptions {
+    /// Map every full page and let the guest fault them in on first touch.
+    pub const LAZY: Self = Self {
+        prefault_threads: 0,
+        copy_below_bytes: 0,
+    };
+}
+
+impl Default for HostViewOptions {
+    /// The measured policy: copy below [`HOST_VIEW_COPY_BELOW_BYTES`], otherwise map and touch
+    /// pages with [`HOST_VIEW_PREFAULT_THREADS`] background threads.
+    fn default() -> Self {
+        Self {
+            prefault_threads: HOST_VIEW_PREFAULT_THREADS,
+            copy_below_bytes: HOST_VIEW_COPY_BELOW_BYTES,
+        }
+    }
+}
+
+/// Background page-touch threads of one eager view.
+#[derive(Debug)]
+pub(super) struct Prefault {
+    stop: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+}
+
+impl Prefault {
+    /// Start `threads` workers that read one byte of every page in `start..start + len`,
+    /// interleaved from the front so the pages the guest reads first are entered first.
+    ///
+    /// # Safety
+    /// The range must stay mapped and readable until [`Prefault::finish`] returns.
+    unsafe fn start(start: usize, len: usize, page: usize, threads: usize) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let pages = len / page;
+        let step = threads.min(pages);
+        let threads = (0..step)
+            .filter_map(|first| {
+                let stop = stop.clone();
+                std::thread::Builder::new()
+                    .name("eng19-prefault".into())
+                    .spawn(move || {
+                        let mut i = first;
+                        while i < pages && !stop.load(Ordering::Relaxed) {
+                            // SAFETY: the caller keeps the range mapped and readable until
+                            // `finish` joins this thread. The byte is read atomically because
+                            // guest code may write it at the same time.
+                            let byte = unsafe { AtomicU8::from_ptr((start + i * page) as *mut u8) };
+                            std::hint::black_box(byte.load(Ordering::Relaxed));
+                            i += step;
+                        }
+                    })
+                    .ok()
+            })
+            .collect();
+        Self { stop, threads }
+    }
+
+    fn finish(self) {
+        self.stop.store(true, Ordering::Relaxed);
+        for t in self.threads {
+            let _ = t.join();
+        }
+    }
+}
 
 /// How the guest may use the host bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,6 +248,13 @@ pub fn host_view_landing_offset(region_start: usize, host_ptr: *const u8) -> Opt
 }
 
 impl CowMemoryState {
+    /// Stop and join the background page touch of the last eager view, if any.
+    pub(super) fn settle_host_view_prefault(&mut self) {
+        if let Some(p) = self.host_view_prefault.take() {
+            p.finish();
+        }
+    }
+
     pub(super) fn live_shared_views(&self) -> usize {
         self.host_views
             .iter()
@@ -208,6 +309,29 @@ impl CowLinearMemory {
         len: usize,
         access: HostViewAccess,
     ) -> Result<HostViewGrant, HostViewError> {
+        // SAFETY: forwarded from the caller.
+        unsafe {
+            self.map_host_view_with(guest_offset, host_ptr, len, access, HostViewOptions::LAZY)
+        }
+    }
+
+    /// [`CowLinearMemory::map_host_view`] with an explicit [`HostViewOptions`] policy.
+    ///
+    /// With `prefault_threads > 0`, the call returns as soon as the pages are mapped and host
+    /// threads enter them into the page table while the guest runs. They are joined by the next
+    /// map or release, a rewind, or dropping the memory. With `copy_below_bytes`, a read-only
+    /// range shorter than that is copied whole and needs no landing alignment.
+    ///
+    /// # Safety
+    /// Same as [`CowLinearMemory::map_host_view`].
+    pub unsafe fn map_host_view_with(
+        &self,
+        guest_offset: usize,
+        host_ptr: *const u8,
+        len: usize,
+        access: HostViewAccess,
+        options: HostViewOptions,
+    ) -> Result<HostViewGrant, HostViewError> {
         if len == 0 {
             return Err(HostViewError::Empty);
         }
@@ -217,6 +341,7 @@ impl CowLinearMemory {
             .state
             .lock()
             .map_err(|_| HostViewError::Poisoned)?;
+        g.settle_host_view_prefault();
         let memory_len = g.buf.byte_len();
         let guest_end = guest_offset
             .checked_add(len)
@@ -245,7 +370,13 @@ impl CowLinearMemory {
             .checked_next_multiple_of(page)
             .ok_or(HostViewError::HostOverflow)?;
         let last_full = host_end - host_end % page;
-        let mapped_bytes = last_full.saturating_sub(first_full);
+        let copy_whole =
+            access == HostViewAccess::ReadOnlySnapshot && len < options.copy_below_bytes;
+        let mapped_bytes = if copy_whole {
+            0
+        } else {
+            last_full.saturating_sub(first_full)
+        };
         if mapped_bytes > 0 && guest_offset % page != host % page {
             return Err(HostViewError::LandingMisaligned {
                 guest_offset,
@@ -290,6 +421,19 @@ impl CowLinearMemory {
                 tail,
             );
         }
+        if mapped_bytes > 0 && options.prefault_threads > 0 {
+            // SAFETY: the range was just mapped readable inside this memory's reservation. Every
+            // operation that can unmap or protect it (rewind, drop, the next map or release)
+            // takes the state lock and calls `settle_host_view_prefault` first.
+            g.host_view_prefault = Some(unsafe {
+                Prefault::start(
+                    base + mapped_guest_offset,
+                    mapped_bytes,
+                    page,
+                    options.prefault_threads,
+                )
+            });
+        }
         let id = NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed);
         g.host_views.push(LiveView {
             id,
@@ -319,6 +463,7 @@ impl CowLinearMemory {
             .state
             .lock()
             .map_err(|_| HostViewError::Poisoned)?;
+        g.settle_host_view_prefault();
         let index = g
             .host_views
             .iter()
