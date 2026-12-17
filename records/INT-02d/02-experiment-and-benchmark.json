@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02d",
+  "capability_ids": [
+    "INT-02",
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-17T11:31:25Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/reactor_sessions.py",
+  "method": "Four fresh release processes per mode in alternating order. Measure one session of ten stateful turns including creation and close. The original world commits a snapshot on every typed step. The reactor copies the request and response, runs the same Wasm step and saves only displaced sessions. Both have a one second deadline per call, equal fuel and three private pages. First use and setup are separate. Throughput includes hashing. Measure physical footprint and RSS before setup and after the final session. No compression or peak tracking.",
+  "baseline_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 11003802,
+      "p50": 4076417,
+      "p95": 25450166,
+      "p99": 25450166,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 107104,
+      "p50": 105083,
+      "p95": 111292,
+      "p99": 111292,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 2048,
+      "mean": 60665.45,
+      "p50": 59792,
+      "p95": 70542,
+      "p99": 78292,
+      "p99.9": 110399,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 16412.39,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1728896.0,
+        "rss": 2940928.0
+      },
+      "live": {
+        "ri_phys_footprint": 3998152.0,
+        "rss": 13721600.0
+      }
+    },
+    "sha256": [
+      "09a3ec0cf6b002c8d487b5d1b8dc36f8ef2d8ccd85008e4cb638e391a7a56e30"
+    ]
+  },
+  "candidate_metrics": {
+    "setup_ns": {
+      "n": 4,
+      "mean": 2744614.75,
+      "p50": 2656792,
+      "p95": 2942750,
+      "p99": 2942750,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "first_step_ns": {
+      "n": 4,
+      "mean": 17614.75,
+      "p50": 18792,
+      "p95": 21125,
+      "p99": 21125,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 2048,
+      "mean": 5133.13,
+      "p50": 4833,
+      "p95": 6500,
+      "p99": 10458,
+      "p99.9": 15919,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 191854.61,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 1728896.0,
+        "rss": 2940928.0
+      },
+      "live": {
+        "ri_phys_footprint": 4022728.0,
+        "rss": 13737984.0
+      }
+    },
+    "sha256": [
+      "09a3ec0cf6b002c8d487b5d1b8dc36f8ef2d8ccd85008e4cb638e391a7a56e30"
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Every partial sum agrees with an independent implementation",
+      "passed": true,
+      "detail": "Verified 41,040 turns including every reset. SHA256 per trial 09a3ec0cf6b002c8d487b5d1b8dc36f8ef2d8ccd85008e4cb638e391a7a56e30."
+    }
+  ],
+  "verdict": "PASS"
+}

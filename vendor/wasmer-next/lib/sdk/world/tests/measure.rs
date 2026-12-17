@@ -175,3 +175,86 @@ fn measure_deadlines() -> Result<(), Error> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "run with benchmarks/wlk/reactor_sessions.py"]
+fn measure_reactor_sessions() -> Result<(), Error> {
+    use std::time::Duration;
+    use wasmer_world::{Reactor, WorldConfig};
+    // Same stateful step. The reactor also pays to copy each request and reply.
+    const MODULE: &str = r#"(module
+        (memory (export "memory") 3 3)
+        (func (export "_initialize"))
+        (func (export "boot") (result i32) i32.const 1)
+        (func (export "text_ptr") (result i32) i32.const 0)
+        (func (export "output_ptr") (result i32) i32.const 65536)
+        (func (export "value_ptr") (result i32) i32.const 131072)
+        (global $total (mut i32) (i32.const 0))
+        (func $step (export "step") (param i32) (result i32)
+            (global.set $total (i32.add (global.get $total) (local.get 0)))
+            (i32.store (i32.const 131072) (global.get $total))
+            (global.get $total))
+        (func (export "run") (param i32 i32) (result i64)
+            (drop (call $step (local.get 0))) (i64.const 4)))"#;
+    let lazy = std::env::var_os("REACTOR_LAZY").is_some();
+    let mut times = Vec::with_capacity(513);
+    let mut digest = Sha256::new();
+    let start = memory();
+    let limits = Limits {
+        pages: 3,
+        fuel: 10000,
+    };
+    let limit = Duration::from_secs(1);
+    let setup = Instant::now();
+    let reactor = lazy
+        .then(|| Reactor::compile(MODULE.as_bytes(), limits))
+        .transpose()?;
+    let program = (!lazy)
+        .then(|| {
+            Program::with_config(
+                MODULE,
+                WorldConfig {
+                    limits,
+                    timeout: Some(limit),
+                },
+            )
+        })
+        .transpose()?;
+    let setup_ns = setup.elapsed().as_nanos();
+    let warm_start = Instant::now();
+    for n in 0..513 {
+        let mut actual = [0i32; 10];
+        let begin = Instant::now();
+        if let Some(program) = &program {
+            let mut world = program.create();
+            for (i, dest) in actual.iter_mut().enumerate() {
+                let size = ((n + i) % 32 + 1) as i32;
+                let r = world.call("step", &[Value::I32(size)])?;
+                let [Value::I32(v)] = &*r else {
+                    return Err(Error::Signature);
+                };
+                *dest = *v;
+            }
+        } else if let Some(reactor) = &reactor {
+            let mut session = reactor.checkout();
+            for (i, dest) in actual.iter_mut().enumerate() {
+                let size = (n + i) % 32 + 1;
+                let reply = session.call(&[0; 32][..size], 0, Instant::now() + limit)?;
+                *dest = i32::from_le_bytes(reply.value.try_into().map_err(|_| Error::Signature)?);
+            }
+        }
+        times.push(begin.elapsed().as_nanos());
+        for v in actual {
+            digest.update(v.to_le_bytes());
+        }
+    }
+    let elapsed_ns = warm_start.elapsed().as_nanos();
+    let live = memory();
+    let sha256: [u8; 32] = digest.finalize().into();
+    let cold = times[0];
+    let warm = &times[1..];
+    println!(
+        r#"WLK_RESULT {{"lazy":{lazy},"setup_ns":{setup_ns},"cold":{cold},"warm":{warm:?},"elapsed_ns":{elapsed_ns},"start":{start:?},"live":{live:?},"sha256":{sha256:?}}}"#
+    );
+    Ok(())
+}
