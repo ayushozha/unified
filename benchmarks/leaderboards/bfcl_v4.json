@@ -1,0 +1,164 @@
+{
+  "revision": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+  "datasets": {
+    "irrelevance": {
+      "count": 240,
+      "tasks": "bfcl-irrelevance.json"
+    },
+    "live_irrelevance": {
+      "count": 884,
+      "tasks": "bfcl-live_irrelevance.json"
+    },
+    "live_multiple": {
+      "count": 1053,
+      "tasks": "bfcl-live_multiple.json",
+      "answers": "bfcl-ref-live_multiple.json"
+    },
+    "live_parallel": {
+      "count": 16,
+      "tasks": "bfcl-live_parallel.json",
+      "answers": "bfcl-ref-live_parallel.json"
+    },
+    "live_parallel_multiple": {
+      "count": 24,
+      "tasks": "bfcl-live_parallel_multiple.json",
+      "answers": "bfcl-ref-live_parallel_multiple.json"
+    },
+    "live_relevance": {
+      "count": 16,
+      "tasks": "bfcl-live_relevance.json"
+    },
+    "live_simple": {
+      "count": 258,
+      "tasks": "bfcl-live_simple.json",
+      "answers": "bfcl-ref-live_simple.json"
+    },
+    "multiple": {
+      "count": 200,
+      "tasks": "bfcl-multiple.json",
+      "answers": "bfcl-ref-multiple.json"
+    },
+    "parallel": {
+      "count": 200,
+      "tasks": "bfcl-parallel.json",
+      "answers": "bfcl-ref-parallel.json"
+    },
+    "parallel_multiple": {
+      "count": 200,
+      "tasks": "bfcl-parallel_multiple.json",
+      "answers": "bfcl-ref-parallel_multiple.json"
+    },
+    "simple_python": {
+      "count": 400,
+      "tasks": "bfcl-simple_python.json",
+      "answers": "bfcl-ref-simple_python.json"
+    }
+  },
+  "files": {
+    "bfcl-irrelevance.json": {
+      "path": "data/BFCL_v4_irrelevance.json",
+      "size": 159940,
+      "sha256": "2b6ed4c2e992cdcf5f1678a701851f944bef7550ee026ed1ddb89efed5be01a6"
+    },
+    "bfcl-live_irrelevance.json": {
+      "path": "data/BFCL_v4_live_irrelevance.json",
+      "size": 2209534,
+      "sha256": "6559fda2beaceb609a2cd2e504c65b4a56cb448e1ef88fddfd199e163d163349"
+    },
+    "bfcl-live_multiple.json": {
+      "path": "data/BFCL_v4_live_multiple.json",
+      "size": 3891277,
+      "sha256": "fd8ccfad4d911420d0e3341dbe2fff77d1d341da934248b9bb2bda24ab3a10c8"
+    },
+    "bfcl-ref-live_multiple.json": {
+      "path": "data/possible_answer/BFCL_v4_live_multiple.json",
+      "size": 199668,
+      "sha256": "97e90d59c5bd76c55a2920ce93e5566e9046307d3f558578f085f9d3a56c3084"
+    },
+    "bfcl-live_parallel.json": {
+      "path": "data/BFCL_v4_live_parallel.json",
+      "size": 15649,
+      "sha256": "6c26e9fdc3350cf596e6d1ea9c179cbff834761bccf562f4141ed29a839ca421"
+    },
+    "bfcl-ref-live_parallel.json": {
+      "path": "data/possible_answer/BFCL_v4_live_parallel.json",
+      "size": 4972,
+      "sha256": "8a9f189ff0e832ebbbbdade1fd95a7dbcc67406e9177df3f0aad76f59ab00350"
+    },
+    "bfcl-live_parallel_multiple.json": {
+      "path": "data/BFCL_v4_live_parallel_multiple.json",
+      "size": 82332,
+      "sha256": "21d4b9319c1faac431e22757b367ea28917fe467364c3a4b17f16ec06d4f6e79"
+    },
+    "bfcl-ref-live_parallel_multiple.json": {
+      "path": "data/possible_answer/BFCL_v4_live_parallel_multiple.json",
+      "size": 7420,
+      "sha256": "f5b5f360556c5feb51db46fb9f56ee4b304f4b45b161599bbb14161c98a2873f"
+    },
+    "bfcl-live_relevance.json": {
+      "path": "data/BFCL_v4_live_relevance.json",
+      "size": 47327,
+      "sha256": "e03f9e241657a137cba48a89ee12f47bf3fcb7e4f6274263e9c699a0c974203a"
+    },
+    "bfcl-live_simple.json": {
+      "path": "data/BFCL_v4_live_simple.json",
+      "size": 260140,
+      "sha256": "1af2ac87dca47556db7b7e37e51e28b459a38b594e3c7b3c792b4903598ca0c4"
+    },
+    "bfcl-ref-live_simple.json": {
+      "path": "data/possible_answer/BFCL_v4_live_simple.json",
+      "size": 46972,
+      "sha256": "fec9cfa9744a936f9126981e85a2023da1e63e273eafebc81923a1162fad70ce"
+    },
+    "bfcl-multiple.json": {
+      "path": "data/BFCL_v4_multiple.json",
+      "size": 316583,
+      "sha256": "aef168155ebd74b7ac2401198b201343bc7d16d7a3d7e0d4e6d8ee82c6969b2a"
+    },
+    "bfcl-ref-multiple.json": {
+      "path": "data/possible_answer/BFCL_v4_multiple.json",
+      "size": 32254,
+      "sha256": "244e00ce9395df948bcafc7bee64e8f9c87ef70887587d83cae45b13699f3047"
+    },
+    "bfcl-parallel.json": {
+      "path": "data/BFCL_v4_parallel.json",
+      "size": 171896,
+      "sha256": "19f51a82eff42e5d62541aa500115a056eb78f437c2ba1f10415fd7c8e5dda84"
+    },
+    "bfcl-ref-parallel.json": {
+      "path": "data/possible_answer/BFCL_v4_parallel.json",
+      "size": 66005,
+      "sha256": "8a6aa19c1adddc6a5a2f7e40f9dbf30cc7e95815e7b830c90589ab318229e0f0"
+    },
+    "bfcl-parallel_multiple.json": {
+      "path": "data/BFCL_v4_parallel_multiple.json",
+      "size": 347080,
+      "sha256": "8863ea8433239f55c5f016154cf0830853c89f693c6ea270396a2fa121960579"
+    },
+    "bfcl-ref-parallel_multiple.json": {
+      "path": "data/possible_answer/BFCL_v4_parallel_multiple.json",
+      "size": 74602,
+      "sha256": "5ebf24f458c1f16300c05505d83d6f0a1b68b79be273a033febd0d4f840507e3"
+    },
+    "bfcl-simple_python.json": {
+      "path": "data/BFCL_v4_simple_python.json",
+      "size": 283274,
+      "sha256": "82dd63ba502eb2520c6b5d1d9a5c4b590e03ff261565175561f6228a367d1991"
+    },
+    "bfcl-ref-simple_python.json": {
+      "path": "data/possible_answer/BFCL_v4_simple_python.json",
+      "size": 63627,
+      "sha256": "90cd5bc653690ee8e459b5b3f3fc9458606f7f3fcbf795bb51b7dc581f8c86dc"
+    },
+    "bfcl-ast.py": {
+      "path": "eval_checker/ast_eval/ast_checker.py",
+      "size": 25032,
+      "sha256": "2aae7a68461a8f76c0be3894c8901b66b56967a1989d3ab066051e3fb97f1538"
+    },
+    "bfcl-enums.py": {
+      "path": "constants/enums.py",
+      "size": 896,
+      "sha256": "2182becfa2a1d071ee1db30db593b4758c6bf866aa12d2d4b8daf09175ea518a"
+    }
+  }
+}
