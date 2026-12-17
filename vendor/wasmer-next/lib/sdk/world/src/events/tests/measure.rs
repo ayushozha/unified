@@ -14,12 +14,12 @@ const COUNT: usize = 1 << 20;
 const STRIDE: usize = 128;
 const CALLS: usize = 5001;
 
-enum Transport {
-    Locked(Mutex<VecDeque<Event>>),
-    Ring(EventQueue),
+enum Transport<'a> {
+    Locked(&'a Mutex<VecDeque<Event>>),
+    Ring(&'a EventQueue),
 }
 
-impl Transport {
+impl Transport<'_> {
     fn push(&self, msg: Event) -> bool {
         match self {
             Self::Locked(lock) => {
@@ -55,10 +55,14 @@ fn continuous() -> Result<(), Error> {
     let ring = std::env::var_os("WORLD_RING").is_some();
     let start = memory_counters()?;
     let setup = Instant::now();
+    // Borrow either queue so both measurements use the same indirection.
+    let (queue, locked);
     let transport = if ring {
-        Transport::Ring(EventQueue::new(CAPACITY)?)
+        queue = EventQueue::new(CAPACITY)?;
+        Transport::Ring(&queue)
     } else {
-        Transport::Locked(Mutex::new(VecDeque::with_capacity(CAPACITY)))
+        locked = Mutex::new(VecDeque::with_capacity(CAPACITY));
+        Transport::Locked(&locked)
     };
     let setup_ns = setup.elapsed().as_nanos();
     let mut transit = Vec::with_capacity(COUNT / STRIDE);
