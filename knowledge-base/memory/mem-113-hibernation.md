@@ -7,6 +7,10 @@ Rules learned:
 - APFS fills skipped gaps under 16 MiB with real zero blocks; punch holes (EC-113).
 - Use `F_RDADVISE` / `POSIX_FADV_WILLNEED` to warm a cold image. `MADV_WILLNEED` on macOS makes the whole mapping resident (EC-114).
 - The default wake does not hash memory; `WakeVerification::Full` does (about 19 ms for 32 MB).
-- Still losing to native pickle on disk bytes (16.9 MB vs 1.7 MB) and median hibernate time (33.8 vs 22.8 ms). A new worker process needs about 300 ms (mostly `.wasmu` and stdlib VFS load) before it can wake anything.
+- Delta images (second pass): store only the host pages that differ from a shared base image and map them over it. 11.95 MB per world instead of 16.94 MB, same wake speed when the base is warm. Open the base once (`HibernationBaseImage`); reopening it per wake cost 0.6 ms (EC-114a).
+- Compression and mapping do not mix: a compressed page must be decompressed into anonymous memory before the guest reads it, so delta images stay uncompressed and remain larger than WCHK (6.72 MB).
+- `File::sync_all` on macOS is already `F_FULLFSYNC`. A durable image survives power loss; the flush is a fixed ~15 ms, so fewer bytes do not make it cheaper.
+- Linux: tests and CPython parity pass in ARM64 and x86-64 guests (`benchmarks/wlk/agt21_linux.py`). Linux PSS/RSS count clean file pages a request maps, macOS footprint does not.
+- Comparisons that are not equivalent: SIGCONT keeps all memory; pickle loses the open transaction. A new worker process needs 0.16 to 1.15 s before it can wake anything (owned by ENG-05a / INT-02a branches).
 
 [Measured results](../../records/AGT-21/02-experiment-and-benchmark.json).

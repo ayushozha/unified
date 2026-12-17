@@ -2666,12 +2666,14 @@
       "code_locations": [
         "vendor/wasmer-engine/lib/vm/src/cow_memory/file_image.rs",
         "vendor/wasmer-engine/lib/engine/src/entities/world_hibernation.rs",
-        "benchmarks/omniworld/engine/src/agt21_bench.rs"
+        "benchmarks/omniworld/engine/src/agt21_bench.rs",
+        "benchmarks/wlk/agt21_linux.py"
       ],
       "evidence": [
-        "records/AGT-21/02-experiment-and-benchmark.json (real CPython 3.13 + SQLite worlds: 0 bytes resident while hibernated, 33.4 MB released each; wake to first request 0.86 ms p50 warm, 5.98 ms p50 / 7.13 ms p99 cold; 16/16 full-state SHA-256 parity and parity after SIGKILL + fresh process)"
+        "records/AGT-21/02-experiment-and-benchmark.json (real CPython 3.13 + SQLite worlds: 0 bytes resident while hibernated, 33.4 MB released each; wake to first request 0.86 ms p50 warm, 5.98 ms p50 / 7.13 ms p99 cold; 16/16 full-state SHA-256 parity and parity after SIGKILL + fresh process)",
+        "records/AGT-21/02-experiment-and-benchmark.json second pass: delta images over a shared base (11.95 MB per world vs 16.94 MB full, 16/16 parity); tests and CPython parity pass in ARM64 (HVF) and x86-64 (TCG) Linux guests; 35.3 MB PSS and RSS released per world in the ARM64 guest"
       ],
-      "gaps": "Local files only (S3 not done). Loses to native pickle on image bytes on disk (16.9 MB vs 1.7 MB) and median hibernate time (33.8 vs 22.8 ms); a new worker process needs ~300 ms before it can wake. Linux tests not run in a guest. CRIU/Firecracker not measured on this machine."
+      "gaps": "Local files only (S3 not done). Images (11.95 MB delta per world plus a shared base) are still larger than compressed WCHK (6.72 MB) and native pickle (1.7 MB, not equivalent: loses the open transaction). The under-10 ms p99 was met on a quiet machine and in the Linux guest but not re-confirmed under load 60 to 122. A new worker process needs 158 ms (Linux guest) to over 1 s (loaded Mac) before it can wake; owned by feat/eng-05a-isolated-python-starts and feat/int-02a-compiled-sessions. Linux fsync and cold-disk wake not measured (guest images on tmpfs). CRIU/Firecracker not measured on this machine."
     },
     {
       "id": "AGT-22",
