@@ -8200,6 +8200,7 @@ dependencies = [
 name = "wasmer-world"
 version = "8.0.0-alpha.1"
 dependencies = [
+ "crossbeam-queue",
  "libc",
  "rayon",
  "serde",

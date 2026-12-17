@@ -167,3 +167,37 @@ Full queues, oversized claims and memory pressure return
 Neither consumes guest budget. The immediate methods still return without
 queueing and cannot pass an existing waiter. A queued step requires a
 priority guard. Use a separate caller per concurrent pool.
+
+## Continuous episode events
+
+Feed a single ordered episode from one or more producers. Share the queue
+through a reference or Arc. When push returns an error, the returned event
+was never accepted. Retry it later or tell the sender to slow down. Use one
+consumer per ordered episode. A second consumer can finish a later event
+first. The caller owns the identifiers and must correlate retries.
+
+```rust
+use wasmer_world::{Command, Error, Event, EventQueue, Outcome, World};
+
+fn process(world: &mut World) -> Result<(), Error> {
+    let events = EventQueue::new(64)?;
+    let reset = Event { id: 1, command: Command::Reset(7) };
+    if let Err(pending) = events.push(reset) {
+        // Preserve this event for a later attempt.
+        return Err(Error::State(format!("queue full for {}", pending.id)));
+    }
+    if let Some((id, outcome)) = events.process_next(world) {
+        assert_eq!(id, 1);
+        let Outcome::Reset(observation) = outcome? else { unreachable!() };
+        println!("initial observation {observation}");
+    }
+    Ok(())
+}
+```
+
+Every accepted operation leaves the queue at most once. A failure consumes
+that event and leaves the guest at the last successful transition. The queue
+is volatile host state and stays outside world snapshots. Consumers can use
+pop to take ownership without executing an event. Choose a capacity up to
+MAX_BATCH_SIZE. Allocation happens once at construction. The transport test
+measures delivery on two busy threads separately from guest execution.

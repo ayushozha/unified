@@ -24,6 +24,8 @@ pub use admission::{BatchPriority, PoolAdmission};
 mod batch;
 mod budget;
 pub use budget::AgentBudget;
+mod events;
+pub use events::{Command, Event, EventQueue, Outcome};
 mod parity;
 mod persistence;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
