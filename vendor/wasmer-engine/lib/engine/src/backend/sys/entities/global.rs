@@ -83,6 +83,12 @@ impl Global {
             let mut dest = global.vmglobal();
             dest.as_mut().val = val.as_raw(store);
         }
+        if val.ty().is_ref() {
+            store
+                .objects_mut()
+                .as_sys_mut()
+                .notify_funcref_table_mutated();
+        }
         Ok(())
     }
 

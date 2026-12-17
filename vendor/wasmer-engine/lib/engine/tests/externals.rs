@@ -1168,3 +1168,444 @@ fn dynamic_functions_are_refused_as_funcrefs() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_round_trip() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(2));
+    for n in 0..64_u32 {
+        let value = ExternRef::new(&mut store, n);
+        let table = Table::new(&mut store, ty, Value::ExternRef(Some(value))).unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_extern_objs, 1);
+        let other = ExternRef::new(&mut store, !n);
+        let Some(Value::ExternRef(Some(read))) = table.get(&mut store, 0) else {
+            panic!("missing table value");
+        };
+        assert_eq!(read.downcast::<u32>(&store), Some(&n));
+        assert_eq!(other.downcast::<u32>(&store), Some(&!n));
+        drop(table);
+        store.reclaim();
+        assert_eq!(read.downcast::<u32>(&store), Some(&n));
+        drop((read, other));
+        store.reclaim();
+        let stats = store.object_stats();
+        assert_eq!(stats.live_extern_objs, 0);
+        assert_eq!(stats.live_tables, 0);
+        assert!(stats.capacity_extern_objs <= 2);
+    }
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_function_is_callable() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::FuncRef, 1, Some(1));
+    let func = Function::new_typed(&mut store, |x: i32| x + 4);
+    let table = Table::new(&mut store, ty, Value::FuncRef(Some(func))).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 1);
+    let Some(Value::FuncRef(Some(read))) = table.get(&mut store, 0) else {
+        panic!("missing function");
+    };
+    drop(table);
+    store.reclaim();
+    assert_eq!(
+        read.typed::<i32, i32>(&store)
+            .unwrap()
+            .call(&mut store, 10)
+            .unwrap(),
+        14
+    );
+    drop(read);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn table_final_owner_dropped_without_a_read_reclaims() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(1));
+    let table = Table::new(&mut store, ty, Value::ExternRef(None)).unwrap();
+    for n in 0..64 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_extern_objs, 1);
+    }
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn copied_externref_lives_through_each_owner() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 1, Some(1));
+    let original = ExternRef::new(&mut store, 51u32);
+    let global = Global::new_mut(&mut store, Value::ExternRef(Some(original.clone()))).unwrap();
+    let a = Table::new(&mut store, ty, Value::ExternRef(Some(original))).unwrap();
+    let b = Table::new(&mut store, ty, Value::ExternRef(None)).unwrap();
+    Table::copy(&mut store, &b, 0, &a, 0, 1).unwrap();
+    store.reclaim();
+    drop(a);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    b.fill(&mut store, 0, Value::ExternRef(None), 1).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    global.set(&mut store, Value::ExternRef(None)).unwrap();
+    let next = ExternRef::new(&mut store, 123u32);
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    assert_eq!(store.object_stats().capacity_extern_objs, 1);
+    assert_eq!(next.downcast::<u32>(&store), Some(&123u32));
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn replacing_by_copy_releases_only_the_overwritten_root() {
+    let mut store = Store::default();
+    let ty = TableType::new(Type::ExternRef, 2, Some(2));
+    let first = ExternRef::new(&mut store, 1u32);
+    let a = Table::new(&mut store, ty, Value::ExternRef(Some(first))).unwrap();
+    let second = ExternRef::new(&mut store, 2u32);
+    let b = Table::new(&mut store, ty, Value::ExternRef(Some(second))).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    Table::copy(&mut store, &b, 0, &a, 0, 1).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    Table::copy(&mut store, &b, 1, &b, 0, 1).unwrap();
+    let extra = ExternRef::new(&mut store, 3u32);
+    assert_eq!(store.object_stats().live_extern_objs, 2);
+    drop((a, b, extra));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn exception_reference_survives_table_reclamation() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let object = ExternRef::new(&mut store, 17u32);
+    let exception =
+        Exception::new(&mut store, &tag, &[Value::ExternRef(Some(object.clone()))]).unwrap();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(Some(object)),
+    )
+    .unwrap();
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    let values = exception.payload(&mut store);
+    let [Value::ExternRef(Some(read))] = values.as_slice() else {
+        panic!("missing reference");
+    };
+    assert_eq!(read.downcast::<u32>(&store), Some(&17));
+    drop(values);
+    store.reclaim();
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn fifty_thousand_table_writes_reuse_two_external_slots() {
+    let mut store = Store::default();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(None),
+    )
+    .unwrap();
+    for n in 0..50_000u32 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+    }
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_extern_objs, 1);
+    assert!(
+        stats.capacity_extern_objs <= 2,
+        "grew to {} slots",
+        stats.capacity_extern_objs
+    );
+    let Some(Value::ExternRef(Some(last))) = table.get(&mut store, 0) else {
+        panic!("missing value");
+    };
+    assert_eq!(last.downcast::<u32>(&store), Some(&49_999));
+    drop((last, table));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn one_live_exception_does_not_retain_unrelated_table_values() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let object = ExternRef::new(&mut store, 77u32);
+    let exception = Exception::new(&mut store, &tag, &[Value::ExternRef(Some(object))]).unwrap();
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(None),
+    )
+    .unwrap();
+    for n in 0..1_024 {
+        let value = ExternRef::new(&mut store, n);
+        table
+            .set(&mut store, 0, Value::ExternRef(Some(value)))
+            .unwrap();
+    }
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_extern_objs, 2);
+    assert!(
+        stats.capacity_extern_objs <= 3,
+        "grew to {} slots",
+        stats.capacity_extern_objs
+    );
+    let values = exception.payload(&mut store);
+    let [Value::ExternRef(Some(saved))] = values.as_slice() else {
+        panic!("missing payload");
+    };
+    assert_eq!(saved.downcast::<u32>(&store), Some(&77));
+    drop((values, exception, table));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn scalar_exception_payload_is_not_a_reference() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::I32]).unwrap();
+    let exception = Exception::new(&mut store, &tag, &[Value::I32(1)]).unwrap();
+    drop(tag);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 1);
+    let object = ExternRef::new(&mut store, 11u32);
+    let table = Table::new(
+        &mut store,
+        TableType::new(Type::ExternRef, 1, Some(1)),
+        Value::ExternRef(Some(object)),
+    )
+    .unwrap();
+    store.reclaim();
+    drop(table);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_extern_objs, 0);
+    assert_eq!(exception.payload(&mut store), vec![Value::I32(1)]);
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 0);
+}
+
+#[cfg(all(
+    feature = "sys",
+    feature = "wat",
+    feature = "cranelift",
+    not(feature = "v8-default")
+))]
+#[test]
+fn caught_guest_exceptions_release_the_tag_and_instance() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+          (tag $boom (param i32))
+          (func (export "keep") (param i32) (result i32)
+            (block $caught (result i32)
+              (try_table (catch $boom $caught)
+                (throw $boom (local.get 0)))
+              (return (i32.const -1)))))"#,
+    )
+    .unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let f = instance
+        .exports
+        .get_typed_function::<i32, i32>(&store, "keep")
+        .unwrap();
+    for i in 0..128 {
+        assert_eq!(f.call(&mut store, i).unwrap(), i);
+        store.reclaim();
+    }
+    drop((instance, f));
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_exceptions, 0);
+    assert!(stats.capacity_exceptions <= 1);
+    assert_eq!(stats.live_instances, 0);
+    assert_eq!(stats.live_tags, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn nested_exception_survives_in_a_global_until_replaced() {
+    let mut store = Store::default();
+    let leaf_tag = Tag::new(&mut store, [Type::ExternRef]).unwrap();
+    let root_tag = Tag::new(
+        &mut store,
+        [Type::I32, Type::ExceptionRef, Type::ExceptionRef],
+    )
+    .unwrap();
+    let object = ExternRef::new(&mut store, 42u32);
+    let leaf = Exception::new(&mut store, &leaf_tag, &[Value::ExternRef(Some(object))]).unwrap();
+    let root = Exception::new(
+        &mut store,
+        &root_tag,
+        &[
+            Value::I32(2),
+            Value::ExceptionRef(None),
+            Value::ExceptionRef(Some(leaf)),
+        ],
+    )
+    .unwrap();
+    let global = Global::new_mut(&mut store, Value::ExceptionRef(Some(root))).unwrap();
+    drop((leaf_tag, root_tag));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_exceptions, 2);
+    assert_eq!(store.object_stats().live_extern_objs, 1);
+    {
+        let Value::ExceptionRef(Some(read)) = global.get(&mut store) else {
+            panic!("expected outer exception");
+        };
+        let payload = read.payload(&mut store);
+        let [
+            Value::I32(2),
+            Value::ExceptionRef(None),
+            Value::ExceptionRef(Some(nested)),
+        ] = payload.as_slice()
+        else {
+            panic!("missing nested exception");
+        };
+        let leaf = nested.payload(&mut store);
+        let [Value::ExternRef(Some(saved))] = leaf.as_slice() else {
+            panic!("missing nested payload");
+        };
+        assert_eq!(saved.downcast::<u32>(&store), Some(&42));
+    }
+    global.set(&mut store, Value::ExceptionRef(None)).unwrap();
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_tags, 0);
+    assert_eq!(stats.live_exceptions, 0);
+    assert_eq!(stats.live_extern_objs, 0);
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn exception_retains_its_last_function_reference() {
+    let mut store = Store::default();
+    let tag = Tag::new(&mut store, [Type::FuncRef]).unwrap();
+    let func = Function::new_typed(&mut store, |x: i32| x + 4);
+    let exception = Exception::new(&mut store, &tag, &[Value::FuncRef(Some(func))]).unwrap();
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 1);
+    {
+        let payload = exception.payload(&mut store);
+        let [Value::FuncRef(Some(read))] = payload.as_slice() else {
+            panic!("expected a function");
+        };
+        assert_eq!(
+            read.typed::<i32, i32>(&store)
+                .unwrap()
+                .call(&mut store, 10)
+                .unwrap(),
+            14
+        );
+    }
+    drop(exception);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
+
+#[cfg(all(
+    feature = "sys",
+    feature = "cranelift",
+    feature = "wat",
+    not(feature = "v8-default")
+))]
+#[test]
+fn guest_saved_exception_can_be_rethrown_without_leaking_its_instance() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+        (tag $boom)
+        (global $saved (mut exnref) (ref.null exn))
+        (func (export "save")
+          (block $caught (result exnref)
+              (try_table (catch_all_ref $caught) (throw $boom))
+              (return))
+          (global.set $saved))
+        (func (export "read") (result i32)
+          (block $caught
+            (try_table (catch $boom $caught)
+               (throw_ref (global.get $saved)))
+            (return (i32.const 0)))
+          (i32.const 1)))"#,
+    )
+    .unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let save = instance
+        .exports
+        .get_typed_function::<(), ()>(&store, "save")
+        .unwrap();
+    let read = instance
+        .exports
+        .get_typed_function::<(), i32>(&store, "read")
+        .unwrap();
+    for _ in 0..8 {
+        save.call(&mut store).unwrap();
+        store.reclaim();
+        assert_eq!(store.object_stats().live_exceptions, 1);
+        assert_eq!(read.call(&mut store).unwrap(), 1);
+    }
+    drop((instance, save, read));
+    store.reclaim();
+    let stats = store.object_stats();
+    assert_eq!(stats.live_exceptions, 0);
+    assert_eq!(stats.live_instances, 0);
+    assert_eq!(stats.live_tags, 0);
+}
+
+#[cfg(all(
+    feature = "sys",
+    feature = "cranelift",
+    feature = "wat",
+    not(feature = "v8-default")
+))]
+#[test]
+fn exception_keeps_an_exported_tag_without_its_instance() {
+    let mut store = Store::default();
+    let module = Module::new(&store, r#"(module (tag (export "tag") (param i32)))"#).unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let tag = instance.exports.get_tag("tag").unwrap();
+    let exception = Exception::new(&mut store, tag, &[Value::I32(19)]).unwrap();
+    drop(instance);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_instances, 0);
+    assert_eq!(store.object_stats().live_tags, 1);
+    let retained = exception.tag(&store);
+    assert_eq!(exception.payload(&mut store), vec![Value::I32(19)]);
+    drop(exception);
+    store.reclaim();
+    let later = Exception::new(&mut store, &retained, &[Value::I32(2)]).unwrap();
+    assert_eq!(later.payload(&mut store), vec![Value::I32(2)]);
+    drop((retained, later));
+    store.reclaim();
+    assert_eq!(store.object_stats().live_tags, 0);
+}
