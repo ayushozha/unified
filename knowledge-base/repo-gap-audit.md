@@ -1,16 +1,16 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:03:50Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:04:58Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `136` | `49.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `137` | `49.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `12.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `99` | `35.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `98` | `35.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -24,7 +24,7 @@
 | 5. Parallel & Distributed Execution | **15** | 6 | 1 | 0 | 1 | 7 |
 | 6. Reinforcement Learning Infrastructure | **28** | 16 | 0 | 0 | 5 | 7 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
-| 8. Real-Time Execution Infrastructure | **15** | 5 | 1 | 0 | 0 | 9 |
+| 8. Real-Time Execution Infrastructure | **15** | 6 | 1 | 0 | 0 | 8 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
 | 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
@@ -233,7 +233,7 @@
 | `RT-03` | Preallocated memory | `P1` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` |  |
 | `RT-04` | CPU affinity | `P1` | **Not Implemented** | — | Add Linux pthread_setaffinity_np / macOS QoS pinning. |
 | `RT-05` | Priority execution queues | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_worker_admission.py`, `vendor/wasmer-next/lib/sdk/rl-python/sandbox_fusion.md` |  |
-| `RT-06` | Deadline-aware scheduling | `P1` | **Not Implemented** | — | Attach per-call deadline budget to Store::interrupter(). |
+| `RT-06` | Deadline-aware scheduling | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/deadline.rs`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/budget.rs` |  |
 | `RT-07` | Low-overhead event processing | `P1` | **Not Implemented** | — | Benchmark 1M+ msg/s ring-buffer event ingestion. |
 | `RT-08` | Shared-memory ring buffers | `P1` | **Not Implemented** | — | Implement lock-free SPSC/MPMC host-guest ring buffers. |
 | `RT-09` | Binary messaging | `P1` | **Not Implemented** | — | Replace text protocols with zero-copy flat/rkyv frames. |

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:03:50Z",
+  "updated_at_utc": "2026-12-17T00:04:58Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2671,10 +2671,20 @@
       "description": "Detect and handle missed execution deadlines.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Attach per-call deadline budget to Store::interrupter()."
+      "status": "Validated",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/world/src/deadline.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/budget.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/world.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "vendor/wasmer-next/lib/sdk/world/README.md",
+        "benchmarks/wlk/call_deadline.py"
+      ],
+      "evidence": [
+        "records/RT-06/02-experiment-and-benchmark.json"
+      ],
+      "gaps": ""
     },
     {
       "id": "RT-07",

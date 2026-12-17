@@ -846,9 +846,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/world",
       "files": 8,
-      "lines": 1385,
-      "fns": 68,
-      "pub_fns": 45,
+      "lines": 1511,
+      "fns": 74,
+      "pub_fns": 47,
       "flag_file_counts": {
         "unsafe": 1,
         "mmap-cow": 0,
