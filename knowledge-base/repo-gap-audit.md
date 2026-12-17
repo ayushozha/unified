@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T02:58:48Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T03:19:14Z`
 
 ## 1. Executive Summary by Status
 
@@ -52,7 +52,7 @@
 | `ENG-10` | Instance pooling | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `ThreadWorldPool (32,768 worlds across 16 warm executors)` | Package into reusable wasmer-rl Rust & Python SDK crate. |
 | `ENG-11` | Multithreading | `P1` | **Implemented** | `vendor/wasmer-next/lib/wasix/exec/src/thread.rs`, `bench2 live threaded HTTP+SQLite web app (110.4 ms)` | Add barrier quiescence for multi-threaded CoW checkpointing (CHK-22). |
 | `ENG-12` | SIMD optimization | `P1` | **Validated** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `Forge-1M Cranelift 128-bit SIMD (159,908 eps/s, 33.7x over Singlepass)` | Benchmark NumPy/OpenBLAS WASIX SIMD kernels vs native BLAS. |
-| `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `macOS arm64 validated; Linux sys backend present in repo` | Run full OmniWorld + RL Bench validation suite on Linux x86_64 and arm64 hosts. |
+| `ENG-13` | Cross-platform execution | `P0-Launch` | **Implemented** | `vendor/wasmer-engine/lib/vm/`, `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/engine/src/process_memory.rs` | Run the full OmniWorld and RL validation suite on Linux x86-64 and ARM64, including full guest and learner execution. |
 | `ENG-14` | Memory reclamation | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/engine/src/entities/store/mod.rs`, `benchmarks/omniworld/engine/src/py_vm.rs` |  |
 | `ENG-15` | Decoupled code/table sharing (World-Slot Multiplexing) | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs`, `vendor/wasmer-engine/lib/engine/src/entities/memory/mod.rs` |  |
 | `ENG-16` | StoreObjects freelist & dynamic table budgets | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/vm/src/store.rs`, `vendor/wasmer-engine/lib/vm/src/instance/mod.rs`, `vendor/wasmer-engine/lib/compiler/src/constants.rs` |  |

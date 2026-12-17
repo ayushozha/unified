@@ -103,3 +103,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-097-training-curves.md](mem-097-training-curves.md) | **RL-12k** · The CPU run separates command savings from learning and wall time using matched replay and fresh greedy evaluations. |
 | [mem-098-linux-images.md](mem-098-linux-images.md) | **CHK-12a** · A sealed memory file can supply live private mappings to many children of the same paused Linux heap. |
 | [mem-099-dirty-page-reset.md](mem-099-dirty-page-reset.md) | **CHK-11** · An opt-in Linux rewind discards only private and swapped pages and returns the page count. |
+| [mem-100-linux-counters.md](mem-100-linux-counters.md) | **ENG-13a** · Linux OmniWorld reports process PSS and RSS separately from Darwin physical footprint and RSS. |
