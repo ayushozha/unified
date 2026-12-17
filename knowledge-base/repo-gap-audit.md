@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:30:03Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T00:35:22Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `138` | `50.0%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Validated** | `140` | `50.7%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `34` | `12.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `32` | `11.6%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `98` | `35.5%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 6 | 1 | 0 | 1 | 7 |
-| 6. Reinforcement Learning Infrastructure | **28** | 17 | 0 | 0 | 4 | 7 |
+| 6. Reinforcement Learning Infrastructure | **28** | 19 | 0 | 0 | 2 | 7 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 6 | 1 | 0 | 0 | 8 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -177,7 +177,7 @@
 | `RL-10` | Grouped rollout execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `8-way counterfactual group rollouts per state` | Wire directly into Qwen2.5 LoRA GRPO loop. |
 | `RL-11` | PPO integration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `5-seed clipped PPO + GAE bit-matched against Native Python (18.791 vs 18.791)` | Add PyTorch Recurrent PPO & CleanRL/TRL wrappers. |
 | `RL-12` | GRPO integration | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `vendor/wasmer-next/lib/sdk/rl-python/images/chronolab.json`, `vendor/wasmer-next/lib/sdk/rl-python/images/prepare_bridge.py` |  |
-| `RL-13` | Tree-GRPO support | `P0-Launch` | **Partially Implemented** | `benchmarks/omniworld/engine/src/main.rs`, `3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift` | Validate Tree-GRPO on real multi-turn LLM LoRA post-training. |
+| `RL-13` | Tree-GRPO support | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/incident_rollout.py`, `benchmarks/omniworld/incident_grpo.py` |  |
 | `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
 | `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 live turns with the guest horizon checked at each step (INF-09a)` | Stress-test 5,000-turn episodes for zero heap drift. |
 | `RL-16` | Multi-agent environments | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `4-entity market economy inside single sandbox` | Connect separate agent sandboxes over wlk-vnet-switch. |
@@ -186,7 +186,7 @@
 | `RL-19` | Replay datasets | `P1` | **Not Implemented** | — | Export Arrow/Parquet trajectory & branch-tree archives. |
 | `RL-20` | Environment registry | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/package/` | Publish versioned .webc RL environment templates. |
 | `RL-21` | Dead-group hindsight rewind rescue | `P1` | **Not Implemented** | — | Implement rolling turn-snapshot ring buffer + automatic dead-group rewind. |
-| `RL-22` | Step-level counterfactual credit (Vine-GRPO) | `P1` | **Partially Implemented** | `benchmarks/omniworld/engine/src/rl.rs`, `CounterfactualNode distillation verified` | Extend to token-sequence multi-turn LLM GRPO updates. |
+| `RL-22` | Step-level counterfactual credit (Vine-GRPO) | `P1` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `benchmarks/omniworld/incident_grpo.py`, `benchmarks/omniworld/test_turn_credit.py` |  |
 | `RL-23` | Sandboxed host tool & sub-LLM RPC | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/guest_rpc.py`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs` | Named byte callbacks and replay are verified on WASIX Python. The provider must supply its own deadline and protect its results. The Monty API is tracked under INT-02. |
 | `RL-24` | Async off-policy rollout buffer | `P0-Scale` | **Not Implemented** | — | Build policy-versioned async rollout queue for vLLM + veRL. |
 | `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25/25 reward-hacking attacks blocked` | Expand to 40-exploit LLM red-team suite in ChronoLab. |

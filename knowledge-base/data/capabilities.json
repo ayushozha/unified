@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T00:30:03Z",
+  "updated_at_utc": "2026-12-17T00:35:22Z",
   "total_capabilities": 276,
   "capabilities": [
     {
@@ -2018,14 +2018,21 @@
       "description": "Enable branching-based training algorithms.",
       "priority": "P1",
       "tier": "P0-Launch",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/main.rs"
+        "benchmarks/omniworld/engine/src/main.rs",
+        "benchmarks/omniworld/incident_rollout.py",
+        "benchmarks/omniworld/incident_grpo.py",
+        "benchmarks/omniworld/test_incident_tree.py",
+        "benchmarks/omniworld/LiveTree.md",
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/wlk/tree_training.py"
       ],
       "evidence": [
-        "3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift"
+        "3.18x faster than os.fork(); 2.43x-4.26x OOD reward lift",
+        "records/RL-13a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Validate Tree-GRPO on real multi-turn LLM LoRA post-training."
+      "gaps": ""
     },
     {
       "id": "RL-14",
@@ -2152,14 +2159,20 @@
       "description": "Turn-local group advantages via live branching without separate PRM.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Validated",
       "code_locations": [
-        "benchmarks/omniworld/engine/src/rl.rs"
+        "benchmarks/omniworld/engine/src/rl.rs",
+        "benchmarks/omniworld/incident_grpo.py",
+        "benchmarks/omniworld/test_turn_credit.py",
+        "benchmarks/omniworld/TurnCredit.md",
+        "benchmarks/wlk/group_training.py",
+        "benchmarks/wlk/turn_credit.py"
       ],
       "evidence": [
-        "CounterfactualNode distillation verified"
+        "CounterfactualNode distillation verified",
+        "records/RL-22/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Extend to token-sequence multi-turn LLM GRPO updates."
+      "gaps": ""
     },
     {
       "id": "RL-23",
