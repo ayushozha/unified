@@ -10,7 +10,9 @@ use crate::{
     AsyncEnv, AsyncHostFunction, Deferred, PollScope, PollStore, ReturnsDeferred, ReturnsFuture,
     WithSlice,
     entities::function::deferred::DeferredState,
-    sys::async_runtime::{FutureBlock, HostWait, take_host_result, wait_for_host_future},
+    sys::async_runtime::{
+        FutureBlock, HostWait, poll_on_stack, take_host_result, wait_for_host_future,
+    },
 };
 use crate::{
     BackendFunction, CallWrapper, FunctionEnv, FunctionEnvMut, FunctionType, HostFunction,
@@ -932,22 +934,37 @@ where
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
             let mut cx = env.env.clone();
-            let func = Rc::clone(&env.func.func);
-            // In the block of the last call's future, if that one was ready.
-            let future = env
-                .func
-                .block
-                .place(async move { func.invoke(&mut cx, args).await });
-            let into_pending = |future: Pin<Box<_>>| -> RawHostFuture {
-                Box::pin(async move {
-                    let rets: Rets = future.await?;
-                    let slice = WithSlice::enter(store_id);
-                    // Safety: the slice is the only holder of the store.
-                    let mut store = unsafe { StoreMut::from_raw(slice.ptr()) };
-                    typed_results_into_raw(rets, &mut store)
-                })
+            // Determine the size from the signature, before constructing
+            // the future. Use the small-stack threshold from Tokio even
+            // in release mode because imports can re-enter the runtime.
+            #[inline]
+            fn small<'a, C: 'a, E: 'a, A, Fut>(
+                _: impl FnOnce(&'a C, &'a mut AsyncEnv<E>, A) -> Fut,
+            ) -> bool {
+                const MAX_INLINE_FUTURE: usize = 2 * 1024;
+                size_of::<Fut>() <= MAX_INLINE_FUTURE
+            }
+            let wait = if !suspendable && small(F::invoke) {
+                poll_on_stack(store, env.func.func.invoke(&mut cx, args))
+            } else {
+                let func = Rc::clone(&env.func.func);
+                // In the block of the last call's future, if that one was ready.
+                let future = env
+                    .func
+                    .block
+                    .place(async move { func.invoke(&mut cx, args).await });
+                let into_pending = |future: Pin<Box<_>>| -> RawHostFuture {
+                    Box::pin(async move {
+                        let rets: Rets = future.await?;
+                        let slice = WithSlice::enter(store_id);
+                        // Safety: the slice is the only holder of the store.
+                        let mut store = unsafe { StoreMut::from_raw(slice.ptr()) };
+                        typed_results_into_raw(rets, &mut store)
+                    })
+                };
+                wait_for_host_future(store, future, suspendable, into_pending)
             };
-            match wait_for_host_future(store, future, suspendable, into_pending) {
+            match wait {
                 // Safety: the pointer of the active entry, whose borrow the
                 // poll gave back.
                 HostWait::Ready(result) => Some(typed_invocation_result(
@@ -1821,31 +1838,44 @@ mod first_poll_tests {
     use super::*;
     use crate::{Function, Store};
 
+    fn retained_block<F: AsyncHostFunction<i32, (), i32, ReturnsFuture>>(body: F) -> bool {
+        let mut store = Store::default();
+        let env = FunctionEnv::new(&mut store, 10);
+        let f = Function::new_typed_async(&mut store, &env, body);
+        for n in 11..14 {
+            assert_eq!(f.call(&mut store, &[]).unwrap()[0].unwrap_i32(), n);
+        }
+        let vm = f
+            .as_sys()
+            .handle
+            .get(store.as_store_ref().objects().as_sys());
+        let data = vm.host_data.downcast_ref::<HostFunctionData>().unwrap();
+        let registered = data
+            ._state
+            .downcast_ref::<AsyncFunction<AsyncHost<F>, i32>>()
+            .unwrap();
+        registered.func.block.has_spare()
+    }
+
     #[test]
     fn synchronous_entries_leave_no_retained_future_storage() {
-        fn call<F: AsyncHostFunction<i32, (), i32, ReturnsFuture>>(body: F) {
-            let mut store = Store::default();
-            let env = FunctionEnv::new(&mut store, 10);
-            let f = Function::new_typed_async(&mut store, &env, body);
-            for n in 11..14 {
-                assert_eq!(f.call(&mut store, &[]).unwrap()[0].unwrap_i32(), n);
-            }
-            let vm = f
-                .as_sys()
-                .handle
-                .get(store.as_store_ref().objects().as_sys());
-            let data = vm.host_data.downcast_ref::<HostFunctionData>().unwrap();
-            let registered = data
-                ._state
-                .downcast_ref::<AsyncFunction<AsyncHost<F>, i32>>()
-                .unwrap();
-            assert!(!registered.func.block.has_spare());
-        }
-        call(async |cx: &mut AsyncEnv<i32>| {
+        assert!(!retained_block(async |cx: &mut AsyncEnv<i32>| {
             cx.with(|mut env| {
                 *env.data_mut() += 1;
                 *env.data()
             })
-        });
+        }));
+    }
+
+    #[test]
+    fn large_futures_keep_the_existing_heap_block() {
+        assert!(retained_block(async |cx: &mut AsyncEnv<i32>| {
+            let scratch = std::hint::black_box([1u8; 4096]);
+            std::future::ready(()).await;
+            cx.with(|mut env| {
+                *env.data_mut() += i32::from(std::hint::black_box(&scratch)[0]);
+                *env.data()
+            })
+        }));
     }
 }
