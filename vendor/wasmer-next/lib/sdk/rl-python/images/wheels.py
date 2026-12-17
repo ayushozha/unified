@@ -35,9 +35,13 @@ def assets(name):
     return files
 
 
-def verify(name, record, data):
-    if len(data) != record["size"] or hashlib.sha256(data).hexdigest() != record["sha256"]:
+def check_digest(name, record, size, digest):
+    if size != record["size"] or digest != record["sha256"]:
         raise ValueError(f"size or digest mismatch for {name}")
+
+
+def verify(name, record, data):
+    check_digest(name, record, len(data), hashlib.sha256(data).hexdigest())
     return data
 
 

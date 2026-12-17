@@ -4,10 +4,10 @@ import hashlib
 import json
 from pathlib import Path
 
-from wasmer_rl import WorldConfig
 from wheels import assets, verify
 
 TOOLS = "shell-tools.webc"
+TOOLS_SIZE = 3_265_071
 TOOLS_SHA256 = "7a99d49f90eb1b82660a251bf3bd8993970026312e785a22725142aa9a555aff"
 BUILT = {
     "git": {
@@ -51,6 +51,8 @@ def shell_packages(cache, commands):
 
 def shell_image(cache, *, commands=(), timeout_ms=30_000, output_bytes=1 << 20):
     """Create a private WASIX workspace for one coding session."""
+    from wasmer_rl import WorldConfig
+
     archives, dependencies, hashes, allowed = shell_packages(cache, commands)
     manifest = json.dumps(
         {

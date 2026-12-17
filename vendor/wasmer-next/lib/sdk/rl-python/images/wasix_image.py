@@ -5,9 +5,9 @@ import json
 from contextlib import contextmanager
 from pathlib import Path
 
-from wasmer_rl import WorldConfig
 from wheels import NATIVE_SUFFIX, assets, verify
 
+PYTHON_SIZE = 44_680_028
 PYTHON_SHA256 = "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab"
 PYTHON_FILE = "examples/python--python@3.13.5.webc"
 
@@ -65,6 +65,8 @@ def agent_image(fixtures, cache, *, timeout_ms=120_000):
 
 @contextmanager
 def _session(bundle, fixtures, cache, timeout_ms, *, tools, loopback=False):
+    from wasmer_rl import WorldConfig
+
     if not isinstance(loopback, bool):
         raise TypeError("loopback must be a boolean")
     wheels = assets(bundle)
