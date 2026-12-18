@@ -4,6 +4,8 @@
 //! Treat exports as sensitive. SHA-256 detects corruption, not forgery.
 
 mod callback;
+#[cfg(all(feature = "ledger", unix))]
+pub mod ledger;
 #[cfg(feature = "network")]
 pub mod network;
 mod operation;

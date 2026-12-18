@@ -1,5 +1,7 @@
 //! One offline Python process, with a bounded request / reply pipe.
 //! The guest can request any tool in the supplied map. It never supplies host code.
+#[cfg(unix)]
+use super::effects::EffectScope;
 use super::{Runner, failure};
 use pyo3::{
     exceptions::{PyPermissionError, PyRuntimeError, PyValueError},
@@ -57,6 +59,8 @@ struct Exchange<'a> {
     tools: Tools,
     tape: Recorder,
     replay: Option<CallbackReplay<'a>>,
+    #[cfg(unix)]
+    effects: Option<&'a EffectScope>,
     max_calls: usize,
     max_bytes: usize,
 }
@@ -75,6 +79,17 @@ fn invoke(tool: Option<&Py<PyAny>>, data: &[u8], limit: usize) -> Reply<Vec<u8>>
 }
 
 impl Exchange<'_> {
+    /// The ledger scope that covers this tool, when one was supplied.
+    #[cfg(unix)]
+    fn effect_scope(&self, tool: &str) -> Option<&EffectScope> {
+        self.effects.filter(|scope| scope.covers(tool))
+    }
+
+    #[cfg(not(unix))]
+    fn effect_scope(&self, _: &str) -> Option<std::convert::Infallible> {
+        None
+    }
+
     async fn pump(
         &mut self,
         mut input: ProcessStdin,
@@ -126,14 +141,18 @@ impl Exchange<'_> {
                 cursor.finish(id).map_err(|_| "incomplete replay")?
             } else {
                 let tool = self.tools.get(name);
-                live = self
-                    .tape
-                    .external_lookup(TASK, name, data, || async {
-                        // A trusted tool may itself use a synchronous SDK backed by Tokio.
-                        tokio::task::block_in_place(|| invoke(tool, data, self.max_bytes))
-                    })
-                    .await
-                    .map_err(|_| "recording failed")?;
+                // A trusted tool may itself use a synchronous SDK backed by Tokio.
+                let call =
+                    || async { tokio::task::block_in_place(|| invoke(tool, data, self.max_bytes)) };
+                live = match self.effect_scope(name) {
+                    #[cfg(unix)]
+                    Some(scope) => scope.run(&self.tape, TASK, index, name, data, call).await?,
+                    _ => self
+                        .tape
+                        .external_lookup(TASK, name, data, call)
+                        .await
+                        .map_err(|_| "recording failed")?,
+                };
                 live.as_bytes()
             };
             let (tag, bytes) = match reply {
@@ -161,6 +180,7 @@ impl Exchange<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn execute(
     py: Python<'_>,
     runner: &Runner,
@@ -169,7 +189,19 @@ pub(super) fn execute(
     replay: Option<&[u8]>,
     max_calls: usize,
     cancel: Option<&RpcCancellation>,
+    effects: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyDict>> {
+    #[cfg(unix)]
+    let effects = effects
+        .map(|scope| scope.cast::<EffectScope>().map(Bound::get))
+        .transpose()
+        .map_err(|_| PyValueError::new_err("effects must come from EffectLedger.scope"))?;
+    #[cfg(not(unix))]
+    if effects.is_some() {
+        return Err(pyo3::exceptions::PyNotImplementedError::new_err(
+            "side-effect ledgers need a Unix host",
+        ));
+    }
     if runner
         .policy
         .as_ref()
@@ -213,6 +245,8 @@ pub(super) fn execute(
             .map(|raw| CallbackReplay::new(raw, LIMITS))
             .transpose()
             .map_err(|_| PyValueError::new_err("invalid tool recording"))?,
+        #[cfg(unix)]
+        effects,
     };
     let (result, output) = py.detach(|| {
         runner.runtime.block_on(async {

@@ -12,14 +12,22 @@ rust-version.workspace = true
 
 [features]
 network = ["dep:wlk-abi", "dep:wlk-vnet"]
+# Durable side-effect ledger (AGT-17). Unix only.
+ledger = ["dep:libc"]
 
 [dependencies]
 wlk-abi = { version = "=0.0.2", path = "../abi", optional = true }
 wlk-vnet = { version = "=0.0.2", path = "../vnet", optional = true }
 bincode.workspace = true
+libc = { workspace = true, optional = true }
 sha2.workspace = true
 wlk-syscalls = { version = "=0.0.2", path = "../syscalls" }
 
 [dev-dependencies]
 futures.workspace = true
+tempfile.workspace = true
 wlk-vnet-switch = { path = "../vnet-switch" }
+
+[[example]]
+name = "ledger_bench"
+required-features = ["ledger"]

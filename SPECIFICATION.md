@@ -12,16 +12,16 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | --- | --- | --- | ---: | ---: | ---: |
 | 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 22 |
 | 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 17 |
-| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 30 |
+| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 29 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
-| 5 | Durable computing | 2, 7, 17 | 58 | 28 | 23 |
+| 5 | Durable computing | 2, 7, 17 | 58 | 28 | 22 |
 | 6 | Secure sandboxes | 1, 10 | 47 | 31 | 8 |
 | 7 | WebGPU and distributed inference | 16, 20 | 16 | 0 | 12 |
 | 8 | AI app generators | 3, 18 | 32 | 14 | 11 |
 | 9 | Embedded systems and local AI | 16, 24 | 21 | 0 | 17 |
 | 10 | AAA gaming and cross-platform execution | 16, 25 | 19 | 0 | 16 |
 | 11 | AI browsers | 19 | 6 | 0 | 6 |
-| 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 30 |
+| 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 29 |
 | 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 26 |
 | 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
 | 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 12 |
@@ -204,7 +204,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `AGT-14` | **Scheduled execution** | Run agents periodically or at specific times. | `P1` | `P1` | **Not Implemented** |
 | `AGT-15` | **Human approval gates** | Pause before sensitive or irreversible actions. | `P1` | `P1` | **Not Implemented** |
 | `AGT-16` | **Idempotent tool execution** | Prevent duplicate external actions during retries. | `P0` | `P0-Scale` | **Not Implemented** |
-| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Not Implemented** |
+| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Implemented** |
 | `AGT-18` | **Transaction compensation** | Support corrective actions when workflows fail. | `P1` | `P1` | **Not Implemented** |
 | `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-20` | **Persistent execution history** | Inspect and debug long-running agent activity. | `P1` | `P1` | **Not Implemented** |

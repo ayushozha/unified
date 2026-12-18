@@ -18,3 +18,8 @@ tempfile.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc.workspace = true
+
+[dev-dependencies]
+futures.workspace = true
+wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record", features = ["ledger"] }
+wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }

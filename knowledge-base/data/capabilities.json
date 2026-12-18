@@ -2613,10 +2613,23 @@
       "description": "Record external actions that cannot be rewound.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Append irreversible external calls to tamper-evident side-effect ledger."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/record/src/ledger.rs",
+        "vendor/wasmer-next/wlk/crates/record/src/ledger/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/side_effects.rs",
+        "vendor/wasmer-next/wlk/crates/record/examples/ledger_bench.rs",
+        "benchmarks/agt17/side_effect_ledger.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/effects.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_effects.py",
+        "benchmarks/agt17/rpc_effect_overhead.py"
+      ],
+      "evidence": [
+        "records/AGT-17/02-experiment-and-benchmark.json",
+        "records/AGT-17/03-blast-radius.md"
+      ],
+      "gaps": "Wins or ties every system measured (JSONL chain, SQLite, immudb). Held at Implemented, not Validated: Trillian/Tessera, the strongest tamper-evident logs, were not measured, and Linux is untested. Single-writer full-sync latency is a tie at the hardware bound (4.27 ms vs a 4.20 ms raw F_FULLFSYNC floor); beating it needs a power-loss-protected cache, persistent memory or replicated acknowledgement. Trillian/Tessera not measured (Go toolchain needs owner approval). Inclusion proofs only, no consistency proofs. Linux untested."
     },
     {
       "id": "AGT-18",
