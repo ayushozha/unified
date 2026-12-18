@@ -1,11 +1,11 @@
 # Crate Index: `wasmer-vm` (`vendor/wasmer-engine/lib/vm`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `39` · **Lines:** `20298` · **Functions:** `928` (`420` public)
+- **Source tree:** `wasmer-engine` · **Files:** `39` · **Lines:** `20423` · **Functions:** `931` (`422` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
-| `src/cow_memory/file_image/tests.rs` | 206 | 10 (0) | `unsafe`, `panics` | A private temporary file holding `header` bytes, then `body`. |
-| `src/cow_memory/file_image.rs` | 403 | 16 (10) | `unsafe`, `mmap-cow` | Linear memory backed by an immutable file on disk (`AGT-21`). |
+| `src/cow_memory/file_image/tests.rs` | 257 | 11 (0) | `unsafe`, `panics` | A private temporary file holding `header` bytes, then `body`. |
+| `src/cow_memory/file_image.rs` | 477 | 18 (12) | `unsafe`, `mmap-cow` | Linear memory backed by an immutable file on disk (`AGT-21`). |
 | `src/cow_memory/linux/dirty.rs` | 258 | 11 (1) | `unsafe`, `panics` | A private file view can only differ from its immutable origin where Linux |
 | `src/cow_memory/linux/measurement.rs` | 145 | 3 (0) | `panics` | Run only from benchmarks/wlk/linux_images.py, one fresh kernel per mode. |
 | `src/cow_memory/linux/tests.rs` | 283 | 11 (0) | `unsafe`, `panics` | — |
