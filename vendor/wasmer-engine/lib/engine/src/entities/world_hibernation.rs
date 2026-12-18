@@ -691,6 +691,21 @@ fn parse_image(
     })
 }
 
+/// Ask the OS to start reading `[offset, offset + len)` of `file` into the
+/// page cache, from a helper thread. Only a hint: if it fails, pages still
+/// fault in on demand. On a cold cache the hint itself blocks for
+/// milliseconds (about 5 ms for a 33 MB image on macOS), so it runs beside
+/// the caller, not in it.
+fn prefetch_in_background(file: &File, offset: u64, len: u64) {
+    if let Ok(file) = file.try_clone() {
+        let _ = std::thread::Builder::new()
+            .name("hibernation-prefetch".into())
+            .spawn(move || {
+                let _ = wasmer_vm::prefetch_file_range(&file, offset, len);
+            });
+    }
+}
+
 /// An opened, checked full image used as the base of delta images. Open it
 /// once and share it: every world woken over it maps the same file, so its
 /// pages are read from disk once and shared through the page cache.
@@ -713,8 +728,7 @@ impl HibernationBaseImage {
             ));
         }
         check_host(engine, &parsed.header)?;
-        // Only a hint: pages still fault in on demand if it fails.
-        let _ = wasmer_vm::prefetch_file_range(
+        prefetch_in_background(
             &file,
             parsed.header.memory_offset,
             parsed.header.memory_bytes,
@@ -1113,18 +1127,8 @@ impl<C> WorldSlot<C> {
             .max(header.used_pages);
         let stored = parsed.stored_bytes();
         if options.prefetch {
-            // Only a hint: when it fails, pages still fault in on demand.
-            // The base was prefetched once when it was opened. On a cold
-            // cache the hint itself blocks for milliseconds (about 5 ms for a
-            // 33 MB image on macOS), so it runs beside the wake, not in it.
-            let offset = header.memory_offset;
-            if let Ok(file) = file.try_clone() {
-                let _ = std::thread::Builder::new()
-                    .name("hibernation-prefetch".into())
-                    .spawn(move || {
-                        let _ = wasmer_vm::prefetch_file_range(&file, offset, stored);
-                    });
-            }
+            // The base was prefetched once when it was opened.
+            prefetch_in_background(&file, header.memory_offset, stored);
         }
         let memory = match base {
             None => CowMemoryBuffer::map_file_private(
