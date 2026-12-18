@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-17T04:36:17Z",
-  "total_capabilities": 276,
+  "updated_at_utc": "2026-12-17T22:45:00Z",
+  "total_capabilities": 350,
   "capabilities": [
     {
       "id": "ENG-01",
@@ -363,10 +363,18 @@
       "description": "Pass large arrays/tensors across host-guest boundary without serialization.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build pinned host-guest shared-memory view API."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/host_view.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "benchmarks/host-views/src/main.rs"
+      ],
+      "evidence": [
+        "records/ENG-19/02-experiment-and-benchmark.json (second full run, load averages 118-128): lazy map copies 0 bytes and is usable after 7 us at 1 MiB, 0.63 ms at 64 MiB and 11.1 ms at 1 GiB, against 17.5 us, 1.24 ms and 22.4 ms for wasmtime's warm memcpy",
+        "Default HostViewOptions policy (copy under 24 MiB, otherwise map plus 6 prefault threads): first full guest pass 33 us at 1 MiB, 2.39 ms at 64 MiB and 62.8 ms at 1 GiB, against wasmtime warm memcpy 49 us, 2.39 ms and 41.5 ms",
+        "24/24 correctness checks; prefault experiments and crossover sweep in records/ENG-19/raw/prefault-probes"
+      ],
+      "gaps": "Not Validated. Default policy loses first full guest pass at 1 GiB to wasmtime warm-page memcpy (62.8 vs 41.5 ms; a second loop with identical settings measured 40.5 ms in the same run), ties at 64 MiB (2.386 vs 2.388 ms), and copies 1 MiB at 1 MiB like every competitor. Warm guest sum trails wasmtime at 64 MiB and 1 GiB under load, with views equal to plain guest pages. Darwin arm64 has no superpages or unprivileged wiring for this mapping. macOS arm64 only; no Python host binding, WASIX NumPy consumer or GPU DLPack."
     },
     {
       "id": "ENG-20",
@@ -2605,10 +2613,23 @@
       "description": "Record external actions that cannot be rewound.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Append irreversible external calls to tamper-evident side-effect ledger."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/record/src/ledger.rs",
+        "vendor/wasmer-next/wlk/crates/record/src/ledger/tests.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/side_effects.rs",
+        "vendor/wasmer-next/wlk/crates/record/examples/ledger_bench.rs",
+        "benchmarks/agt17/side_effect_ledger.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/effects.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_effects.py",
+        "benchmarks/agt17/rpc_effect_overhead.py"
+      ],
+      "evidence": [
+        "records/AGT-17/02-experiment-and-benchmark.json",
+        "records/AGT-17/03-blast-radius.md"
+      ],
+      "gaps": "Wins or ties every system measured (JSONL chain, SQLite, immudb). Held at Implemented, not Validated: Trillian/Tessera, the strongest tamper-evident logs, were not measured, and Linux is untested. Single-writer full-sync latency is a tie at the hardware bound (4.27 ms vs a 4.20 ms raw F_FULLFSYNC floor); beating it needs a power-loss-protected cache, persistent memory or replicated acknowledgement. Trillian/Tessera not measured (Go toolchain needs owner approval). Inclusion proofs only, no consistency proofs. Linux untested."
     },
     {
       "id": "AGT-18",
@@ -2683,10 +2704,18 @@
       "description": "Record external HTTP calls and short-circuit duplicates on recovery.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build host HTTP/TLS intercepting cassette proxy."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/cassette.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_cassette.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/cassette.md",
+        "benchmarks/wlk/http_cassette.py",
+        "benchmarks/wlk/durable_agents.py"
+      ],
+      "evidence": [
+        "records/AGT-22/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Host-tool HTTP calls are journalled with stable Idempotency-Key values; killed hosts resumed with zero duplicate effects, and unkeyed calls wait for a host decision instead of repeating. Not Validated: a cold restart of the Python guest took 1.74 s from kill to next request, slower than Restate (0.58 s) and DBOS (1.36 s), because each sandbox compiles CPython again. A booted standby takes over in 15.6 ms. No transparent TLS proxy for raw guest sockets (AGT-22b)."
     },
     {
       "id": "AGT-23",
@@ -3592,10 +3621,25 @@
       "description": "Wrap Wasmer host runner in an unprivileged Linux syscall jail.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Add Linux Landlock + seccomp filter startup profile."
+      "status": "Implemented",
+      "code_locations": [
+        "benchmarks/omniworld/engine/src/incident.rs",
+        "benchmarks/omniworld/engine/src/sec22_bench.rs",
+        "benchmarks/security/jail_comparison.py",
+        "benchmarks/security/linux_guest.py",
+        "benchmarks/security/outer_jail.py",
+        "vendor/wasmer-engine/lib/outer-jail/src/landlock.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/lib.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/linux.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/policy.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/seccomp.rs",
+        "vendor/wasmer-engine/lib/outer-jail/src/syscalls.rs",
+        "vendor/wasmer-engine/lib/outer-jail/tests/jail_matrix.rs"
+      ],
+      "evidence": [
+        "records/SEC-22/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "All five gates pass and every escape attempt is stopped on ARM64 and x86-64 Linux 6.1. On the same probes bubblewrap stopped 30 of 49 and firejail 30 of 49, and added about 0.9 ms and 38 ms to startup against our 0.22 ms. Not yet validated: nsjail, minijail, the Firecracker jailer and gVisor are unmeasured; namespace jails hide file metadata and process lists that this jail leaves visible; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels."
     },
     {
       "id": "SEC-23",
@@ -3613,6 +3657,30 @@
         "records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)"
       ],
       "gaps": "Expose ZDR compliance toggle in SDK & tenant policy config."
+    },
+    {
+      "id": "SEC-24",
+      "section": "10. Security & Isolation",
+      "title": "Hardware attestation and confidential computing",
+      "description": "Prove to a customer which code is running, and keep their data encrypted in memory, using TDX, SEV-SNP or Arm CCA.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None. SEC-21 receipts are software-only."
+    },
+    {
+      "id": "SEC-25",
+      "section": "10. Security & Isolation",
+      "title": "Desktop sandboxes for computer-use agents",
+      "description": "An agent drives a full graphical desktop inside a sandbox that can be forked and rewound.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on GPU-08 for windows and input."
     },
     {
       "id": "SDK-01",
@@ -3972,12 +4040,34 @@
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty.py",
         "vendor/wasmer-next/lib/sdk/rl-python/monty.md",
-        "benchmarks/wlk/monty_sessions.py"
+        "benchmarks/wlk/monty_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
+        "benchmarks/wlk/compiled_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_loops.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tool_loops.md",
+        "benchmarks/wlk/callback_streams.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_records.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_records.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/record_folds.md",
+        "benchmarks/wlk/record_folds.py",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/reactor.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
+        "vendor/wasmer-next/lib/sdk/world/reactor.md",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "benchmarks/wlk/reactor_sessions.py"
       ],
       "evidence": [
-        "records/INT-02/02-experiment-and-benchmark.json"
+        "records/INT-02/02-experiment-and-benchmark.json",
+        "records/INT-02a/02-experiment-and-benchmark.json",
+        "records/INT-02b/02-experiment-and-benchmark.json",
+        "records/INT-02c/02-experiment-and-benchmark.json",
+        "records/INT-02d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Synchronous feed_run with inputs, lazy JSON values, external functions and print callbacks passed against 1.7.0. The WASIX session has a separate lifetime and exchange budget. Full Monty APIs are outside this integration."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
     {
       "id": "INT-03",
@@ -4512,6 +4602,390 @@
       "gaps": "Embeddable OEM daemon for GPU clouds (Runpod, Prime, etc.)."
     },
     {
+      "id": "CTL-01",
+      "section": "14. Unified Control Plane",
+      "title": "Single world resource model",
+      "description": "One object, the world, with one lifecycle (create, run, fork, checkpoint, hibernate, migrate, delete) that every market uses.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "The engine has worlds and slots, but each benchmark and SDK drives them its own way. Define one lifecycle and state machine and move the SDKs onto it."
+    },
+    {
+      "id": "CTL-02",
+      "section": "14. Unified Control Plane",
+      "title": "One control API schema",
+      "description": "One versioned API definition for every operation. REST/gRPC (SDK-16), the CLI and all SDKs are generated from it.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No shared schema exists. SDK-16 becomes a transport for this schema instead of a separate API."
+    },
+    {
+      "id": "CTL-03",
+      "section": "14. Unified Control Plane",
+      "title": "One scheduler and placement engine",
+      "description": "One scheduler places every world on cores, machines and GPUs using priority, deadline, locality and cost.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "PAR-06, PAR-08, RT-06 and PAR-11 are separate schedulers or unbuilt. Merge them behind one placement decision."
+    },
+    {
+      "id": "CTL-04",
+      "section": "14. Unified Control Plane",
+      "title": "One metadata and state store",
+      "description": "One consistent store for world records, checkpoint indexes, leases and ownership.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "State lives in per-process memory and ad hoc files. Needed before distributed pools, migration and billing can be correct."
+    },
+    {
+      "id": "CTL-05",
+      "section": "14. Unified Control Plane",
+      "title": "Declarative world manifest",
+      "description": "One file describes a world: image, limits, permissions, storage, triggers and GPU needs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Settings are passed as code or flags today. Define the manifest and validate it at admission."
+    },
+    {
+      "id": "CTL-06",
+      "section": "14. Unified Control Plane",
+      "title": "One policy engine",
+      "description": "Permissions, quotas, egress rules and budgets are decided in one place and enforced everywhere.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "SEC-08, SEC-17 and AGT-19 each enforce their own rules. Route them through one decision point with one audit record."
+    },
+    {
+      "id": "CTL-07",
+      "section": "14. Unified Control Plane",
+      "title": "Namespaces and ownership",
+      "description": "Organization, project and world names with clear ownership, used by isolation, access control, metering and billing.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No shared naming model. SEC-13, INF-11, INF-12 and INF-13 all depend on it."
+    },
+    {
+      "id": "CTL-08",
+      "section": "14. Unified Control Plane",
+      "title": "One binary with build profiles",
+      "description": "The same code base builds laptop, server, edge and embedded profiles that include only the subsystems each needs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Keeps one code base maintainable across 15 markets. Define the profiles and test each in CI."
+    },
+    {
+      "id": "PLG-01",
+      "section": "15. Plugin & Host Interface Layer",
+      "title": "WebAssembly Component Model",
+      "description": "Run components and link them through typed interfaces.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Only test-suite and CLI references exist in the vendored trees. No component runtime has been built or measured here."
+    },
+    {
+      "id": "PLG-02",
+      "section": "15. Plugin & Host Interface Layer",
+      "title": "Typed host interface definitions",
+      "description": "Every host capability is declared once in an interface language, and guest and host bindings are generated from it.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Host functions are hand-written per subsystem. Pick the interface language (WIT or the existing C headers) and generate from it."
+    },
+    {
+      "id": "PLG-03",
+      "section": "15. Plugin & Host Interface Layer",
+      "title": "Host extension points",
+      "description": "A host application declares hooks, and customer code implements them inside a sandbox.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/extension/"
+      ],
+      "evidence": [],
+      "gaps": "wasmer-extension is in the vendored tree but has not been built, tested or measured in this lab. Needs per-tenant limits and a stable hook contract."
+    },
+    {
+      "id": "PLG-04",
+      "section": "15. Plugin & Host Interface Layer",
+      "title": "Embedding SDKs for more host languages",
+      "description": "Embed the runtime from Go, Java, .NET, Node, Swift and Kotlin, not only Python and Rust.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/napi/",
+        "vendor/wasmer-next/lib/swift/"
+      ],
+      "evidence": [],
+      "gaps": "Node and Swift bindings are in the vendored tree, untested here. Go, Java, .NET and Kotlin do not exist."
+    },
+    {
+      "id": "PLG-05",
+      "section": "15. Plugin & Host Interface Layer",
+      "title": "Plugin versioning and staged rollout",
+      "description": "Ship a new plugin version to some tenants first, compare, and roll back in one step.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No rollout mechanism for customer code."
+    },
+    {
+      "id": "GPU-01",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "WebGPU for guests",
+      "description": "Guest programs use the GPU for compute and rendering through the standard WebGPU interface.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/webgpu/"
+      ],
+      "evidence": [],
+      "gaps": "wasmer-webgpu (wgpu and Dawn backends) is in the vendored tree but has not been built, tested or measured in this lab, and is not wired to worlds, checkpoints or the jail."
+    },
+    {
+      "id": "GPU-02",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Neural-network inference interface",
+      "description": "Guests load a model and run inference through one interface with host CPU, GPU and NPU backends.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No inference interface exists (no wasi-nn or equivalent). ACC-02 covers host callouts only."
+    },
+    {
+      "id": "GPU-03",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "GPU sharing and isolation",
+      "description": "Several tenants share a GPU with memory limits, time slices and no data leaking between them.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No GPU isolation design. Required before any multi-tenant GPU use."
+    },
+    {
+      "id": "GPU-04",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Shared model weights",
+      "description": "Model weights are mapped once, read-only, and shared by every world that uses them.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "ENG-03 and ENG-04 share guest memory, not GPU or weight memory."
+    },
+    {
+      "id": "GPU-05",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "GPU state in checkpoints",
+      "description": "A checkpoint either saves GPU state or records how to rebuild it, so fork and restore work for GPU programs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Checkpoints cover CPU state only. Define which GPU objects are saved and which are rebuilt."
+    },
+    {
+      "id": "GPU-06",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Distributed inference scheduling",
+      "description": "Route and batch inference requests across GPUs and machines.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "ACC-01 bridges to an external server on one node. No routing across machines."
+    },
+    {
+      "id": "GPU-07",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Same GPU program in the browser",
+      "description": "The same guest binary uses WebGPU in a browser and on a server.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/webgpu/js/"
+      ],
+      "evidence": [],
+      "gaps": "Browser backend is in the vendored tree, untested here. Depends on ENG-22."
+    },
+    {
+      "id": "GPU-08",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Windows, input, audio and video",
+      "description": "Guests open windows, read keyboard, mouse and gamepad input, and play and decode audio and video.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/gui/",
+        "vendor/wasmer-next/lib/media/"
+      ],
+      "evidence": [],
+      "gaps": "wasmer-gui and the experimental wasmer-media are in the vendored tree, untested here."
+    },
+    {
+      "id": "GPU-09",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "GPU training from guests",
+      "description": "A guest runs training and fine-tuning steps on host GPUs.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "The specification only covers CPU-side rollouts feeding external trainers. Needs GPU-01 or a tensor interface first."
+    },
+    {
+      "id": "GPU-10",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Training data loader path",
+      "description": "Stream dataset shards from storage to the GPU without extra copies.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on ENG-19 zero-copy buffers and GPU-09."
+    },
+    {
+      "id": "GPU-11",
+      "section": "16. GPU, Graphics & Device Interface",
+      "title": "Training job checkpoint and resume",
+      "description": "Stop a training job and resume it on another machine with the same result.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on GPU-05 and CHK-16."
+    },
+    {
+      "id": "EVT-01",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Durable timers and sleep",
+      "description": "Code can wait for minutes or months and resume at the right time after any restart.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AGT-14 covers schedules that start work. Timers inside running code do not exist."
+    },
+    {
+      "id": "EVT-02",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Durable queues",
+      "description": "Messages between worlds survive crashes and are delivered at least once, with duplicates removed.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AGT-12 messaging is in-memory and partial."
+    },
+    {
+      "id": "EVT-03",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Durable ordered streams",
+      "description": "An append-only log with ordered replay and a saved position per consumer.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "DET-05 records events for replay inside one world. There is no shared stream between worlds."
+    },
+    {
+      "id": "EVT-04",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Replicated journal",
+      "description": "Events and state survive the loss of a machine because they are written to more than one.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Everything durable is on one local disk today. Needed by INF-16 and PAR-15."
+    },
+    {
+      "id": "EVT-05",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Durable waits on outside events",
+      "description": "Code waits for a person, a webhook or another world, and the wait survives restarts.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AGT-15 human approval gates would be built on this."
+    },
+    {
+      "id": "EVT-06",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "State change and message in one step",
+      "description": "A world's state update and the messages it sends or consumes commit together or not at all.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AGT-17 records side effects after the fact. This makes the pair atomic."
+    },
+    {
+      "id": "EVT-07",
+      "section": "17. Durable Events, Queues & Streams",
+      "title": "Signals and queries",
+      "description": "Send a message to a running world, or read its state, without stopping it.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Not available in the SDK."
+    },
+    {
       "id": "APP-01",
       "section": "18. AI App Generator & Preview-to-Edge Infrastructure (Track B)",
       "title": "<50 ms InstaBoot wake-from-sleep previews",
@@ -4652,6 +5126,30 @@
       "gaps": "Build HTTP/DOM cassette recorder & branchable Wasm replay server."
     },
     {
+      "id": "WEB-05",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "JavaScript and DOM execution in the sandbox",
+      "description": "Run a page's scripts and build its DOM inside a world, so pages can be forked and replayed.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "WEB-01 parses HTML only. LNG-12 JavaScript is partial."
+    },
+    {
+      "id": "WEB-06",
+      "section": "19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C)",
+      "title": "In-page agent and extension sandbox",
+      "description": "Run agent code inside a real browser tab with limited permissions.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on ENG-22."
+    },
+    {
       "id": "ACC-01",
       "section": "20. GPU Inference Bridge & Hardware Acceleration",
       "title": "High-throughput vLLM / SGLang continuous-batching bridge",
@@ -4714,6 +5212,476 @@
       "code_locations": [],
       "evidence": [],
       "gaps": "Evaluate zero-copy network transfer for CHK-16."
+    },
+    {
+      "id": "WFL-01",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Workflows as ordinary code",
+      "description": "A workflow is normal code whose steps are durable, with no separate language.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Built from AGT-02, AGT-04 and EVT-01. None of the three is validated."
+    },
+    {
+      "id": "WFL-02",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Declarative workflow definitions",
+      "description": "Workflows written as a graph in YAML or JSON run on the same runtime as code workflows.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No definition format."
+    },
+    {
+      "id": "WFL-03",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Retry, timeout and backoff policy",
+      "description": "Each step declares how it retries and when it gives up.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "RL-09 handles infrastructure faults for rollouts only."
+    },
+    {
+      "id": "WFL-04",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Workflow versions side by side",
+      "description": "Old runs finish on the old version while new runs start on the new one.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "AGT-24 covers migrating a live world. This covers running both versions."
+    },
+    {
+      "id": "WFL-05",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Child workflows and fan-out",
+      "description": "A workflow starts many children, waits for them, and combines the results.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "CHK-08 branching gives the mechanism. No workflow-level API."
+    },
+    {
+      "id": "WFL-06",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Run search and inspection",
+      "description": "List, search and inspect every run and its step history.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on AGT-20 and CTL-04."
+    },
+    {
+      "id": "WFL-07",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Connector library",
+      "description": "Ready-made steps for HTTP, databases, queues and common SaaS products.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None exist. Each connector must go through SEC-17 and AGT-22."
+    },
+    {
+      "id": "WFL-08",
+      "section": "21. Workflow Execution (layer over sections 7, 14 and 17)",
+      "title": "Migration adapters",
+      "description": "Run existing Temporal, Step Functions or Airflow definitions with small changes.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "INT-14 and INT-15 cover agent frameworks only."
+    },
+    {
+      "id": "STR-01",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Stream source and sink connectors",
+      "description": "Read from and write to Kafka, Kinesis, Pulsar and NATS.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No connectors. LNG-24 database wire drivers are also unbuilt."
+    },
+    {
+      "id": "STR-02",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Windowed keyed state",
+      "description": "Per-key state with time windows, saved by checkpoints.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "CHK-14 incremental checkpoints give the storage. No stream state API."
+    },
+    {
+      "id": "STR-03",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Event time and watermarks",
+      "description": "Handle late and out-of-order events correctly.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "DET-01 virtual clocks exist. No watermark logic."
+    },
+    {
+      "id": "STR-04",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Exactly-once stream processing",
+      "description": "Each event changes state once, even across crashes.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on EVT-06."
+    },
+    {
+      "id": "STR-05",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Sandboxed functions inside data engines",
+      "description": "Run user functions inside DuckDB, Postgres, Flink or Spark at near-native speed.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "ENG-19 and LNG-19 (columnar data) are needed first."
+    },
+    {
+      "id": "STR-06",
+      "section": "22. Real-Time Data Processing (layer over sections 5, 8 and 17)",
+      "title": "Change-data-capture ingestion",
+      "description": "Follow a database's change log as a stream.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No ingestion path."
+    },
+    {
+      "id": "SYN-01",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Generation pipeline",
+      "description": "Fan a generator out across many worlds and collect the samples.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "PAR-01 and RL-05 give the parallelism. No pipeline API."
+    },
+    {
+      "id": "SYN-02",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Verifier plug-ins with accept and reject records",
+      "description": "Each sample is run through checks (tests, proofs, executions) and the result is recorded.",
+      "priority": "P0",
+      "tier": "P0-Launch",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "PAR-04 and LNG-07 verify batches. There is no common verifier contract or stored verdict."
+    },
+    {
+      "id": "SYN-03",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Dataset export",
+      "description": "Write accepted samples as Parquet, JSONL or Hugging Face datasets.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "RL-19 covers trajectories only and is unbuilt."
+    },
+    {
+      "id": "SYN-04",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Provenance per sample",
+      "description": "Every sample records its generator, seed, model, verifier and world fingerprint.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "DET-09 and SEC-21 supply the fingerprint and receipt. Nothing ties them to a sample."
+    },
+    {
+      "id": "SYN-05",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Duplicate and diversity scoring",
+      "description": "Remove near-duplicates and measure how varied the dataset is.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None."
+    },
+    {
+      "id": "SYN-06",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Quality scoring with judge models",
+      "description": "Score samples with judge or embedding models and filter by score.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on ACC-02 or GPU-02."
+    },
+    {
+      "id": "SYN-07",
+      "section": "23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)",
+      "title": "Personal data and licence filters",
+      "description": "Detect and remove personal data and licensed content before export.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "SEC-20 covers prompt-injection filtering only."
+    },
+    {
+      "id": "EMB-01",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Small-footprint runtime build",
+      "description": "A runtime build small enough for phones, gateways and appliances, with a stated size and memory budget.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "No size target or measurement. Depends on CTL-08."
+    },
+    {
+      "id": "EMB-02",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Interpreter tier for platforms that forbid JIT",
+      "description": "Run on iOS, consoles and locked-down devices where generating code at run time is not allowed.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "The engine has a V8 backend feature flag, untested here. No interpreter has been built or measured. ENG-07 precompiled artifacts may cover some devices."
+    },
+    {
+      "id": "EMB-03",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Microcontroller and RTOS targets",
+      "description": "Ahead-of-time compiled modules for Cortex-M and RISC-V under Zephyr or FreeRTOS.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "ENG-13 covers desktop and server systems only."
+    },
+    {
+      "id": "EMB-04",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Fixed memory budget",
+      "description": "Run with a hard memory ceiling and no allocation after start.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "RT-03 preallocates for latency, not for a fixed total."
+    },
+    {
+      "id": "EMB-05",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Signed over-the-air updates with rollback",
+      "description": "Update modules in the field, verify the signature, and roll back if the new one fails.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on SEC-15 artifact signing, unbuilt."
+    },
+    {
+      "id": "EMB-06",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Offline operation and sync",
+      "description": "Work with no network and reconcile state when it returns.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "CHK-13 and CHK-16 give persistence and transfer. No sync protocol."
+    },
+    {
+      "id": "EMB-07",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "On-device model inference",
+      "description": "Run models on the device's own CPU, GPU or NPU.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on GPU-02."
+    },
+    {
+      "id": "EMB-08",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Mobile app embedding",
+      "description": "Ship the runtime inside iOS and Android apps.",
+      "priority": "P1",
+      "tier": "P1",
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/swift/"
+      ],
+      "evidence": [],
+      "gaps": "Swift bindings for macOS are in the vendored tree, untested here. No iOS or Android build."
+    },
+    {
+      "id": "EMB-09",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Hardware input and output",
+      "description": "Guests reach GPIO, I2C, SPI, serial ports and sensors through permissioned interfaces.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None."
+    },
+    {
+      "id": "EMB-10",
+      "section": "24. Embedded Systems & Local AI",
+      "title": "Power-aware scheduling",
+      "description": "Batch work and sleep cores to meet a power budget.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None."
+    },
+    {
+      "id": "GAM-01",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Frame-paced execution",
+      "description": "Game code runs inside a fixed frame budget with no compile or reclaim pauses.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "RT-02 measures tail latency for requests, not frames."
+    },
+    {
+      "id": "GAM-02",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Console and mobile targets",
+      "description": "Run on consoles and phones, where code generation at run time is restricted.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on EMB-02."
+    },
+    {
+      "id": "GAM-03",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Sandboxed mods and user content",
+      "description": "Players' code runs with limits and cannot harm the game or other players.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "The sandbox exists (section 10). No game-facing API."
+    },
+    {
+      "id": "GAM-04",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Rollback netcode from snapshots",
+      "description": "Rewind and replay game state within a frame for network play.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "CHK-07 and CHK-09 measure microsecond rewinds on CPython worlds. Not tried on a game."
+    },
+    {
+      "id": "GAM-05",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Hot reload that keeps state",
+      "description": "Change game code while it runs without losing the session.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "Depends on AGT-24."
+    },
+    {
+      "id": "GAM-06",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Asset streaming",
+      "description": "Map and stream large assets without loading them fully.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "ENG-19 host views are the starting point."
+    },
+    {
+      "id": "GAM-07",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Identical simulation on every platform",
+      "description": "The same inputs give the same game state on every CPU and operating system.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "DET-12 numerical determinism is partial."
+    },
+    {
+      "id": "GAM-08",
+      "section": "25. Gaming & Interactive Execution",
+      "title": "Game engine integrations",
+      "description": "Use the runtime from Unreal, Unity and Godot.",
+      "priority": "P2",
+      "tier": "P2",
+      "status": "Not Implemented",
+      "code_locations": [],
+      "evidence": [],
+      "gaps": "None."
     }
   ],
   "benchmarks": [
@@ -4860,6 +5828,198 @@
       "competitors": "Live headless browser pools",
       "status": "Not Implemented",
       "path": "benchmarks/"
+    },
+    {
+      "id": "BENCH-19",
+      "name": "Control Plane Bench",
+      "proves": "World create, place, hibernate and migrate rates and tail latency through the one control API",
+      "competitors": "Kubernetes, Nomad, Fly Machines, Firecracker fleet managers",
+      "status": "Not Implemented",
+      "path": "benchmarks/control-plane/"
+    },
+    {
+      "id": "BENCH-20",
+      "name": "Workflow & Durable Events Bench",
+      "proves": "Durable step, timer and queue throughput, recovery time and duplicate rate",
+      "competitors": "Temporal, Restate, DBOS, AWS Step Functions, Inngest",
+      "status": "Not Implemented",
+      "path": "benchmarks/workflows/"
+    },
+    {
+      "id": "BENCH-21",
+      "name": "Stream Processing Bench",
+      "proves": "Events per second, end-to-end latency and exactly-once recovery with sandboxed functions",
+      "competitors": "Flink, Kafka Streams, Arroyo, RisingWave",
+      "status": "Not Implemented",
+      "path": "benchmarks/streams/"
+    },
+    {
+      "id": "BENCH-22",
+      "name": "GPU & Inference Bench",
+      "proves": "Guest WebGPU and inference overhead against native, and tenants per GPU",
+      "competitors": "Native wgpu/Dawn, ONNX Runtime, llama.cpp, WasmEdge wasi-nn",
+      "status": "Not Implemented",
+      "path": "benchmarks/gpu/"
+    },
+    {
+      "id": "BENCH-23",
+      "name": "Embedded Footprint Bench",
+      "proves": "Binary size, memory floor, start time and speed on phone-class and microcontroller-class hardware",
+      "competitors": "WAMR, wasm3, wasmi, Wasmtime (Pulley)",
+      "status": "Not Implemented",
+      "path": "benchmarks/embedded/"
+    },
+    {
+      "id": "BENCH-24",
+      "name": "Frame Pacing & Rollback Bench",
+      "proves": "Frame-time p99 and p99.9, and rollback cost per frame, for sandboxed game code",
+      "competitors": "Native C++, Lua/LuaJIT, C# (Unity), Wasmtime",
+      "status": "Not Implemented",
+      "path": "benchmarks/gaming/"
+    }
+  ],
+  "core_sections": [
+    1,
+    2,
+    4,
+    5,
+    10,
+    14,
+    15,
+    16,
+    17
+  ],
+  "markets": [
+    {
+      "id": 1,
+      "name": "RL environments and AI evals",
+      "sections": [
+        2,
+        4,
+        5,
+        6,
+        12
+      ]
+    },
+    {
+      "id": 2,
+      "name": "AI training and SFT",
+      "sections": [
+        6,
+        16,
+        20
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Always-on agents and AI infrastructure",
+      "sections": [
+        7,
+        14,
+        17
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Real-time systems and finance",
+      "sections": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Durable computing",
+      "sections": [
+        2,
+        7,
+        17
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Secure sandboxes",
+      "sections": [
+        1,
+        10
+      ]
+    },
+    {
+      "id": 7,
+      "name": "WebGPU and distributed inference",
+      "sections": [
+        16,
+        20
+      ]
+    },
+    {
+      "id": 8,
+      "name": "AI app generators",
+      "sections": [
+        3,
+        18
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Embedded systems and local AI",
+      "sections": [
+        16,
+        24
+      ]
+    },
+    {
+      "id": 10,
+      "name": "AAA gaming and cross-platform execution",
+      "sections": [
+        16,
+        25
+      ]
+    },
+    {
+      "id": 11,
+      "name": "AI browsers",
+      "sections": [
+        19
+      ]
+    },
+    {
+      "id": 12,
+      "name": "Workflow execution infrastructure",
+      "sections": [
+        7,
+        17,
+        21
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Programmable infrastructure for SaaS",
+      "sections": [
+        11,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "id": 14,
+      "name": "Real-time data processing",
+      "sections": [
+        5,
+        8,
+        17,
+        22
+      ]
+    },
+    {
+      "id": 15,
+      "name": "Synthetic data generation and verification",
+      "sections": [
+        4,
+        6,
+        23
+      ]
     }
   ]
 }

@@ -12,9 +12,16 @@ from ._native import (
 )
 from .config import WorldConfig
 
+try:  # Side-effect ledgers need a Unix host.
+    from ._native import EffectLedger, EffectScope
+except ImportError:
+    EffectLedger = EffectScope = None
+
 __all__ = [
     "AgentBudget",
     "CommandWorld",
+    "EffectLedger",
+    "EffectScope",
     "Pool",
     "Program",
     "RpcCancellation",

@@ -19,6 +19,8 @@ mod eng15_bench;
 mod eng16_bench;
 mod eng17_bench;
 mod eng20_bench;
+#[cfg(target_os = "linux")]
+mod sec22_bench;
 #[cfg(test)]
 mod chronolab;
 #[cfg(test)]
@@ -3571,9 +3573,43 @@ fn run_chk04_benchmark(
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--chronolab") {
-        if let Err(error) = incident::serve() {
+        // SEC-22: optional outer jail, `--jail` (strict) or `--jail=best-effort`.
+        let jail = match std::env::args().nth(2).as_deref() {
+            None => None,
+            Some("--jail") => Some(wasmer_outer_jail::Enforcement::Strict),
+            Some("--jail=best-effort") => Some(wasmer_outer_jail::Enforcement::BestEffort),
+            Some(other) => {
+                eprintln!("ChronoLab worker: unknown option {other}; expected --jail or --jail=best-effort");
+                std::process::exit(2);
+            }
+        };
+        if let Err(error) = incident::serve(jail) {
             eprintln!("ChronoLab worker stopped: {error}");
             std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some("--sec22-bench") {
+        let args: Vec<String> = std::env::args().collect();
+        match (args.get(2), args.get(3).map(String::as_str)) {
+            (Some(dir), Some(mode @ ("jail" | "nojail"))) => sec22_bench::run(Path::new(dir), mode == "jail"),
+            _ => {
+                eprintln!("usage: --sec22-bench <dir> <jail|nojail>");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some("--sec22-drive") {
+        let args: Vec<String> = std::env::args().collect();
+        match (args.get(2), args.get(3).map(String::as_str)) {
+            (Some(script), Some(mode @ ("jail" | "nojail"))) => sec22_bench::drive(Path::new(script), mode == "jail"),
+            _ => {
+                eprintln!("usage: --sec22-drive <script> <jail|nojail>");
+                std::process::exit(2);
+            }
         }
         return;
     }

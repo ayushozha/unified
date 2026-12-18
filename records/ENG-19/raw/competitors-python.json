@@ -1,0 +1,348 @@
+{
+ "load_average_start": [
+  128.08056640625,
+  81.98681640625,
+  60.39404296875
+ ],
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.4",
+  "pyarrow": "26.0.0"
+ },
+ "sizes": [
+  {
+   "bytes": 1048576,
+   "native_in_process_numpy_zero_copy": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 523.0,
+     "p50": 375,
+     "p95": 1125,
+     "p99": 2709
+    },
+    "numpy_sum_gib_per_s_p50": 55.40780141843971,
+    "bytes_copied": "0 (same address space, no sandbox)"
+   },
+   "wasmtime_guest_alloc_plus_memcpy": {
+    "version": "50.0.1",
+    "time_to_usable_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 20530.967741935485,
+      "p50": 17542,
+      "p95": 21666,
+      "p99": 98125
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 31,
+      "mean": 74908.58064516129,
+      "p50": 71250,
+      "p95": 88500,
+      "p99": 137583
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 61379.096774193546,
+      "p50": 49000,
+      "p95": 68917,
+      "p99": 303375
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 31,
+      "mean": 108555.2258064516,
+      "p50": 103750,
+      "p95": 122125,
+      "p99": 195666
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 32.461191995745246,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 31,
+     "mean": 108591.35483870968,
+     "p50": 75417,
+     "p95": 269708,
+     "p99": 440750
+    },
+    "bytes_copied": "1048576 per transfer, 1048576 per result copied out"
+   },
+   "pickle5_oob_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 3799076.64516129,
+     "p50": 173542,
+     "p95": 262125,
+     "p99": 112231542
+    },
+    "bytes_copied": "1048576 into the pipe, 1048576 out of the pipe (2 kernel copies)",
+    "child_numpy_sum_gib_per_s_p50": 48.32314810233065
+   },
+   "arrow_ipc_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 311666.6451612903,
+     "p50": 190125,
+     "p95": 226458,
+     "p99": 3598708
+    },
+    "bytes_copied": "1048576 into the IPC buffer, 1048576 into the pipe, 1048576 out of the pipe"
+   },
+   "arrow_ipc_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 58657.32258064516,
+     "p50": 37333,
+     "p95": 57500,
+     "p99": 614709
+    },
+    "bytes_copied": "1048576 into the shared segment; reader is zero-copy"
+   },
+   "numpy_born_in_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 7737.741935483871,
+     "p50": 6500,
+     "p95": 13708,
+     "p99": 17500
+    },
+    "bytes_copied": "0 per transfer (the array was produced in the shared segment)"
+   },
+   "pydantic_monty_1_7_bytes_input": {
+    "time_to_usable_ns": {
+     "n": 5,
+     "mean": 6194441.8,
+     "p50": 733292,
+     "p95": 28151208,
+     "p99": 28151208
+    },
+    "bytes_copied": "bytes are serialized to the worker process and converted to a sandbox object",
+    "note": "Monty has no NumPy or buffer protocol; the guest sees a bytes object, not a float64 array"
+   },
+   "load_average_after": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ]
+  },
+  {
+   "bytes": 67108864,
+   "native_in_process_numpy_zero_copy": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 2999.935483870968,
+     "p50": 1417,
+     "p95": 8583,
+     "p99": 9583
+    },
+    "numpy_sum_gib_per_s_p50": 50.76657528683115,
+    "bytes_copied": "0 (same address space, no sandbox)"
+   },
+   "wasmtime_guest_alloc_plus_memcpy": {
+    "version": "50.0.1",
+    "time_to_usable_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 1407845.5161290322,
+      "p50": 1239958,
+      "p95": 1491959,
+      "p99": 4649208
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 31,
+      "mean": 4735778.225806451,
+      "p50": 4462875,
+      "p95": 5434583,
+      "p99": 7934125
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 2612110.3225806453,
+      "p50": 2388375,
+      "p95": 2956625,
+      "p99": 7055917
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 31,
+      "mean": 5968935.451612903,
+      "p50": 5677375,
+      "p95": 7007084,
+      "p99": 9724917
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 56.118788660233506,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 31,
+     "mean": 2976450.2580645164,
+     "p50": 2801417,
+     "p95": 2939541,
+     "p99": 8036208
+    },
+    "bytes_copied": "67108864 per transfer, 67108864 per result copied out"
+   },
+   "pickle5_oob_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 23829988.0,
+     "p50": 18792792,
+     "p95": 24926708,
+     "p99": 139531250
+    },
+    "bytes_copied": "67108864 into the pipe, 67108864 out of the pipe (2 kernel copies)",
+    "child_numpy_sum_gib_per_s_p50": 47.78440897949323
+   },
+   "arrow_ipc_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 21837366.93548387,
+     "p50": 20736208,
+     "p95": 28301000,
+     "p99": 31849458
+    },
+    "bytes_copied": "67108864 into the IPC buffer, 67108864 into the pipe, 67108864 out of the pipe"
+   },
+   "arrow_ipc_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 1591063.0967741935,
+     "p50": 1431875,
+     "p95": 1568125,
+     "p99": 5512458
+    },
+    "bytes_copied": "67108864 into the shared segment; reader is zero-copy"
+   },
+   "numpy_born_in_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 13912.677419354839,
+     "p50": 8917,
+     "p95": 23042,
+     "p99": 56125
+    },
+    "bytes_copied": "0 per transfer (the array was produced in the shared segment)"
+   },
+   "pydantic_monty_1_7_bytes_input": {
+    "time_to_usable_ns": {
+     "n": 5,
+     "mean": 49621099.6,
+     "p50": 44394333,
+     "p95": 72112291,
+     "p99": 72112291
+    },
+    "bytes_copied": "bytes are serialized to the worker process and converted to a sandbox object",
+    "note": "Monty has no NumPy or buffer protocol; the guest sees a bytes object, not a float64 array"
+   },
+   "load_average_after": [
+    128.08056640625,
+    81.98681640625,
+    60.39404296875
+   ]
+  },
+  {
+   "bytes": 1073741824,
+   "native_in_process_numpy_zero_copy": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 9190.285714285714,
+     "p50": 5583,
+     "p95": 28375,
+     "p99": 28375
+    },
+    "numpy_sum_gib_per_s_p50": 42.809516658295976,
+    "bytes_copied": "0 (same address space, no sandbox)"
+   },
+   "wasmtime_guest_alloc_plus_memcpy": {
+    "version": "50.0.1",
+    "time_to_usable_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 7,
+      "mean": 32822684.85714286,
+      "p50": 22402792,
+      "p95": 90809917,
+      "p99": 90809917
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 7,
+      "mean": 80630738.28571428,
+      "p50": 72490458,
+      "p95": 131147166,
+      "p99": 131147166
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "memcpy_into_warm_guest_pages": {
+      "n": 7,
+      "mean": 55028488.14285714,
+      "p50": 41491750,
+      "p95": 132122167,
+      "p99": 132122167
+     },
+     "memcpy_into_fresh_guest": {
+      "n": 7,
+      "mean": 121192708.42857143,
+      "p50": 112937583,
+      "p95": 171088416,
+      "p99": 171088416
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 53.52280405970469,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 7,
+     "mean": 67009202.571428575,
+     "p50": 47741458,
+     "p95": 182825500,
+     "p99": 182825500
+    },
+    "bytes_copied": "1073741824 per transfer, 1073741824 per result copied out"
+   },
+   "pickle5_oob_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 460817386.71428573,
+     "p50": 400521166,
+     "p95": 635129125,
+     "p99": 635129125
+    },
+    "bytes_copied": "1073741824 into the pipe, 1073741824 out of the pipe (2 kernel copies)",
+    "child_numpy_sum_gib_per_s_p50": 48.59548833654824
+   },
+   "arrow_ipc_pipe_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 2073949642.857143,
+     "p50": 1062157875,
+     "p95": 5731348333,
+     "p99": 5731348333
+    },
+    "bytes_copied": "1073741824 into the IPC buffer, 1073741824 into the pipe, 1073741824 out of the pipe"
+   },
+   "arrow_ipc_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 250595006.0,
+     "p50": 93337958,
+     "p95": 1066459917,
+     "p99": 1066459917
+    },
+    "bytes_copied": "1073741824 into the shared segment; reader is zero-copy"
+   },
+   "numpy_born_in_shared_memory_native_subprocess": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 69172.57142857143,
+     "p50": 35417,
+     "p95": 255208,
+     "p99": 255208
+    },
+    "bytes_copied": "0 per transfer (the array was produced in the shared segment)"
+   },
+   "load_average_after": [
+    118.24853515625,
+    83.36669921875,
+    61.5166015625
+   ]
+  }
+ ]
+}

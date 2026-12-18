@@ -1,8 +1,30 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `276` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `18` · **Last Updated:** `2026-12-17T04:36:17Z`
+**Total Capabilities Tracked:** `350` (`220` baseline + `130` extended, zero features cut) · **Benchmark Suites:** `24` · **Last Updated:** `2026-12-17T22:45:00Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
+
+## How the sections fit together
+
+Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one control plane, one plugin interface, one GPU interface and one event system. Every other section is a thin layer that reuses the core. A market is served by combining sections, not by building a separate product.
+
+| # | Market | Built from sections | Capabilities | Validated | Not started |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 22 |
+| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 17 |
+| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 28 |
+| 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
+| 5 | Durable computing | 2, 7, 17 | 58 | 28 | 21 |
+| 6 | Secure sandboxes | 1, 10 | 47 | 31 | 8 |
+| 7 | WebGPU and distributed inference | 16, 20 | 16 | 0 | 12 |
+| 8 | AI app generators | 3, 18 | 32 | 14 | 11 |
+| 9 | Embedded systems and local AI | 16, 24 | 21 | 0 | 17 |
+| 10 | AAA gaming and cross-platform execution | 16, 25 | 19 | 0 | 16 |
+| 11 | AI browsers | 19 | 6 | 0 | 6 |
+| 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 28 |
+| 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 26 |
+| 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
+| 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 12 |
 
 ## 1. Core Execution Engine
 
@@ -26,7 +48,7 @@
 | `ENG-16` | **StoreObjects freelist & dynamic table budgets** | Recycle dropped Store handles and remove hardcoded 1M max_table_elements ceiling. | `P0` | `P0-Launch` | **Validated** |
 | `ENG-17` | **Deterministic instruction-fuel metering** | Low-overhead Cranelift basic-block fuel counter (<5% overhead). | `P0` | `P0-Launch` | **Validated** |
 | `ENG-18` | **Tiered compilation (Cranelift -> LLVM)** | Start fast with Cranelift/cached artifacts and hot-promote loops to LLVM. | `P1` | `P1` | **Not Implemented** |
-| `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Not Implemented** |
+| `ENG-19` | **Zero-copy Host-Guest Arrow / DLPack buffers** | Pass large arrays/tensors across host-guest boundary without serialization. | `P0` | `P0-Scale` | **Implemented** |
 | `ENG-20` | **Content-addressed multi-process artifact cache** | Lock-free disk cache for precompiled .wasmu Mach-O/ELF files. | `P0` | `P0-Scale` | **Validated** |
 | `ENG-21` | **64-bit WebAssembly (Memory64)** | Support single analytics/compiler sandboxes requiring >4 GiB RAM. | `P2` | `P2` | **Partially Implemented** |
 | `ENG-22` | **Isomorphic Browser + Server execution** | Run identical WASIX binaries in browser Wasm and server/Edge Wasmer 8. | `P1` | `P1` | **Partially Implemented** |
@@ -182,12 +204,12 @@
 | `AGT-14` | **Scheduled execution** | Run agents periodically or at specific times. | `P1` | `P1` | **Not Implemented** |
 | `AGT-15` | **Human approval gates** | Pause before sensitive or irreversible actions. | `P1` | `P1` | **Not Implemented** |
 | `AGT-16` | **Idempotent tool execution** | Prevent duplicate external actions during retries. | `P0` | `P0-Scale` | **Not Implemented** |
-| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Not Implemented** |
+| `AGT-17` | **Side-effect tracking** | Record external actions that cannot be rewound. | `P0` | `P0-Scale` | **Implemented** |
 | `AGT-18` | **Transaction compensation** | Support corrective actions when workflows fail. | `P1` | `P1` | **Not Implemented** |
 | `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-20` | **Persistent execution history** | Inspect and debug long-running agent activity. | `P1` | `P1` | **Not Implemented** |
 | `AGT-21` | **Scale-to-zero hibernation (0 MB idle RAM)** | Page inactive agents to NVMe/S3 and wake in <10 ms. | `P0` | `P0-Scale` | **Implemented** |
-| `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Not Implemented** |
+| `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Implemented** |
 | `AGT-23` | **Speculative dry-run world fork** | Test risky code/SQL edits on a CoW clone before live commit. | `P1` | `P1` | **Not Implemented** |
 | `AGT-24` | **Live code & schema hot-migration** | Upgrade agent code without wiping persisted workspace state. | `P1` | `P1` | **Not Implemented** |
 | `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Validated** |
@@ -257,8 +279,10 @@
 | `SEC-19` | **Process-per-tenant + hardware MPK isolation** | Defend multi-tenant workers against Spectre/side-channel reads. | `P1` | `P1` | **Not Implemented** |
 | `SEC-20` | **Prompt-injection DLP & DNS/egress firewall** | Block covert DNS/HTTP exfiltration of private workspace data. | `P1` | `P1` | **Not Implemented** |
 | `SEC-21` | **Verifiable rollout receipts** | Signed cryptographic proofs of (module, seed, actions, fuel, reward). | `P2` | `P2` | **Not Implemented** |
-| `SEC-22` | **Linux host outer jail (seccomp-bpf + Landlock)** | Wrap Wasmer host runner in an unprivileged Linux syscall jail. | `P0` | `P0-Scale` | **Not Implemented** |
+| `SEC-22` | **Linux host outer jail (seccomp-bpf + Landlock)** | Wrap Wasmer host runner in an unprivileged Linux syscall jail. | `P0` | `P0-Scale` | **Implemented** |
 | `SEC-23` | **SOC 2 / HIPAA / Zero-Data-Retention mode** | Ephemeral zeroed memory & compliance logging. | `P1` | `P1` | **Validated** |
+| `SEC-24` | **Hardware attestation and confidential computing** | Prove to a customer which code is running, and keep their data encrypted in memory, using TDX, SEV-SNP or Arm CCA. | `P1` | `P1` | **Not Implemented** |
+| `SEC-25` | **Desktop sandboxes for computer-use agents** | An agent drives a full graphical desktop inside a sandbox that can be forked and rewound. | `P1` | `P1` | **Not Implemented** |
 
 ## 11. Developer SDKs & APIs
 
@@ -329,6 +353,57 @@
 | `INF-17` | **Customer parity harness** | Validate complete workload migration. | `P0` | `P0-Launch` | **Validated** |
 | `INF-18` | **OEM runtime licensing** | Distribute Wasmer through cloud providers. | `P2` | `P2` | **Not Implemented** |
 
+## 14. Unified Control Plane
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `CTL-01` | **Single world resource model** | One object, the world, with one lifecycle (create, run, fork, checkpoint, hibernate, migrate, delete) that every market uses. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-02` | **One control API schema** | One versioned API definition for every operation. REST/gRPC (SDK-16), the CLI and all SDKs are generated from it. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-03` | **One scheduler and placement engine** | One scheduler places every world on cores, machines and GPUs using priority, deadline, locality and cost. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-04` | **One metadata and state store** | One consistent store for world records, checkpoint indexes, leases and ownership. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-05` | **Declarative world manifest** | One file describes a world: image, limits, permissions, storage, triggers and GPU needs. | `P1` | `P1` | **Not Implemented** |
+| `CTL-06` | **One policy engine** | Permissions, quotas, egress rules and budgets are decided in one place and enforced everywhere. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-07` | **Namespaces and ownership** | Organization, project and world names with clear ownership, used by isolation, access control, metering and billing. | `P1` | `P1` | **Not Implemented** |
+| `CTL-08` | **One binary with build profiles** | The same code base builds laptop, server, edge and embedded profiles that include only the subsystems each needs. | `P1` | `P1` | **Not Implemented** |
+
+## 15. Plugin & Host Interface Layer
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `PLG-01` | **WebAssembly Component Model** | Run components and link them through typed interfaces. | `P1` | `P1` | **Not Implemented** |
+| `PLG-02` | **Typed host interface definitions** | Every host capability is declared once in an interface language, and guest and host bindings are generated from it. | `P1` | `P1` | **Not Implemented** |
+| `PLG-03` | **Host extension points** | A host application declares hooks, and customer code implements them inside a sandbox. | `P0` | `P0-Launch` | **Partially Implemented** |
+| `PLG-04` | **Embedding SDKs for more host languages** | Embed the runtime from Go, Java, .NET, Node, Swift and Kotlin, not only Python and Rust. | `P1` | `P1` | **Partially Implemented** |
+| `PLG-05` | **Plugin versioning and staged rollout** | Ship a new plugin version to some tenants first, compare, and roll back in one step. | `P1` | `P1` | **Not Implemented** |
+
+## 16. GPU, Graphics & Device Interface
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `GPU-01` | **WebGPU for guests** | Guest programs use the GPU for compute and rendering through the standard WebGPU interface. | `P1` | `P1` | **Partially Implemented** |
+| `GPU-02` | **Neural-network inference interface** | Guests load a model and run inference through one interface with host CPU, GPU and NPU backends. | `P1` | `P1` | **Not Implemented** |
+| `GPU-03` | **GPU sharing and isolation** | Several tenants share a GPU with memory limits, time slices and no data leaking between them. | `P0` | `P0-Launch` | **Not Implemented** |
+| `GPU-04` | **Shared model weights** | Model weights are mapped once, read-only, and shared by every world that uses them. | `P1` | `P1` | **Not Implemented** |
+| `GPU-05` | **GPU state in checkpoints** | A checkpoint either saves GPU state or records how to rebuild it, so fork and restore work for GPU programs. | `P1` | `P1` | **Not Implemented** |
+| `GPU-06` | **Distributed inference scheduling** | Route and batch inference requests across GPUs and machines. | `P1` | `P1` | **Not Implemented** |
+| `GPU-07` | **Same GPU program in the browser** | The same guest binary uses WebGPU in a browser and on a server. | `P2` | `P2` | **Partially Implemented** |
+| `GPU-08` | **Windows, input, audio and video** | Guests open windows, read keyboard, mouse and gamepad input, and play and decode audio and video. | `P2` | `P2` | **Partially Implemented** |
+| `GPU-09` | **GPU training from guests** | A guest runs training and fine-tuning steps on host GPUs. | `P1` | `P1` | **Not Implemented** |
+| `GPU-10` | **Training data loader path** | Stream dataset shards from storage to the GPU without extra copies. | `P1` | `P1` | **Not Implemented** |
+| `GPU-11` | **Training job checkpoint and resume** | Stop a training job and resume it on another machine with the same result. | `P1` | `P1` | **Not Implemented** |
+
+## 17. Durable Events, Queues & Streams
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `EVT-01` | **Durable timers and sleep** | Code can wait for minutes or months and resume at the right time after any restart. | `P0` | `P0-Launch` | **Not Implemented** |
+| `EVT-02` | **Durable queues** | Messages between worlds survive crashes and are delivered at least once, with duplicates removed. | `P0` | `P0-Launch` | **Not Implemented** |
+| `EVT-03` | **Durable ordered streams** | An append-only log with ordered replay and a saved position per consumer. | `P1` | `P1` | **Not Implemented** |
+| `EVT-04` | **Replicated journal** | Events and state survive the loss of a machine because they are written to more than one. | `P0` | `P0-Launch` | **Not Implemented** |
+| `EVT-05` | **Durable waits on outside events** | Code waits for a person, a webhook or another world, and the wait survives restarts. | `P1` | `P1` | **Not Implemented** |
+| `EVT-06` | **State change and message in one step** | A world's state update and the messages it sends or consumes commit together or not at all. | `P1` | `P1` | **Not Implemented** |
+| `EVT-07` | **Signals and queries** | Send a message to a running world, or read its state, without stopping it. | `P1` | `P1` | **Not Implemented** |
+
 ## 18. AI App Generator & Preview-to-Edge Infrastructure (Track B)
 
 | ID | Capability | Requirement | Priority | Tier | Current Status |
@@ -349,6 +424,8 @@
 | `WEB-02` | **Coupled Headless Browser + Wasmer Agent CoW Controller** | Snapshot cookies, localStorage, and Wasm agent state together. | `P1` | `P1` | **Not Implemented** |
 | `WEB-03` | **Per-sandbox residential proxy & cookie-jar isolation** | Route crawler sandboxes through isolated proxy tunnels. | `P1` | `P1` | **Not Implemented** |
 | `WEB-04` | **Deterministic Web Time-Machine HTTP/DOM cassettes** | Record live websites into branchable deterministic Wasm worlds for Web-Agent RL. | `P1` | `P1` | **Not Implemented** |
+| `WEB-05` | **JavaScript and DOM execution in the sandbox** | Run a page's scripts and build its DOM inside a world, so pages can be forked and replayed. | `P1` | `P1` | **Not Implemented** |
+| `WEB-06` | **In-page agent and extension sandbox** | Run agent code inside a real browser tab with limited permissions. | `P2` | `P2` | **Not Implemented** |
 
 ## 20. GPU Inference Bridge & Hardware Acceleration
 
@@ -359,6 +436,70 @@
 | `ACC-03` | **Co-located GPU-node CPU governor (wasmer-rolloutd)** | Isolate spare CPU cores/RAM on 8xH100 nodes without starving NCCL/GPU drivers. | `P0` | `P0-Scale` | **Not Implemented** |
 | `ACC-04` | **ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through** | Maximize vector throughput for NumPy, DuckDB, and physics engines. | `P1` | `P1` | **Partially Implemented** |
 | `ACC-05` | **RDMA / NVMe-oF fast remote checkpoint streaming** | Stream compressed checkpoints across multi-rack training clusters. | `P2` | `P2` | **Not Implemented** |
+
+## 21. Workflow Execution (layer over sections 7, 14 and 17)
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `WFL-01` | **Workflows as ordinary code** | A workflow is normal code whose steps are durable, with no separate language. | `P1` | `P1` | **Not Implemented** |
+| `WFL-02` | **Declarative workflow definitions** | Workflows written as a graph in YAML or JSON run on the same runtime as code workflows. | `P2` | `P2` | **Not Implemented** |
+| `WFL-03` | **Retry, timeout and backoff policy** | Each step declares how it retries and when it gives up. | `P1` | `P1` | **Not Implemented** |
+| `WFL-04` | **Workflow versions side by side** | Old runs finish on the old version while new runs start on the new one. | `P1` | `P1` | **Not Implemented** |
+| `WFL-05` | **Child workflows and fan-out** | A workflow starts many children, waits for them, and combines the results. | `P1` | `P1` | **Not Implemented** |
+| `WFL-06` | **Run search and inspection** | List, search and inspect every run and its step history. | `P1` | `P1` | **Not Implemented** |
+| `WFL-07` | **Connector library** | Ready-made steps for HTTP, databases, queues and common SaaS products. | `P2` | `P2` | **Not Implemented** |
+| `WFL-08` | **Migration adapters** | Run existing Temporal, Step Functions or Airflow definitions with small changes. | `P2` | `P2` | **Not Implemented** |
+
+## 22. Real-Time Data Processing (layer over sections 5, 8 and 17)
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `STR-01` | **Stream source and sink connectors** | Read from and write to Kafka, Kinesis, Pulsar and NATS. | `P1` | `P1` | **Not Implemented** |
+| `STR-02` | **Windowed keyed state** | Per-key state with time windows, saved by checkpoints. | `P1` | `P1` | **Not Implemented** |
+| `STR-03` | **Event time and watermarks** | Handle late and out-of-order events correctly. | `P1` | `P1` | **Not Implemented** |
+| `STR-04` | **Exactly-once stream processing** | Each event changes state once, even across crashes. | `P1` | `P1` | **Not Implemented** |
+| `STR-05` | **Sandboxed functions inside data engines** | Run user functions inside DuckDB, Postgres, Flink or Spark at near-native speed. | `P1` | `P1` | **Not Implemented** |
+| `STR-06` | **Change-data-capture ingestion** | Follow a database's change log as a stream. | `P2` | `P2` | **Not Implemented** |
+
+## 23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `SYN-01` | **Generation pipeline** | Fan a generator out across many worlds and collect the samples. | `P1` | `P1` | **Not Implemented** |
+| `SYN-02` | **Verifier plug-ins with accept and reject records** | Each sample is run through checks (tests, proofs, executions) and the result is recorded. | `P0` | `P0-Launch` | **Not Implemented** |
+| `SYN-03` | **Dataset export** | Write accepted samples as Parquet, JSONL or Hugging Face datasets. | `P1` | `P1` | **Not Implemented** |
+| `SYN-04` | **Provenance per sample** | Every sample records its generator, seed, model, verifier and world fingerprint. | `P1` | `P1` | **Not Implemented** |
+| `SYN-05` | **Duplicate and diversity scoring** | Remove near-duplicates and measure how varied the dataset is. | `P2` | `P2` | **Not Implemented** |
+| `SYN-06` | **Quality scoring with judge models** | Score samples with judge or embedding models and filter by score. | `P1` | `P1` | **Not Implemented** |
+| `SYN-07` | **Personal data and licence filters** | Detect and remove personal data and licensed content before export. | `P1` | `P1` | **Not Implemented** |
+
+## 24. Embedded Systems & Local AI
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `EMB-01` | **Small-footprint runtime build** | A runtime build small enough for phones, gateways and appliances, with a stated size and memory budget. | `P1` | `P1` | **Not Implemented** |
+| `EMB-02` | **Interpreter tier for platforms that forbid JIT** | Run on iOS, consoles and locked-down devices where generating code at run time is not allowed. | `P1` | `P1` | **Not Implemented** |
+| `EMB-03` | **Microcontroller and RTOS targets** | Ahead-of-time compiled modules for Cortex-M and RISC-V under Zephyr or FreeRTOS. | `P2` | `P2` | **Not Implemented** |
+| `EMB-04` | **Fixed memory budget** | Run with a hard memory ceiling and no allocation after start. | `P1` | `P1` | **Not Implemented** |
+| `EMB-05` | **Signed over-the-air updates with rollback** | Update modules in the field, verify the signature, and roll back if the new one fails. | `P1` | `P1` | **Not Implemented** |
+| `EMB-06` | **Offline operation and sync** | Work with no network and reconcile state when it returns. | `P2` | `P2` | **Not Implemented** |
+| `EMB-07` | **On-device model inference** | Run models on the device's own CPU, GPU or NPU. | `P1` | `P1` | **Not Implemented** |
+| `EMB-08` | **Mobile app embedding** | Ship the runtime inside iOS and Android apps. | `P1` | `P1` | **Partially Implemented** |
+| `EMB-09` | **Hardware input and output** | Guests reach GPIO, I2C, SPI, serial ports and sensors through permissioned interfaces. | `P2` | `P2` | **Not Implemented** |
+| `EMB-10` | **Power-aware scheduling** | Batch work and sleep cores to meet a power budget. | `P2` | `P2` | **Not Implemented** |
+
+## 25. Gaming & Interactive Execution
+
+| ID | Capability | Requirement | Priority | Tier | Current Status |
+| --- | --- | --- | --- | --- | --- |
+| `GAM-01` | **Frame-paced execution** | Game code runs inside a fixed frame budget with no compile or reclaim pauses. | `P2` | `P2` | **Not Implemented** |
+| `GAM-02` | **Console and mobile targets** | Run on consoles and phones, where code generation at run time is restricted. | `P2` | `P2` | **Not Implemented** |
+| `GAM-03` | **Sandboxed mods and user content** | Players' code runs with limits and cannot harm the game or other players. | `P2` | `P2` | **Not Implemented** |
+| `GAM-04` | **Rollback netcode from snapshots** | Rewind and replay game state within a frame for network play. | `P2` | `P2` | **Not Implemented** |
+| `GAM-05` | **Hot reload that keeps state** | Change game code while it runs without losing the session. | `P2` | `P2` | **Not Implemented** |
+| `GAM-06` | **Asset streaming** | Map and stream large assets without loading them fully. | `P2` | `P2` | **Not Implemented** |
+| `GAM-07` | **Identical simulation on every platform** | The same inputs give the same game state on every CPU and operating system. | `P2` | `P2` | **Not Implemented** |
+| `GAM-08` | **Game engine integrations** | Use the runtime from Unreal, Unity and Godot. | `P2` | `P2` | **Not Implemented** |
 
 ## Benchmark & Validation Suites
 
@@ -382,3 +523,9 @@
 | `BENCH-16` | **8xH100 End-to-End Cluster TCO Bench** | Dollar cost per 1M episodes & GPU stall reduction on Qwen2.5-7B + vLLM + veRL GRPO | veRL + Docker/SandboxFusion, Modal, E2B, Prime Sandboxes | **Not Implemented** | `benchmarks/` |
 | `BENCH-17` | **InstaBoot App-Preview Wake Race (Track B)** | <50 ms full-stack Python/PHP wake-from-sleep + coupled App+DB prompt undo | Docker/Cloud Run, Fly.io, WebContainers, Blaxel | **Not Implemented** | `benchmarks/` |
 | `BENCH-18` | **Web Time-Machine Bench (Track C)** | Deterministic branchable multi-turn Web-Agent RL over recorded HTTP/DOM cassettes | Live headless browser pools | **Not Implemented** | `benchmarks/` |
+| `BENCH-19` | **Control Plane Bench** | World create, place, hibernate and migrate rates and tail latency through the one control API | Kubernetes, Nomad, Fly Machines, Firecracker fleet managers | **Not Implemented** | `benchmarks/control-plane/` |
+| `BENCH-20` | **Workflow & Durable Events Bench** | Durable step, timer and queue throughput, recovery time and duplicate rate | Temporal, Restate, DBOS, AWS Step Functions, Inngest | **Not Implemented** | `benchmarks/workflows/` |
+| `BENCH-21` | **Stream Processing Bench** | Events per second, end-to-end latency and exactly-once recovery with sandboxed functions | Flink, Kafka Streams, Arroyo, RisingWave | **Not Implemented** | `benchmarks/streams/` |
+| `BENCH-22` | **GPU & Inference Bench** | Guest WebGPU and inference overhead against native, and tenants per GPU | Native wgpu/Dawn, ONNX Runtime, llama.cpp, WasmEdge wasi-nn | **Not Implemented** | `benchmarks/gpu/` |
+| `BENCH-23` | **Embedded Footprint Bench** | Binary size, memory floor, start time and speed on phone-class and microcontroller-class hardware | WAMR, wasm3, wasmi, Wasmtime (Pulley) | **Not Implemented** | `benchmarks/embedded/` |
+| `BENCH-24` | **Frame Pacing & Rollback Bench** | Frame-time p99 and p99.9, and rollback cost per frame, for sandboxed game code | Native C++, Lua/LuaJIT, C# (Unity), Wasmtime | **Not Implemented** | `benchmarks/gaming/` |

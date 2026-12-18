@@ -11,6 +11,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CAP_JSON = ROOT / "knowledge-base" / "data" / "capabilities.json"
 
+BASELINE = 220  # rows in the original specification, sections 1-13
+
+
+def section_number(section):
+    return int(section.split(".", 1)[0])
+
+
+def market_map(data, by_sec):
+    """The shared core and, per market, the sections it is built from."""
+    names = {section_number(s): s for s in by_sec}
+    core = ", ".join(str(n) for n in data.get("core_sections", []))
+    lines = [
+        "## How the sections fit together",
+        "",
+        f"Sections {core} are the shared core: one engine, one control plane, one plugin interface, one GPU interface and one event system. "
+        "Every other section is a thin layer that reuses the core. A market is served by combining sections, not by building a separate product.",
+        "",
+        "| # | Market | Built from sections | Capabilities | Validated | Not started |",
+        "| --- | --- | --- | ---: | ---: | ---: |",
+    ]
+    for m in data.get("markets", []):
+        items = [c for n in m["sections"] for c in by_sec[names[n]]]
+        done = sum(c["status"] == "Validated" for c in items)
+        todo = sum(c["status"] == "Not Implemented" for c in items)
+        lines.append(f"| {m['id']} | {m['name']} | {', '.join(str(n) for n in m['sections'])} | {len(items)} | {done} | {todo} |")
+    return lines + [""]
+
+
 STATUS_BADGE = {
     "Validated": "Validated",
     "Implemented": "Implemented",
@@ -38,11 +66,13 @@ def main():
     spec_lines = [
         "# Wasmer 8 — Unified Execution Infrastructure Master Specification",
         "",
-        f"**Total Capabilities Tracked:** `{len(caps)}` (`220` baseline + `56` extended, zero features cut) · **Benchmark Suites:** `{len(benches)}` · **Last Updated:** `{data['updated_at_utc']}`",
+        f"**Total Capabilities Tracked:** `{len(caps)}` (`{BASELINE}` baseline + `{len(caps) - BASELINE}` extended, zero features cut) · **Benchmark Suites:** `{len(benches)}` · **Last Updated:** `{data['updated_at_utc']}`",
         "",
         "> Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.",
         "",
     ]
+    if data.get("markets"):
+        spec_lines += market_map(data, by_sec)
     for sec, items in by_sec.items():
         spec_lines.append(f"## {sec}")
         spec_lines.append("")

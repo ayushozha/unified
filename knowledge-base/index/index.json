@@ -206,7 +206,7 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/engine",
       "files": 152,
-      "lines": 47750,
+      "lines": 47754,
       "fns": 2521,
       "pub_fns": 1498,
       "flag_file_counts": {
@@ -261,6 +261,26 @@
       }
     },
     {
+      "slug": "wasmer-engine__wasmer-outer-jail",
+      "crate": "wasmer-outer-jail",
+      "tree": "wasmer-engine",
+      "path": "vendor/wasmer-engine/lib/outer-jail",
+      "files": 7,
+      "lines": 3325,
+      "fns": 68,
+      "pub_fns": 32,
+      "flag_file_counts": {
+        "unsafe": 2,
+        "mmap-cow": 3,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-engine__wasmer-types",
       "crate": "wasmer-types",
       "tree": "wasmer-engine",
@@ -285,19 +305,19 @@
       "crate": "wasmer-vm",
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/vm",
-      "files": 39,
-      "lines": 20423,
-      "fns": 931,
-      "pub_fns": 422,
+      "files": 41,
+      "lines": 21467,
+      "fns": 979,
+      "pub_fns": 445,
       "flag_file_counts": {
-        "unsafe": 31,
-        "mmap-cow": 7,
+        "unsafe": 33,
+        "mmap-cow": 9,
         "globals": 5,
         "tables": 6,
         "dlopen": 0,
         "asyncify": 0,
         "locks": 8,
-        "panics": 24
+        "panics": 25
       }
     },
     {
@@ -805,10 +825,10 @@
       "crate": "wasmer-rl-python",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/rl-python",
-      "files": 3,
-      "lines": 977,
-      "fns": 57,
-      "pub_fns": 2,
+      "files": 4,
+      "lines": 1196,
+      "fns": 71,
+      "pub_fns": 4,
       "flag_file_counts": {
         "unsafe": 1,
         "mmap-cow": 0,
@@ -845,10 +865,10 @@
       "crate": "wasmer-world",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/world",
-      "files": 13,
-      "lines": 2299,
-      "fns": 116,
-      "pub_fns": 59,
+      "files": 14,
+      "lines": 2673,
+      "fns": 127,
+      "pub_fns": 62,
       "flag_file_counts": {
         "unsafe": 2,
         "mmap-cow": 0,
@@ -856,7 +876,7 @@
         "tables": 0,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 3,
+        "locks": 4,
         "panics": 4
       }
     },
@@ -1285,19 +1305,19 @@
       "crate": "wlk-record",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/record",
-      "files": 8,
-      "lines": 1667,
-      "fns": 63,
-      "pub_fns": 22,
+      "files": 10,
+      "lines": 3193,
+      "fns": 125,
+      "pub_fns": 37,
       "flag_file_counts": {
-        "unsafe": 0,
+        "unsafe": 1,
         "mmap-cow": 0,
         "globals": 0,
         "tables": 0,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 1,
-        "panics": 3
+        "locks": 2,
+        "panics": 4
       }
     },
     {

@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02d",
+  "timestamp_utc": "2026-12-17T11:37:20Z",
+  "touched_crates": [
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "benchmarks/wlk/reactor_sessions.py",
+    "vendor/wasmer-next/lib/sdk/world/reactor.md",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/reactor.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "Reactor::compile",
+    "Reactor::checkout",
+    "ReactorSession::call"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "Bound the module, pages, table and messages. The reported sample covers the entire driver after sequential runs. Final physical footprint and RSS were 3,998,152 and 13,721,600 bytes, then 4,022,728 and 13,737,984 bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Isolation",
+      "verification": "Retain a thread-local executor and weak references. Save live displaced sessions, restore memory, tables and globals, and invalidate failed state before reuse."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Validate the guest layout before boot. Block imports, start functions, passive segments and hidden tables. Enforce deadlines and fuel including boot."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Release mode with the Cranelift backend on ARM64 macOS. No unverified native modules or target-specific calling conventions."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Compile once. Track disjoint 64 KiB spans for requests, standard output and results. Copy replies before the next mount."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Keep the existing World API. Require a separate import-free reactor interface and bind each live checkout to its worker thread."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "One observation spans ten stateful additions including creation and close. Initial setup and first use are separate. Throughput counts complete sessions. Warm p50 / p95 / p99 were 59,792 / 70,542 / 78,292 ns, then 4,833 / 6,500 / 10,458 ns. Throughput was 16412.39 and 191854.61 verified operations per second."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "One focused branch with an isolated base.",
+      "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --release --offline --locked -p wasmer-world --lib --tests -- --test-threads=1",
+      "passed": true,
+      "summary": "54 passed across the library and integration tests, including nine reactor tests. Six ignored measurement or optional tests."
+    },
+    {
+      "command": "cargo +nightly test --release --offline --locked -p wasmer-world --doc -- --test-threads=1",
+      "passed": true,
+      "summary": "Four documentation tests passed."
+    },
+    {
+      "command": "cargo +nightly clippy --locked --release --offline -p wasmer-world --no-deps --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "Clippy passed. Cargo reports a future compatibility warning in proc-macro-error2."
+    },
+    {
+      "command": "rustfmt +nightly --edition=2024 --check with skip_children on changed Rust files and ruff check, format --check on the Python driver",
+      "passed": true,
+      "summary": "Formatting and driver lint passed."
+    },
+    {
+      "command": "python3 benchmarks/wlk/reactor_sessions.py",
+      "passed": true,
+      "summary": "Forty-one thousand and forty matching partial sums across eight fresh processes."
+    }
+  ],
+  "revert_strategy": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The complete branch diff was reversed in a spare Git index and matched the base tree.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true,
+  "scope": "Local technical gate only. No external review, merge or deployment."
+}

@@ -8200,6 +8200,7 @@ dependencies = [
 name = "wasmer-world"
 version = "8.0.0-alpha.1"
 dependencies = [
+ "futures",
  "libc",
  "rayon",
  "serde",
@@ -8208,6 +8209,8 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "wasmer-engine",
+ "wlk-record",
+ "wlk-syscalls",
 ]
 
 [[package]]
@@ -8806,6 +8809,7 @@ name = "wlk-record"
 version = "0.0.2"
 dependencies = [
  "bincode",
+ "libc",
  "sha2",
  "wlk-syscalls",
 ]

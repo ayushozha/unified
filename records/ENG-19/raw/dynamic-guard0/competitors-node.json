@@ -1,0 +1,200 @@
+{
+ "load_average_start": [
+  82.91552734375,
+  107.6640625,
+  88.052734375
+ ],
+ "node": "v26.6.0",
+ "sizes": [
+  {
+   "bytes": 1048576,
+   "node_v8_webassembly_alloc_plus_copy": {
+    "time_to_usable_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 16809.16129032258,
+      "p50": 14125,
+      "p95": 17250,
+      "p99": 86250
+     },
+     "copy_into_fresh_guest": {
+      "n": 31,
+      "mean": 73294.3870967742,
+      "p50": 70709,
+      "p95": 88084,
+      "p99": 110333
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 44823.967741935485,
+      "p50": 28084,
+      "p95": 77250,
+      "p99": 163958
+     },
+     "copy_into_fresh_guest": {
+      "n": 31,
+      "mean": 87186.7741935484,
+      "p50": 85709,
+      "p95": 101125,
+      "p99": 124041
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 75.8495145631068,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 31,
+     "mean": 45569.87096774193,
+     "p50": 33708,
+     "p95": 99083,
+     "p99": 200667
+    },
+    "bytes_copied": "1048576 per transfer, 1048576 per result copied out"
+   },
+   "pyodide_js_to_python_buffer": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 188814.4516129032,
+     "p50": 162250,
+     "p95": 259708,
+     "p99": 700125
+    },
+    "bytes_copied": "1048576 into the Pyodide Wasm heap per transfer",
+    "pure_python_sum_gib_per_s_p50": 0.8516219023309313,
+    "note": "NumPy for Pyodide needs a CDN download, so the reduction is pure Python"
+   },
+   "load_average_after": [
+    82.91552734375,
+    107.6640625,
+    88.052734375
+   ]
+  },
+  {
+   "bytes": 67108864,
+   "node_v8_webassembly_alloc_plus_copy": {
+    "time_to_usable_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 1333177.4838709678,
+      "p50": 1229167,
+      "p95": 1556625,
+      "p99": 3931583
+     },
+     "copy_into_fresh_guest": {
+      "n": 31,
+      "mean": 4548959.677419355,
+      "p50": 4609708,
+      "p95": 5069334,
+      "p99": 5105084
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 31,
+      "mean": 2407657.2580645164,
+      "p50": 2297125,
+      "p95": 2620833,
+      "p99": 4978708
+     },
+     "copy_into_fresh_guest": {
+      "n": 31,
+      "mean": 6607367.0322580645,
+      "p50": 6791458,
+      "p95": 8156542,
+      "p99": 10370250
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 60.333018958082555,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 31,
+     "mean": 3166341.35483871,
+     "p50": 2911667,
+     "p95": 4399708,
+     "p99": 10081083
+    },
+    "bytes_copied": "67108864 per transfer, 67108864 per result copied out"
+   },
+   "pyodide_js_to_python_buffer": {
+    "time_to_usable_ns": {
+     "n": 31,
+     "mean": 1478674.677419355,
+     "p50": 1334917,
+     "p95": 1755042,
+     "p99": 5012125
+    },
+    "bytes_copied": "67108864 into the Pyodide Wasm heap per transfer",
+    "pure_python_sum_gib_per_s_p50": 0.8951605828569587,
+    "note": "NumPy for Pyodide needs a CDN download, so the reduction is pure Python"
+   },
+   "load_average_after": [
+    82.91552734375,
+    107.6640625,
+    88.052734375
+   ]
+  },
+  {
+   "bytes": 1073741824,
+   "node_v8_webassembly_alloc_plus_copy": {
+    "time_to_usable_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 7,
+      "mean": 26301470.285714287,
+      "p50": 18676542,
+      "p95": 66804584,
+      "p99": 66804584
+     },
+     "copy_into_fresh_guest": {
+      "n": 7,
+      "mean": 183966434.7142857,
+      "p50": 220818083,
+      "p95": 265020917,
+      "p99": 265020917
+     }
+    },
+    "transfer_plus_first_full_guest_sum_ns": {
+     "copy_into_warm_guest_pages": {
+      "n": 7,
+      "mean": 42687446.428571425,
+      "p50": 34540167,
+      "p95": 83874000,
+      "p99": 83874000
+     },
+     "copy_into_fresh_guest": {
+      "n": 7,
+      "mean": 282558535.71428573,
+      "p50": 347415833,
+      "p95": 379877000,
+      "p99": 379877000
+     }
+    },
+    "warm_guest_simd_sum_gib_per_s_p50": 63.213622535656434,
+    "result_round_trip_ns_guest_memory_then_copy_out": {
+     "n": 7,
+     "mean": 62658767.71428572,
+     "p50": 45353750,
+     "p95": 173561584,
+     "p99": 173561584
+    },
+    "bytes_copied": "1073741824 per transfer, 1073741824 per result copied out"
+   },
+   "pyodide_js_to_python_buffer": {
+    "time_to_usable_ns": {
+     "n": 7,
+     "mean": 53224333.571428575,
+     "p50": 21449334,
+     "p95": 182493542,
+     "p99": 182493542
+    },
+    "bytes_copied": "1073741824 into the Pyodide Wasm heap per transfer",
+    "pure_python_sum_gib_per_s_p50": null,
+    "note": "NumPy for Pyodide needs a CDN download, so the reduction is pure Python"
+   },
+   "load_average_after": [
+    79.3984375,
+    106.52392578125,
+    87.76513671875
+   ]
+  }
+ ],
+ "pyodide": "314.0.8"
+}

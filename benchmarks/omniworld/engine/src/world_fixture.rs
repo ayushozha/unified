@@ -16,15 +16,20 @@ pub(crate) fn service_world(cache: Option<&Path>) -> (ThreadWorldPool, PooledPyt
     build(Some("chronolab-wheels"), true, cache)
 }
 
+/// The verified fixture directory: `UNIFIED_OMNI_FIXTURES` or the repository copy.
+pub(crate) fn fixtures_dir() -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    std::env::var_os("UNIFIED_OMNI_FIXTURES")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("../../../fixtures"))
+}
+
 fn build(
     wheels: Option<&str>,
     services: bool,
     cache: Option<&Path>,
 ) -> (ThreadWorldPool, PooledPythonWorld) {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let dir = std::env::var_os("UNIFIED_OMNI_FIXTURES")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("../../../fixtures"));
+    let dir = fixtures_dir();
     let cache = cache.unwrap_or(&dir);
     let wasm = dir.join("python313_unmodified.wasm");
     crate::verify_unmodified_python_wasm(&wasm);

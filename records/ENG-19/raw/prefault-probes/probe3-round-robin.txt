@@ -1,0 +1,39 @@
+12:52  up 5 days,  2:21, 2 users, load averages: 13.42 22.13 36.44
+    1 MiB memcpy-warm+sum      p50    0.066  p95    0.146 ms
+    1 MiB cow lazy             p50    0.179  p95    0.429 ms
+    1 MiB cow overlap x4       p50    0.242  p95    0.890 ms
+    1 MiB cow overlap x6       p50    0.301  p95    1.047 ms
+    1 MiB cow overlap x8       p50    0.354  p95    0.928 ms
+    1 MiB shared overlap x8    p50    0.364  p95    1.274 ms
+    1 MiB shared willneed-bg   p50    0.179  p95    0.385 ms
+   16 MiB memcpy-warm+sum      p50    0.909  p95    1.732 ms
+   16 MiB cow lazy             p50    3.020  p95    4.259 ms
+   16 MiB cow overlap x4       p50    1.225  p95    3.635 ms
+   16 MiB cow overlap x6       p50    1.038  p95    1.982 ms
+   16 MiB cow overlap x8       p50    1.153  p95    2.050 ms
+   16 MiB shared overlap x8    p50    1.002  p95    1.960 ms
+   16 MiB shared willneed-bg   p50    1.478  p95    2.107 ms
+   64 MiB memcpy-warm+sum      p50    5.665  p95   10.576 ms
+   64 MiB cow lazy             p50   14.410  p95   25.312 ms
+   64 MiB cow overlap x4       p50    5.614  p95   20.417 ms
+   64 MiB cow overlap x6       p50    4.287  p95   10.885 ms
+   64 MiB cow overlap x8       p50    4.341  p95   10.504 ms
+   64 MiB shared overlap x8    p50    3.717  p95   16.322 ms
+   64 MiB shared willneed-bg   p50    5.233  p95   18.857 ms
+  256 MiB memcpy-warm+sum      p50   27.929  p95   62.679 ms
+  256 MiB cow lazy             p50   65.075  p95  111.861 ms
+  256 MiB cow overlap x4       p50   16.852  p95   39.518 ms
+  256 MiB cow overlap x6       p50   15.805  p95   46.102 ms
+  256 MiB cow overlap x8       p50   16.453  p95   25.732 ms
+  256 MiB shared overlap x8    p50   15.562  p95   31.178 ms
+  256 MiB shared willneed-bg   p50   21.250  p95   66.804 ms
+ 1024 MiB memcpy-warm+sum      p50   82.581  p95  190.605 ms
+ 1024 MiB cow lazy             p50  234.921  p95  317.861 ms
+ 1024 MiB cow overlap x4       p50   70.648  p95  117.549 ms
+ 1024 MiB cow overlap x6       p50   63.286  p95  120.712 ms
+ 1024 MiB cow overlap x8       p50   65.727  p95  158.690 ms
+ 1024 MiB shared overlap x8    p50   55.272  p95   73.605 ms
+ 1024 MiB shared willneed-bg   p50   81.747  p95   97.062 ms
+12:52  up 5 days,  2:21, 2 users, load averages: 21.84 23.55 36.70
+
+[exited with code 0]

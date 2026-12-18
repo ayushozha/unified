@@ -1277,7 +1277,9 @@ version = "0.0.2"
 dependencies = [
  "bincode",
  "futures",
+ "libc",
  "sha2",
+ "tempfile",
  "wlk-abi",
  "wlk-syscalls",
  "wlk-vnet",

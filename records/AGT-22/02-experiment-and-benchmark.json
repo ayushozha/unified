@@ -1,0 +1,3379 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "AGT-22",
+  "capability_ids": [
+    "AGT-22",
+    "BENCH-09"
+  ],
+  "timestamp_utc": "2026-12-17T20:43:52Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "lockf -k ~/.local/share/unified-ci/timing.lock python3 benchmarks/wlk/http_cassette.py",
+  "method": "One loopback provider process timestamps every request (CLOCK_MONOTONIC), applies an effect once per Idempotency-Key and SIGKILLs the worker during a chosen request. Per-call interval is the gap between consecutive provider arrivals in one sequential workflow, so every system is timed by the same clock. Recovery is the time from SIGKILL to the next request the provider receives for that workflow. Systems run in rotating order each round. Each product uses its documented Python API, a 2 s activity/step timeout and 100 ms retry where it has one, and its recommended key in keyed runs. The machine was shared with other agents' builds; load averages are recorded next to every run.",
+  "baseline_metrics": {
+    "system": "raw: the same HTTP client with no durability layer",
+    "per_call_interval_ns": {
+      "n": 378,
+      "mean": 324965.72,
+      "p50": 310917,
+      "p95": 418500,
+      "p99": 541416,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "calls_per_second": 3126.09,
+    "agent_end_memory_bytes": {
+      "ri_phys_footprint_median": 20644344,
+      "rss_median": 32063488
+    },
+    "p50_added_over_raw_ns": 0,
+    "context": {
+      "calls_per_workflow": 64,
+      "rounds": 6,
+      "load_average_start": [
+        10.86,
+        38.19,
+        62.1
+      ],
+      "load_average_end": [
+        36.65,
+        35.7,
+        49.39
+      ],
+      "load_average_per_overhead_run": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          10.47,
+          37.66,
+          61.78
+        ],
+        [
+          10.47,
+          37.66,
+          61.78
+        ],
+        [
+          10.47,
+          37.66,
+          61.78
+        ],
+        [
+          10.47,
+          37.66,
+          61.78
+        ],
+        [
+          10.47,
+          37.66,
+          61.78
+        ],
+        [
+          9.95,
+          37.1,
+          61.44
+        ],
+        [
+          9.95,
+          37.1,
+          61.44
+        ],
+        [
+          9.95,
+          37.1,
+          61.44
+        ],
+        [
+          9.95,
+          37.1,
+          61.44
+        ],
+        [
+          9.56,
+          36.57,
+          61.11
+        ],
+        [
+          9.56,
+          36.57,
+          61.11
+        ],
+        [
+          9.56,
+          36.57,
+          61.11
+        ],
+        [
+          9.56,
+          36.57,
+          61.11
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          9.59,
+          36.13,
+          60.81
+        ],
+        [
+          8.9,
+          35.54,
+          60.46
+        ],
+        [
+          8.9,
+          35.54,
+          60.46
+        ],
+        [
+          8.9,
+          35.54,
+          60.46
+        ],
+        [
+          8.9,
+          35.54,
+          60.46
+        ],
+        [
+          8.9,
+          35.54,
+          60.46
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.67,
+          35.05,
+          60.14
+        ],
+        [
+          8.14,
+          34.5,
+          59.79
+        ],
+        [
+          8.14,
+          34.5,
+          59.79
+        ],
+        [
+          8.14,
+          34.5,
+          59.79
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.89,
+          34.01,
+          59.47
+        ],
+        [
+          7.73,
+          33.55,
+          59.16
+        ],
+        [
+          7.73,
+          33.55,
+          59.16
+        ],
+        [
+          7.73,
+          33.55,
+          59.16
+        ],
+        [
+          7.73,
+          33.55,
+          59.16
+        ],
+        [
+          7.73,
+          33.55,
+          59.16
+        ],
+        [
+          9.28,
+          33.44,
+          58.97
+        ],
+        [
+          9.28,
+          33.44,
+          58.97
+        ]
+      ],
+      "postgres_wal_sync_method_synchronous_commit_fsync": [
+        "open_datasync",
+        "on",
+        "on"
+      ]
+    }
+  },
+  "candidate_metrics": {
+    "cassette-host": {
+      "per_call_interval_ns": {
+        "n": 378,
+        "mean": 324932.87,
+        "p50": 313500,
+        "p95": 447417,
+        "p99": 569708,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "calls_per_second": 3126.41,
+      "agent_end_memory_bytes": {
+        "ri_phys_footprint_median": 22757952,
+        "rss_median": 34799616
+      },
+      "p50_added_over_raw_ns": 2583,
+      "recovery_keyed": {
+        "crashes": 8,
+        "completed": 8,
+        "refused_for_host_decision": 0,
+        "kill_to_next_request_ns": {
+          "n": 8,
+          "mean": 68402692.62,
+          "p50": 68182042,
+          "p95": 76269208,
+          "p99": 76269208,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "restart_to_next_request_ns": {
+          "n": 8,
+          "mean": 67190104.12,
+          "p50": 67279042,
+          "p95": 74949833,
+          "p99": 74949833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "duplicate_requests": 8,
+        "duplicate_effects": 0,
+        "trials": [
+          {
+            "index": 12,
+            "phase": "before",
+            "load": [
+              9.28,
+              33.44,
+              58.97
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 64732166,
+            "restart_to_next_request_ns": 63738791,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 49,
+            "phase": "before",
+            "load": [
+              12.3,
+              31.29,
+              57.02
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 69742791,
+            "restart_to_next_request_ns": 68063083,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 20,
+            "phase": "before",
+            "load": [
+              21.81,
+              31.22,
+              55.8
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 72143959,
+            "restart_to_next_request_ns": 71170167,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 37,
+            "phase": "after",
+            "load": [
+              26.82,
+              31.38,
+              54.73
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 70942125,
+            "restart_to_next_request_ns": 69010334,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 53,
+            "phase": "after",
+            "load": [
+              27.06,
+              30.93,
+              53.5
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 64103875,
+            "restart_to_next_request_ns": 63155875,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 44,
+            "phase": "before",
+            "load": [
+              28.05,
+              30.41,
+              52.25
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 76269208,
+            "restart_to_next_request_ns": 74949833,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 6,
+            "phase": "before",
+            "load": [
+              29.89,
+              30.71,
+              51.49
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 68182042,
+            "restart_to_next_request_ns": 67279042,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 15,
+            "phase": "after",
+            "load": [
+              37.92,
+              32.62,
+              51.22
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 61105375,
+            "restart_to_next_request_ns": 60153708,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          }
+        ]
+      },
+      "recovery_product_default": {
+        "crashes": 4,
+        "completed": 0,
+        "refused_for_host_decision": 4,
+        "kill_to_next_request_ns": null,
+        "restart_to_next_request_ns": null,
+        "duplicate_requests": 0,
+        "duplicate_effects": 0,
+        "trials": [
+          {
+            "index": 53,
+            "phase": "after",
+            "load": [
+              41.03,
+              33.65,
+              50.72
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 53,
+            "effects": 53,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 4,
+            "phase": "before",
+            "load": [
+              46.1,
+              35.86,
+              50.95
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 4,
+            "effects": 4,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 17,
+            "phase": "before",
+            "load": [
+              39.3,
+              35.3,
+              50.23
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 17,
+            "effects": 17,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 46,
+            "phase": "after",
+            "load": [
+              44.06,
+              36.77,
+              50.33
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 46,
+            "effects": 46,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          }
+        ]
+      }
+    },
+    "cassette-guest": {
+      "per_call_interval_ns": {
+        "n": 378,
+        "mean": 368514.33,
+        "p50": 338666,
+        "p95": 511792,
+        "p99": 824625,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "calls_per_second": 2756.67,
+      "agent_end_memory_bytes": {
+        "ri_phys_footprint_median": 421430472,
+        "rss_median": 641417216
+      },
+      "p50_added_over_raw_ns": 27749,
+      "recovery_keyed": {
+        "crashes": 8,
+        "completed": 8,
+        "refused_for_host_decision": 0,
+        "kill_to_next_request_ns": {
+          "n": 8,
+          "mean": 1726102047,
+          "p50": 1739092958,
+          "p95": 1820893250,
+          "p99": 1820893250,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "restart_to_next_request_ns": {
+          "n": 8,
+          "mean": 1714857724.12,
+          "p50": 1728602833,
+          "p95": 1807892875,
+          "p99": 1807892875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "duplicate_requests": 8,
+        "duplicate_effects": 0,
+        "trials": [
+          {
+            "index": 5,
+            "phase": "after",
+            "load": [
+              9.28,
+              33.44,
+              58.97
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1774515625,
+            "restart_to_next_request_ns": 1762172417,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 40,
+            "phase": "before",
+            "load": [
+              12.3,
+              31.29,
+              57.02
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1756922792,
+            "restart_to_next_request_ns": 1749153250,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 29,
+            "phase": "after",
+            "load": [
+              21.81,
+              31.22,
+              55.8
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1675032125,
+            "restart_to_next_request_ns": 1661412583,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 29,
+            "phase": "before",
+            "load": [
+              26.82,
+              31.38,
+              54.73
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1820893250,
+            "restart_to_next_request_ns": 1807892875,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 7,
+            "phase": "before",
+            "load": [
+              27.06,
+              30.93,
+              53.5
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1739092958,
+            "restart_to_next_request_ns": 1728602833,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 32,
+            "phase": "before",
+            "load": [
+              28.05,
+              30.41,
+              52.25
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1580670042,
+            "restart_to_next_request_ns": 1563878959,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 35,
+            "phase": "before",
+            "load": [
+              29.89,
+              30.71,
+              51.49
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1757896667,
+            "restart_to_next_request_ns": 1750546959,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 44,
+            "phase": "before",
+            "load": [
+              37.92,
+              32.62,
+              51.22
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 1703792917,
+            "restart_to_next_request_ns": 1695201917,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          }
+        ]
+      },
+      "recovery_product_default": {
+        "crashes": 4,
+        "completed": 0,
+        "refused_for_host_decision": 4,
+        "kill_to_next_request_ns": null,
+        "restart_to_next_request_ns": null,
+        "duplicate_requests": 0,
+        "duplicate_effects": 0,
+        "trials": [
+          {
+            "index": 57,
+            "phase": "before",
+            "load": [
+              41.03,
+              33.65,
+              50.72
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 57,
+            "effects": 57,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 43,
+            "phase": "after",
+            "load": [
+              46.1,
+              35.86,
+              50.95
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 43,
+            "effects": 43,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 41,
+            "phase": "after",
+            "load": [
+              39.3,
+              35.3,
+              50.23
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 41,
+            "effects": 41,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 40,
+            "phase": "before",
+            "load": [
+              44.06,
+              36.77,
+              50.33
+            ],
+            "completed": false,
+            "refused": true,
+            "kill_to_next_request_ns": null,
+            "restart_to_next_request_ns": null,
+            "requests": 40,
+            "effects": 40,
+            "duplicate_requests": 0,
+            "duplicate_effects": 0
+          }
+        ]
+      }
+    },
+    "cassette-guest-standby": {
+      "recovery_keyed": {
+        "crashes": 8,
+        "completed": 8,
+        "refused_for_host_decision": 0,
+        "kill_to_next_request_ns": {
+          "n": 8,
+          "mean": 16629135.25,
+          "p50": 15573833,
+          "p95": 21763291,
+          "p99": 21763291,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "restart_to_next_request_ns": null,
+        "duplicate_requests": 8,
+        "duplicate_effects": 0,
+        "trials": [
+          {
+            "index": 42,
+            "phase": "before",
+            "load": [
+              12.15,
+              31.89,
+              57.53
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 13105375,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 48,
+            "phase": "after",
+            "load": [
+              19.2,
+              31.06,
+              56.03
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 14510042,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 30,
+            "phase": "after",
+            "load": [
+              26.87,
+              31.55,
+              55.07
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 17570583,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 32,
+            "phase": "after",
+            "load": [
+              27.3,
+              31.12,
+              53.96
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 19501750,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 26,
+            "phase": "before",
+            "load": [
+              25.03,
+              29.94,
+              52.35
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 17133458,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 56,
+            "phase": "before",
+            "load": [
+              30.57,
+              30.87,
+              51.79
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 13874750,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 56,
+            "phase": "after",
+            "load": [
+              38.26,
+              32.5,
+              51.4
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 15573833,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          },
+          {
+            "index": 26,
+            "phase": "before",
+            "load": [
+              36.61,
+              32.57,
+              50.55
+            ],
+            "completed": true,
+            "effects_seen_by_agent": 64,
+            "kill_to_next_request_ns": 21763291,
+            "restart_to_next_request_ns": null,
+            "requests": 65,
+            "effects": 64,
+            "duplicate_requests": 1,
+            "duplicate_effects": 0
+          }
+        ]
+      }
+    },
+    "competitors": {
+      "dbos": {
+        "per_call_interval_ns": {
+          "n": 378,
+          "mean": 1150477.4,
+          "p50": 1067250,
+          "p95": 1576000,
+          "p99": 2297958,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "calls_per_second": 883.0,
+        "agent_end_memory_bytes": {
+          "ri_phys_footprint_median": 79954568,
+          "rss_median": 94814208
+        },
+        "p50_added_over_raw_ns": 756333,
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 1355531630.25,
+            "p50": 1355765375,
+            "p95": 1396705167,
+            "p99": 1396705167,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 8,
+            "mean": 1353576223.88,
+            "p50": 1353978166,
+            "p95": 1394640000,
+            "p99": 1394640000,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 8,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 15,
+              "phase": "before",
+              "load": [
+                12.46,
+                33.7,
+                58.91
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1320816833,
+              "restart_to_next_request_ns": 1318996875,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 41,
+              "phase": "after",
+              "load": [
+                13.47,
+                31.21,
+                56.84
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1307677208,
+              "restart_to_next_request_ns": 1305787791,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 53,
+              "phase": "before",
+              "load": [
+                21.81,
+                31.22,
+                55.8
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1367095416,
+              "restart_to_next_request_ns": 1364431750,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 23,
+              "phase": "after",
+              "load": [
+                26.82,
+                31.38,
+                54.73
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1355765375,
+              "restart_to_next_request_ns": 1353978166,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 36,
+              "phase": "before",
+              "load": [
+                27.06,
+                30.93,
+                53.5
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1310704084,
+              "restart_to_next_request_ns": 1308813250,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 8,
+              "phase": "before",
+              "load": [
+                28.05,
+                30.41,
+                52.25
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1396705167,
+              "restart_to_next_request_ns": 1394640000,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 41,
+              "phase": "after",
+              "load": [
+                31.18,
+                30.97,
+                51.45
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1394657417,
+              "restart_to_next_request_ns": 1393017750,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 25,
+              "phase": "before",
+              "load": [
+                35.6,
+                32.22,
+                50.98
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1390831542,
+              "restart_to_next_request_ns": 1388944209,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            }
+          ]
+        },
+        "recovery_product_default": {
+          "crashes": 4,
+          "completed": 0,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 4,
+            "mean": 1393072083,
+            "p50": 1350430500,
+            "p95": 1493394416,
+            "p99": 1493394416,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 4,
+            "mean": 1390319374.5,
+            "p50": 1348377458,
+            "p95": 1491276291,
+            "p99": 1491276291,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 4,
+          "duplicate_effects": 4,
+          "trials": [
+            {
+              "index": 5,
+              "phase": "after",
+              "load": [
+                45.51,
+                34.7,
+                50.99
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1343933000,
+              "restart_to_next_request_ns": 1338943416,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 5,
+              "phase": "before",
+              "load": [
+                47.05,
+                36.23,
+                50.99
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1350430500,
+              "restart_to_next_request_ns": 1348377458,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 46,
+              "phase": "before",
+              "load": [
+                39.3,
+                35.3,
+                50.23
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1384530416,
+              "restart_to_next_request_ns": 1382680333,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 56,
+              "phase": "after",
+              "load": [
+                42.45,
+                36.56,
+                50.17
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1493394416,
+              "restart_to_next_request_ns": 1491276291,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            }
+          ]
+        }
+      },
+      "dbos-postgres": {
+        "per_call_interval_ns": {
+          "n": 378,
+          "mean": 1040533.07,
+          "p50": 913416,
+          "p95": 1599209,
+          "p99": 3631292,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "calls_per_second": 976.3,
+        "agent_end_memory_bytes": {
+          "ri_phys_footprint_median": 85934728,
+          "rss_median": 101761024
+        },
+        "p50_added_over_raw_ns": 602499,
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 1431336692.75,
+            "p50": 1415464792,
+            "p95": 1497063250,
+            "p99": 1497063250,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 8,
+            "mean": 1429195703.12,
+            "p50": 1413433167,
+            "p95": 1495074834,
+            "p99": 1495074834,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 8,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 51,
+              "phase": "after",
+              "load": [
+                11.94,
+                33.24,
+                58.6
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1365281584,
+              "restart_to_next_request_ns": 1363043042,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 23,
+              "phase": "after",
+              "load": [
+                13.47,
+                31.21,
+                56.84
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1497063250,
+              "restart_to_next_request_ns": 1495074834,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 21,
+              "phase": "after",
+              "load": [
+                23.35,
+                31.38,
+                55.71
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1444887333,
+              "restart_to_next_request_ns": 1442973583,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 29,
+              "phase": "before",
+              "load": [
+                27.16,
+                31.37,
+                54.59
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1415464792,
+              "restart_to_next_request_ns": 1413433167,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 29,
+              "phase": "before",
+              "load": [
+                25.69,
+                30.58,
+                53.24
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1410808791,
+              "restart_to_next_request_ns": 1408653791,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 54,
+              "phase": "before",
+              "load": [
+                30.28,
+                30.83,
+                52.27
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1461364833,
+              "restart_to_next_request_ns": 1459071083,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 47,
+              "phase": "after",
+              "load": [
+                30.6,
+                30.85,
+                51.29
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1414215500,
+              "restart_to_next_request_ns": 1411866208,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 14,
+              "phase": "after",
+              "load": [
+                33.31,
+                31.8,
+                50.72
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1441607459,
+              "restart_to_next_request_ns": 1439449917,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            }
+          ]
+        },
+        "recovery_product_default": {
+          "crashes": 4,
+          "completed": 0,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 4,
+            "mean": 1427273156.25,
+            "p50": 1405278625,
+            "p95": 1476335583,
+            "p99": 1476335583,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 4,
+            "mean": 1425077781.5,
+            "p50": 1403213500,
+            "p95": 1473796750,
+            "p99": 1473796750,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 4,
+          "duplicate_effects": 4,
+          "trials": [
+            {
+              "index": 31,
+              "phase": "after",
+              "load": [
+                47.87,
+                35.37,
+                51.13
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1396038417,
+              "restart_to_next_request_ns": 1394105167,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 9,
+              "phase": "after",
+              "load": [
+                47.05,
+                36.23,
+                50.99
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1405278625,
+              "restart_to_next_request_ns": 1403213500,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 43,
+              "phase": "before",
+              "load": [
+                40.0,
+                35.51,
+                50.21
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1431440000,
+              "restart_to_next_request_ns": 1429195709,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 15,
+              "phase": "after",
+              "load": [
+                39.69,
+                36.09,
+                49.93
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1476335583,
+              "restart_to_next_request_ns": 1473796750,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            }
+          ]
+        }
+      },
+      "temporal": {
+        "per_call_interval_ns": {
+          "n": 378,
+          "mean": 34832865.3,
+          "p50": 48020416,
+          "p95": 53770792,
+          "p99": 61919417,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "calls_per_second": 29.16,
+        "agent_end_memory_bytes": {
+          "ri_phys_footprint_median": 53346928,
+          "rss_median": 74514432
+        },
+        "p50_added_over_raw_ns": 47709499,
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 2765455739.62,
+            "p50": 2755097959,
+            "p95": 2958223167,
+            "p99": 2958223167,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 8,
+            "mean": 2763501771,
+            "p50": 2752331959,
+            "p95": 2956563958,
+            "p99": 2956563958,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 8,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 54,
+              "phase": "before",
+              "load": [
+                11.94,
+                33.24,
+                58.6
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2560434292,
+              "restart_to_next_request_ns": 2558804709,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 16,
+              "phase": "before",
+              "load": [
+                13.03,
+                30.83,
+                56.55
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2899392083,
+              "restart_to_next_request_ns": 2897865250,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 46,
+              "phase": "before",
+              "load": [
+                24.36,
+                31.46,
+                55.6
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2710199916,
+              "restart_to_next_request_ns": 2708440250,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 23,
+              "phase": "after",
+              "load": [
+                26.58,
+                31.19,
+                54.39
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2856919708,
+              "restart_to_next_request_ns": 2853990125,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 10,
+              "phase": "after",
+              "load": [
+                24.11,
+                30.17,
+                52.96
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2958223167,
+              "restart_to_next_request_ns": 2956563958,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 45,
+              "phase": "before",
+              "load": [
+                30.5,
+                30.87,
+                52.16
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2772026125,
+              "restart_to_next_request_ns": 2770344959,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 34,
+              "phase": "before",
+              "load": [
+                30.6,
+                30.85,
+                51.29
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2755097959,
+              "restart_to_next_request_ns": 2752331959,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 48,
+              "phase": "after",
+              "load": [
+                33.31,
+                31.8,
+                50.72
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2611352667,
+              "restart_to_next_request_ns": 2609672958,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            }
+          ]
+        },
+        "recovery_product_default": {
+          "crashes": 4,
+          "completed": 0,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 4,
+            "mean": 2524941895.75,
+            "p50": 2465389458,
+            "p95": 2960492875,
+            "p99": 2960492875,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 4,
+            "mean": 2523042354.25,
+            "p50": 2463107500,
+            "p95": 2958725250,
+            "p99": 2958725250,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 4,
+          "duplicate_effects": 4,
+          "trials": [
+            {
+              "index": 37,
+              "phase": "after",
+              "load": [
+                47.87,
+                35.37,
+                51.13
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2160173000,
+              "restart_to_next_request_ns": 2158461125,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 30,
+              "phase": "before",
+              "load": [
+                45.45,
+                36.07,
+                50.85
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2513712250,
+              "restart_to_next_request_ns": 2511875542,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 51,
+              "phase": "after",
+              "load": [
+                42.32,
+                36.07,
+                50.32
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2465389458,
+              "restart_to_next_request_ns": 2463107500,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 41,
+              "phase": "after",
+              "load": [
+                39.08,
+                36.02,
+                49.82
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2960492875,
+              "restart_to_next_request_ns": 2958725250,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            }
+          ]
+        }
+      },
+      "temporal-local": {
+        "per_call_interval_ns": {
+          "n": 378,
+          "mean": 1006364.97,
+          "p50": 975792,
+          "p95": 1206250,
+          "p99": 1452958,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "calls_per_second": 1009.45,
+        "agent_end_memory_bytes": {
+          "ri_phys_footprint_median": 53379672,
+          "rss_median": 74530816
+        },
+        "p50_added_over_raw_ns": 664875,
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 9973898588.38,
+            "p50": 9977250125,
+            "p95": 10005749583,
+            "p99": 10005749583,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 8,
+            "mean": 9971880760.25,
+            "p50": 9974756541,
+            "p95": 10003931416,
+            "p99": 10003931416,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 242,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 18,
+              "phase": "after",
+              "load": [
+                12.18,
+                32.93,
+                58.35
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9994252542,
+              "restart_to_next_request_ns": 9992565792,
+              "requests": 82,
+              "effects": 64,
+              "duplicate_requests": 18,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 58,
+              "phase": "before",
+              "load": [
+                14.07,
+                30.75,
+                56.37
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9946696750,
+              "restart_to_next_request_ns": 9945267792,
+              "requests": 122,
+              "effects": 64,
+              "duplicate_requests": 58,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 31,
+              "phase": "before",
+              "load": [
+                24.49,
+                31.37,
+                55.42
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9979059291,
+              "restart_to_next_request_ns": 9977373750,
+              "requests": 95,
+              "effects": 64,
+              "duplicate_requests": 31,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 52,
+              "phase": "after",
+              "load": [
+                27.26,
+                31.25,
+                54.28
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9953153125,
+              "restart_to_next_request_ns": 9951401250,
+              "requests": 116,
+              "effects": 64,
+              "duplicate_requests": 52,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 16,
+              "phase": "before",
+              "load": [
+                23.7,
+                29.99,
+                52.76
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9979398125,
+              "restart_to_next_request_ns": 9977055083,
+              "requests": 80,
+              "effects": 64,
+              "duplicate_requests": 16,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 7,
+              "phase": "before",
+              "load": [
+                31.02,
+                30.97,
+                52.07
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 10005749583,
+              "restart_to_next_request_ns": 10003931416,
+              "requests": 71,
+              "effects": 64,
+              "duplicate_requests": 7,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 45,
+              "phase": "after",
+              "load": [
+                31.17,
+                30.97,
+                51.1
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9955629166,
+              "restart_to_next_request_ns": 9952694458,
+              "requests": 109,
+              "effects": 64,
+              "duplicate_requests": 45,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 15,
+              "phase": "before",
+              "load": [
+                32.61,
+                31.68,
+                50.45
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9977250125,
+              "restart_to_next_request_ns": 9974756541,
+              "requests": 79,
+              "effects": 64,
+              "duplicate_requests": 15,
+              "duplicate_effects": 0
+            }
+          ]
+        },
+        "recovery_product_default": {
+          "crashes": 4,
+          "completed": 0,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 4,
+            "mean": 9968828739.25,
+            "p50": 9957934375,
+            "p95": 9999549666,
+            "p99": 9999549666,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 4,
+            "mean": 9966937874.75,
+            "p50": 9955560708,
+            "p95": 9997759541,
+            "p99": 9997759541,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 135,
+          "duplicate_effects": 135,
+          "trials": [
+            {
+              "index": 12,
+              "phase": "before",
+              "load": [
+                49.48,
+                35.91,
+                51.23
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9999549666,
+              "restart_to_next_request_ns": 9997759541,
+              "requests": 76,
+              "effects": 76,
+              "duplicate_requests": 12,
+              "duplicate_effects": 12
+            },
+            {
+              "index": 36,
+              "phase": "after",
+              "load": [
+                44.45,
+                36.02,
+                50.74
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9960555708,
+              "restart_to_next_request_ns": 9958950250,
+              "requests": 100,
+              "effects": 100,
+              "duplicate_requests": 36,
+              "duplicate_effects": 36
+            },
+            {
+              "index": 40,
+              "phase": "after",
+              "load": [
+                43.1,
+                36.33,
+                50.33
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9957275208,
+              "restart_to_next_request_ns": 9955481000,
+              "requests": 104,
+              "effects": 104,
+              "duplicate_requests": 40,
+              "duplicate_effects": 40
+            },
+            {
+              "index": 47,
+              "phase": "before",
+              "load": [
+                38.83,
+                36.02,
+                49.74
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 9957934375,
+              "restart_to_next_request_ns": 9955560708,
+              "requests": 111,
+              "effects": 111,
+              "duplicate_requests": 47,
+              "duplicate_effects": 47
+            }
+          ]
+        }
+      },
+      "restate": {
+        "per_call_interval_ns": {
+          "n": 378,
+          "mean": 10198334.54,
+          "p50": 10039333,
+          "p95": 12242583,
+          "p99": 14649875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "calls_per_second": 99.61,
+        "agent_end_memory_bytes": "not sampled (restate endpoint is killed after the run)",
+        "p50_added_over_raw_ns": 9728416,
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 600071281.25,
+            "p50": 581231500,
+            "p95": 652474000,
+            "p99": 652474000,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 8,
+            "mean": 597914922,
+            "p50": 579462166,
+            "p95": 650036667,
+            "p99": 650036667,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 8,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 7,
+              "phase": "after",
+              "load": [
+                12.15,
+                31.89,
+                57.53
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 580988208,
+              "restart_to_next_request_ns": 579462166,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 41,
+              "phase": "before",
+              "load": [
+                17.82,
+                30.99,
+                56.16
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 577303708,
+              "restart_to_next_request_ns": 575761292,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 25,
+              "phase": "before",
+              "load": [
+                25.73,
+                31.4,
+                55.16
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 581231500,
+              "restart_to_next_request_ns": 577561500,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 9,
+              "phase": "before",
+              "load": [
+                27.3,
+                31.12,
+                53.96
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 605787125,
+              "restart_to_next_request_ns": 604080542,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 5,
+              "phase": "after",
+              "load": [
+                24.16,
+                29.86,
+                52.45
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 642244209,
+              "restart_to_next_request_ns": 640673542,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 30,
+              "phase": "before",
+              "load": [
+                30.57,
+                30.87,
+                51.79
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 652474000,
+              "restart_to_next_request_ns": 650036667,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 54,
+              "phase": "before",
+              "load": [
+                38.26,
+                32.5,
+                51.4
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 631191250,
+              "restart_to_next_request_ns": 628064375,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 8,
+              "phase": "before",
+              "load": [
+                36.61,
+                32.57,
+                50.55
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 529350250,
+              "restart_to_next_request_ns": 527679292,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            }
+          ]
+        },
+        "recovery_product_default": {
+          "crashes": 4,
+          "completed": 0,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 4,
+            "mean": 602025749.75,
+            "p50": 573301583,
+            "p95": 653647833,
+            "p99": 653647833,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": {
+            "n": 4,
+            "mean": 599045427,
+            "p50": 568259833,
+            "p95": 650983666,
+            "p99": 650983666,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "duplicate_requests": 4,
+          "duplicate_effects": 4,
+          "trials": [
+            {
+              "index": 21,
+              "phase": "after",
+              "load": [
+                46.1,
+                35.86,
+                50.95
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 535518000,
+              "restart_to_next_request_ns": 532786584,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 26,
+              "phase": "before",
+              "load": [
+                40.37,
+                35.44,
+                50.36
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 653647833,
+              "restart_to_next_request_ns": 650983666,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 40,
+              "phase": "after",
+              "load": [
+                44.06,
+                36.77,
+                50.33
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 573301583,
+              "restart_to_next_request_ns": 568259833,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            },
+            {
+              "index": 15,
+              "phase": "before",
+              "load": [
+                39.06,
+                36.15,
+                49.63
+              ],
+              "completed": false,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 645635583,
+              "restart_to_next_request_ns": 644151625,
+              "requests": 65,
+              "effects": 65,
+              "duplicate_requests": 1,
+              "duplicate_effects": 1
+            }
+          ]
+        }
+      },
+      "temporal-standby": {
+        "recovery_keyed": {
+          "crashes": 8,
+          "completed": 8,
+          "refused_for_host_decision": 0,
+          "kill_to_next_request_ns": {
+            "n": 8,
+            "mean": 2445186828.12,
+            "p50": 2611435542,
+            "p95": 2693412125,
+            "p99": 2693412125,
+            "p99.9": null,
+            "p99.99": null,
+            "hdr_significant_digits": 3
+          },
+          "restart_to_next_request_ns": null,
+          "duplicate_requests": 8,
+          "duplicate_effects": 0,
+          "trials": [
+            {
+              "index": 39,
+              "phase": "after",
+              "load": [
+                13.02,
+                31.75,
+                57.33
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1821844166,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 43,
+              "phase": "after",
+              "load": [
+                19.2,
+                31.06,
+                56.03
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2611435542,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 36,
+              "phase": "after",
+              "load": [
+                26.87,
+                31.55,
+                55.07
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 1949918000,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 10,
+              "phase": "after",
+              "load": [
+                28.87,
+                31.39,
+                53.92
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2663298250,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 25,
+              "phase": "after",
+              "load": [
+                25.03,
+                29.94,
+                52.35
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2493180500,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 41,
+              "phase": "after",
+              "load": [
+                29.96,
+                30.74,
+                51.62
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2679391250,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 11,
+              "phase": "before",
+              "load": [
+                38.0,
+                32.54,
+                51.31
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2693412125,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            },
+            {
+              "index": 17,
+              "phase": "after",
+              "load": [
+                39.21,
+                33.17,
+                50.66
+              ],
+              "completed": true,
+              "effects_seen_by_agent": 64,
+              "kill_to_next_request_ns": 2649014792,
+              "restart_to_next_request_ns": null,
+              "requests": 65,
+              "effects": 64,
+              "duplicate_requests": 1,
+              "duplicate_effects": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Every measured workflow returned effects 1..N with no repeated request",
+      "passed": true,
+      "detail": "6 rounds of 64 calls on 8 systems; the harness stops on any mismatch."
+    },
+    {
+      "name": "Killed AGT-22 hosts resumed with zero duplicate effects",
+      "passed": true,
+      "detail": "SIGKILL during a provider request, before or after the provider applied it; restart or standby takeover finished the workflow."
+    },
+    {
+      "name": "Without provider keys AGT-22 refuses instead of repeating",
+      "passed": true,
+      "detail": "Each interrupted unkeyed call raised OutcomeUnknown on restart and the provider saw no second request."
+    }
+  ],
+  "verdict": "PASS",
+  "competitor_comparisons": [
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "per-call interval p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 338666,
+      "theirs": 1067250,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "per-call interval p95 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 511792,
+      "theirs": 1576000,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "per-call interval p99 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 824625,
+      "theirs": 2297958,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "sequential calls per second (higher wins)",
+      "ours_system": "cassette-guest",
+      "ours": 2756.67,
+      "theirs": 883.0,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 1739092958,
+      "theirs": 1355765375,
+      "winner": "theirs",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-host",
+      "ours": 68182042,
+      "theirs": 1355765375,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "duplicate effects with recommended idempotency keys",
+      "ours_system": "cassette-guest",
+      "ours": 0,
+      "theirs": 0,
+      "winner": "tie",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, SQLite system database",
+      "metric": "duplicate effects with product defaults (no key wired by the developer)",
+      "ours_system": "cassette-guest with key_header=None (blocks for a host decision)",
+      "ours": 0,
+      "theirs": 4,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "per-call interval p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 338666,
+      "theirs": 913416,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "per-call interval p95 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 511792,
+      "theirs": 1599209,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "per-call interval p99 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 824625,
+      "theirs": 3631292,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "sequential calls per second (higher wins)",
+      "ours_system": "cassette-guest",
+      "ours": 2756.67,
+      "theirs": 976.3,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 1739092958,
+      "theirs": 1415464792,
+      "winner": "theirs",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-host",
+      "ours": 68182042,
+      "theirs": 1415464792,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "duplicate effects with recommended idempotency keys",
+      "ours_system": "cassette-guest",
+      "ours": 0,
+      "theirs": 0,
+      "winner": "tie",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "DBOS Transact 3.8.0, Postgres 17.11",
+      "metric": "duplicate effects with product defaults (no key wired by the developer)",
+      "ours_system": "cassette-guest with key_header=None (blocks for a host decision)",
+      "ours": 0,
+      "theirs": 4,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "per-call interval p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 338666,
+      "theirs": 48020416,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "per-call interval p95 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 511792,
+      "theirs": 53770792,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "per-call interval p99 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 824625,
+      "theirs": 61919417,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "sequential calls per second (higher wins)",
+      "ours_system": "cassette-guest",
+      "ours": 2756.67,
+      "theirs": 29.16,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 1739092958,
+      "theirs": 2755097959,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-host",
+      "ours": 68182042,
+      "theirs": 2755097959,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "duplicate effects with recommended idempotency keys",
+      "ours_system": "cassette-guest",
+      "ours": 0,
+      "theirs": 0,
+      "winner": "tie",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "duplicate effects with product defaults (no key wired by the developer)",
+      "ours_system": "cassette-guest with key_header=None (blocks for a host decision)",
+      "ours": 0,
+      "theirs": 4,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "per-call interval p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 338666,
+      "theirs": 975792,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "per-call interval p95 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 511792,
+      "theirs": 1206250,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "per-call interval p99 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 824625,
+      "theirs": 1452958,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "sequential calls per second (higher wins)",
+      "ours_system": "cassette-guest",
+      "ours": 2756.67,
+      "theirs": 1009.45,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 1739092958,
+      "theirs": 9977250125,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-host",
+      "ours": 68182042,
+      "theirs": 9977250125,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "duplicate effects with recommended idempotency keys",
+      "ours_system": "cassette-guest",
+      "ours": 0,
+      "theirs": 0,
+      "winner": "tie",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), local activities",
+      "metric": "duplicate effects with product defaults (no key wired by the developer)",
+      "ours_system": "cassette-guest with key_header=None (blocks for a host decision)",
+      "ours": 0,
+      "theirs": 135,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "per-call interval p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 338666,
+      "theirs": 10039333,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "per-call interval p95 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 511792,
+      "theirs": 12242583,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "per-call interval p99 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 824625,
+      "theirs": 14649875,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "sequential calls per second (higher wins)",
+      "ours_system": "cassette-guest",
+      "ours": 2756.67,
+      "theirs": 99.61,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-guest",
+      "ours": 1739092958,
+      "theirs": 581231500,
+      "winner": "theirs",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "cold restart: kill to next provider request p50 (ns, lower wins)",
+      "ours_system": "cassette-host",
+      "ours": 68182042,
+      "theirs": 581231500,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "duplicate effects with recommended idempotency keys",
+      "ours_system": "cassette-guest",
+      "ours": 0,
+      "theirs": 0,
+      "winner": "tie",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Restate server 1.8.1, restate-sdk 1.6.0",
+      "metric": "duplicate effects with product defaults (no key wired by the developer)",
+      "ours_system": "cassette-guest with key_header=None (blocks for a host decision)",
+      "ours": 0,
+      "theirs": 4,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    },
+    {
+      "competitor": "Temporal (temporalio 1.38.0, CLI 1.10.2 dev server), activities",
+      "metric": "prepared standby: kill to next provider request p50 (ns)",
+      "ours_system": "cassette-guest-standby",
+      "ours": 15573833,
+      "theirs": 2611435542,
+      "winner": "ours",
+      "load_average_start_end": [
+        [
+          10.86,
+          38.19,
+          62.1
+        ],
+        [
+          36.65,
+          35.7,
+          49.39
+        ]
+      ]
+    }
+  ]
+}
