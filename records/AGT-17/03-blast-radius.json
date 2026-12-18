@@ -55,7 +55,7 @@
       "status": "MITIGATED",
       "risk": "MEDIUM",
       "analysis": "Any edited byte is detected. Without a key an attacker who can rewrite the whole file can recompute the chain; with an HMAC key they cannot. Deleting the newest unanchored batch (at most 1 MiB) looks like a crash, so hosts must keep a signed Head elsewhere. One writer per file via an exclusive lock. exec_rpc accepts only an EffectScope object from EffectLedger.scope; anything else is a ValueError. Agent and branch names are bounded; irreversible tool names must be valid tool names.",
-      "verification": "Every single-byte flip of keyless and keyed files detected; a damaged older region is reported, not trimmed; a second writer gets Locked. EC-113 documents the truncation limit."
+      "verification": "Every single-byte flip of keyless and keyed files detected; a damaged older region is reported, not trimmed; a second writer gets Locked. EC-116 documents the truncation limit."
     },
     "cross_platform_parity": {
       "status": "MITIGATED",
