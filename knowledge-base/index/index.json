@@ -865,10 +865,10 @@
       "crate": "wasmer-world",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/world",
-      "files": 13,
-      "lines": 2299,
-      "fns": 116,
-      "pub_fns": 59,
+      "files": 14,
+      "lines": 2673,
+      "fns": 127,
+      "pub_fns": 62,
       "flag_file_counts": {
         "unsafe": 2,
         "mmap-cow": 0,
@@ -876,7 +876,7 @@
         "tables": 0,
         "dlopen": 0,
         "asyncify": 0,
-        "locks": 3,
+        "locks": 4,
         "panics": 4
       }
     },

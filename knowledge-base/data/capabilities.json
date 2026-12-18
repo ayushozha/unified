@@ -4043,15 +4043,22 @@
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_records.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_records.py",
         "vendor/wasmer-next/lib/sdk/rl-python/record_folds.md",
-        "benchmarks/wlk/record_folds.py"
+        "benchmarks/wlk/record_folds.py",
+        "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+        "vendor/wasmer-next/lib/sdk/world/src/reactor.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
+        "vendor/wasmer-next/lib/sdk/world/reactor.md",
+        "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
+        "benchmarks/wlk/reactor_sessions.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
         "records/INT-02a/02-experiment-and-benchmark.json",
         "records/INT-02b/02-experiment-and-benchmark.json",
-        "records/INT-02c/02-experiment-and-benchmark.json"
+        "records/INT-02c/02-experiment-and-benchmark.json",
+        "records/INT-02d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Record reductions require constant keys and bounded integers. Python dispatch includes serialization of every result. Unsupported shapes retain the earlier interpreter path."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
     {
       "id": "INT-03",
