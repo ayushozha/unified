@@ -363,10 +363,18 @@
       "description": "Pass large arrays/tensors across host-guest boundary without serialization.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build pinned host-guest shared-memory view API."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-engine/lib/vm/src/cow_memory/host_view.rs",
+        "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+        "benchmarks/host-views/src/main.rs"
+      ],
+      "evidence": [
+        "records/ENG-19/02-experiment-and-benchmark.json (second full run, load averages 118-128): lazy map copies 0 bytes and is usable after 7 us at 1 MiB, 0.63 ms at 64 MiB and 11.1 ms at 1 GiB, against 17.5 us, 1.24 ms and 22.4 ms for wasmtime's warm memcpy",
+        "Default HostViewOptions policy (copy under 24 MiB, otherwise map plus 6 prefault threads): first full guest pass 33 us at 1 MiB, 2.39 ms at 64 MiB and 62.8 ms at 1 GiB, against wasmtime warm memcpy 49 us, 2.39 ms and 41.5 ms",
+        "24/24 correctness checks; prefault experiments and crossover sweep in records/ENG-19/raw/prefault-probes"
+      ],
+      "gaps": "Not Validated. Default policy loses first full guest pass at 1 GiB to wasmtime warm-page memcpy (62.8 vs 41.5 ms; a second loop with identical settings measured 40.5 ms in the same run), ties at 64 MiB (2.386 vs 2.388 ms), and copies 1 MiB at 1 MiB like every competitor. Warm guest sum trails wasmtime at 64 MiB and 1 GiB under load, with views equal to plain guest pages. Darwin arm64 has no superpages or unprivileged wiring for this mapping. macOS arm64 only; no Python host binding, WASIX NumPy consumer or GPU DLPack."
     },
     {
       "id": "ENG-20",

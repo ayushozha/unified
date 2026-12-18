@@ -117,3 +117,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-111-offline-images.md](mem-111-offline-images.md) | **INF-04** · A selected WASIX image can move between hosts in one deterministic archive with its transitive wheels and runtime fixtures. |
 | [mem-112-slurm-worker.md](mem-112-slurm-worker.md) | **INF-02a** · A single Slurm task can run the offline ChronoLab worker from a staged directory or an Apptainer image. |
 | [mem-113-linux-outer-jail.md](mem-113-linux-outer-jail.md) | **SEC-22** · A Linux worker can jail itself with Landlock and a system call allow list before any guest runs. Apply it with one thread and keep `/proc/self` readable. |
+| [mem-113-host-views.md](mem-113-host-views.md) | **ENG-19** · A host array can be remapped into guest memory with 0 bytes copied on macOS arm64. Shared views block snapshots, and Darwin footprint counts shared pages twice. |

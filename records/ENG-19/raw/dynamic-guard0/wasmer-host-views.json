@@ -1,0 +1,749 @@
+{
+  "checks": [
+    {
+      "detail": "guest offset 65728 (mod 64 = 0), copied 16384 of 32768 bytes",
+      "name": "Arrow 64-byte and SIMD alignment kept",
+      "passed": true
+    },
+    {
+      "detail": "Err(\"RuntimeError: out of bounds memory access\")",
+      "name": "Guest read past linear memory traps",
+      "passed": true
+    },
+    {
+      "detail": "Err(OutOfBounds { guest_offset: 180224, len: 65536, memory_len: 196608 })",
+      "name": "Grant past linear memory is refused",
+      "passed": true
+    },
+    {
+      "detail": "host SHA-256 unchanged after an in-place guest write",
+      "name": "Read-only view: guest writes never reach the host",
+      "passed": true
+    },
+    {
+      "detail": "Err(UnsupportedOperation { message: \"ENG-19: cannot snapshot while 1 shared host view(s) are live\" })",
+      "name": "Snapshot with a live shared view is refused with a typed error",
+      "passed": true
+    },
+    {
+      "detail": "range reads zero pages after release; second release is UnknownGrant",
+      "name": "Use after release cannot reach host memory",
+      "passed": true
+    },
+    {
+      "detail": "snapshot_cow ok",
+      "name": "Snapshot succeeds after release",
+      "passed": true
+    },
+    {
+      "detail": "41 host writes read back by the guest without a transfer",
+      "name": "Pinned shared input: guest sees each host update 1 MiB",
+      "passed": true
+    },
+    {
+      "detail": "host 2b20d95721bda98154650ac0b67ac2aa9e1cc3a042431c9f45fdd11eed4013b2, mapped guest view 2b20d95721bda98154650ac0b67ac2aa9e1cc3a042431c9f45fdd11eed4013b2, copied guest bytes 2b20d95721bda98154650ac0b67ac2aa9e1cc3a042431c9f45fdd11eed4013b2",
+      "name": "SHA-256 parity 1 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected 67043328; copy 67043328, map 67043328, warm 67043328, native 67043328",
+      "name": "Guest sum equals native sum 1 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected e9717c322553a334655c5f1307ad5b86835e13b0bcd2372b51938490f9e0f71b, per-call shared e9717c322553a334655c5f1307ad5b86835e13b0bcd2372b51938490f9e0f71b, pinned e9717c322553a334655c5f1307ad5b86835e13b0bcd2372b51938490f9e0f71b",
+      "name": "Shared result buffer parity 1 MiB",
+      "passed": true
+    },
+    {
+      "detail": "mapped 1048576, copied 0",
+      "name": "Zero bytes copied for a page-aligned array 1 MiB",
+      "passed": true
+    },
+    {
+      "detail": "41 host writes read back by the guest without a transfer",
+      "name": "Pinned shared input: guest sees each host update 64 MiB",
+      "passed": true
+    },
+    {
+      "detail": "host 8e021495b7bea46413de65dade121af31ce8d098d14373873b159ef8547ac182, mapped guest view 8e021495b7bea46413de65dade121af31ce8d098d14373873b159ef8547ac182, copied guest bytes 8e021495b7bea46413de65dade121af31ce8d098d14373873b159ef8547ac182",
+      "name": "SHA-256 parity 64 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected 4290772992; copy 4290772992, map 4290772992, warm 4290772992, native 4290772992",
+      "name": "Guest sum equals native sum 64 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected a47e6579c4c51492489c22e50ecb652e21576c80c5b6daa32c00761d70c2b14a, per-call shared a47e6579c4c51492489c22e50ecb652e21576c80c5b6daa32c00761d70c2b14a, pinned a47e6579c4c51492489c22e50ecb652e21576c80c5b6daa32c00761d70c2b14a",
+      "name": "Shared result buffer parity 64 MiB",
+      "passed": true
+    },
+    {
+      "detail": "mapped 67108864, copied 0",
+      "name": "Zero bytes copied for a page-aligned array 64 MiB",
+      "passed": true
+    },
+    {
+      "detail": "21 host writes read back by the guest without a transfer",
+      "name": "Pinned shared input: guest sees each host update 1024 MiB",
+      "passed": true
+    },
+    {
+      "detail": "host cecebbf8bbc6149e2118df001c96d111664842d7ae388a30d9a54a1e09f00789, mapped guest view cecebbf8bbc6149e2118df001c96d111664842d7ae388a30d9a54a1e09f00789, copied guest bytes cecebbf8bbc6149e2118df001c96d111664842d7ae388a30d9a54a1e09f00789",
+      "name": "SHA-256 parity 1024 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected 68652367872; copy 68652367872, map 68652367872, warm 68652367872, native 68652367872",
+      "name": "Guest sum equals native sum 1024 MiB",
+      "passed": true
+    },
+    {
+      "detail": "expected 3ec5c4324824ed3b525df2f006f81d34180c4b769cff2cac9a2a1f344d3fd4e6, per-call shared 3ec5c4324824ed3b525df2f006f81d34180c4b769cff2cac9a2a1f344d3fd4e6, pinned 3ec5c4324824ed3b525df2f006f81d34180c4b769cff2cac9a2a1f344d3fd4e6",
+      "name": "Shared result buffer parity 1024 MiB",
+      "passed": true
+    },
+    {
+      "detail": "mapped 1073741824, copied 0",
+      "name": "Zero bytes copied for a page-aligned array 1024 MiB",
+      "passed": true
+    },
+    {
+      "detail": "16 worlds x 256 MiB",
+      "name": "Fan-out: every world sums the shared array correctly",
+      "passed": true
+    },
+    {
+      "detail": "expected 2145386496, copy 2145386496, map 2145386496; map copied 2097152 of 1090519040 bytes",
+      "name": "Wide table: both paths give the same two-column sum",
+      "passed": true
+    }
+  ],
+  "fanout": [
+    {
+      "added_process": {
+        "ri_phys_footprint": 4297330048,
+        "rss": 4294967296
+      },
+      "added_system_internal_bytes_noisy": -2640609280,
+      "all_sums_match": true,
+      "bytes": 268435456,
+      "first_full_sum_all_ns": 490176000,
+      "mode": "copy",
+      "transfer_all_ns": 515255542,
+      "worlds": 16
+    },
+    {
+      "added_process": {
+        "ri_phys_footprint": 4297330048,
+        "rss": 4294967296
+      },
+      "added_system_internal_bytes_noisy": 49545216,
+      "all_sums_match": true,
+      "bytes": 268435456,
+      "first_full_sum_all_ns": 411601750,
+      "mode": "ro",
+      "transfer_all_ns": 800500,
+      "worlds": 16
+    }
+  ],
+  "load_average_end": [
+    95.33349609375,
+    112.4609375,
+    88.83740234375
+  ],
+  "load_average_start": [
+    114.576171875,
+    118.00390625,
+    89.57275390625
+  ],
+  "results": [
+    {
+      "bytes": 1048576,
+      "bytes_copied_per_transfer": {
+        "copy_into_guest": 1048576,
+        "map_read_only": 0
+      },
+      "elements": 131072,
+      "memory_probes": [
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1064984,
+            "rss": 1048576
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 1064984,
+            "rss": 1048576
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 6242832,
+            "rss": 15728640
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 6242832,
+            "rss": 15728640
+          },
+          "before": {
+            "ri_phys_footprint": 5177848,
+            "rss": 14680064
+          },
+          "bytes": 1048576,
+          "mode": "copy",
+          "sum": 67043328.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1064984,
+            "rss": 1048576
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 6324728,
+            "rss": 15826944
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 5259744,
+            "rss": 14778368
+          },
+          "before": {
+            "ri_phys_footprint": 5259744,
+            "rss": 14778368
+          },
+          "bytes": 1048576,
+          "mode": "ro",
+          "sum": 67043328.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1064984,
+            "rss": 1048576
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 6193632,
+            "rss": 15712256
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 5128648,
+            "rss": 14663680
+          },
+          "before": {
+            "ri_phys_footprint": 5128648,
+            "rss": 14663680
+          },
+          "bytes": 1048576,
+          "mode": "rw",
+          "sum": 67043328.0
+        }
+      ],
+      "page_size": 16384,
+      "pinned_shared_input_signal_ns": {
+        "mean": 91.4390243902439,
+        "n": 41,
+        "p50": 41,
+        "p95": 42,
+        "p99": 2542
+      },
+      "result_round_trip_ns": {
+        "guest_memory_then_copy_out": {
+          "mean": 75990.82926829268,
+          "n": 41,
+          "p50": 69458,
+          "p95": 82041,
+          "p99": 282250
+        },
+        "pinned_shared_view": {
+          "mean": 49577.29268292683,
+          "n": 41,
+          "p50": 47459,
+          "p95": 58959,
+          "p99": 104500
+        },
+        "shared_view_mapped_per_call": {
+          "mean": 80089.46341463414,
+          "n": 41,
+          "p50": 77791,
+          "p95": 84292,
+          "p99": 163750
+        }
+      },
+      "time_to_usable_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 92504.0487804878,
+          "n": 41,
+          "p50": 90333,
+          "p95": 110917,
+          "p99": 144791
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 18282.48780487805,
+          "n": 41,
+          "p50": 15291,
+          "p95": 18958,
+          "p99": 112584
+        },
+        "map_read_only": {
+          "mean": 6474.512195121952,
+          "n": 41,
+          "p50": 5583,
+          "p95": 9792,
+          "p99": 27291
+        }
+      },
+      "transfer_plus_first_full_guest_sum_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 114116.9268292683,
+          "n": 41,
+          "p50": 111167,
+          "p95": 139917,
+          "p99": 172041
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 38095.60975609756,
+          "n": 41,
+          "p50": 37125,
+          "p95": 40959,
+          "p99": 43042
+        },
+        "map_read_only": {
+          "mean": 57995.92682926829,
+          "n": 41,
+          "p50": 56458,
+          "p95": 72500,
+          "p99": 116875
+        }
+      },
+      "warm_reduction_gib_per_s_p50": {
+        "guest_simd_sum_over_view": 45.687134502923975,
+        "native_host_sum": 60.096153846153854
+      },
+      "warm_reduction_ns": {
+        "guest_simd_sum_over_view": {
+          "mean": 22733.70731707317,
+          "n": 41,
+          "p50": 21375,
+          "p95": 26209,
+          "p99": 47000
+        },
+        "native_host_sum": {
+          "mean": 15915.609756097561,
+          "n": 41,
+          "p50": 16250,
+          "p95": 19750,
+          "p99": 21167
+        }
+      }
+    },
+    {
+      "bytes": 67108864,
+      "bytes_copied_per_transfer": {
+        "copy_into_guest": 67108864,
+        "map_read_only": 0
+      },
+      "elements": 8388608,
+      "memory_probes": [
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 67158088,
+            "rss": 67108864
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 67158088,
+            "rss": 67108864
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 138379864,
+            "rss": 147816448
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 138379864,
+            "rss": 147816448
+          },
+          "before": {
+            "ri_phys_footprint": 71221776,
+            "rss": 80707584
+          },
+          "bytes": 67108864,
+          "mode": "copy",
+          "sum": 4290772992.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 67158088,
+            "rss": 67108864
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 138330712,
+            "rss": 147767296
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 71172624,
+            "rss": 80658432
+          },
+          "before": {
+            "ri_phys_footprint": 71172624,
+            "rss": 80658432
+          },
+          "bytes": 67108864,
+          "mode": "ro",
+          "sum": 4290772992.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 67158088,
+            "rss": 67108864
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 138330712,
+            "rss": 147767296
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 71172624,
+            "rss": 80658432
+          },
+          "before": {
+            "ri_phys_footprint": 71172624,
+            "rss": 80658432
+          },
+          "bytes": 67108864,
+          "mode": "rw",
+          "sum": 4290772992.0
+        }
+      ],
+      "page_size": 16384,
+      "pinned_shared_input_signal_ns": {
+        "mean": 168.6829268292683,
+        "n": 41,
+        "p50": 41,
+        "p95": 42,
+        "p99": 5667
+      },
+      "result_round_trip_ns": {
+        "guest_memory_then_copy_out": {
+          "mean": 4855575.243902439,
+          "n": 41,
+          "p50": 4447583,
+          "p95": 6460375,
+          "p99": 12461959
+        },
+        "pinned_shared_view": {
+          "mean": 3319010.1707317075,
+          "n": 41,
+          "p50": 3078958,
+          "p95": 4408041,
+          "p99": 9624875
+        },
+        "shared_view_mapped_per_call": {
+          "mean": 6195845.5121951215,
+          "n": 41,
+          "p50": 5718209,
+          "p95": 10162291,
+          "p99": 13956167
+        }
+      },
+      "time_to_usable_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 5918982.731707317,
+          "n": 41,
+          "p50": 5722042,
+          "p95": 7109667,
+          "p99": 9007541
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 1445010.1463414633,
+          "n": 41,
+          "p50": 1318375,
+          "p95": 1377375,
+          "p99": 5195792
+        },
+        "map_read_only": {
+          "mean": 400285.53658536583,
+          "n": 41,
+          "p50": 378042,
+          "p95": 612958,
+          "p99": 824875
+        }
+      },
+      "transfer_plus_first_full_guest_sum_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 8923703.268292682,
+          "n": 41,
+          "p50": 8580708,
+          "p95": 11168375,
+          "p99": 12646333
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 3024401.43902439,
+          "n": 41,
+          "p50": 2960458,
+          "p95": 3415959,
+          "p99": 4270334
+        },
+        "map_read_only": {
+          "mean": 5862134.12195122,
+          "n": 41,
+          "p50": 5592958,
+          "p95": 7509833,
+          "p99": 9228375
+        }
+      },
+      "warm_reduction_gib_per_s_p50": {
+        "guest_simd_sum_over_view": 46.728971962616825,
+        "native_host_sum": 66.4510463115948
+      },
+      "warm_reduction_ns": {
+        "guest_simd_sum_over_view": {
+          "mean": 1442064.0487804879,
+          "n": 41,
+          "p50": 1337500,
+          "p95": 1422292,
+          "p99": 5154334
+        },
+        "native_host_sum": {
+          "mean": 943237.8048780488,
+          "n": 41,
+          "p50": 940542,
+          "p95": 986167,
+          "p99": 990083
+        }
+      }
+    },
+    {
+      "bytes": 1073741824,
+      "bytes_copied_per_transfer": {
+        "copy_into_guest": 1073741824,
+        "map_read_only": 0
+      },
+      "elements": 134217728,
+      "memory_probes": [
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1074283288,
+            "rss": 1073741824
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 1074283288,
+            "rss": 1073741824
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 2152630264,
+            "rss": 2161082368
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 2152630264,
+            "rss": 2161082368
+          },
+          "before": {
+            "ri_phys_footprint": 1078346976,
+            "rss": 1087340544
+          },
+          "bytes": 1073741824,
+          "mode": "copy",
+          "sum": 68652367872.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1074283288,
+            "rss": 1073741824
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 2152679392,
+            "rss": 2161164288
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 1078396104,
+            "rss": 1087422464
+          },
+          "before": {
+            "ri_phys_footprint": 1078396104,
+            "rss": 1087422464
+          },
+          "bytes": 1073741824,
+          "mode": "ro",
+          "sum": 68652367872.0
+        },
+        {
+          "added_after_guest_sum": {
+            "ri_phys_footprint": 1074283288,
+            "rss": 1073741824
+          },
+          "added_after_transfer": {
+            "ri_phys_footprint": 0,
+            "rss": 0
+          },
+          "after_guest_sum": {
+            "ri_phys_footprint": 2152564728,
+            "rss": 2161016832
+          },
+          "after_transfer": {
+            "ri_phys_footprint": 1078281440,
+            "rss": 1087275008
+          },
+          "before": {
+            "ri_phys_footprint": 1078281440,
+            "rss": 1087275008
+          },
+          "bytes": 1073741824,
+          "mode": "rw",
+          "sum": 68652367872.0
+        }
+      ],
+      "page_size": 16384,
+      "pinned_shared_input_signal_ns": {
+        "mean": 263.9047619047619,
+        "n": 21,
+        "p50": 42,
+        "p95": 42,
+        "p99": 4958
+      },
+      "result_round_trip_ns": {
+        "guest_memory_then_copy_out": {
+          "mean": 95493001.90476191,
+          "n": 21,
+          "p50": 72198375,
+          "p95": 177435750,
+          "p99": 440652583
+        },
+        "pinned_shared_view": {
+          "mean": 49661180.571428575,
+          "n": 21,
+          "p50": 46119959,
+          "p95": 50170416,
+          "p99": 105336250
+        },
+        "shared_view_mapped_per_call": {
+          "mean": 106332694.47619048,
+          "n": 21,
+          "p50": 100510417,
+          "p95": 122195292,
+          "p99": 178897542
+        }
+      },
+      "time_to_usable_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 93521823.42857143,
+          "n": 21,
+          "p50": 89192375,
+          "p95": 105141000,
+          "p99": 158534208
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 32280535.80952381,
+          "n": 21,
+          "p50": 21389667,
+          "p95": 103986583,
+          "p99": 169925917
+        },
+        "map_read_only": {
+          "mean": 9350291.666666666,
+          "n": 21,
+          "p50": 9066667,
+          "p95": 9802708,
+          "p99": 15773125
+        }
+      },
+      "transfer_plus_first_full_guest_sum_ns": {
+        "copy_into_fresh_guest": {
+          "mean": 143761692.47619048,
+          "n": 21,
+          "p50": 136638500,
+          "p95": 153872417,
+          "p99": 279767125
+        },
+        "copy_into_warm_guest_pages": {
+          "mean": 46721351.14285714,
+          "n": 21,
+          "p50": 45110458,
+          "p95": 49344708,
+          "p99": 88872500
+        },
+        "map_read_only": {
+          "mean": 105368509.85714285,
+          "n": 21,
+          "p50": 105048584,
+          "p95": 113329625,
+          "p99": 115410667
+        }
+      },
+      "warm_reduction_gib_per_s_p50": {
+        "guest_simd_sum_over_view": 47.418928450764334,
+        "native_host_sum": 60.86041286973766
+      },
+      "warm_reduction_ns": {
+        "guest_simd_sum_over_view": {
+          "mean": 25455025.80952381,
+          "n": 21,
+          "p50": 21088625,
+          "p95": 23509292,
+          "p99": 109474750
+        },
+        "native_host_sum": {
+          "mean": 17048514.0,
+          "n": 21,
+          "p50": 16431042,
+          "p95": 17616584,
+          "p99": 28489042
+        }
+      }
+    }
+  ],
+  "wide_table": {
+    "buffers": 128,
+    "columns": 64,
+    "map_bytes_copied_partial_pages": 2097152,
+    "rows": 2097152,
+    "table_bytes": 1090519040,
+    "time_to_usable_ns": {
+      "copy_all_buffers_warm": {
+        "mean": 25789347.48780488,
+        "n": 41,
+        "p50": 23110500,
+        "p95": 28090542,
+        "p99": 104599541
+      },
+      "map_all_buffers_read_only": {
+        "mean": 1228370.8780487804,
+        "n": 41,
+        "p50": 983375,
+        "p95": 1416666,
+        "p99": 8571791
+      }
+    },
+    "usable_plus_sum_two_columns_ns": {
+      "copy_all_buffers_warm": {
+        "mean": 26533985.731707316,
+        "n": 41,
+        "p50": 23831292,
+        "p95": 28875417,
+        "p99": 106060500
+      },
+      "map_all_buffers_read_only": {
+        "mean": 4209329.219512195,
+        "n": 41,
+        "p50": 3891583,
+        "p95": 5058292,
+        "p99": 11624583
+      }
+    }
+  }
+}

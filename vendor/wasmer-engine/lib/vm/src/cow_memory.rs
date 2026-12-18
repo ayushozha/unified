@@ -345,6 +345,78 @@ mod os_cow {
             }
         }
     }
+
+    /// ENG-19: map `len` bytes of this task's pages at `src` over `dst`, then make `dst`
+    /// readable and writable. `copy = true` gives a private copy-on-write view;
+    /// `copy = false` shares the physical pages with `src`.
+    ///
+    /// # Safety
+    /// `dst` and `src` must be page aligned, `len` a page multiple, `dst..dst+len` must lie
+    /// inside a mapping the caller owns, and `src..src+len` must be mapped in this task.
+    pub(super) unsafe fn remap_fixed(
+        dst: usize,
+        src: usize,
+        len: usize,
+        copy: bool,
+    ) -> Result<(), (&'static str, i32)> {
+        let mut target = dst as MachVmAddress;
+        let mut cur_prot: VmProt = 0;
+        let mut max_prot: VmProt = 0;
+        // SAFETY: the caller guarantees both ranges are page aligned and mapped; the Mach call
+        // validates them again and returns an error code instead of faulting.
+        let kr = unsafe {
+            mach_vm_remap(
+                mach_task_self_,
+                &mut target,
+                len as MachVmSize,
+                0,
+                VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
+                mach_task_self_,
+                src as MachVmAddress,
+                i32::from(copy),
+                &mut cur_prot,
+                &mut max_prot,
+                VM_INHERIT_NONE,
+            )
+        };
+        if kr != KERN_SUCCESS {
+            return Err(("mach_vm_remap", kr));
+        }
+        if (cur_prot & VM_PROT_RW) != VM_PROT_RW {
+            // SAFETY: `dst..dst+len` was just mapped by the call above.
+            let kr = unsafe {
+                mach_vm_protect(mach_task_self_, dst as MachVmAddress, len as MachVmSize, 0, VM_PROT_RW)
+            };
+            if kr != KERN_SUCCESS {
+                // SAFETY: same range; replace the partly usable mapping with zero pages.
+                let _ = unsafe { zero_fixed(dst, len) };
+                return Err(("mach_vm_protect", kr));
+            }
+        }
+        Ok(())
+    }
+
+    /// ENG-19: replace `dst..dst+len` with fresh, private, zero-filled read-write pages.
+    ///
+    /// # Safety
+    /// `dst` must be page aligned, `len` a page multiple, and the range must lie inside a
+    /// mapping the caller owns.
+    pub(super) unsafe fn zero_fixed(dst: usize, len: usize) -> Result<(), (&'static str, i32)> {
+        let mut addr = dst as MachVmAddress;
+        // SAFETY: the caller owns the range; `VM_FLAGS_OVERWRITE` replaces it atomically.
+        let kr = unsafe {
+            mach_vm_allocate(
+                mach_task_self_,
+                &mut addr,
+                len as MachVmSize,
+                VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
+            )
+        };
+        if kr != KERN_SUCCESS {
+            return Err(("mach_vm_allocate", kr));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -586,7 +658,12 @@ use os_cow::RawRegion;
 
 #[cfg(target_os = "linux")]
 mod linux;
+mod host_view;
 mod pool;
+pub use host_view::{
+    HOST_VIEW_COPY_BELOW_BYTES, HOST_VIEW_PREFAULT_THREADS, HostViewAccess, HostViewError,
+    HostViewGrant, HostViewOptions, host_view_landing_offset,
+};
 pub use pool::CowSnapshotPool;
 
 static TOTAL_ZDR_SCRUBBED_MEMORY_BYTES: AtomicU64 = AtomicU64::new(0);
@@ -954,6 +1031,18 @@ struct CowMemoryState {
     /// a non-shared locally defined Wasm memory. Cleared automatically on [`VMCowLocalMemory::drop`]
     /// before `VMInstance` frees `VMContext`.
     bound_vmctx_def: Option<NonNull<VMMemoryDefinition>>,
+    /// ENG-19 host buffers currently mapped into this memory.
+    host_views: Vec<host_view::LiveView>,
+    /// ENG-19 background page touch started by the last eager host view, joined before any
+    /// operation that can make guest pages inaccessible.
+    host_view_prefault: Option<host_view::Prefault>,
+}
+
+impl Drop for CowMemoryState {
+    fn drop(&mut self) {
+        self.settle_host_view_prefault();
+        self.detach_shared_views();
+    }
 }
 
 // SAFETY: `bound_vmctx_def` is accessed exclusively while holding the `CowMemoryInner::state`
@@ -1030,6 +1119,8 @@ impl CowLinearMemory {
                 state: Mutex::new(CowMemoryState {
                     buf,
                     bound_vmctx_def: None,
+                    host_views: Vec::new(),
+                    host_view_prefault: None,
                 }),
                 host_vm_def: Box::new(SyncVmDefCell(UnsafeCell::new(def))),
                 decl_ty: ty,
@@ -1207,6 +1298,7 @@ impl CowLinearMemory {
     /// Captures an immutable Copy-on-Write point-in-time snapshot of this memory.
     pub fn snapshot_cow(&self) -> Result<Arc<CowMemoryBuffer>, MemoryError> {
         let g = self.inner.state.lock().unwrap();
+        g.refuse_if_shared("snapshot")?;
         Ok(Arc::new(g.buf.fork_cow()?))
     }
 
@@ -1245,6 +1337,9 @@ impl CowLinearMemory {
             .state
             .lock()
             .map_err(|_| MemoryError::Region("linear memory lock poisoned".into()))?;
+        g.refuse_if_shared("rewind")?;
+        // A rewind can protect pages past the snapshot's length; stop touching them first.
+        g.settle_host_view_prefault();
         let result = apply(&mut g.buf, snapshot)?;
         self.publish_definition_locked(&g);
         Ok(result)

@@ -1,0 +1,144 @@
+{
+ "schema_version": "1.0.0",
+ "subfeature_id": "ENG-19",
+ "timestamp_utc": "2026-12-17T21:11:16Z",
+ "touched_crates": [
+  "wasmer-vm",
+  "wasmer-engine",
+  "eng19-host-views (benchmark only)"
+ ],
+ "touched_files": [
+  "vendor/wasmer-engine/lib/vm/src/cow_memory.rs",
+  "vendor/wasmer-engine/lib/vm/src/cow_memory/host_view.rs",
+  "vendor/wasmer-engine/lib/vm/src/cow_memory/host_view/tests.rs",
+  "vendor/wasmer-engine/lib/vm/src/lib.rs",
+  "vendor/wasmer-engine/lib/engine/src/entities/world_slot.rs",
+  "benchmarks/host-views/*",
+  "records/ENG-19/*"
+ ],
+ "public_symbols_added_or_changed": [
+  "HostViewAccess",
+  "HostViewGrant",
+  "HostViewError",
+  "host_view_landing_offset(region_start, host_ptr)",
+  "unsafe CowLinearMemory::map_host_view(guest_offset, host_ptr, len, access)",
+  "CowLinearMemory::release_host_view(grant)",
+  "CowLinearMemory::live_shared_host_views()",
+  "CowLinearMemory::snapshot_cow / rewind_* / copy: now refused while a shared view is live",
+  "HostViewOptions { prefault_threads, copy_below_bytes } with LAZY and Default",
+  "HOST_VIEW_PREFAULT_THREADS = 6",
+  "HOST_VIEW_COPY_BELOW_BYTES = 24 MiB",
+  "unsafe CowLinearMemory::map_host_view_with(guest_offset, host_ptr, len, access, options)"
+ ],
+ "dimensions": {
+  "memory_and_mmu_safety": {
+   "status": "MITIGATED",
+   "risk": "MEDIUM",
+   "analysis": "Pages are remapped into the guest reservation with mach_vm_remap FIXED|OVERWRITE.",
+   "verification": "Grants are bounds-checked against the current memory length under the state lock and must not overlap a live view. Releasing a shared view replaces its range with fresh zero pages. Dropping a memory with a live shared view detaches it before the SEC-23 zero-on-drop scrub, so host pages are never zeroed (test dropping_memory_with_a_live_shared_view_never_scrubs_host_data). The guest keeps valid pages if the host frees its buffer first (test guest_keeps_valid_pages_after_the_host_frees_its_buffer). Darwin ri_phys_footprint and RSS count a shared page once per mapping, so after a full guest read both rise by the full size even though no new physical page exists; the fan-out probe's system-wide internal page count rose by about 81 MB for 16 x 256 MiB mapped worlds versus 6.46 GB for copies (noisy, other processes allocate). Eager views start up to 6 host threads that read one byte per mapped page with an atomic load. Every operation that can unmap or protect those pages first stops and joins them under the state lock: the next map, any release, a rewind (which can protect pages past the snapshot length) and dropping the memory. Test rewind_and_drop_wait_for_background_prefault rewinds a 4 MiB eager view to one wasm page eight times and then drops a memory with threads still running; it passed 30 of 30 repeated runs."
+  },
+  "determinism_and_branch_isolation": {
+   "status": "MITIGATED",
+   "risk": "LOW",
+   "analysis": "Snapshots, forks and rewinds see a view as ordinary memory or are refused.",
+   "verification": "Read-only views are copy-on-write and freeze at grant time; host writes after the grant are not seen, guest writes never reach the host (test read_only_view_never_writes_the_host_and_freezes_at_grant). A read-only view survives snapshot, fork and rewind with normal CoW results (test read_only_view_survives_snapshot_fork_and_rewind). While any shared read-write view is live, snapshot_cow, LinearMemory::copy, rewind_from and rewind_dirty_from return MemoryError::UnsupportedOperation; they work again after release. Prefault changes timing only: test eager_view_matches_lazy_view_byte_for_byte checks the bytes, and the bench checks exact sums for every mode. The copy-below policy copies whole read-only ranges, which have the same freeze-at-grant semantics as a copy-on-write view."
+  },
+  "security_and_escape_surface": {
+   "status": "MITIGATED",
+   "risk": "MEDIUM",
+   "analysis": "New unsafe host API that maps host pages into a guest.",
+   "verification": "map_host_view is unsafe and documents that the caller must keep the host range valid; the guest only addresses its own linear memory, so out-of-bounds guest reads still trap (bench check) and out-of-range grants return HostViewError::OutOfBounds. Every unsafe block has a SAFETY comment. No unwrap or panic on guest-controlled values. A shared view lets the host and guest race on the same pages by design; this is the caller's choice and is documented. Read-only views are not write-protected: a guest write lands in a private copy. Strict write protection was rejected because a WASIX host call writing into such a range would fault inside the host. The prefault threads only read inside the guest's own reservation, never host memory, and write nothing. A thread that cannot be spawned is skipped; prefault is best effort and never changes what the guest reads."
+  },
+  "cross_platform_parity": {
+   "status": "MITIGATED",
+   "risk": "MEDIUM",
+   "analysis": "macOS arm64 only.",
+   "verification": "On every other OS map_host_view returns HostViewError::Unsupported with a message naming the memfd follow-up. cargo check -p wasmer-vm --target x86_64-unknown-linux-gnu passed. The aarch64-unknown-linux-gnu check could not run because the blake3 build script needs a cross C compiler that is not installed. No Linux runtime numbers."
+  },
+  "compiler_tier_compatibility": {
+   "status": "SAFE",
+   "risk": "LOW",
+   "analysis": "Change is in the memory backing, not generated code.",
+   "verification": "Measured with Cranelift. Guest code reads mapped pages like any other linear memory; LLVM and Singlepass were not run. Memory style matters for speed, not correctness: with Dynamic zero-guard memories Cranelift keeps bounds checks and the guest sum is about 20% slower."
+  },
+  "api_and_abi_stability": {
+   "status": "SAFE",
+   "risk": "LOW",
+   "analysis": "Additive only.",
+   "verification": "New types HostViewAccess, HostViewGrant, HostViewError, host_view_landing_offset and methods CowLinearMemory::{map_host_view, release_host_view, live_shared_host_views}, re-exported from wasmer_vm and wasmer_engine. No existing signature changed. snapshot_cow and rewind now return an error only while a shared view is live, which no existing caller can create. C API and WASIX imports are unchanged. map_host_view keeps its lazy behaviour; the policy is opt-in through map_host_view_with and HostViewOptions::default()."
+  },
+  "hot_path_latency_impact": {
+   "status": "MITIGATED",
+   "risk": "LOW",
+   "analysis": "Existing paths gain one empty-Vec check.",
+   "verification": "snapshot_cow and rewind_using call refuse_if_shared, and rewind_using also calls settle_host_view_prefault; both are no-ops when no view or prefault exists. All existing CoW, pool and engine tests passed. Eager views cost up to 6 thread spawns per map (about 60 microseconds at 1 MiB in this run), which is why ranges under 24 MiB are copied by the default policy. In the final contended run (load averages 118-128) the default policy still lost 'transfer plus first full guest pass' at 1 GiB to wasmtime's warm-page memcpy (62.8 ms against 41.5 ms), although a separate loop with the same settings measured 40.5 ms in the same run."
+  },
+  "clean_revertability": {
+   "status": "SAFE",
+   "risk": "NONE",
+   "analysis": "One focused branch.",
+   "verification": "Use git revert -m 1 <merge_sha> after a non-fast-forward merge. The reverse of the full branch diff applied cleanly to the branch tip in a spare index and produced the base tree."
+  }
+ },
+ "regression_tests_run": [
+  {
+   "command": "cargo +nightly test -p wasmer-vm --lib",
+   "passed": true,
+   "summary": "96 passed, including the 8 existing CoW and pool tests and 12 host view tests."
+  },
+  {
+   "command": "cargo +nightly test -p wasmer-vm --lib host_view, repeated 30 times",
+   "passed": true,
+   "summary": "30 of 30 runs passed 12 of 12, including the rewind-and-drop race test."
+  },
+  {
+   "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test world_slot_multiplexer",
+   "passed": true,
+   "summary": "6 passed."
+  },
+  {
+   "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test artifact_cache_dag_and_security",
+   "passed": true,
+   "summary": "6 passed."
+  },
+  {
+   "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test cow_vfs_fd_quotas_and_diff",
+   "passed": true,
+   "summary": "5 passed."
+  },
+  {
+   "command": "cargo +nightly test -p wasmer-engine --features sys,cranelift,wat --test persistent_world_images",
+   "passed": true,
+   "summary": "4 passed."
+  },
+  {
+   "command": "cargo +nightly check -p wasmer-vm --lib --target x86_64-unknown-linux-gnu",
+   "passed": true,
+   "summary": "Builds; the Linux Unsupported path compiles."
+  },
+  {
+   "command": "cargo clippy -p wasmer-vm --lib --tests (unified-ci nightly toolchain) and check host_view lines",
+   "passed": true,
+   "summary": "No diagnostics on host_view.rs, its tests or the changed cow_memory.rs lines after the prefault change."
+  },
+  {
+   "command": "cargo clippy for benchmarks/host-views",
+   "passed": true,
+   "summary": "No warnings on benchmark lines; native_sum now uses as_chunks."
+  },
+  {
+   "command": "rustfmt 1.99 --edition 2024 --check on host_view.rs, host_view/tests.rs and benchmarks/host-views/src/main.rs",
+   "passed": true,
+   "summary": "Clean. world_slot.rs and cow_memory.rs were not clean on the base commit; only the changed lines were formatted."
+  },
+  {
+   "command": "benchmarks/host-views/run.sh",
+   "passed": true,
+   "summary": "All 24 bench checks passed in the final run, including exact sums for the lazy, eager and default-policy modes."
+  }
+ ],
+ "revert_strategy": "git revert -m 1 <merge_sha>. The feature is additive; reverting removes the API and the two refuse_if_shared calls.",
+ "overall_risk_level": "MEDIUM",
+ "approved_for_merge": true,
+ "scope": "Local technical gate only. No external review, merge or deployment. Capability stays Implemented, not Validated: see 02 capability_status_decision."
+}

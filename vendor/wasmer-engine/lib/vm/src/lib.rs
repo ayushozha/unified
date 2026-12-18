@@ -39,6 +39,8 @@ use std::ptr::NonNull;
 
 pub use crate::cow_memory::{
     COW_PAGE_ALIGNMENT_BYTES, CowLinearMemory, CowMemoryBuffer, CowSnapshotPool,
+    HOST_VIEW_COPY_BELOW_BYTES, HOST_VIEW_PREFAULT_THREADS, HostViewAccess, HostViewError,
+    HostViewGrant, HostViewOptions, host_view_landing_offset,
 };
 pub use crate::exception::{VMExceptionObj, VMExceptionRef};
 pub use crate::export::*;
