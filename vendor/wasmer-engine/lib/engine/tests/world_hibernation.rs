@@ -490,3 +490,51 @@ fn delta_images_store_only_changed_pages_and_wake_over_their_base() {
     let err = WorldSlot::wake_delta_from_file(&engine, &bad, &base_image, &fast, decode).err();
     assert!(matches!(err, Some(HibernationError::Corrupt(_))), "{err:?}");
 }
+
+#[test]
+fn working_set_is_a_hint_that_never_changes_a_woken_world() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine();
+    let module = Module::new(&Store::new(engine.clone()), WAT).unwrap();
+    let (mut exec, slot) = build_world(&engine, &module, 3);
+    let path = dir.path().join("w3.whib");
+    let receipt = slot
+        .hibernate_to_file(&engine, &path, fast_options(), encode)
+        .unwrap();
+    let original = slot.memory().as_slice().to_vec();
+    drop(slot);
+    let options = WakeOptions {
+        expected_world_state_digest: Some(receipt.world_state_digest),
+        prefetch: false,
+        ..WakeOptions::default()
+    };
+
+    let first = wake(&engine, &path, &options).unwrap();
+    exec.mount_slot(&first).unwrap();
+    assert_eq!(call(&mut exec, "read_word", 17 * 65536 + 12, 0), 3);
+    let set = first.working_set().unwrap();
+    let total = original.len() as u64;
+    assert!(!set.is_empty(), "the request read at least one page");
+    assert!(set.iter().all(|&(at, len)| len > 0 && at + len <= total));
+    drop(first);
+
+    // A recorded set, an empty one and one full of nonsense all leave the
+    // next wake byte-identical and still an unmodified file mapping.
+    for ranges in [
+        set,
+        Vec::new(),
+        vec![
+            (1, 1),
+            (total - 1, u64::MAX),
+            (u64::MAX, 7),
+            (total * 4, 4096),
+        ],
+    ] {
+        let woken = wake(&engine, &path, &options).unwrap();
+        woken.prefetch_working_set(&ranges);
+        assert!(woken.memory().is_file_backed());
+        assert_eq!(woken.memory().as_slice(), &original[..]);
+        exec.mount_slot(&woken).unwrap();
+        assert_eq!(call(&mut exec, "read_word", 17 * 65536 + 12, 0), 3);
+    }
+}

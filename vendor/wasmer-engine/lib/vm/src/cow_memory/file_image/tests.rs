@@ -203,3 +203,54 @@ fn layers_put_delta_pages_over_a_base_and_survive_rewind_and_fork() {
         .is_err()
     );
 }
+
+#[test]
+fn working_set_is_recorded_and_prefetched_without_changing_the_mapping() {
+    let body = patterned(8 * 65536);
+    let header = region::page::size();
+    let (_tmp, file) = image_file(header, &body);
+    let buf = CowMemoryBuffer::map_file_private(file, header as u64, pages(8), pages(8))
+        .expect("map image");
+    let total = body.len() as u64;
+    assert_eq!(buf.as_slice()[5 * 65536 + 7], body[5 * 65536 + 7]);
+
+    let ranges = buf.cached_ranges().expect("mincore");
+    let page = region::page::size() as u64;
+    let mut previous_end = 0;
+    for &(start, len) in &ranges {
+        assert!(len > 0 && start % page == 0 && len % page == 0);
+        assert!(
+            start >= previous_end && start + len <= total,
+            "ordered, inside the buffer"
+        );
+        assert!(
+            start > previous_end || previous_end == 0,
+            "neighbours are merged"
+        );
+        previous_end = start + len;
+    }
+    let touched = 5 * 65536 + 7;
+    assert!(
+        ranges.iter().any(|&(s, l)| s <= touched && touched < s + l),
+        "the touched page is reported"
+    );
+
+    buf.prefetch_ranges(&ranges).expect("recorded ranges");
+    // Unaligned, empty, overlapping the end, fully outside and overflowing
+    // ranges are clipped or skipped, never an error or an out-of-range call.
+    buf.prefetch_ranges(&[
+        (3, 10),
+        (65536, 0),
+        (total - 5, 1 << 40),
+        (total, 4096),
+        (total + (1 << 30), 4096),
+        (u64::MAX - 2, u64::MAX),
+    ])
+    .expect("odd ranges");
+    assert!(buf.is_file_backed(), "a hint leaves the buffer unmodified");
+    assert_eq!(buf.as_slice(), &body[..]);
+
+    let empty = CowMemoryBuffer::allocate(pages(4), pages(0)).expect("empty");
+    assert!(empty.cached_ranges().expect("empty").is_empty());
+    empty.prefetch_ranges(&[(0, 4096)]).expect("empty hint");
+}
