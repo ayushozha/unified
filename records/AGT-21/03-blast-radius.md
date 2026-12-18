@@ -38,3 +38,11 @@
 - `cargo clippy -p wasmer-vm -p wasmer-engine --tests` and `cargo clippy --release --tests` (OmniWorld) with the unified-ci nightly: no warnings in AGT-21 code (one `needless_update` in the new test was fixed). Pre-existing warnings in other files were left alone.
 - `rustfmt` on the new and changed AGT-21 files.
 - `wasmer-vm` lib 90 passed; engine `world_hibernation` 6 passed plus the five other snapshot suites unchanged; OmniWorld CPython hibernation test passed; the same tests pass in the two Linux guests.
+
+## Third pass: working-set prefetch
+
+- New calls: `CowMemoryBuffer::cached_ranges`, `CowMemoryBuffer::prefetch_ranges`, `WorldSlot::working_set`, `WorldSlot::prefetch_working_set`.
+- They are hints. They read page-cache residency and call `madvise(MADV_WILLNEED)`; they never change guest memory, and a wrong or stale range list only costs a wasted read (EC-120).
+- The whole-image and base-image read-ahead hints now run on a helper thread, so `wake` and `HibernationBaseImage::open` return before the read-ahead finishes.
+- Each wake that uses a working set starts up to 8 short-lived threads. A host waking many worlds at once should expect that.
+- Tests: macOS 15 + 7 passed; ARM64 and x86-64 Linux guests 29 + 7 passed (release builds). The debug build of the engine test program segfaults at startup in the ARM64 guest; not investigated.
