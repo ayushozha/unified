@@ -12,16 +12,16 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | --- | --- | --- | ---: | ---: | ---: |
 | 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 22 |
 | 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 17 |
-| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 31 |
+| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 30 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
-| 5 | Durable computing | 2, 7, 17 | 58 | 28 | 24 |
+| 5 | Durable computing | 2, 7, 17 | 58 | 28 | 23 |
 | 6 | Secure sandboxes | 1, 10 | 47 | 31 | 8 |
 | 7 | WebGPU and distributed inference | 16, 20 | 16 | 0 | 12 |
 | 8 | AI app generators | 3, 18 | 32 | 14 | 11 |
 | 9 | Embedded systems and local AI | 16, 24 | 21 | 0 | 17 |
 | 10 | AAA gaming and cross-platform execution | 16, 25 | 19 | 0 | 16 |
 | 11 | AI browsers | 19 | 6 | 0 | 6 |
-| 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 31 |
+| 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 30 |
 | 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 26 |
 | 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
 | 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 12 |
@@ -209,7 +209,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `AGT-19` | **Agent resource budgets** | Limit CPU, memory, time and tool consumption. | `P0` | `P0-Launch` | **Validated** |
 | `AGT-20` | **Persistent execution history** | Inspect and debug long-running agent activity. | `P1` | `P1` | **Not Implemented** |
 | `AGT-21` | **Scale-to-zero hibernation (0 MB idle RAM)** | Page inactive agents to NVMe/S3 and wake in <10 ms. | `P0` | `P0-Scale` | **Not Implemented** |
-| `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Not Implemented** |
+| `AGT-22` | **Outbound HTTP cassette proxy & idempotency gateway** | Record external HTTP calls and short-circuit duplicates on recovery. | `P0` | `P0-Scale` | **Implemented** |
 | `AGT-23` | **Speculative dry-run world fork** | Test risky code/SQL edits on a CoW clone before live commit. | `P1` | `P1` | **Not Implemented** |
 | `AGT-24` | **Live code & schema hot-migration** | Upgrade agent code without wiping persisted workspace state. | `P1` | `P1` | **Not Implemented** |
 | `AGT-25` | **Zero-secret host credential broker** | Inject OAuth/API headers outside guest Wasm memory. | `P0` | `P0-Launch` | **Validated** |

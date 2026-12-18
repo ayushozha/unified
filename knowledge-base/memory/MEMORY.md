@@ -118,3 +118,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-112-slurm-worker.md](mem-112-slurm-worker.md) | **INF-02a** · A single Slurm task can run the offline ChronoLab worker from a staged directory or an Apptainer image. |
 | [mem-113-linux-outer-jail.md](mem-113-linux-outer-jail.md) | **SEC-22** · A Linux worker can jail itself with Landlock and a system call allow list before any guest runs. Apply it with one thread and keep `/proc/self` readable. |
 | [mem-113-host-views.md](mem-113-host-views.md) | **ENG-19** · A host array can be remapped into guest memory with 0 bytes copied on macOS arm64. Shared views block snapshots, and Darwin footprint counts shared pages twice. |
+| [mem-113-http-cassette.md](mem-113-http-cassette.md) | **AGT-22** · Host HTTP calls survive a crash without repeating: recorded replies replay, interrupted calls resend with the same Idempotency-Key, and unkeyed calls wait for a host decision. |
