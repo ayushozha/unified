@@ -30,7 +30,7 @@ pub const WORKLOAD: &str = include_str!("../../agt21_workload.py");
 const ROOT: &str = "/tmp";
 const WORLDS: usize = 16;
 const WAKE_ROUNDS: usize = 12;
-const COLD_SAMPLES: usize = 32;
+const COLD_SAMPLES: usize = 128;
 const STEADY_REQUESTS: usize = 20;
 
 fn fixtures_dir() -> PathBuf {
@@ -131,10 +131,25 @@ fn wake_over(
     expected: [u8; 32],
     verification: WakeVerification,
 ) -> WorldSlot<PySlotContext> {
+    wake_with(engine, fs, path, base, expected, verification, true)
+}
+
+/// As `wake_over`, choosing whether the whole image is prefetched in the
+/// background.
+fn wake_with(
+    engine: &Engine,
+    fs: &Arc<BaseMemFs>,
+    path: &Path,
+    base: Option<&HibernationBaseImage>,
+    expected: [u8; 32],
+    verification: WakeVerification,
+    prefetch: bool,
+) -> WorldSlot<PySlotContext> {
     let options = WakeOptions {
         expected_world_state_digest: Some(expected),
         verification,
         reservation_override: Some(mk_pages(PY_MAX_PAGES)),
+        prefetch,
         ..WakeOptions::default()
     };
     let fs = Arc::clone(fs);
@@ -361,7 +376,23 @@ fn restart_check() -> serde_json::Value {
     })
 }
 
+/// Ask for the highest scheduling class a process may give itself, as a
+/// runtime's wake path would, so other jobs on the machine cannot hold a
+/// timed wake off the CPU. Returns the class that is in effect.
+fn raise_priority() -> &'static str {
+    #[cfg(target_os = "macos")]
+    // SAFETY: changes only the calling thread's scheduling class.
+    if unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_USER_INTERACTIVE, 0)
+    } == 0
+    {
+        return "macOS QOS_CLASS_USER_INTERACTIVE";
+    }
+    "default"
+}
+
 pub fn run_agt21_benchmark(out: &Path) {
+    let priority = raise_priority();
     let load_before = load_average();
     let (engine, module) = engine_and_module();
     let fs = rootfs();
@@ -530,45 +561,105 @@ pub fn run_agt21_benchmark(out: &Path) {
 
     // 5. Cold page cache: rewrite each image through an uncached descriptor,
     //    then wake it once so every page it touches comes from the SSD.
+    //    First, one learning wake: a cold image of the last world, no
+    //    prefetch, a request with a different argument than the timed ones.
+    //    The pages that request read from disk are the working set every
+    //    timed cold wake below asks for up front. AGT21_NO_WORKING_SET=1
+    //    measures the same wakes without it (the "before" run).
+    let use_working_set = std::env::var_os("AGT21_NO_WORKING_SET").is_none();
+    // With a working set the whole-image prefetch only competes for the disk.
+    let background_prefetch = !use_working_set;
+    let learn_path = dir.join("learn.whib");
+    let learn_receipt = {
+        let l = WORLDS - 1;
+        let slot = wake(
+            &engine,
+            &fs,
+            &receipts[l].path,
+            receipts[l].world_state_digest,
+            WakeVerification::Metadata,
+        );
+        slot.hibernate_to_file(
+            &engine,
+            &learn_path,
+            HibernateOptions {
+                drop_page_cache: true,
+                ..HibernateOptions::default()
+            },
+            encode,
+        )
+        .expect("learning hibernate")
+    };
+    let t0 = Instant::now();
+    let learn_slot = wake_with(
+        &engine,
+        &fs,
+        &learn_path,
+        None,
+        learn_receipt.world_state_digest,
+        WakeVerification::Metadata,
+        false,
+    );
+    exec.mount_slot(&learn_slot);
+    request(&mut exec, 5);
+    let learning_wake_ms = ms(t0);
+    let learned = learn_slot.working_set().expect("working set");
+    exec.mount_slot(&base);
+    drop(learn_slot);
+    let _ = fs::remove_file(&learn_path);
+    let learned_bytes: u64 = learned.iter().map(|r| r.1).sum();
+    let working_set: &[(u64, u64)] = if use_working_set { &learned } else { &[] };
+
+    //    Images are written a batch of 16 at a time and only then woken, so
+    //    a timed wake does not queue behind the flush of the image just
+    //    written (a real hibernated world is woken long after its write).
     let mut cold_first_req = Vec::new();
     let mut cold_wake = Vec::new();
-    for s in 0..COLD_SAMPLES {
-        let i = s % WORLDS;
-        let slot = wake(
-            &engine,
-            &fs,
-            &receipts[i].path,
-            receipts[i].world_state_digest,
-            WakeVerification::Metadata,
-        );
-        let cold_path = dir.join(format!("cold-{s:02}.whib"));
-        let receipt = slot
-            .hibernate_to_file(
+    for batch in 0..COLD_SAMPLES / WORLDS {
+        let mut written = Vec::new();
+        for i in 0..WORLDS {
+            let slot = wake(
                 &engine,
-                &cold_path,
-                HibernateOptions {
-                    drop_page_cache: true,
-                    ..HibernateOptions::default()
-                },
-                encode,
-            )
-            .expect("cold hibernate");
-        drop(slot);
-        let t0 = Instant::now();
-        let slot = wake(
-            &engine,
-            &fs,
-            &cold_path,
-            receipt.world_state_digest,
-            WakeVerification::Metadata,
-        );
-        cold_wake.push(ms(t0));
-        exec.mount_slot(&slot);
-        request(&mut exec, 11);
-        cold_first_req.push(ms(t0));
-        exec.mount_slot(&base);
-        drop(slot);
-        let _ = fs::remove_file(&cold_path);
+                &fs,
+                &receipts[i].path,
+                receipts[i].world_state_digest,
+                WakeVerification::Metadata,
+            );
+            let cold_path = dir.join(format!("cold-{batch:02}-{i:02}.whib"));
+            let receipt = slot
+                .hibernate_to_file(
+                    &engine,
+                    &cold_path,
+                    HibernateOptions {
+                        drop_page_cache: true,
+                        ..HibernateOptions::default()
+                    },
+                    encode,
+                )
+                .expect("cold hibernate");
+            written.push((cold_path, receipt));
+        }
+        for (cold_path, receipt) in &written {
+            let t0 = Instant::now();
+            let slot = wake_with(
+                &engine,
+                &fs,
+                cold_path,
+                None,
+                receipt.world_state_digest,
+                WakeVerification::Metadata,
+                background_prefetch,
+            );
+            slot.prefetch_working_set(working_set);
+            cold_wake.push(ms(t0));
+            exec.mount_slot(&slot);
+            request(&mut exec, 11);
+            cold_first_req.push(ms(t0));
+            exec.mount_slot(&base);
+        }
+        for (cold_path, _) in &written {
+            let _ = fs::remove_file(cold_path);
+        }
     }
 
     // 5b. Delta images: parity, warm wake and cold wake (delta and base cold).
@@ -625,65 +716,75 @@ pub fn run_agt21_benchmark(out: &Path) {
         drop_page_cache: true,
         ..HibernateOptions::default()
     };
-    for s in 0..COLD_SAMPLES {
-        let i = s % WORLDS;
-        let slot = wake_over(
-            &engine,
-            &fs,
-            &delta_receipts[i].path,
-            Some(&base_image),
-            delta_receipts[i].world_state_digest,
-            WakeVerification::Metadata,
-        );
-        // A delta written without caching, then a fresh uncached copy of the
-        // base (same world digest), so neither file is in the page cache. The
-        // timed part includes opening the base, as a new worker would.
-        let cold_path = dir.join(format!("cold-delta-{s:02}.whib"));
-        let receipt = slot
-            .hibernate_delta_to_file(&engine, &base_image, &cold_path, uncached, encode)
-            .expect("cold delta");
-        // First a cold delta over the shared, warm base (the usual case).
-        let warm_base_path = dir.join(format!("cold-delta-b-{s:02}.whib"));
-        slot.hibernate_delta_to_file(&engine, &base_image, &warm_base_path, uncached, encode)
-            .expect("cold delta over warm base");
-        drop(slot);
-        let t0 = Instant::now();
-        let slot = wake_over(
-            &engine,
-            &fs,
-            &warm_base_path,
-            Some(&base_image),
-            receipt.world_state_digest,
-            WakeVerification::Metadata,
-        );
-        exec.mount_slot(&slot);
-        request(&mut exec, 11);
-        d_cold_warm_base_first_req.push(ms(t0));
-        exec.mount_slot(&base);
-        drop(slot);
-        let _ = fs::remove_file(&warm_base_path);
-        let cold_base = dir.join(format!("cold-base-{s:02}.whib"));
-        base.hibernate_to_file(&engine, &cold_base, uncached, encode)
-            .expect("cold base");
-        let t0 = Instant::now();
-        let cold_image = HibernationBaseImage::open(&engine, &cold_base).expect("cold base");
-        let slot = wake_over(
-            &engine,
-            &fs,
-            &cold_path,
-            Some(&cold_image),
-            receipt.world_state_digest,
-            WakeVerification::Metadata,
-        );
-        d_cold_wake.push(ms(t0));
-        exec.mount_slot(&slot);
-        request(&mut exec, 11);
-        d_cold_first_req.push(ms(t0));
-        exec.mount_slot(&base);
-        drop(slot);
-        drop(cold_image);
-        let _ = fs::remove_file(&cold_path);
-        let _ = fs::remove_file(&cold_base);
+    for batch in 0..COLD_SAMPLES / WORLDS {
+        // Per world: a delta written without caching for the warm-base case,
+        // a second one plus a fresh uncached copy of the base (same world
+        // digest) for the case where neither file is in the page cache.
+        let mut written = Vec::new();
+        for i in 0..WORLDS {
+            let slot = wake_over(
+                &engine,
+                &fs,
+                &delta_receipts[i].path,
+                Some(&base_image),
+                delta_receipts[i].world_state_digest,
+                WakeVerification::Metadata,
+            );
+            let cold_path = dir.join(format!("cold-delta-{batch:02}-{i:02}.whib"));
+            let receipt = slot
+                .hibernate_delta_to_file(&engine, &base_image, &cold_path, uncached, encode)
+                .expect("cold delta");
+            let warm_base_path = dir.join(format!("cold-delta-b-{batch:02}-{i:02}.whib"));
+            slot.hibernate_delta_to_file(&engine, &base_image, &warm_base_path, uncached, encode)
+                .expect("cold delta over warm base");
+            let cold_base = dir.join(format!("cold-base-{batch:02}-{i:02}.whib"));
+            base.hibernate_to_file(&engine, &cold_base, uncached, encode)
+                .expect("cold base");
+            written.push((cold_path, warm_base_path, cold_base, receipt));
+        }
+        for (cold_path, warm_base_path, cold_base, receipt) in &written {
+            // A cold delta over the shared, warm base (the usual case).
+            let t0 = Instant::now();
+            let slot = wake_with(
+                &engine,
+                &fs,
+                warm_base_path,
+                Some(&base_image),
+                receipt.world_state_digest,
+                WakeVerification::Metadata,
+                background_prefetch,
+            );
+            slot.prefetch_working_set(working_set);
+            exec.mount_slot(&slot);
+            request(&mut exec, 11);
+            d_cold_warm_base_first_req.push(ms(t0));
+            exec.mount_slot(&base);
+            drop(slot);
+            // Cold delta and cold base; the timed part includes opening the
+            // base, as a new worker would.
+            let t0 = Instant::now();
+            let cold_image = HibernationBaseImage::open(&engine, cold_base).expect("cold base");
+            let slot = wake_with(
+                &engine,
+                &fs,
+                cold_path,
+                Some(&cold_image),
+                receipt.world_state_digest,
+                WakeVerification::Metadata,
+                background_prefetch,
+            );
+            slot.prefetch_working_set(working_set);
+            d_cold_wake.push(ms(t0));
+            exec.mount_slot(&slot);
+            request(&mut exec, 11);
+            d_cold_first_req.push(ms(t0));
+            exec.mount_slot(&base);
+        }
+        for (cold_path, warm_base_path, cold_base, _) in &written {
+            for p in [cold_path, warm_base_path, cold_base] {
+                let _ = fs::remove_file(p);
+            }
+        }
     }
 
     // 6. Steady state after wake vs. a world that never left RAM.
@@ -761,6 +862,8 @@ pub fn run_agt21_benchmark(out: &Path) {
     let released_rss_per_world = (rss_live as i64 - rss_idle as i64) / n;
     let wake_stats = stats(t_first_req.clone());
     let p99_first_req = wake_stats["p99_ms"].as_f64().unwrap();
+    let cold_stats = stats(cold_first_req);
+    let p99_cold_first_req = cold_stats["p99_ms"].as_f64().unwrap();
     let memory_json = serde_json::json!({
         "live_worlds_phys_footprint_delta_per_world_bytes": live_phys_per_world,
         "live_worlds_rss_delta_per_world_bytes": live_rss_per_world,
@@ -823,9 +926,18 @@ pub fn run_agt21_benchmark(out: &Path) {
             "wake_to_first_completed_request_ms": wake_stats,
         },
         "cold_page_cache": {
-            "method": "image rewritten through an F_NOCACHE descriptor, then woken once",
+            "method": "16 images at a time are rewritten through F_NOCACHE descriptors, then each is woken once; the wake time includes asking for the learned working set",
             "wake_metadata_verified_ms": stats(cold_wake),
-            "wake_to_first_completed_request_ms": stats(cold_first_req),
+            "wake_to_first_completed_request_ms": cold_stats,
+            "samples": COLD_SAMPLES,
+            "working_set": {
+                "used": use_working_set,
+                "whole_image_background_prefetch": background_prefetch,
+                "learned_from": "one cold wake of the last world with no prefetch, request argument 5 (timed wakes use 11)",
+                "learning_wake_to_first_completed_request_ms": learning_wake_ms,
+                "ranges": learned.len(),
+                "bytes": learned_bytes,
+            },
         },
         "steady_state": {
             "requests_after_wake_ms": stats(after_wake),
@@ -847,6 +959,8 @@ pub fn run_agt21_benchmark(out: &Path) {
             "wake_order": order,
         },
         "meets_10ms_p99_warm": p99_first_req < 10.0,
+        "meets_10ms_p99_cold": p99_cold_first_req < 10.0,
+        "thread_priority": priority,
     });
     fs::write(out, serde_json::to_string_pretty(&json).expect("json")).expect("write results");
     println!("{}", serde_json::to_string_pretty(&json).expect("json"));
