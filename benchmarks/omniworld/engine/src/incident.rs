@@ -171,7 +171,24 @@ fn next_line(input: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<bool> {
     Ok(size > 0)
 }
 
-pub(crate) fn serve() -> Result<(), String> {
+/// Build the SEC-22 outer jail for this worker: read the fixtures, write
+/// only the private scratch directory, no network.
+fn jail_policy(
+    scratch: Option<&std::path::Path>,
+    enforcement: wasmer_outer_jail::Enforcement,
+) -> Result<wasmer_outer_jail::OuterJailPolicy, String> {
+    let scratch =
+        scratch.ok_or("--jail requires UNIFIED_OMNI_SCRATCH so compiled code stays private")?;
+    let fixtures = world_fixture::fixtures_dir()
+        .canonicalize()
+        .map_err(|e| format!("fixtures directory: {e}"))?;
+    Ok(wasmer_outer_jail::OuterJailPolicy::new()
+        .with_read_only(fixtures)
+        .with_read_write(scratch)
+        .with_enforcement(enforcement))
+}
+
+pub(crate) fn serve(jail: Option<wasmer_outer_jail::Enforcement>) -> Result<(), String> {
     // The active world and private verifier may share artifacts within this
     // process. In a cluster never deserialize an input directory's cache.
     let scratch = std::env::var_os("UNIFIED_OMNI_SCRATCH")
@@ -190,6 +207,21 @@ pub(crate) fn serve() -> Result<(), String> {
         })
         .transpose()
         .map_err(|e| format!("private scratch directory: {e}"))?;
+    if let Some(enforcement) = jail {
+        // Apply before any fixture is read and before any thread starts.
+        let policy = jail_policy(scratch.as_ref().map(|dir| dir.path()), enforcement)?;
+        let report = wasmer_outer_jail::apply(&policy).map_err(|e| format!("outer jail: {e}"))?;
+        eprintln!(
+            "ChronoLab worker jailed: Landlock ABI {} (enforced {}), {} seccomp instructions, {} us",
+            report.landlock_abi,
+            report.landlock_enforced,
+            report.seccomp_instructions,
+            report.setup_ns / 1000
+        );
+        for warning in &report.warnings {
+            eprintln!("ChronoLab worker jail warning: {warning}");
+        }
+    }
     let mut worker = Worker::new(scratch.as_ref().map(|dir| dir.path()))?;
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();

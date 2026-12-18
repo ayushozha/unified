@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `1.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `7` | `2.0%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `161` | `46.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `160` | `45.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **25** | 15 | 0 | 0 | 2 | 8 |
+| 10. Security & Isolation | **25** | 15 | 1 | 0 | 2 | 7 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
@@ -298,7 +298,7 @@
 | `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
 | `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
-| `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Not Implemented** | — | Add Linux Landlock + seccomp filter startup profile. |
+| `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Implemented** | `benchmarks/omniworld/engine/src/incident.rs`, `benchmarks/omniworld/engine/src/sec22_bench.rs`, `benchmarks/security/jail_comparison.py` | All five gates pass and every escape attempt is stopped on ARM64 and x86-64 Linux 6.1. On the same probes bubblewrap stopped 30 of 49 and firejail 30 of 49, and added about 0.9 ms and 38 ms to startup against our 0.22 ms. Not yet validated: nsjail, minijail, the Firecracker jailer and gVisor are unmeasured; namespace jails hide file metadata and process lists that this jail leaves visible; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels. |
 | `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)` | Expose ZDR compliance toggle in SDK & tenant policy config. |
 | `SEC-24` | Hardware attestation and confidential computing | `P1` | **Not Implemented** | — | None. SEC-21 receipts are software-only. |
 | `SEC-25` | Desktop sandboxes for computer-use agents | `P1` | **Not Implemented** | — | Depends on GPU-08 for windows and input. |

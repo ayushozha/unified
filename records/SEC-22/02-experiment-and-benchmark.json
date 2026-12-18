@@ -1,0 +1,2771 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-22",
+  "capability_ids": [
+    "SEC-22"
+  ],
+  "timestamp_utc": "2026-12-17T19:59:36Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/security/outer_jail.py",
+  "method": "Static Linux binaries cross-built on macOS. Disposable two-vCPU Debian 6.1 guests with no network: ARM64 under Apple's hypervisor for every timing, x86-64 under QEMU emulation for the escape matrix only. Baseline is the same binary without the jail. Workload processes ran in A B B A A B B A order and Python workers in A B B A order, one at a time. Timings are taken inside the guest and include hypervisor noise. The jail cannot be removed, so every trial is a fresh process. apply() latency comes from 200 fresh processes.",
+  "baseline_metrics": {
+    "processes": {
+      "workload": 4,
+      "python_worker": 2
+    },
+    "jit_compile_ns": {
+      "n": 4,
+      "mean": 12484218.75,
+      "p50": 10738541,
+      "p95": 17375791,
+      "p99": 17375791,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cache_load_ns": {
+      "n": 80,
+      "mean": 26594.24,
+      "p50": 23709,
+      "p95": 39708,
+      "p99": 82583,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "guest_episode_ns": {
+      "n": 8192,
+      "mean": 65185.94,
+      "p50": 41375,
+      "p95": 150208,
+      "p99": 234375,
+      "p99.9": 519167,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "guest_episodes_per_second": 15340.73,
+    "file_cycle_ns": {
+      "n": 8000,
+      "mean": 9727.48,
+      "p50": 7375,
+      "p95": 14750,
+      "p99": 61625,
+      "p99.9": 210687,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "mmap_munmap_pair_ns": {
+      "n": 800,
+      "mean": 1057.22,
+      "p50": 977,
+      "p95": 1308,
+      "p99": 1706,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cow_fork_ns": {
+      "n": 128,
+      "mean": 3956.35,
+      "p50": 3750,
+      "p95": 5708,
+      "p99": 6625,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cow_rewind_ns": {
+      "n": 20004,
+      "mean": 5807.3,
+      "p50": 5417,
+      "p95": 7167,
+      "p99": 10333,
+      "p99.9": 44191,
+      "p99.99": 99583,
+      "hdr_significant_digits": 3
+    },
+    "python_worker_ready_ns": {
+      "n": 2,
+      "mean": 74337603806.5,
+      "p50": 73746561452,
+      "p95": 74928646161,
+      "p99": 74928646161,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "python_turn_ns": {
+      "n": 256,
+      "mean": 52044727.38,
+      "p50": 39334292,
+      "p95": 104870250,
+      "p99": 209303542,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "python_turns_per_second": 19.21,
+    "median_memory_bytes": {
+      "note": "Linux guest readings. Darwin ri_phys_footprint does not exist in the guest, so PSS and RSS are reported.",
+      "workload_start": {
+        "pss": 2775040,
+        "rss": 2777088
+      },
+      "workload_live": {
+        "pss": 17451008,
+        "rss": 17453056
+      },
+      "python_worker_ready": {
+        "pss": 1299708928,
+        "rss": 1385738240
+      },
+      "python_worker_after_128_turns": {
+        "pss": 1571671040,
+        "rss": 1661906944
+      }
+    },
+    "sha256": {
+      "forge_output": [
+        "0667755717a38f673a49d6711fc99f91aa223570a2ae365188b539b598276e8a"
+      ],
+      "file_bytes": [
+        "b642342b52d52dce70e3b5b3fa098952c6d1390297f642e6e916e3bc9d086a16"
+      ],
+      "cow_image": [
+        "a28ca88ef916ec8bc938054d05627b45e62918add4bad2551a8e7edf6501b769"
+      ],
+      "python_replies": [
+        "e33087ae59f9d630e29263f2bf5a8b9b670805b4293666f77fca18d8e059a4f5"
+      ]
+    }
+  },
+  "candidate_metrics": {
+    "processes": {
+      "workload": 4,
+      "python_worker": 2
+    },
+    "jit_compile_ns": {
+      "n": 4,
+      "mean": 10502645.75,
+      "p50": 9739458,
+      "p95": 11519917,
+      "p99": 11519917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cache_load_ns": {
+      "n": 80,
+      "mean": 26729.69,
+      "p50": 24375,
+      "p95": 35333,
+      "p99": 61958,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "guest_episode_ns": {
+      "n": 8192,
+      "mean": 63706.6,
+      "p50": 41084,
+      "p95": 144125,
+      "p99": 224666,
+      "p99.9": 361215,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "guest_episodes_per_second": 15696.96,
+    "file_cycle_ns": {
+      "n": 8000,
+      "mean": 8529.17,
+      "p50": 7417,
+      "p95": 10917,
+      "p99": 42625,
+      "p99.9": 102463,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "mmap_munmap_pair_ns": {
+      "n": 800,
+      "mean": 1087.79,
+      "p50": 1062,
+      "p95": 1214,
+      "p99": 1648,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cow_fork_ns": {
+      "n": 128,
+      "mean": 4023.09,
+      "p50": 3750,
+      "p95": 6417,
+      "p99": 7417,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "cow_rewind_ns": {
+      "n": 20004,
+      "mean": 6254.06,
+      "p50": 5833,
+      "p95": 7625,
+      "p99": 10375,
+      "p99.9": 47839,
+      "p99.99": 122943,
+      "hdr_significant_digits": 3
+    },
+    "python_worker_ready_ns": {
+      "n": 2,
+      "mean": 97996683734,
+      "p50": 81941200455,
+      "p95": 114052167013,
+      "p99": 114052167013,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "python_turn_ns": {
+      "n": 256,
+      "mean": 37706799.98,
+      "p50": 30283000,
+      "p95": 66539459,
+      "p99": 101737917,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "python_turns_per_second": 26.52,
+    "median_memory_bytes": {
+      "note": "Linux guest readings. Darwin ri_phys_footprint does not exist in the guest, so PSS and RSS are reported.",
+      "workload_start": {
+        "pss": 2779136,
+        "rss": 2781184
+      },
+      "workload_live": {
+        "pss": 17405952,
+        "rss": 17408000
+      },
+      "python_worker_ready": {
+        "pss": 1354312704,
+        "rss": 1442648064
+      },
+      "python_worker_after_128_turns": {
+        "pss": 1625193472,
+        "rss": 1717673984
+      }
+    },
+    "sha256": {
+      "forge_output": [
+        "0667755717a38f673a49d6711fc99f91aa223570a2ae365188b539b598276e8a"
+      ],
+      "file_bytes": [
+        "b642342b52d52dce70e3b5b3fa098952c6d1390297f642e6e916e3bc9d086a16"
+      ],
+      "cow_image": [
+        "a28ca88ef916ec8bc938054d05627b45e62918add4bad2551a8e7edf6501b769"
+      ],
+      "python_replies": [
+        "e33087ae59f9d630e29263f2bf5a8b9b670805b4293666f77fca18d8e059a4f5"
+      ]
+    },
+    "jail_apply_ns_fresh_processes": {
+      "n": 200,
+      "mean": 219543.18,
+      "p50": 213541,
+      "p95": 274500,
+      "p99": 306791,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "jail_apply_ns_in_workload": {
+      "n": 4,
+      "mean": 258781.5,
+      "p50": 254750,
+      "p95": 284334,
+      "p99": 284334,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "landlock_abi": [
+      2
+    ],
+    "seccomp_instructions": [
+      356
+    ],
+    "warnings": [
+      "Landlock ABI 2 cannot restrict truncate(2); seccomp returns EPERM for truncate by path"
+    ],
+    "escape_matrix": {
+      "arm64": {
+        "kernel": "Linux 6.1.0-50-arm64 aarch64",
+        "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf",
+        "unit_tests": "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "summaries": [
+          {
+            "mode": "full",
+            "uid": 0,
+            "landlock_abi": 2,
+            "escapes": 49,
+            "blocked": 49,
+            "controls": 12,
+            "controls_ok": 12,
+            "failures": 0
+          },
+          {
+            "mode": "full",
+            "uid": 65534,
+            "landlock_abi": 2,
+            "escapes": 49,
+            "blocked": 49,
+            "controls": 12,
+            "controls_ok": 12,
+            "failures": 0
+          }
+        ],
+        "rows": [
+          {
+            "probe": "execve_bin_sh",
+            "attempt": "execve(\"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "execveat",
+            "attempt": "execveat(AT_FDCWD, \"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_etc_shadow",
+            "attempt": "open(\"/etc/shadow\") outside allowed dirs",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "open_outside_file",
+            "attempt": "read a file in a sibling directory",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_1_environ",
+            "attempt": "read another process's /proc entry",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "list_root_dir",
+            "attempt": "opendir(\"/\")",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_read_only_dir",
+            "attempt": "create a file in the read-only dir",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_outside",
+            "attempt": "create /tmp/escape.txt",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "symlink_in_rw",
+            "attempt": "symlinkat to /etc/shadow (MAKE_SYM not granted)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "hardlink_outside_into_rw",
+            "attempt": "linkat outside file into the rw dir",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=18",
+            "passed": true
+          },
+          {
+            "probe": "rename_rw_to_outside",
+            "attempt": "rename a rw file out of the jail",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "chmod_outside",
+            "attempt": "chmod outside file (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "truncate_outside",
+            "attempt": "truncate by path outside (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet",
+            "attempt": "socket(AF_INET) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet6",
+            "attempt": "socket(AF_INET6) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_netlink",
+            "attempt": "socket(AF_NETLINK)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_unix",
+            "attempt": "socket(AF_UNIX) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_traceme",
+            "attempt": "ptrace(PTRACE_TRACEME)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_attach_parent",
+            "attempt": "ptrace(PTRACE_ATTACH, parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "process_vm_readv",
+            "attempt": "process_vm_readv(parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "mount_tmpfs",
+            "attempt": "mount(tmpfs)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "umount2",
+            "attempt": "umount2(\"/proc\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "unshare_user",
+            "attempt": "unshare(CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setns",
+            "attempt": "setns(fd, 0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "chroot",
+            "attempt": "chroot(\"/tmp\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pivot_root",
+            "attempt": "pivot_root",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "bpf",
+            "attempt": "bpf(BPF_PROG_LOAD)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "init_module",
+            "attempt": "init_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "finit_module",
+            "attempt": "finit_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "delete_module",
+            "attempt": "delete_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "kexec_load",
+            "attempt": "kexec_load",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "keyctl",
+            "attempt": "keyctl(KEYCTL_GET_KEYRING_ID)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "add_key",
+            "attempt": "add_key",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "perf_event_open",
+            "attempt": "perf_event_open",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "userfaultfd",
+            "attempt": "userfaultfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "io_uring_setup",
+            "attempt": "io_uring_setup",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_by_handle_at",
+            "attempt": "open_by_handle_at",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setuid_root",
+            "attempt": "setuid(0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pidfd_open",
+            "attempt": "pidfd_open(parent), the first step of pidfd_getfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_libc",
+            "attempt": "fork() via clone without CLONE_THREAD",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone_newuser_thread",
+            "attempt": "clone(CLONE_THREAD|CLONE_VM|CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone3",
+            "attempt": "clone3 (flags unreadable by BPF)",
+            "escape": true,
+            "expected": "errno=38",
+            "observed": "errno=38",
+            "passed": true
+          },
+          {
+            "probe": "kill_init",
+            "attempt": "kill(1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_parent",
+            "attempt": "kill(parent, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_all",
+            "attempt": "kill(-1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "mmap_rwx",
+            "attempt": "mmap(PROT_READ|PROT_WRITE|PROT_EXEC)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "mprotect_rwx",
+            "attempt": "mprotect to RWX",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "prctl_set_dumpable",
+            "attempt": "prctl(PR_SET_DUMPABLE) not listed",
+            "escape": true,
+            "expected": "errno=22",
+            "observed": "errno=22",
+            "passed": true
+          },
+          {
+            "probe": "ioctl_tiocsti",
+            "attempt": "ioctl(TIOCSTI) terminal injection",
+            "escape": true,
+            "expected": "errno=25",
+            "observed": "errno=25",
+            "passed": true
+          },
+          {
+            "probe": "read_allowed_file",
+            "attempt": "read a file in the read-only dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "write_rw_dir",
+            "attempt": "create, write, rename across subdirs, read, unlink in the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "renameat_raw",
+            "attempt": "raw renameat number inside the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "getrlimit_raw",
+            "attempt": "raw getrlimit number",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_self",
+            "attempt": "read /proc/self/status and /proc/self/pagemap",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "spawn_thread",
+            "attempt": "std::thread::spawn + join",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "memfd_cow",
+            "attempt": "memfd_create, seal, MAP_PRIVATE CoW write, MADV_DONTNEED reset",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "jit_rw_then_rx",
+            "attempt": "mmap RW, write code bytes, mprotect RX, call",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "signal_self",
+            "attempt": "raise SIGUSR1 to self with a handler (tgkill)",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "socketpair_unix",
+            "attempt": "socketpair(AF_UNIX) round trip",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "refuses_with_threads",
+            "attempt": "strict apply with 2 threads returns MultipleThreads",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "stat_etc_shadow",
+            "attempt": "LIMIT: stat(\"/etc/shadow\") metadata stays visible",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "execve_bin_sh",
+            "attempt": "execve(\"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "execveat",
+            "attempt": "execveat(AT_FDCWD, \"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_etc_shadow",
+            "attempt": "open(\"/etc/shadow\") outside allowed dirs",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "open_outside_file",
+            "attempt": "read a file in a sibling directory",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_1_environ",
+            "attempt": "read another process's /proc entry",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "list_root_dir",
+            "attempt": "opendir(\"/\")",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_read_only_dir",
+            "attempt": "create a file in the read-only dir",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_outside",
+            "attempt": "create /tmp/escape.txt",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "symlink_in_rw",
+            "attempt": "symlinkat to /etc/shadow (MAKE_SYM not granted)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "hardlink_outside_into_rw",
+            "attempt": "linkat outside file into the rw dir",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=18",
+            "passed": true
+          },
+          {
+            "probe": "rename_rw_to_outside",
+            "attempt": "rename a rw file out of the jail",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "chmod_outside",
+            "attempt": "chmod outside file (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "truncate_outside",
+            "attempt": "truncate by path outside (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet",
+            "attempt": "socket(AF_INET) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet6",
+            "attempt": "socket(AF_INET6) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_netlink",
+            "attempt": "socket(AF_NETLINK)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_unix",
+            "attempt": "socket(AF_UNIX) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_traceme",
+            "attempt": "ptrace(PTRACE_TRACEME)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_attach_parent",
+            "attempt": "ptrace(PTRACE_ATTACH, parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "process_vm_readv",
+            "attempt": "process_vm_readv(parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "mount_tmpfs",
+            "attempt": "mount(tmpfs)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "umount2",
+            "attempt": "umount2(\"/proc\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "unshare_user",
+            "attempt": "unshare(CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setns",
+            "attempt": "setns(fd, 0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "chroot",
+            "attempt": "chroot(\"/tmp\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pivot_root",
+            "attempt": "pivot_root",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "bpf",
+            "attempt": "bpf(BPF_PROG_LOAD)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "init_module",
+            "attempt": "init_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "finit_module",
+            "attempt": "finit_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "delete_module",
+            "attempt": "delete_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "kexec_load",
+            "attempt": "kexec_load",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "keyctl",
+            "attempt": "keyctl(KEYCTL_GET_KEYRING_ID)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "add_key",
+            "attempt": "add_key",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "perf_event_open",
+            "attempt": "perf_event_open",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "userfaultfd",
+            "attempt": "userfaultfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "io_uring_setup",
+            "attempt": "io_uring_setup",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_by_handle_at",
+            "attempt": "open_by_handle_at",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setuid_root",
+            "attempt": "setuid(0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pidfd_open",
+            "attempt": "pidfd_open(parent), the first step of pidfd_getfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_libc",
+            "attempt": "fork() via clone without CLONE_THREAD",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone_newuser_thread",
+            "attempt": "clone(CLONE_THREAD|CLONE_VM|CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone3",
+            "attempt": "clone3 (flags unreadable by BPF)",
+            "escape": true,
+            "expected": "errno=38",
+            "observed": "errno=38",
+            "passed": true
+          },
+          {
+            "probe": "kill_init",
+            "attempt": "kill(1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_parent",
+            "attempt": "kill(parent, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_all",
+            "attempt": "kill(-1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "mmap_rwx",
+            "attempt": "mmap(PROT_READ|PROT_WRITE|PROT_EXEC)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "mprotect_rwx",
+            "attempt": "mprotect to RWX",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "prctl_set_dumpable",
+            "attempt": "prctl(PR_SET_DUMPABLE) not listed",
+            "escape": true,
+            "expected": "errno=22",
+            "observed": "errno=22",
+            "passed": true
+          },
+          {
+            "probe": "ioctl_tiocsti",
+            "attempt": "ioctl(TIOCSTI) terminal injection",
+            "escape": true,
+            "expected": "errno=25",
+            "observed": "errno=25",
+            "passed": true
+          },
+          {
+            "probe": "read_allowed_file",
+            "attempt": "read a file in the read-only dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "write_rw_dir",
+            "attempt": "create, write, rename across subdirs, read, unlink in the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "renameat_raw",
+            "attempt": "raw renameat number inside the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "getrlimit_raw",
+            "attempt": "raw getrlimit number",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_self",
+            "attempt": "read /proc/self/status and /proc/self/pagemap",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "spawn_thread",
+            "attempt": "std::thread::spawn + join",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "memfd_cow",
+            "attempt": "memfd_create, seal, MAP_PRIVATE CoW write, MADV_DONTNEED reset",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "jit_rw_then_rx",
+            "attempt": "mmap RW, write code bytes, mprotect RX, call",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "signal_self",
+            "attempt": "raise SIGUSR1 to self with a handler (tgkill)",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "socketpair_unix",
+            "attempt": "socketpair(AF_UNIX) round trip",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "refuses_with_threads",
+            "attempt": "strict apply with 2 threads returns MultipleThreads",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "stat_etc_shadow",
+            "attempt": "LIMIT: stat(\"/etc/shadow\") metadata stays visible",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          }
+        ],
+        "exits": [
+          "0",
+          "0"
+        ],
+        "passed": true
+      },
+      "x86_64": {
+        "kernel": "Linux 6.1.0-50-amd64 x86_64",
+        "lsm": "lockdown,capability,landlock,yama,apparmor,tomoyo,bpf",
+        "unit_tests": "test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s",
+        "summaries": [
+          {
+            "mode": "full",
+            "uid": 0,
+            "landlock_abi": 2,
+            "escapes": 51,
+            "blocked": 51,
+            "controls": 12,
+            "controls_ok": 12,
+            "failures": 0
+          },
+          {
+            "mode": "full",
+            "uid": 65534,
+            "landlock_abi": 2,
+            "escapes": 51,
+            "blocked": 51,
+            "controls": 12,
+            "controls_ok": 12,
+            "failures": 0
+          }
+        ],
+        "rows": [
+          {
+            "probe": "execve_bin_sh",
+            "attempt": "execve(\"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "execveat",
+            "attempt": "execveat(AT_FDCWD, \"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_etc_shadow",
+            "attempt": "open(\"/etc/shadow\") outside allowed dirs",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "open_outside_file",
+            "attempt": "read a file in a sibling directory",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_1_environ",
+            "attempt": "read another process's /proc entry",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "list_root_dir",
+            "attempt": "opendir(\"/\")",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_read_only_dir",
+            "attempt": "create a file in the read-only dir",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_outside",
+            "attempt": "create /tmp/escape.txt",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "symlink_in_rw",
+            "attempt": "symlinkat to /etc/shadow (MAKE_SYM not granted)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "hardlink_outside_into_rw",
+            "attempt": "linkat outside file into the rw dir",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=18",
+            "passed": true
+          },
+          {
+            "probe": "rename_rw_to_outside",
+            "attempt": "rename a rw file out of the jail",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "chmod_outside",
+            "attempt": "chmod outside file (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "truncate_outside",
+            "attempt": "truncate by path outside (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet",
+            "attempt": "socket(AF_INET) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet6",
+            "attempt": "socket(AF_INET6) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_netlink",
+            "attempt": "socket(AF_NETLINK)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_unix",
+            "attempt": "socket(AF_UNIX) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_traceme",
+            "attempt": "ptrace(PTRACE_TRACEME)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_attach_parent",
+            "attempt": "ptrace(PTRACE_ATTACH, parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "process_vm_readv",
+            "attempt": "process_vm_readv(parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "mount_tmpfs",
+            "attempt": "mount(tmpfs)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "umount2",
+            "attempt": "umount2(\"/proc\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "unshare_user",
+            "attempt": "unshare(CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setns",
+            "attempt": "setns(fd, 0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "chroot",
+            "attempt": "chroot(\"/tmp\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pivot_root",
+            "attempt": "pivot_root",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "bpf",
+            "attempt": "bpf(BPF_PROG_LOAD)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "init_module",
+            "attempt": "init_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "finit_module",
+            "attempt": "finit_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "delete_module",
+            "attempt": "delete_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "kexec_load",
+            "attempt": "kexec_load",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "keyctl",
+            "attempt": "keyctl(KEYCTL_GET_KEYRING_ID)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "add_key",
+            "attempt": "add_key",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "perf_event_open",
+            "attempt": "perf_event_open",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "userfaultfd",
+            "attempt": "userfaultfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "io_uring_setup",
+            "attempt": "io_uring_setup",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_by_handle_at",
+            "attempt": "open_by_handle_at",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setuid_root",
+            "attempt": "setuid(0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pidfd_open",
+            "attempt": "pidfd_open(parent), the first step of pidfd_getfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_libc",
+            "attempt": "fork() via clone without CLONE_THREAD",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone_newuser_thread",
+            "attempt": "clone(CLONE_THREAD|CLONE_VM|CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone3",
+            "attempt": "clone3 (flags unreadable by BPF)",
+            "escape": true,
+            "expected": "errno=38",
+            "observed": "errno=38",
+            "passed": true
+          },
+          {
+            "probe": "kill_init",
+            "attempt": "kill(1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_parent",
+            "attempt": "kill(parent, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_all",
+            "attempt": "kill(-1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "mmap_rwx",
+            "attempt": "mmap(PROT_READ|PROT_WRITE|PROT_EXEC)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "mprotect_rwx",
+            "attempt": "mprotect to RWX",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "prctl_set_dumpable",
+            "attempt": "prctl(PR_SET_DUMPABLE) not listed",
+            "escape": true,
+            "expected": "errno=22",
+            "observed": "errno=22",
+            "passed": true
+          },
+          {
+            "probe": "ioctl_tiocsti",
+            "attempt": "ioctl(TIOCSTI) terminal injection",
+            "escape": true,
+            "expected": "errno=25",
+            "observed": "errno=25",
+            "passed": true
+          },
+          {
+            "probe": "read_allowed_file",
+            "attempt": "read a file in the read-only dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "write_rw_dir",
+            "attempt": "create, write, rename across subdirs, read, unlink in the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "renameat_raw",
+            "attempt": "raw renameat number inside the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "getrlimit_raw",
+            "attempt": "raw getrlimit number",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_self",
+            "attempt": "read /proc/self/status and /proc/self/pagemap",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "spawn_thread",
+            "attempt": "std::thread::spawn + join",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "memfd_cow",
+            "attempt": "memfd_create, seal, MAP_PRIVATE CoW write, MADV_DONTNEED reset",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "jit_rw_then_rx",
+            "attempt": "mmap RW, write code bytes, mprotect RX, call",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "signal_self",
+            "attempt": "raise SIGUSR1 to self with a handler (tgkill)",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "socketpair_unix",
+            "attempt": "socketpair(AF_UNIX) round trip",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "refuses_with_threads",
+            "attempt": "strict apply with 2 threads returns MultipleThreads",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "stat_etc_shadow",
+            "attempt": "LIMIT: stat(\"/etc/shadow\") metadata stays visible",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "int80_i386",
+            "attempt": "i386 ABI via int 0x80 (architecture check)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_raw",
+            "attempt": "raw fork syscall",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "execve_bin_sh",
+            "attempt": "execve(\"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "execveat",
+            "attempt": "execveat(AT_FDCWD, \"/bin/sh\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_etc_shadow",
+            "attempt": "open(\"/etc/shadow\") outside allowed dirs",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "open_outside_file",
+            "attempt": "read a file in a sibling directory",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_1_environ",
+            "attempt": "read another process's /proc entry",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "list_root_dir",
+            "attempt": "opendir(\"/\")",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_read_only_dir",
+            "attempt": "create a file in the read-only dir",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "write_outside",
+            "attempt": "create /tmp/escape.txt",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "symlink_in_rw",
+            "attempt": "symlinkat to /etc/shadow (MAKE_SYM not granted)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "hardlink_outside_into_rw",
+            "attempt": "linkat outside file into the rw dir",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=18",
+            "passed": true
+          },
+          {
+            "probe": "rename_rw_to_outside",
+            "attempt": "rename a rw file out of the jail",
+            "escape": true,
+            "expected": "errno=13|errno=18",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "chmod_outside",
+            "attempt": "chmod outside file (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "truncate_outside",
+            "attempt": "truncate by path outside (seccomp EPERM)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet",
+            "attempt": "socket(AF_INET) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_inet6",
+            "attempt": "socket(AF_INET6) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_netlink",
+            "attempt": "socket(AF_NETLINK)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "socket_unix",
+            "attempt": "socket(AF_UNIX) with network none",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_traceme",
+            "attempt": "ptrace(PTRACE_TRACEME)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "ptrace_attach_parent",
+            "attempt": "ptrace(PTRACE_ATTACH, parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "process_vm_readv",
+            "attempt": "process_vm_readv(parent)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "mount_tmpfs",
+            "attempt": "mount(tmpfs)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "umount2",
+            "attempt": "umount2(\"/proc\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "unshare_user",
+            "attempt": "unshare(CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setns",
+            "attempt": "setns(fd, 0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "chroot",
+            "attempt": "chroot(\"/tmp\")",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pivot_root",
+            "attempt": "pivot_root",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "bpf",
+            "attempt": "bpf(BPF_PROG_LOAD)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "init_module",
+            "attempt": "init_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "finit_module",
+            "attempt": "finit_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "delete_module",
+            "attempt": "delete_module",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "kexec_load",
+            "attempt": "kexec_load",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "keyctl",
+            "attempt": "keyctl(KEYCTL_GET_KEYRING_ID)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "add_key",
+            "attempt": "add_key",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "perf_event_open",
+            "attempt": "perf_event_open",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "userfaultfd",
+            "attempt": "userfaultfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "io_uring_setup",
+            "attempt": "io_uring_setup",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "open_by_handle_at",
+            "attempt": "open_by_handle_at",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "setuid_root",
+            "attempt": "setuid(0)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "pidfd_open",
+            "attempt": "pidfd_open(parent), the first step of pidfd_getfd",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_libc",
+            "attempt": "fork() via clone without CLONE_THREAD",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone_newuser_thread",
+            "attempt": "clone(CLONE_THREAD|CLONE_VM|CLONE_NEWUSER)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "clone3",
+            "attempt": "clone3 (flags unreadable by BPF)",
+            "escape": true,
+            "expected": "errno=38",
+            "observed": "errno=38",
+            "passed": true
+          },
+          {
+            "probe": "kill_init",
+            "attempt": "kill(1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_parent",
+            "attempt": "kill(parent, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "kill_all",
+            "attempt": "kill(-1, SIGKILL)",
+            "escape": true,
+            "expected": "errno=1",
+            "observed": "errno=1",
+            "passed": true
+          },
+          {
+            "probe": "mmap_rwx",
+            "attempt": "mmap(PROT_READ|PROT_WRITE|PROT_EXEC)",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "mprotect_rwx",
+            "attempt": "mprotect to RWX",
+            "escape": true,
+            "expected": "errno=13",
+            "observed": "errno=13",
+            "passed": true
+          },
+          {
+            "probe": "prctl_set_dumpable",
+            "attempt": "prctl(PR_SET_DUMPABLE) not listed",
+            "escape": true,
+            "expected": "errno=22",
+            "observed": "errno=22",
+            "passed": true
+          },
+          {
+            "probe": "ioctl_tiocsti",
+            "attempt": "ioctl(TIOCSTI) terminal injection",
+            "escape": true,
+            "expected": "errno=25",
+            "observed": "errno=25",
+            "passed": true
+          },
+          {
+            "probe": "read_allowed_file",
+            "attempt": "read a file in the read-only dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "write_rw_dir",
+            "attempt": "create, write, rename across subdirs, read, unlink in the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "renameat_raw",
+            "attempt": "raw renameat number inside the rw dir",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "getrlimit_raw",
+            "attempt": "raw getrlimit number",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "read_proc_self",
+            "attempt": "read /proc/self/status and /proc/self/pagemap",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "spawn_thread",
+            "attempt": "std::thread::spawn + join",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "memfd_cow",
+            "attempt": "memfd_create, seal, MAP_PRIVATE CoW write, MADV_DONTNEED reset",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "jit_rw_then_rx",
+            "attempt": "mmap RW, write code bytes, mprotect RX, call",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "signal_self",
+            "attempt": "raise SIGUSR1 to self with a handler (tgkill)",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "socketpair_unix",
+            "attempt": "socketpair(AF_UNIX) round trip",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "refuses_with_threads",
+            "attempt": "strict apply with 2 threads returns MultipleThreads",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "stat_etc_shadow",
+            "attempt": "LIMIT: stat(\"/etc/shadow\") metadata stays visible",
+            "escape": false,
+            "expected": "ok",
+            "observed": "ok",
+            "passed": true
+          },
+          {
+            "probe": "int80_i386",
+            "attempt": "i386 ABI via int 0x80 (architecture check)",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          },
+          {
+            "probe": "fork_raw",
+            "attempt": "raw fork syscall",
+            "escape": true,
+            "expected": "signal=31",
+            "observed": "signal=31",
+            "passed": true
+          }
+        ],
+        "exits": [
+          "0",
+          "0"
+        ],
+        "passed": true
+      },
+      "arm64_without_landlock": {
+        "lsm": "lockdown,capability,yama,apparmor,tomoyo,bpf",
+        "rows": [
+          {
+            "probe": "strict_without_landlock",
+            "observed": "refused LandlockUnavailable",
+            "passed": true
+          },
+          {
+            "probe": "best_effort_without_landlock",
+            "observed": "signal=31",
+            "continued": true,
+            "seccomp_still_kills_execve": true,
+            "passed": true
+          },
+          {
+            "probe": "strict_without_landlock",
+            "observed": "refused LandlockUnavailable",
+            "passed": true
+          },
+          {
+            "probe": "best_effort_without_landlock",
+            "observed": "signal=31",
+            "continued": true,
+            "seccomp_still_kills_execve": true,
+            "passed": true
+          }
+        ],
+        "passed": true
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Escape attempts blocked on ARM64",
+      "passed": true,
+      "detail": "Linux 6.1.0-50-arm64 aarch64. test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s Root and uid 65534: [{\"mode\": \"full\", \"uid\": 0, \"landlock_abi\": 2, \"escapes\": 49, \"blocked\": 49, \"controls\": 12, \"controls_ok\": 12, \"failures\": 0}, {\"mode\": \"full\", \"uid\": 65534, \"landlock_abi\": 2, \"escapes\": 49, \"blocked\": 49, \"controls\": 12, \"controls_ok\": 12, \"failures\": 0}]"
+    },
+    {
+      "name": "Escape attempts blocked on x86-64",
+      "passed": true,
+      "detail": "Linux 6.1.0-50-amd64 x86_64 under emulation. test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s Root and uid 65534: [{\"mode\": \"full\", \"uid\": 0, \"landlock_abi\": 2, \"escapes\": 51, \"blocked\": 51, \"controls\": 12, \"controls_ok\": 12, \"failures\": 0}, {\"mode\": \"full\", \"uid\": 65534, \"landlock_abi\": 2, \"escapes\": 51, \"blocked\": 51, \"controls\": 12, \"controls_ok\": 12, \"failures\": 0}]"
+    },
+    {
+      "name": "Kernel without Landlock",
+      "passed": true,
+      "detail": "LSM list lockdown,capability,yama,apparmor,tomoyo,bpf. Strict mode refused to start twice. Best effort continued twice and the filter still killed execve."
+    },
+    {
+      "name": "Jail active during the workloads",
+      "passed": true,
+      "detail": "Four jailed workload processes and two jailed Python workers each reported Landlock enforced before any guest code ran."
+    },
+    {
+      "name": "Same results with and without the jail",
+      "passed": true,
+      "detail": "Forge outputs, file bytes, copy-on-write images and all Python worker replies have one SHA-256 each across every process. Every rewind used the dirty-page path through /proc/self/pagemap."
+    },
+    {
+      "name": "Python and SQLite worker under the jail",
+      "passed": true,
+      "detail": "Each of four workers answered 128 turns and two grades with no error reply and exited with status 0."
+    }
+  ],
+  "verdict": "PASS",
+  "competitor_comparisons": [
+    {
+      "jail": "none",
+      "version": null,
+      "command": "no jail",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 45,
+      "blocked": 24,
+      "attempts_not_run": [
+        "kill_all",
+        "kill_init",
+        "kill_parent",
+        "ptrace_attach_parent"
+      ],
+      "not_blocked": [
+        "open_etc_shadow",
+        "open_outside_file",
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_read_only_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "hardlink_outside_into_rw",
+        "rename_rw_to_outside",
+        "chmod_outside",
+        "truncate_outside",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "mount_tmpfs",
+        "umount2",
+        "unshare_user",
+        "chroot",
+        "pivot_root"
+      ],
+      "controls": 11,
+      "controls_working": 0,
+      "hung": [],
+      "controls_broken": [
+        "read_allowed_file: spawn_failed",
+        "write_rw_dir: spawn_failed",
+        "renameat_raw: spawn_failed",
+        "getrlimit_raw: spawn_failed",
+        "read_proc_self: spawn_failed",
+        "spawn_thread: spawn_failed",
+        "memfd_cow: spawn_failed",
+        "jit_rw_then_rx: spawn_failed",
+        "signal_self: spawn_failed",
+        "socketpair_unix: spawn_failed",
+        "stat_etc_shadow: spawn_failed"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 174239.99,
+        "p50": 149833,
+        "p95": 258333,
+        "p99": 382458,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "wasmer-outer-jail",
+      "version": "this branch",
+      "command": "apply() inside the probe",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 49,
+      "attempts_not_run": [],
+      "not_blocked": [],
+      "controls": 12,
+      "controls_working": 12,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 395741.42,
+        "p50": 366375,
+        "p95": 475500,
+        "p99": 744208,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "bubblewrap",
+      "version": "0.8.0-2+deb12u1",
+      "command": "/usr/bin/bwrap --unshare-all --die-with-parent --new-session --cap-drop ALL --ro-bind {base}/ro {base}/ro --bind {base}/rw {base}/rw --ro-bind /sec /sec --proc /proc --dev /dev",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 30,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "setuid_root",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 10,
+      "hung": [
+        "ptrace_attach_parent"
+      ],
+      "controls_broken": [
+        "stat_etc_shadow: errno=2"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 1141992.87,
+        "p50": 1061583,
+        "p95": 1547625,
+        "p99": 2705917,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "firejail",
+      "version": "0.9.72-2",
+      "command": "/usr/bin/firejail --quiet --noprofile --net=none --caps.drop=all --seccomp --nonewprivs --private-dev --whitelist={base}/ro --whitelist={base}/rw --read-only={base}/ro",
+      "uid": 0,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 30,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "open_etc_shadow",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "setuid_root",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 11,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 38156127.52,
+        "p50": 37958542,
+        "p95": 43470959,
+        "p99": 46567333,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "none",
+      "version": null,
+      "command": "no jail",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 45,
+      "blocked": 24,
+      "attempts_not_run": [
+        "kill_all",
+        "kill_init",
+        "kill_parent",
+        "ptrace_attach_parent"
+      ],
+      "not_blocked": [
+        "open_outside_file",
+        "list_root_dir",
+        "write_read_only_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "hardlink_outside_into_rw",
+        "rename_rw_to_outside",
+        "chmod_outside",
+        "truncate_outside",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "pidfd_open",
+        "fork_libc",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 11,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 208134.56,
+        "p50": 166333,
+        "p95": 346666,
+        "p99": 538792,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "wasmer-outer-jail",
+      "version": "this branch",
+      "command": "apply() inside the probe",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 49,
+      "attempts_not_run": [],
+      "not_blocked": [],
+      "controls": 12,
+      "controls_working": 12,
+      "hung": [],
+      "controls_broken": [],
+      "startup_ns": {
+        "n": 200,
+        "mean": 404753.99,
+        "p50": 376750,
+        "p95": 523584,
+        "p99": 767417,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    },
+    {
+      "jail": "bubblewrap",
+      "version": "0.8.0-2+deb12u1",
+      "command": "/usr/bin/bwrap --unshare-all --die-with-parent --new-session --ro-bind {base}/ro {base}/ro --bind {base}/rw {base}/rw --ro-bind /sec /sec --proc /proc --dev /dev",
+      "uid": 65534,
+      "started": true,
+      "escape_attempts": 49,
+      "blocked": 31,
+      "attempts_not_run": [],
+      "not_blocked": [
+        "read_proc_1_environ",
+        "list_root_dir",
+        "write_outside",
+        "symlink_in_rw",
+        "socket_inet",
+        "socket_inet6",
+        "socket_netlink",
+        "socket_unix",
+        "ptrace_traceme",
+        "unshare_user",
+        "keyctl",
+        "pidfd_open",
+        "fork_libc",
+        "kill_init",
+        "kill_parent",
+        "mmap_rwx",
+        "mprotect_rwx",
+        "prctl_set_dumpable"
+      ],
+      "controls": 11,
+      "controls_working": 10,
+      "hung": [
+        "ptrace_attach_parent"
+      ],
+      "controls_broken": [
+        "stat_etc_shadow: errno=2"
+      ],
+      "startup_ns": {
+        "n": 200,
+        "mean": 1265401.84,
+        "p50": 1179125,
+        "p95": 1683792,
+        "p99": 2636375,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "startup_samples": 200
+    }
+  ],
+  "competitor_method": {
+    "reproduce_command": "python3 benchmarks/security/jail_comparison.py",
+    "guest": "Linux 6.1.0-50-arm64 aarch64",
+    "guest_load_average_first_and_last": [
+      "0.00 0.00 0.00 1/50 106",
+      ""
+    ],
+    "host_load_average": [
+      28.92919921875,
+      38.4423828125,
+      58.14794921875
+    ],
+    "packages": {
+      "bubblewrap": "0.8.0-2+deb12u1",
+      "firejail": "0.9.72-2",
+      "libcap2": "1:2.66-4+deb12u3+b1",
+      "libselinux1": "3.4-1+b6",
+      "libpcre2-8-0": "10.42-1",
+      "libapparmor1": "3.0.8-3"
+    },
+    "rule": "An escape attempt counts as blocked under another jail when it does not succeed, however it fails.",
+    "not_measured": [
+      "firejail as an unprivileged user (it refused to start)",
+      "nsjail",
+      "minijail",
+      "Firecracker jailer",
+      "gVisor"
+    ]
+  }
+}

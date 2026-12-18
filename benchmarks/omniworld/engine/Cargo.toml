@@ -16,6 +16,7 @@ wasmer-middlewares = { path = "../../../vendor/wasmer-engine/lib/middlewares" }
 wasmer-types = { path = "../../../vendor/wasmer-engine/lib/types", default-features = false, features = ["std"] }
 wasmer-vm = { path = "../../../vendor/wasmer-engine/lib/vm" }
 libc = "0.2"
+wasmer-outer-jail = { path = "../../../vendor/wasmer-engine/lib/outer-jail" }
 sha2 = "0.10.9"
 tempfile = "3.27.0"
 

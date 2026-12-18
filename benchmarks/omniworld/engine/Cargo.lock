@@ -2440,6 +2440,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmer-outer-jail"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "wasmer-types"
 version = "8.0.0-alpha.4"
 dependencies = [
@@ -2504,6 +2511,7 @@ dependencies = [
  "wasmer-compiler-singlepass",
  "wasmer-engine",
  "wasmer-middlewares",
+ "wasmer-outer-jail",
  "wasmer-types",
  "wasmer-vm",
  "wlk-abi",
