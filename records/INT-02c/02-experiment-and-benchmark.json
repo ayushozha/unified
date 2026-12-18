@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02c",
+  "capability_ids": [
+    "INT-02",
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-17T11:20:02Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/record_folds.py",
+  "method": "Set MONTY_ROOT to pydantic/monty at 46a2daa8a6273216bd3969d23576bfcfa998b460. Use CPython 3.14 with pydantic-monty 1.7.0, its worker on PATH and the release SDK. The script checks pool.rs and the upstream fetch_rows loop by SHA256. Both drivers time checkout, feed, callbacks and release. The pool is outside the timer. Warm samples follow one first use per process. The Python driver includes Python call overhead and checks results after timing. The upstream Rust driver is a separate measurement. Memory covers the driver process at the end of the loop, excluding Monty subprocesses. Neither peak usage nor compression was measured.",
+  "baseline_metrics": {
+    "first_ns": {
+      "n": 4,
+      "mean": 13596489.5,
+      "p50": 9256792,
+      "p95": 26201333,
+      "p99": 26201333,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 400,
+      "mean": 4780179.0,
+      "p50": 4469500,
+      "p95": 5783584,
+      "p99": 13276500,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 209.2,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 29753848.0,
+        "rss": 41975808.0
+      },
+      "live": {
+        "ri_phys_footprint": 30990888.0,
+        "rss": 44539904.0
+      }
+    },
+    "sha256": "34bb4d5df092c131023b5bcce500e11d082afb05fb5ec928f935dbadd5df5b2a"
+  },
+  "candidate_metrics": {
+    "first_ns": {
+      "n": 4,
+      "mean": 17628082.75,
+      "p50": 9559291,
+      "p95": 41038916,
+      "p99": 41038916,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "warm_step_ns": {
+      "n": 400,
+      "mean": 2985488.95,
+      "p50": 3066208,
+      "p95": 3387625,
+      "p99": 3542792,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "verified_steps_per_second": 334.95,
+    "median_memory_bytes": {
+      "start": {
+        "ri_phys_footprint": 20103744.0,
+        "rss": 31555584.0
+      },
+      "live": {
+        "ri_phys_footprint": 22733472.0,
+        "rss": 45727744.0
+      }
+    },
+    "sha256": "34bb4d5df092c131023b5bcce500e11d082afb05fb5ec928f935dbadd5df5b2a"
+  },
+  "correctness_checks": [
+    {
+      "name": "Real callback count, order, values and result",
+      "passed": true,
+      "detail": "Each of 8 fresh processes made 101 checkouts and 20 calls per checkout. Each callback was invoked on the host."
+    }
+  ],
+  "verdict": "PASS"
+}

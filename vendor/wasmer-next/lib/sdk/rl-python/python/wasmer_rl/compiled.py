@@ -9,6 +9,7 @@ from time import monotonic
 from . import monty as sdk
 from ._native import RpcCancellation
 from ._numeric import MAX_EXCHANGES, TooManyCalls, Unsupported, integer, lower
+from ._records import Fold, compile_records
 
 MAX_PLANS = 64
 DEFAULT_EXCHANGES = 63
@@ -16,6 +17,10 @@ TRACE_LIMIT = (DEFAULT_EXCHANGES + 1) * sdk.MAX_MESSAGE
 MAX_GLOBALS = 256
 # Empty error and print fields still occupy space on the WASIX wire.
 RESULT_OVERHEAD = len(sdk._encode([None, None, []])) - len(b"null")
+
+
+def _compile(code):
+    return lower(code, compile_records)
 
 
 class Monty:
@@ -29,7 +34,7 @@ class Monty:
         if package is not None:
             sdk.Monty(package=package)
         self._package = package
-        self._compile = lru_cache(maxsize=MAX_PLANS)(lower)
+        self._compile = lru_cache(maxsize=MAX_PLANS)(_compile)
         self._active = False
 
     def __enter__(self):
@@ -168,8 +173,11 @@ class Session:
                     k.startswith("__") or not integer(v) for k, v in inputs.items()
                 ):
                     raise Unsupported
-                plan = self._pool._compile(code)
-                if plan is None or len(scope) + len(plan.writes) > MAX_GLOBALS:
+                compiled = self._pool._compile(code)
+                fold = compiled if isinstance(compiled, Fold) else None
+                plan = fold.calls if fold else compiled
+                extra = 3 if fold else 0
+                if plan is None or len(scope) + len(plan.writes) + extra > MAX_GLOBALS:
                     raise Unsupported
                 updates, values = plan.run(scope, bindings)
             except TooManyCalls:
@@ -185,10 +193,20 @@ class Session:
             self._scope = scope
             if plan.row:
                 self._ensure_credit(len(values) // plan.row.size)
+                if fold:
+                    self._scope[fold.total] = fold.seed
                 for row in plan.row.iter_unpack(values):
                     self._scope[plan.writes[0]] = row[0]
-                    self._external(plan, row[1:], bindings)
-                return None
+                    reply = self._external(plan, row[1:], bindings)
+                    if fold:
+                        try:
+                            fold.consume(self._scope, reply)
+                        except (Unsupported, RuntimeError, ValueError, OverflowError, RecursionError):
+                            # Host effects already happened. Never restart this feed.
+                            self._closed = True
+                            raise sdk.MontyRuntimeError("unsupported record or arithmetic trap") from None
+                        self._check()
+                return self._scope[fold.total] if fold else None
             if plan.tool:
                 reply = self._external(plan, values, bindings)
                 value = json.loads(reply)
