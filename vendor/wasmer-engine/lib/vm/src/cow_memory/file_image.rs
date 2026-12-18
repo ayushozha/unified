@@ -296,6 +296,80 @@ impl CowMemoryBuffer {
         }
         Some(result)
     }
+
+    /// Byte ranges `(memory_offset, len)` of this buffer whose pages the OS
+    /// currently holds in memory, in order and merged (`mincore`).
+    ///
+    /// Taken on a file mapping after a first request that began with the
+    /// image out of the page cache and without a whole-image prefetch, this is
+    /// the set of pages that request read from disk. Feed it to
+    /// [`Self::prefetch_ranges`] on later wakes of similar worlds. On a warm
+    /// image it returns everything cached, which is correct but not useful.
+    pub fn cached_ranges(&self) -> std::io::Result<Vec<(u64, u64)>> {
+        let len = self.byte_len();
+        let mut out: Vec<(u64, u64)> = Vec::new();
+        if len == 0 {
+            return Ok(out);
+        }
+        let page = region::page::size();
+        let mut vec = vec![0u8; len.div_ceil(page)];
+        // SAFETY: `[addr, addr + len)` is this buffer's committed mapping and
+        // stays mapped while `self` is borrowed; `mincore` only writes one
+        // byte per host page into `vec`, which holds exactly that many bytes.
+        let rc = unsafe {
+            libc::mincore(
+                self.region.addr as *mut libc::c_void,
+                len,
+                vec.as_mut_ptr().cast(),
+            )
+        };
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        for (i, _) in vec.iter().enumerate().filter(|(_, b)| **b & 1 != 0) {
+            let at = (i * page) as u64;
+            match out.last_mut() {
+                Some((start, run)) if *start + *run == at => *run += page as u64,
+                _ => out.push((at, page as u64)),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Ask the OS to start reading `ranges` (`(memory_offset, len)` in bytes)
+    /// of this mapping now, in the background (`madvise(MADV_WILLNEED)`).
+    ///
+    /// A wake that knows which pages the first request will read (see
+    /// [`Self::cached_ranges`]) calls this right after mapping, so those pages
+    /// are read from disk together instead of one page fault at a time. It is
+    /// only a hint: nothing is copied, no page becomes private, and ranges
+    /// outside the buffer are clipped or skipped.
+    pub fn prefetch_ranges(&self, ranges: &[(u64, u64)]) -> std::io::Result<()> {
+        let total = self.byte_len() as u64;
+        let page = region::page::size() as u64;
+        for &(offset, len) in ranges {
+            let end = offset.saturating_add(len).min(total);
+            let start = offset - offset % page;
+            if len == 0 || start >= end {
+                continue;
+            }
+            let end = end.div_ceil(page) * page;
+            // SAFETY: `start..end` was clipped to this buffer's committed
+            // mapping (whose length is a multiple of the host page size), and
+            // `MADV_WILLNEED` never changes page contents or protections.
+            let rc = unsafe {
+                libc::madvise(
+                    (self.region.addr + start as usize) as *mut libc::c_void,
+                    (end - start) as usize,
+                    libc::MADV_WILLNEED,
+                )
+            };
+            if rc != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Ask the kernel not to keep `file`'s pages cached (macOS: disable caching

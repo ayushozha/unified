@@ -63,6 +63,10 @@ const MAX_WASM32_PAGES: u32 = 65_536;
 const MAX_HEADER_STRING_BYTES: usize = 2_048;
 const FIRST_READ_BYTES: usize = 64 * 1024;
 const VERIFY_READ_BYTES: usize = 1 << 20;
+// Helper threads that ask the OS for a working set beside a wake. On an
+// Apple M3 Max SSD, 8 brought a cold first request to 4.4 ms from 6.6 ms
+// with the request made inline (records/AGT-21).
+const WORKING_SET_PREFETCH_THREADS: usize = 8;
 // Smaller zero runs are not worth a system call each.
 const MIN_HOLE_BYTES: usize = 16 * 1024;
 /// Default bound on group plus context metadata read during wake.
@@ -186,6 +190,8 @@ pub struct WakeOptions {
     /// Ask the OS to start reading the memory region into the page cache in
     /// the background when waking. It does not make pages resident in this
     /// process; it only shortens first-touch faults when the image is cold.
+    /// A host that knows which pages the first request reads does better
+    /// with this off and [`WorldSlot::prefetch_working_set`] after the wake.
     pub prefetch: bool,
 }
 
@@ -1014,6 +1020,41 @@ impl<C> WorldSlot<C> {
         Self::wake(engine, path.as_ref(), Some(base), options, decode_ctx)
     }
 
+    /// The pages of this woken world that the OS now holds in memory, as
+    /// ordered `(memory_offset, len)` byte ranges.
+    ///
+    /// Call it once after the first request of a wake whose image was not in
+    /// the page cache and that ran with [`WakeOptions::prefetch`] off: the
+    /// result is what that request read from disk. Keep it and pass it to
+    /// [`WorldSlot::prefetch_working_set`] on later wakes of worlds built the
+    /// same way. It holds offsets only, never memory contents.
+    pub fn working_set(&self) -> Result<Vec<(u64, u64)>, HibernationError> {
+        self.memory()
+            .cached_ranges()
+            .map_err(|e| HibernationError::Memory(e.to_string()))
+    }
+
+    /// Start reading `ranges` of this woken world from disk now, on helper
+    /// threads, and return at once.
+    ///
+    /// The first request then finds its pages already read instead of
+    /// waiting for one disk read per page fault. It is only a hint: a wrong
+    /// or stale set costs some extra reads and changes nothing the guest can
+    /// see, and ranges outside the memory are ignored.
+    pub fn prefetch_working_set(&self, ranges: &[(u64, u64)]) {
+        let threads = WORKING_SET_PREFETCH_THREADS.min(ranges.len());
+        for t in 0..threads {
+            let part: Vec<(u64, u64)> = ranges.iter().copied().skip(t).step_by(threads).collect();
+            let memory = Arc::clone(self.memory());
+            // Only a hint: a thread that cannot start means on-demand faults.
+            let _ = std::thread::Builder::new()
+                .name("hibernation-working-set".into())
+                .spawn(move || {
+                    let _ = memory.prefetch_ranges(&part);
+                });
+        }
+    }
+
     fn wake(
         engine: &Engine,
         path: &Path,
@@ -1072,9 +1113,18 @@ impl<C> WorldSlot<C> {
             .max(header.used_pages);
         let stored = parsed.stored_bytes();
         if options.prefetch {
-            // Only hints: when they fail, pages still fault in on demand.
-            // The base was prefetched once when it was opened.
-            let _ = wasmer_vm::prefetch_file_range(&file, header.memory_offset, stored);
+            // Only a hint: when it fails, pages still fault in on demand.
+            // The base was prefetched once when it was opened. On a cold
+            // cache the hint itself blocks for milliseconds (about 5 ms for a
+            // 33 MB image on macOS), so it runs beside the wake, not in it.
+            let offset = header.memory_offset;
+            if let Ok(file) = file.try_clone() {
+                let _ = std::thread::Builder::new()
+                    .name("hibernation-prefetch".into())
+                    .spawn(move || {
+                        let _ = wasmer_vm::prefetch_file_range(&file, offset, stored);
+                    });
+            }
         }
         let memory = match base {
             None => CowMemoryBuffer::map_file_private(
