@@ -1,17 +1,17 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T04:36:17Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T22:45:00Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
-| **Validated** | `148` | `53.6%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `6` | `2.2%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
+| **Implemented** | `6` | `1.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `29` | `10.5%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `93` | `33.7%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
-| **TOTAL** | **`276`** | `100.0%` | Complete unified roadmap (zero features cut). |
+| **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `161` | `46.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
 
@@ -26,13 +26,22 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 0 | 0 | 4 | 16 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **23** | 15 | 0 | 0 | 2 | 6 |
+| 10. Security & Isolation | **25** | 15 | 0 | 0 | 2 | 8 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
+| 14. Unified Control Plane | **8** | 0 | 0 | 0 | 0 | 8 |
+| 15. Plugin & Host Interface Layer | **5** | 0 | 0 | 0 | 2 | 3 |
+| 16. GPU, Graphics & Device Interface | **11** | 0 | 0 | 0 | 3 | 8 |
+| 17. Durable Events, Queues & Streams | **7** | 0 | 0 | 0 | 0 | 7 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
-| 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **4** | 0 | 0 | 0 | 0 | 4 |
+| 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **6** | 0 | 0 | 0 | 0 | 6 |
 | 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
+| 21. Workflow Execution (layer over sections 7, 14 and 17) | **8** | 0 | 0 | 0 | 0 | 8 |
+| 22. Real-Time Data Processing (layer over sections 5, 8 and 17) | **6** | 0 | 0 | 0 | 0 | 6 |
+| 23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6) | **7** | 0 | 0 | 0 | 0 | 7 |
+| 24. Embedded Systems & Local AI | **10** | 0 | 0 | 0 | 1 | 9 |
+| 25. Gaming & Interactive Execution | **8** | 0 | 0 | 0 | 0 | 8 |
 
 ## 3. Line-by-Line Repository Evidence & Remaining Gap Register
 
@@ -291,6 +300,8 @@
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
 | `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Not Implemented** | — | Add Linux Landlock + seccomp filter startup profile. |
 | `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)` | Expose ZDR compliance toggle in SDK & tenant policy config. |
+| `SEC-24` | Hardware attestation and confidential computing | `P1` | **Not Implemented** | — | None. SEC-21 receipts are software-only. |
+| `SEC-25` | Desktop sandboxes for computer-use agents | `P1` | **Not Implemented** | — | Depends on GPU-08 for windows and input. |
 
 ### 11. Developer SDKs & APIs
 
@@ -361,6 +372,57 @@
 | `INF-17` | Customer parity harness | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/world/src/parity.rs`, `vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/cli.py`, `vendor/wasmer-next/lib/sdk/rl-python/tests/test_parity.py` | Offline command validated with 1,000 generated episodes per trial. No customer data tested. |
 | `INF-18` | OEM runtime licensing | `P2` | **Not Implemented** | — | Embeddable OEM daemon for GPU clouds (Runpod, Prime, etc.). |
 
+### 14. Unified Control Plane
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `CTL-01` | Single world resource model | `P0-Launch` | **Not Implemented** | — | The engine has worlds and slots, but each benchmark and SDK drives them its own way. Define one lifecycle and state machine and move the SDKs onto it. |
+| `CTL-02` | One control API schema | `P0-Launch` | **Not Implemented** | — | No shared schema exists. SDK-16 becomes a transport for this schema instead of a separate API. |
+| `CTL-03` | One scheduler and placement engine | `P0-Launch` | **Not Implemented** | — | PAR-06, PAR-08, RT-06 and PAR-11 are separate schedulers or unbuilt. Merge them behind one placement decision. |
+| `CTL-04` | One metadata and state store | `P0-Launch` | **Not Implemented** | — | State lives in per-process memory and ad hoc files. Needed before distributed pools, migration and billing can be correct. |
+| `CTL-05` | Declarative world manifest | `P1` | **Not Implemented** | — | Settings are passed as code or flags today. Define the manifest and validate it at admission. |
+| `CTL-06` | One policy engine | `P0-Launch` | **Not Implemented** | — | SEC-08, SEC-17 and AGT-19 each enforce their own rules. Route them through one decision point with one audit record. |
+| `CTL-07` | Namespaces and ownership | `P1` | **Not Implemented** | — | No shared naming model. SEC-13, INF-11, INF-12 and INF-13 all depend on it. |
+| `CTL-08` | One binary with build profiles | `P1` | **Not Implemented** | — | Keeps one code base maintainable across 15 markets. Define the profiles and test each in CI. |
+
+### 15. Plugin & Host Interface Layer
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `PLG-01` | WebAssembly Component Model | `P1` | **Not Implemented** | — | Only test-suite and CLI references exist in the vendored trees. No component runtime has been built or measured here. |
+| `PLG-02` | Typed host interface definitions | `P1` | **Not Implemented** | — | Host functions are hand-written per subsystem. Pick the interface language (WIT or the existing C headers) and generate from it. |
+| `PLG-03` | Host extension points | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/lib/extension/` | wasmer-extension is in the vendored tree but has not been built, tested or measured in this lab. Needs per-tenant limits and a stable hook contract. |
+| `PLG-04` | Embedding SDKs for more host languages | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/napi/`, `vendor/wasmer-next/lib/swift/` | Node and Swift bindings are in the vendored tree, untested here. Go, Java, .NET and Kotlin do not exist. |
+| `PLG-05` | Plugin versioning and staged rollout | `P1` | **Not Implemented** | — | No rollout mechanism for customer code. |
+
+### 16. GPU, Graphics & Device Interface
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `GPU-01` | WebGPU for guests | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/webgpu/` | wasmer-webgpu (wgpu and Dawn backends) is in the vendored tree but has not been built, tested or measured in this lab, and is not wired to worlds, checkpoints or the jail. |
+| `GPU-02` | Neural-network inference interface | `P1` | **Not Implemented** | — | No inference interface exists (no wasi-nn or equivalent). ACC-02 covers host callouts only. |
+| `GPU-03` | GPU sharing and isolation | `P0-Launch` | **Not Implemented** | — | No GPU isolation design. Required before any multi-tenant GPU use. |
+| `GPU-04` | Shared model weights | `P1` | **Not Implemented** | — | ENG-03 and ENG-04 share guest memory, not GPU or weight memory. |
+| `GPU-05` | GPU state in checkpoints | `P1` | **Not Implemented** | — | Checkpoints cover CPU state only. Define which GPU objects are saved and which are rebuilt. |
+| `GPU-06` | Distributed inference scheduling | `P1` | **Not Implemented** | — | ACC-01 bridges to an external server on one node. No routing across machines. |
+| `GPU-07` | Same GPU program in the browser | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/webgpu/js/` | Browser backend is in the vendored tree, untested here. Depends on ENG-22. |
+| `GPU-08` | Windows, input, audio and video | `P2` | **Partially Implemented** | `vendor/wasmer-next/lib/gui/`, `vendor/wasmer-next/lib/media/` | wasmer-gui and the experimental wasmer-media are in the vendored tree, untested here. |
+| `GPU-09` | GPU training from guests | `P1` | **Not Implemented** | — | The specification only covers CPU-side rollouts feeding external trainers. Needs GPU-01 or a tensor interface first. |
+| `GPU-10` | Training data loader path | `P1` | **Not Implemented** | — | Depends on ENG-19 zero-copy buffers and GPU-09. |
+| `GPU-11` | Training job checkpoint and resume | `P1` | **Not Implemented** | — | Depends on GPU-05 and CHK-16. |
+
+### 17. Durable Events, Queues & Streams
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `EVT-01` | Durable timers and sleep | `P0-Launch` | **Not Implemented** | — | AGT-14 covers schedules that start work. Timers inside running code do not exist. |
+| `EVT-02` | Durable queues | `P0-Launch` | **Not Implemented** | — | AGT-12 messaging is in-memory and partial. |
+| `EVT-03` | Durable ordered streams | `P1` | **Not Implemented** | — | DET-05 records events for replay inside one world. There is no shared stream between worlds. |
+| `EVT-04` | Replicated journal | `P0-Launch` | **Not Implemented** | — | Everything durable is on one local disk today. Needed by INF-16 and PAR-15. |
+| `EVT-05` | Durable waits on outside events | `P1` | **Not Implemented** | — | AGT-15 human approval gates would be built on this. |
+| `EVT-06` | State change and message in one step | `P1` | **Not Implemented** | — | AGT-17 records side effects after the fact. This makes the pair atomic. |
+| `EVT-07` | Signals and queries | `P1` | **Not Implemented** | — | Not available in the SDK. |
+
 ### 18. AI App Generator & Preview-to-Edge Infrastructure (Track B)
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
@@ -381,6 +443,8 @@
 | `WEB-02` | Coupled Headless Browser + Wasmer Agent CoW Controller | `P1` | **Not Implemented** | — | Build CDP session state + Wasm memory coordinated snapshotter. |
 | `WEB-03` | Per-sandbox residential proxy & cookie-jar isolation | `P1` | **Not Implemented** | `vendor/wasmer-next/wlk/crates/vnet/` | Add per-sandbox SOCKS5/HTTP CONNECT upstream policy in vnet. |
 | `WEB-04` | Deterministic Web Time-Machine HTTP/DOM cassettes | `P1` | **Not Implemented** | — | Build HTTP/DOM cassette recorder & branchable Wasm replay server. |
+| `WEB-05` | JavaScript and DOM execution in the sandbox | `P1` | **Not Implemented** | — | WEB-01 parses HTML only. LNG-12 JavaScript is partial. |
+| `WEB-06` | In-page agent and extension sandbox | `P2` | **Not Implemented** | — | Depends on ENG-22. |
 
 ### 20. GPU Inference Bridge & Hardware Acceleration
 
@@ -391,4 +455,68 @@
 | `ACC-03` | Co-located GPU-node CPU governor (wasmer-rolloutd) | `P0-Scale` | **Not Implemented** | — | Add cgroup/cpuset reserve guard leaving GPU driver cores untouched. |
 | `ACC-04` | ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through | `P1` | **Partially Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `ARM64 NEON 128-bit SIMD validated in Forge-1M` | Benchmark x86_64 AVX2/AVX-512 codegen on Linux. |
 | `ACC-05` | RDMA / NVMe-oF fast remote checkpoint streaming | `P2` | **Not Implemented** | — | Evaluate zero-copy network transfer for CHK-16. |
+
+### 21. Workflow Execution (layer over sections 7, 14 and 17)
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `WFL-01` | Workflows as ordinary code | `P1` | **Not Implemented** | — | Built from AGT-02, AGT-04 and EVT-01. None of the three is validated. |
+| `WFL-02` | Declarative workflow definitions | `P2` | **Not Implemented** | — | No definition format. |
+| `WFL-03` | Retry, timeout and backoff policy | `P1` | **Not Implemented** | — | RL-09 handles infrastructure faults for rollouts only. |
+| `WFL-04` | Workflow versions side by side | `P1` | **Not Implemented** | — | AGT-24 covers migrating a live world. This covers running both versions. |
+| `WFL-05` | Child workflows and fan-out | `P1` | **Not Implemented** | — | CHK-08 branching gives the mechanism. No workflow-level API. |
+| `WFL-06` | Run search and inspection | `P1` | **Not Implemented** | — | Depends on AGT-20 and CTL-04. |
+| `WFL-07` | Connector library | `P2` | **Not Implemented** | — | None exist. Each connector must go through SEC-17 and AGT-22. |
+| `WFL-08` | Migration adapters | `P2` | **Not Implemented** | — | INT-14 and INT-15 cover agent frameworks only. |
+
+### 22. Real-Time Data Processing (layer over sections 5, 8 and 17)
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `STR-01` | Stream source and sink connectors | `P1` | **Not Implemented** | — | No connectors. LNG-24 database wire drivers are also unbuilt. |
+| `STR-02` | Windowed keyed state | `P1` | **Not Implemented** | — | CHK-14 incremental checkpoints give the storage. No stream state API. |
+| `STR-03` | Event time and watermarks | `P1` | **Not Implemented** | — | DET-01 virtual clocks exist. No watermark logic. |
+| `STR-04` | Exactly-once stream processing | `P1` | **Not Implemented** | — | Depends on EVT-06. |
+| `STR-05` | Sandboxed functions inside data engines | `P1` | **Not Implemented** | — | ENG-19 and LNG-19 (columnar data) are needed first. |
+| `STR-06` | Change-data-capture ingestion | `P2` | **Not Implemented** | — | No ingestion path. |
+
+### 23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6)
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `SYN-01` | Generation pipeline | `P1` | **Not Implemented** | — | PAR-01 and RL-05 give the parallelism. No pipeline API. |
+| `SYN-02` | Verifier plug-ins with accept and reject records | `P0-Launch` | **Not Implemented** | — | PAR-04 and LNG-07 verify batches. There is no common verifier contract or stored verdict. |
+| `SYN-03` | Dataset export | `P1` | **Not Implemented** | — | RL-19 covers trajectories only and is unbuilt. |
+| `SYN-04` | Provenance per sample | `P1` | **Not Implemented** | — | DET-09 and SEC-21 supply the fingerprint and receipt. Nothing ties them to a sample. |
+| `SYN-05` | Duplicate and diversity scoring | `P2` | **Not Implemented** | — | None. |
+| `SYN-06` | Quality scoring with judge models | `P1` | **Not Implemented** | — | Depends on ACC-02 or GPU-02. |
+| `SYN-07` | Personal data and licence filters | `P1` | **Not Implemented** | — | SEC-20 covers prompt-injection filtering only. |
+
+### 24. Embedded Systems & Local AI
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `EMB-01` | Small-footprint runtime build | `P1` | **Not Implemented** | — | No size target or measurement. Depends on CTL-08. |
+| `EMB-02` | Interpreter tier for platforms that forbid JIT | `P1` | **Not Implemented** | — | The engine has a V8 backend feature flag, untested here. No interpreter has been built or measured. ENG-07 precompiled artifacts may cover some devices. |
+| `EMB-03` | Microcontroller and RTOS targets | `P2` | **Not Implemented** | — | ENG-13 covers desktop and server systems only. |
+| `EMB-04` | Fixed memory budget | `P1` | **Not Implemented** | — | RT-03 preallocates for latency, not for a fixed total. |
+| `EMB-05` | Signed over-the-air updates with rollback | `P1` | **Not Implemented** | — | Depends on SEC-15 artifact signing, unbuilt. |
+| `EMB-06` | Offline operation and sync | `P2` | **Not Implemented** | — | CHK-13 and CHK-16 give persistence and transfer. No sync protocol. |
+| `EMB-07` | On-device model inference | `P1` | **Not Implemented** | — | Depends on GPU-02. |
+| `EMB-08` | Mobile app embedding | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/swift/` | Swift bindings for macOS are in the vendored tree, untested here. No iOS or Android build. |
+| `EMB-09` | Hardware input and output | `P2` | **Not Implemented** | — | None. |
+| `EMB-10` | Power-aware scheduling | `P2` | **Not Implemented** | — | None. |
+
+### 25. Gaming & Interactive Execution
+
+| ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
+| --- | --- | --- | --- | --- | --- |
+| `GAM-01` | Frame-paced execution | `P2` | **Not Implemented** | — | RT-02 measures tail latency for requests, not frames. |
+| `GAM-02` | Console and mobile targets | `P2` | **Not Implemented** | — | Depends on EMB-02. |
+| `GAM-03` | Sandboxed mods and user content | `P2` | **Not Implemented** | — | The sandbox exists (section 10). No game-facing API. |
+| `GAM-04` | Rollback netcode from snapshots | `P2` | **Not Implemented** | — | CHK-07 and CHK-09 measure microsecond rewinds on CPython worlds. Not tried on a game. |
+| `GAM-05` | Hot reload that keeps state | `P2` | **Not Implemented** | — | Depends on AGT-24. |
+| `GAM-06` | Asset streaming | `P2` | **Not Implemented** | — | ENG-19 host views are the starting point. |
+| `GAM-07` | Identical simulation on every platform | `P2` | **Not Implemented** | — | DET-12 numerical determinism is partial. |
+| `GAM-08` | Game engine integrations | `P2` | **Not Implemented** | — | None. |
 
