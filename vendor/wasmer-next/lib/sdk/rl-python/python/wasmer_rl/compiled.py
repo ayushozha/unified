@@ -8,10 +8,11 @@ from time import monotonic
 
 from . import monty as sdk
 from ._native import RpcCancellation
-from ._numeric import Unsupported, integer, lower
+from ._numeric import MAX_EXCHANGES, TooManyCalls, Unsupported, integer, lower
 
 MAX_PLANS = 64
-MAX_EXCHANGES = 63
+DEFAULT_EXCHANGES = 63
+TRACE_LIMIT = (DEFAULT_EXCHANGES + 1) * sdk.MAX_MESSAGE
 MAX_GLOBALS = 256
 # Empty error and print fields still occupy space on the WASIX wire.
 RESULT_OVERHEAD = len(sdk._encode([None, None, []])) - len(b"null")
@@ -20,7 +21,10 @@ RESULT_OVERHEAD = len(sdk._encode([None, None, []])) - len(b"null")
 class Monty:
     """Share compiled code between sessions, never inputs, replies or mutable worlds."""
 
-    def __init__(self, *, package=None, request_timeout=30.0):
+    def __init__(self, *, package=None, request_timeout=30.0, exchanges=DEFAULT_EXCHANGES):
+        if type(exchanges) is not int or not 1 <= exchanges <= MAX_EXCHANGES:
+            raise ValueError("invalid exchange limit")
+        self._exchanges = exchanges
         self._timeout = sdk._check_timeout(request_timeout)
         if package is not None:
             sdk.Monty(package=package)
@@ -64,7 +68,8 @@ class Session:
         self._stack = None
         self._guest = None
         self._scope = {}
-        self._remaining = MAX_EXCHANGES
+        self._remaining = pool._exchanges
+        self._bytes = TRACE_LIMIT
         self._history = []
         self.tape = None
 
@@ -100,17 +105,48 @@ class Session:
         with ExitStack() as stack:
             stack.enter_context(pool)
             self._guest = stack.enter_context(
-                pool._checkout(self._filename, self._cancel, self._remaining + 1)
+                pool._checkout(self._filename, self._cancel, min(self._remaining, DEFAULT_EXCHANGES) + 1)
             )
             self._stack = stack.pop_all()
         self._scope.clear()
         self._check()
         return self._guest.feed_run(code, inputs=merged, external_lookup=bindings, print_callback=printer)
 
-    def _ensure_credit(self):
-        if not self._remaining:
+    def _ensure_credit(self, need=1):
+        if self._remaining < need:
             self._closed = True
             raise sdk.MontyRuntimeError("call limit")
+
+    def _record(self, kind, *blobs):
+        self._bytes -= sum(map(len, blobs))
+        if self._bytes < 0:
+            self._closed = True
+            raise sdk.MontyRuntimeError("recording limit")
+        self._history.append((kind, *blobs))
+
+    def _external(self, plan, values, bindings):
+        self._ensure_credit()
+        self._check()
+        self._remaining -= 1
+        pos = len(values) - len(plan.keywords)
+        kwargs = dict(zip(plan.keywords, values[pos:], strict=True)) if plan.keywords else {}
+        args = values[:pos]
+        call = sdk._encode([plan.tool, args, kwargs])
+        if self._bytes < len(call):
+            self._closed = True
+            raise sdk.MontyRuntimeError("recording limit")
+        # Arguments are bounded integers copied out of Wasm. No conversion
+        # from untrusted Python containers or references is needed here.
+        try:
+            result = bindings[plan.tool](*args, **kwargs)
+            reply = sdk._encode(result)
+        except Exception:  # noqa: BLE001 - suppress private host failures
+            reply = b""
+        self._record("lookup", call, reply)
+        self._check()
+        if not reply:
+            raise sdk.MontyRuntimeError("RuntimeError: external call failed")
+        return reply
 
     def feed_run(self, code, *, inputs=None, external_lookup=None, print_callback=None):
         if self._closed or self._busy or get_ident() != self._owner:
@@ -136,25 +172,25 @@ class Session:
                 if plan is None or len(scope) + len(plan.writes) > MAX_GLOBALS:
                     raise Unsupported
                 updates, values = plan.run(scope, bindings)
+            except TooManyCalls:
+                self._closed = True
+                raise sdk.MontyRuntimeError("call limit") from None
             except Unsupported:
                 return self._python(code, inputs, bindings, print_callback)
 
             self._check()
             self._remaining -= 1
-            self._history.append(("feed", request))
+            self._record("feed", request)
             scope.update(updates)
             self._scope = scope
+            if plan.row:
+                self._ensure_credit(len(values) // plan.row.size)
+                for row in plan.row.iter_unpack(values):
+                    self._scope[plan.writes[0]] = row[0]
+                    self._external(plan, row[1:], bindings)
+                return None
             if plan.tool:
-                self._ensure_credit()
-                self._remaining -= 1
-                pos = len(values) - len(plan.keywords)
-                kwargs = dict(zip(plan.keywords, values[pos:], strict=True))
-                call = sdk._encode([plan.tool, values[:pos], kwargs])
-                reply = sdk._lookup(call, bindings)
-                self._history.append(("lookup", call, reply))
-                self._check()
-                if not reply:
-                    raise sdk.MontyRuntimeError("RuntimeError: external call failed")
+                reply = self._external(plan, values, bindings)
                 value = json.loads(reply)
                 if plan.target is not None:
                     # A returned JSON container must not alias session storage.

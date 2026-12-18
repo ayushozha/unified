@@ -4036,13 +4036,17 @@
         "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled.py",
         "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
-        "benchmarks/wlk/compiled_sessions.py"
+        "benchmarks/wlk/compiled_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_loops.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tool_loops.md",
+        "benchmarks/wlk/callback_streams.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
-        "records/INT-02a/02-experiment-and-benchmark.json"
+        "records/INT-02a/02-experiment-and-benchmark.json",
+        "records/INT-02b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The fast path covers bounded integers and one terminal tool call. An unsupported program pays full WASIX checkout. Full Monty API compatibility and native parity remain open."
+      "gaps": "The extended budget is opt-in and applies to independent integer callbacks. Result-dependent loops still require the CPython guest. Full Monty API coverage is open."
     },
     {
       "id": "INT-03",
