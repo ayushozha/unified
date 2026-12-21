@@ -346,12 +346,18 @@ pub fn normal_name(name: &str) -> Option<String> {
 
 /// `name` is `host` or a subdomain of it (a label boundary, not a bare suffix).
 fn is_or_under(name: &str, host: &str) -> bool {
-    name.strip_suffix(host)
-        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    name == host || is_under(name, host)
+}
+
+/// `name` is a strict subdomain of `host`.
+fn is_under(name: &str, host: &str) -> bool {
+    name.len() > host.len()
+        && name.as_bytes()[name.len() - host.len() - 1] == b'.'
+        && name.ends_with(host)
 }
 
 fn host_matches(rule: &HostRule, name: &str) -> bool {
-    name == rule.host || (rule.include_subdomains && is_or_under(name, &rule.host))
+    name == rule.host || (rule.include_subdomains && is_under(name, &rule.host))
 }
 
 #[derive(Debug)]
