@@ -1226,8 +1226,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/kernel",
       "files": 192,
-      "lines": 162918,
-      "fns": 7127,
+      "lines": 162988,
+      "fns": 7134,
       "pub_fns": 1929,
       "flag_file_counts": {
         "unsafe": 8,
@@ -1506,9 +1506,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/vnet",
       "files": 34,
-      "lines": 38038,
-      "fns": 1777,
-      "pub_fns": 373,
+      "lines": 38145,
+      "fns": 1789,
+      "pub_fns": 374,
       "flag_file_counts": {
         "unsafe": 1,
         "mmap-cow": 0,
