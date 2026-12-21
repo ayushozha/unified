@@ -87,6 +87,8 @@ CONFIG = {
     "SEC-17c": {
         "capabilities": ["SEC-17", "SEC-20"],
         "workspace": "vendor/wasmer-next",
+        # The workspace patches crates from vendor/wasmer-engine.
+        "export": ["vendor/wasmer-next", "vendor/wasmer-engine"],
         "package": "unified-scope",
         "example": "sidecar_bench",
         "bench_file": "lib/scope-sidecar/examples/sidecar_bench.rs",
@@ -114,15 +116,15 @@ def run(cmd, cwd, env=None, check=True):
     return done
 
 
-def export(ref, dest):
-    archive = subprocess.run(["git", "archive", ref, WLK], cwd=ROOT, capture_output=True, check=True)
+def export(ref, dest, paths):
+    archive = subprocess.run(["git", "archive", ref, *paths], cwd=ROOT, capture_output=True, check=True)
     subprocess.run(["tar", "-x", "-C", str(dest)], input=archive.stdout, check=True)
 
 
 def side(ref, cfg, rounds, scratch, cache):
     tree = scratch / ref.replace("/", "_")
     tree.mkdir(parents=True)
-    export(ref, tree)
+    export(ref, tree, cfg.get("export", [cfg["workspace"]]))
     ws = tree / cfg["workspace"]
     bench = ws / cfg["bench_file"]
     if not bench.exists():
