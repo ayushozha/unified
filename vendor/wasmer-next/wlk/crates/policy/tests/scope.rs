@@ -267,7 +267,7 @@ fn every_denial_is_a_structured_event() {
         .resolved_domain("www.target.example", &[ip("203.0.113.5")]);
     assert!(
         !h.policy
-            .allows_transport(a("203.0.113.5:53"), Outbound, Udp)
+            .allows_transport(a("203.0.113.5:443"), Outbound, Udp)
     );
     assert!(!h.tcp("192.0.2.1:443"));
     let (denials, dropped) = h.policy.drain_denials();
@@ -279,7 +279,7 @@ fn every_denial_is_a_structured_event() {
     assert_eq!(json["reason"], "udp_not_allowed");
     assert_eq!(json["transport"], "udp");
     assert_eq!(json["address"], "203.0.113.5");
-    assert_eq!(json["port"], 53);
+    assert_eq!(json["port"], 443);
     assert_eq!(json["timeMs"], NOW);
     assert_eq!(json["policySha256"], sha(SCOPE.as_bytes()));
     assert_eq!(json["seq"], 1);
