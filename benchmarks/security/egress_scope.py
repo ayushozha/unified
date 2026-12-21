@@ -84,6 +84,26 @@ CONFIG = {
         "connect() admission on a host-default namespace with no backend and allows_domain, with a "
         "five-rule and a 2,002-rule document. The first 1,000 samples per operation are discarded.",
     },
+    "SEC-17c": {
+        "capabilities": ["SEC-17", "SEC-20"],
+        "workspace": "vendor/wasmer-next",
+        "package": "unified-scope",
+        "example": "sidecar_bench",
+        "bench_file": "lib/scope-sidecar/examples/sidecar_bench.rs",
+        "args": ["2000"],
+        # The base has no sidecar: baseline_* is a host-network sandbox with no rules, timed by
+        # the same binary in the same round.
+        "same_binary_baseline": "baseline_",
+        "tests": [
+            ["cargo", "test", "--locked", "-p", "unified-scope", "--", "--include-ignored"],
+            ["cargo", "clippy", "--locked", "-p", "unified-scope", "--no-deps", "--all-targets", "--", "-D", "warnings"],
+        ],
+        "method": "One host process per round on HEAD. A CPython 3.13 WASIX guest times each TCP connect() "
+        "with time.perf_counter_ns to a listener on the host's own address. baseline_guest_connect runs in a "
+        "host-network sandbox with no rules; scope_guest_connect runs through the sidecar with ScopePolicy "
+        "allowing that /32 and port; scope_guest_connect_denied times a connect the policy refuses. The first "
+        "10% of samples per operation are discarded as warm-up.",
+    },
 }
 
 
