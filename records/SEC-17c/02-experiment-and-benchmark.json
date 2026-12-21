@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-17c",
+  "capability_ids": [
+    "SEC-17",
+    "SEC-20"
+  ],
+  "timestamp_utc": "2026-12-21T09:44:29Z",
+  "hardware": {"cpu": "Intel(R) Core(TM) Ultra 9 285HX", "cores": 24, "ram_gb": 86.4, "os": "Linux 6.18.33.2-microsoft-standard-WSL2 x86_64", "compiler": "rustc 1.96.1 (31fca3adb 2026-06-26)"},
+  "reproduce_command": "python3 benchmarks/security/egress_scope.py SEC-17c --base af82f5b9 --rounds 5",
+  "method": "One host process per round on HEAD. A CPython 3.13 WASIX guest times each TCP connect() with time.perf_counter_ns to a listener on the host's own address. baseline_guest_connect runs in a host-network sandbox with no rules; scope_guest_connect runs through the sidecar with ScopePolicy allowing that /32 and port; scope_guest_connect_denied times a connect the policy refuses. The first 10% of samples per operation are discarded as warm-up.",
+  "base_ref": "af82f5b9f9e45aadfd3d5993b8162c66bd1a1807",
+  "candidate_ref": "5b0da90d2cb4b3f719411c24e38386fa08780817",
+  "baseline_metrics": {
+    "latency": {
+      "baseline_guest_connect": {
+        "n_per_round": 1800,
+        "rounds": 5,
+        "p50_ns": 78898,
+        "p95_ns": 129425,
+        "p99_ns": 212229,
+        "mean_ns": 79391,
+        "per_round": [
+          {"mean_ns": 77721, "n": 1800, "p50_ns": 72472, "p95_ns": 129425, "p99_ns": 169192},
+          {"mean_ns": 94949, "n": 1800, "p50_ns": 88917, "p95_ns": 154495, "p99_ns": 229319},
+          {"mean_ns": 79391, "n": 1800, "p50_ns": 78898, "p95_ns": 127828, "p99_ns": 173546},
+          {"mean_ns": 76773, "n": 1800, "p50_ns": 70739, "p95_ns": 129091, "p99_ns": 212229},
+          {"mean_ns": 96395, "n": 1800, "p50_ns": 90935, "p95_ns": 152813, "p99_ns": 224019}
+        ]
+      }
+    },
+    "memory": {
+      "max_rss_bytes_median": 151277568,
+      "max_rss_bytes_per_round": [
+        150937600,
+        151674880,
+        151277568,
+        150564864,
+        151400448
+      ],
+      "ri_phys_footprint": null,
+      "note": "Linux host: ri_phys_footprint is a Darwin counter and does not exist here; peak RSS from /usr/bin/time -v."
+    }
+  },
+  "candidate_metrics": {
+    "latency": {
+      "scope_guest_connect": {
+        "n_per_round": 1800,
+        "rounds": 5,
+        "p50_ns": 80361,
+        "p95_ns": 134388,
+        "p99_ns": 201684,
+        "mean_ns": 84258,
+        "per_round": [
+          {"mean_ns": 87816, "n": 1800, "p50_ns": 86151, "p95_ns": 134881, "p99_ns": 184217},
+          {"mean_ns": 68811, "n": 1800, "p50_ns": 65566, "p95_ns": 108988, "p99_ns": 204977},
+          {"mean_ns": 76559, "n": 1800, "p50_ns": 71802, "p95_ns": 119180, "p99_ns": 210350},
+          {"mean_ns": 90480, "n": 1800, "p50_ns": 86861, "p95_ns": 138047, "p99_ns": 201684},
+          {"mean_ns": 84258, "n": 1800, "p50_ns": 80361, "p95_ns": 134388, "p99_ns": 189447}
+        ]
+      },
+      "scope_guest_connect_denied": {
+        "n_per_round": 1800,
+        "rounds": 5,
+        "p50_ns": 7795,
+        "p95_ns": 14373,
+        "p99_ns": 39357,
+        "mean_ns": 9061,
+        "per_round": [
+          {"mean_ns": 10126, "n": 1800, "p50_ns": 7899, "p95_ns": 22036, "p99_ns": 51167},
+          {"mean_ns": 7947, "n": 1800, "p50_ns": 7307, "p95_ns": 11182, "p99_ns": 24408},
+          {"mean_ns": 9061, "n": 1800, "p50_ns": 7535, "p95_ns": 14373, "p99_ns": 39357},
+          {"mean_ns": 10985, "n": 1800, "p50_ns": 8689, "p95_ns": 23952, "p99_ns": 53712},
+          {"mean_ns": 8572, "n": 1800, "p50_ns": 7795, "p95_ns": 13301, "p99_ns": 24978}
+        ]
+      }
+    },
+    "memory": {
+      "max_rss_bytes_median": 151277568,
+      "max_rss_bytes_per_round": [
+        150937600,
+        151674880,
+        151277568,
+        150564864,
+        151400448
+      ],
+      "ri_phys_footprint": null,
+      "note": "Linux host: ri_phys_footprint is a Darwin counter and does not exist here; peak RSS from /usr/bin/time -v."
+    }
+  },
+  "correctness_checks": [
+    {"name": "cargo test --locked -p unified-scope -- --include-ignored", "passed": true, "detail": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.58s"},
+    {"name": "cargo clippy --locked -p unified-scope --no-deps --all-targets -- -D warnings", "passed": true, "detail": "no findings"}
+  ],
+  "verdict": "PASS"
+}

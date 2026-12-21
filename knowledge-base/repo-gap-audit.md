@@ -1,15 +1,15 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-21T02:00:00Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-21T04:00:00Z`
 
 ## 1. Executive Summary by Status
 
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `11` | `3.1%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `36` | `10.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -26,7 +26,7 @@
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 3 | 0 | 4 | 13 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
-| 10. Security & Isolation | **25** | 15 | 1 | 0 | 3 | 6 |
+| 10. Security & Isolation | **25** | 15 | 2 | 0 | 2 | 6 |
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
@@ -293,10 +293,10 @@
 | `SEC-14` | Snapshot encryption | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (BLAKE3-Keyed-XOF-256 Encrypt-then-MAC at 610.2 MB/s encrypt / 614.0 MB/s decrypt)` | Add external KMS key-wrapping hook for enterprise BYOC. |
 | `SEC-15` | Artifact signing | `P1` | **Not Implemented** | — | Ed25519 signature check on .wasmu and base snapshots. |
 | `SEC-16` | Security auditing | `P0-Scale` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25-attack internal exploit suite` | Expand automated fuzzing & external audit checklist. |
-| `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/kernel/src/net.rs`, `vendor/wasmer-next/wlk/crates/policy/`, `vendor/wasmer-next/wlk/crates/policy/src/scope.rs` | SEC-17a and SEC-17b add transport-aware admission and ScopePolicy: digest-bound host and CIDR rules, DNS pinning, hard blocks for metadata, link-local and IPv6 bypasses, technique-gated UDP, listen, netlink and packet capture, and structured denial events. Still missing: guest resolver and DoH refusal with a rebinding guard (SEC-20a) and the sidecar that applies the policy to WASIX commands (SEC-17c). |
+| `SEC-17` | Egress controls | `P1` | **Implemented** | `vendor/wasmer-next/lib/scope-sidecar/`, `vendor/wasmer-next/wlk/crates/kernel/src/net.rs`, `vendor/wasmer-next/wlk/crates/policy/` | SEC-17a-c: transport-aware admission, ScopePolicy (digest-bound host and CIDR rules, DNS pinning, hard blocks, technique gates, structured denials) and the unified-scope sidecar that confines real WASIX guests, proven end to end. Remaining: raw IP and ICMP are never granted (route to an OS sandbox); no SNI inspection, so DoH fronted by an in-scope host is not caught; the host network is Unix-only (Windows through WSL2). |
 | `SEC-18` | Resource exhaustion protection | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/chk21_bench.rs` |  |
 | `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
-| `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/src/scope.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs`, `records/SEC-20a/02-experiment-and-benchmark.json` | SEC-20a: guests resolve names only through the namespace resolver, judged per name; other resolvers, resolution ports, well-known DoH and DoT names and addresses, and rebinding answers are refused and logged. Not done: matching outbound URLs or DNS labels against workspace secret fingerprints (DLP), SNI inspection for resolvers not on the built-in list, and end-to-end WASIX validation (SEC-17c). |
+| `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Partially Implemented** | `vendor/wasmer-next/lib/scope-sidecar/`, `vendor/wasmer-next/wlk/crates/policy/src/scope.rs`, `vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs` | SEC-20a and SEC-17c: guests resolve names only through the namespace resolver, judged per name; other resolvers, resolution ports, well-known DoH and DoT names and addresses, and rebinding answers are refused, logged, and shown refused for a real WASIX guest. Not done: matching outbound URLs or DNS labels against workspace secret fingerprints (DLP), and SNI inspection for resolvers not on the built-in list. |
 | `SEC-21` | Verifiable rollout receipts | `P2` | **Not Implemented** | — | Emit Ed25519 signed execution receipts for decentralized RL & audits. |
 | `SEC-22` | Linux host outer jail (seccomp-bpf + Landlock) | `P0-Scale` | **Implemented** | `benchmarks/omniworld/engine/src/incident.rs`, `benchmarks/omniworld/engine/src/sec22_bench.rs`, `benchmarks/security/jail_comparison.py` | All five gates pass and every escape attempt is stopped on ARM64 and x86-64 Linux 6.1. On the same probes bubblewrap stopped 30 of 49 and firejail 30 of 49, and added about 0.9 ms and 38 ms to startup against our 0.22 ms. Not yet validated: nsjail, minijail, the Firecracker jailer and gVisor are unmeasured; namespace jails hide file metadata and process lists that this jail leaves visible; timings came from a heavily loaded host; no physical Linux host; LLVM and Singlepass not run under the jail; Landlock TCP and scoping rules untested on ABI 2 kernels. |
 | `SEC-23` | SOC 2 / HIPAA / Zero-Data-Retention mode | `P1` | **Validated** | `vendor/wasmer-engine/lib/vm/src/cow_memory.rs`, `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `records/ENG-20/02-experiment-and-benchmark.json (volatile zero_on_drop scrubbed 32.75 MiB arena in 4.20 ms / 8.01 us per 64KiB page; 0.0% overhead disabled)` | Expose ZDR compliance toggle in SDK & tenant policy config. |

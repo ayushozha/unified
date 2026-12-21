@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `350` (`220` baseline + `130` extended, zero features cut) · **Benchmark Suites:** `24` · **Last Updated:** `2026-12-21T02:00:00Z`
+**Total Capabilities Tracked:** `350` (`220` baseline + `130` extended, zero features cut) · **Benchmark Suites:** `24` · **Last Updated:** `2026-12-21T04:00:00Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
@@ -274,7 +274,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `SEC-14` | **Snapshot encryption** | Protect persisted environment state. | `P1` | `P1` | **Validated** |
 | `SEC-15` | **Artifact signing** | Verify trusted runtime packages and snapshots. | `P1` | `P1` | **Not Implemented** |
 | `SEC-16` | **Security auditing** | Independently assess runtime isolation and vulnerabilities. | `P0` | `P0-Scale` | **Partially Implemented** |
-| `SEC-17` | **Egress controls** | Restrict external data transmission. | `P1` | `P1` | **Partially Implemented** |
+| `SEC-17` | **Egress controls** | Restrict external data transmission. | `P1` | `P1` | **Implemented** |
 | `SEC-18` | **Resource exhaustion protection** | Limit files, sockets, threads and other resources. | `P0` | `P0-Launch` | **Validated** |
 | `SEC-19` | **Process-per-tenant + hardware MPK isolation** | Defend multi-tenant workers against Spectre/side-channel reads. | `P1` | `P1` | **Not Implemented** |
 | `SEC-20` | **Prompt-injection DLP & DNS/egress firewall** | Block covert DNS/HTTP exfiltration of private workspace data. | `P1` | `P1` | **Partially Implemented** |

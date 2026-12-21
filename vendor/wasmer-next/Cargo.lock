@@ -6835,6 +6835,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "unified-scope"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "base64 0.23.1",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "wasmer-sdk",
+ "wlk-policy",
+ "wlk-vnet",
+]
+
+[[package]]
 name = "unit-prefix"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
