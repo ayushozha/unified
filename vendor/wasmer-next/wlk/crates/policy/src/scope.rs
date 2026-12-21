@@ -23,6 +23,14 @@
 //!    admitted by the network itself). Binding or listening on a non-loopback address
 //!    needs `listen`; `AF_NETLINK` needs `netlink`; `AF_PACKET` needs `packet-capture`.
 //!    Raw IP and ICMP stay refused whatever the techniques: their addresses are not checked.
+//! 7. The guest resolves names only through the namespace's DNS server, judged per name
+//!    (SEC-20a). Without the `direct-dns` technique every other DNS, DNS over TLS or QUIC,
+//!    mDNS and LLMNR port is refused. Well-known public resolvers are refused as
+//!    destinations, and their DNS over HTTPS names as questions, unless a rule names them
+//!    exactly: a single-address `allowCidrs` entry, or an `allowHosts` entry for that very
+//!    name. A DNS answer for an allowed name is pinned only when it is a public address or
+//!    `allowCidrs` covers it: a private, loopback or hard-blocked answer is a rebinding
+//!    attempt, refused and recorded.
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -48,6 +56,127 @@ pub const TECHNIQUE_UDP: &str = "udp";
 pub const TECHNIQUE_LISTEN: &str = "listen";
 pub const TECHNIQUE_NETLINK: &str = "netlink";
 pub const TECHNIQUE_PACKET_CAPTURE: &str = "packet-capture";
+pub const TECHNIQUE_DIRECT_DNS: &str = "direct-dns";
+
+/// Ports that carry name resolution: DNS, DNS over TLS and QUIC, mDNS, LLMNR.
+pub const RESOLVER_PORTS: &[u16] = &[53, 853, 5353, 5355];
+
+/// Public recursive resolvers that also serve DNS over HTTPS or TLS.
+const PUBLIC_RESOLVERS: &[&str] = &[
+    // Google
+    "8.8.8.8",
+    "8.8.4.4",
+    "2001:4860:4860::8888",
+    "2001:4860:4860::8844",
+    // Cloudflare
+    "1.1.1.1",
+    "1.0.0.1",
+    "1.1.1.2",
+    "1.0.0.2",
+    "1.1.1.3",
+    "1.0.0.3",
+    "2606:4700:4700::1111",
+    "2606:4700:4700::1001",
+    "2606:4700:4700::1112",
+    "2606:4700:4700::1002",
+    "2606:4700:4700::1113",
+    "2606:4700:4700::1003",
+    // Quad9
+    "9.9.9.9",
+    "149.112.112.112",
+    "9.9.9.10",
+    "149.112.112.10",
+    "9.9.9.11",
+    "149.112.112.11",
+    "2620:fe::fe",
+    "2620:fe::9",
+    "2620:fe::10",
+    "2620:fe::11",
+    // OpenDNS
+    "208.67.222.222",
+    "208.67.220.220",
+    "208.67.222.123",
+    "208.67.220.123",
+    "2620:119:35::35",
+    "2620:119:53::53",
+    // AdGuard
+    "94.140.14.14",
+    "94.140.15.15",
+    "94.140.14.15",
+    "94.140.15.16",
+    "2a10:50c0::ad1:ff",
+    "2a10:50c0::ad2:ff",
+    // CleanBrowsing, Control D, Mullvad, DNS.SB, Hurricane Electric, NextDNS anycast
+    "185.228.168.9",
+    "185.228.169.9",
+    "185.228.168.168",
+    "185.228.169.168",
+    "76.76.2.0",
+    "76.76.10.0",
+    "76.76.2.1",
+    "194.242.2.2",
+    "194.242.2.3",
+    "185.222.222.222",
+    "45.11.45.11",
+    "74.82.42.42",
+    "45.90.28.0",
+    "45.90.30.0",
+    // Alibaba, DNSPod, Yandex
+    "223.5.5.5",
+    "223.6.6.6",
+    "119.29.29.29",
+    "1.12.12.12",
+    "77.88.8.8",
+    "77.88.8.1",
+];
+
+/// Names that serve DNS over HTTPS or TLS, and their subdomains.
+const RESOLVER_HOSTS: &[&str] = &[
+    "dns.google",
+    "dns.google.com",
+    "dns64.dns.google",
+    "cloudflare-dns.com",
+    "one.one.one.one",
+    "1dot1dot1dot1.cloudflare-dns.com",
+    "dns.cloudflare.com",
+    "quad9.net",
+    "dns.quad9.net",
+    "doh.opendns.com",
+    "dns.opendns.com",
+    "dns.umbrella.com",
+    "dns.adguard.com",
+    "dns.adguard-dns.com",
+    "dns.nextdns.io",
+    "doh.cleanbrowsing.org",
+    "dns.controld.com",
+    "freedns.controld.com",
+    "dns.mullvad.net",
+    "doh.mullvad.net",
+    "doh.dns.sb",
+    "dns.alidns.com",
+    "doh.pub",
+    "dot.pub",
+    "common.dot.dns.yandex.net",
+    "ordns.he.net",
+    "doh.libredns.gr",
+    "dns.switch.ch",
+    "doh.ffmuc.net",
+    "dns0.eu",
+    "resolver2.dns.watch",
+];
+
+/// Answers no host rule pins: private, shared, loopback and unique-local ranges. A rule
+/// for them must be a CIDR.
+const PRIVATE_ANSWERS: &[&str] = &[
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "198.18.0.0/15",
+    "::1/128",
+    "fc00::/7",
+];
 
 /// A host rule, as Anchrix writes it.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -120,8 +249,10 @@ impl Cidr {
         let ip: IpAddr = ip
             .parse()
             .map_err(|_| bad(format!("invalid CIDR address: {text}")))?;
-        let ip = canonical(ip);
+        // The prefix counts bits of the address as written; IPv4 carried in IPv6 is then
+        // judged as IPv4 below.
         let max = if ip.is_ipv4() { 32 } else { 128 };
+        let ip = canonical(ip);
         let prefix = match prefix {
             None => max,
             Some(p) if p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) => {
@@ -362,6 +493,8 @@ struct Inner {
     digest_hex: String,
     rules: Rules,
     hard_blocks: Vec<(Cidr, &'static str)>,
+    resolvers: Vec<IpAddr>,
+    private_answers: Vec<Cidr>,
     host_aliases: Vec<IpAddr>,
     dns_servers: Vec<IpAddr>,
     clock: Clock,
@@ -437,6 +570,15 @@ impl ScopePolicy {
                 .iter()
                 .map(|(block, why)| Cidr::parse(block).map(|c| (c, *why)))
                 .collect::<Result<_, _>>()?,
+            resolvers: PUBLIC_RESOLVERS
+                .iter()
+                .map(|ip| ip.parse().map(canonical))
+                .collect::<Result<_, _>>()
+                .map_err(|_| bad("built-in resolver table"))?,
+            private_answers: PRIVATE_ANSWERS
+                .iter()
+                .map(|c| Cidr::parse(c))
+                .collect::<Result<_, _>>()?,
             host_aliases: options.host_aliases.into_iter().map(canonical).collect(),
             dns_servers: options.dns_servers.into_iter().map(canonical).collect(),
             clock: options.clock.unwrap_or_else(|| Arc::new(system_ms)),
@@ -482,7 +624,8 @@ impl ScopePolicy {
         operation: &'static str,
         refusal: Refusal,
         transport: Option<PolicyTransport>,
-        addr: Option<SocketAddr>,
+        address: Option<IpAddr>,
+        port: Option<u16>,
     ) {
         let denial = {
             let mut log = lock(&self.0.log);
@@ -496,8 +639,8 @@ impl ScopePolicy {
                     PolicyTransport::Tcp => "tcp",
                     PolicyTransport::Udp => "udp",
                 }),
-                address: addr.map(|a| a.ip()),
-                port: addr.map(|a| a.port()),
+                address,
+                port,
                 hosts: refusal.hosts,
                 policy_sha256: self.0.digest_hex.clone(),
             };
@@ -545,6 +688,17 @@ impl ScopePolicy {
         }
         if let Some(why) = self.hard_block(ip) {
             return Err(refuse(format!("hard_blocked_{why}")));
+        }
+        if RESOLVER_PORTS.contains(&addr.port()) && !rules.has(TECHNIQUE_DIRECT_DNS) {
+            return Err(refuse("resolver_refused"));
+        }
+        if self.0.resolvers.contains(&ip)
+            && !rules
+                .allow_cidrs
+                .iter()
+                .any(|c| c.ip == ip && c.prefix == if ip.is_ipv4() { 32 } else { 128 })
+        {
+            return Err(refuse("resolver_refused"));
         }
         if transport == PolicyTransport::Udp && !rules.has(TECHNIQUE_UDP) {
             return Err(refuse("udp_not_allowed"));
@@ -605,6 +759,18 @@ impl ScopePolicy {
         if rules.deny_hosts.iter().any(|r| host_matches(r, &name)) {
             return Err(named("deny_host"));
         }
+        let resolver = RESOLVER_HOSTS.iter().any(|h| {
+            host_matches(
+                &HostRule {
+                    host: (*h).into(),
+                    include_subdomains: true,
+                },
+                &name,
+            )
+        });
+        if resolver && !rules.allow_hosts.iter().any(|r| r.host == name) {
+            return Err(named("resolver_refused"));
+        }
         if rules.allow_hosts.iter().any(|r| host_matches(r, &name)) {
             return Ok(());
         }
@@ -642,13 +808,21 @@ impl NetworkPolicy for ScopePolicy {
             PolicyDirection::Inbound => ("bind", self.check_bind(addr)),
         };
         result
-            .map_err(|r| self.record(operation, r, Some(transport), Some(addr)))
+            .map_err(|r| {
+                self.record(
+                    operation,
+                    r,
+                    Some(transport),
+                    Some(addr.ip()),
+                    Some(addr.port()),
+                )
+            })
             .is_ok()
     }
 
     fn allows_domain(&self, domain: &str) -> bool {
         self.check_domain(domain)
-            .map_err(|r| self.record("dns", r, None, None))
+            .map_err(|r| self.record("dns", r, None, None, None))
             .is_ok()
     }
 
@@ -656,10 +830,31 @@ impl NetworkPolicy for ScopePolicy {
         let Some(name) = normal_name(domain) else {
             return;
         };
+        // A private, loopback or blocked answer for a public name is a rebinding attempt
+        // unless a CIDR rule grants that address itself.
+        let rules = &self.0.rules;
+        let (pinnable, rebound): (Vec<IpAddr>, Vec<IpAddr>) =
+            addrs.iter().copied().map(canonical).partition(|&ip| {
+                let internal = self.hard_block(ip).is_some()
+                    || self.0.private_answers.iter().any(|c| c.contains(ip));
+                !internal || rules.allow_cidrs.iter().any(|c| c.contains(ip))
+            });
+        for ip in rebound {
+            self.record(
+                "dns",
+                Refusal {
+                    reason: "rebinding_refused".into(),
+                    hosts: vec![name.clone()],
+                },
+                None,
+                Some(ip),
+                None,
+            );
+        }
         let full = {
             let mut pins = lock(&self.0.pins);
             let mut full = false;
-            for ip in addrs.iter().copied().map(canonical) {
+            for ip in pinnable {
                 if pins.len() >= MAX_PINNED_ADDRESSES && !pins.contains_key(&ip) {
                     full = true;
                     continue;
@@ -677,19 +872,20 @@ impl NetworkPolicy for ScopePolicy {
                 },
                 None,
                 None,
+                None,
             );
         }
     }
 
     fn allows_netlink(&self) -> bool {
         self.technique(TECHNIQUE_NETLINK, "netlink_not_allowed")
-            .map_err(|r| self.record("netlink", r, None, None))
+            .map_err(|r| self.record("netlink", r, None, None, None))
             .is_ok()
     }
 
     fn allows_packet(&self) -> bool {
         self.technique(TECHNIQUE_PACKET_CAPTURE, "packet_not_allowed")
-            .map_err(|r| self.record("packet", r, None, None))
+            .map_err(|r| self.record("packet", r, None, None, None))
             .is_ok()
     }
 }
