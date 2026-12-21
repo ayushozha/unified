@@ -344,12 +344,14 @@ pub fn normal_name(name: &str) -> Option<String> {
     ok.then_some(name)
 }
 
+/// `name` is `host` or a subdomain of it (a label boundary, not a bare suffix).
+fn is_or_under(name: &str, host: &str) -> bool {
+    name.strip_suffix(host)
+        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+}
+
 fn host_matches(rule: &HostRule, name: &str) -> bool {
-    name == rule.host
-        || (rule.include_subdomains
-            && name.len() > rule.host.len()
-            && name.ends_with(&rule.host)
-            && name.as_bytes()[name.len() - rule.host.len() - 1] == b'.')
+    name == rule.host || (rule.include_subdomains && is_or_under(name, &rule.host))
 }
 
 #[derive(Debug)]
@@ -759,15 +761,7 @@ impl ScopePolicy {
         if rules.deny_hosts.iter().any(|r| host_matches(r, &name)) {
             return Err(named("deny_host"));
         }
-        let resolver = RESOLVER_HOSTS.iter().any(|h| {
-            host_matches(
-                &HostRule {
-                    host: (*h).into(),
-                    include_subdomains: true,
-                },
-                &name,
-            )
-        });
+        let resolver = RESOLVER_HOSTS.iter().any(|h| is_or_under(&name, h));
         if resolver && !rules.allow_hosts.iter().any(|r| r.host == name) {
             return Err(named("resolver_refused"));
         }
