@@ -161,6 +161,13 @@ def hardware():
     }
 
 
+def dumps(record):
+    """Indented JSON with every object that holds no other object or list on one line."""
+    text = json.dumps(record, indent=2)
+    flat = lambda m: re.sub(r"\s*\n\s*", " ", m.group(0)).replace("{ ", "{").replace(" }", "}")
+    return re.sub(r"\{[^{}\[\]]*\}", flat, text)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("id", choices=sorted(CONFIG))
@@ -196,7 +203,7 @@ def main():
         "verdict": "PASS" if all(c["passed"] for c in checks) else "FAIL",
     }
     out = Path(args.out) if args.out else ROOT / "records" / args.id / "02-experiment-and-benchmark.json"
-    out.write_text(json.dumps(record, indent=2) + "\n")
+    out.write_text(dumps(record) + "\n")
     print(json.dumps({k: record[k] for k in ("verdict", "candidate_ref")}))
     for name, op in {**base["latency"], **head["latency"]}.items():
         b = base["latency"].get(name)
