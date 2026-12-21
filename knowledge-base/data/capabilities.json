@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T01:00:00Z",
+  "updated_at_utc": "2026-12-21T02:00:00Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -3605,10 +3605,15 @@
       "description": "Block covert DNS/HTTP exfiltration of private workspace data.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Inspect outbound URLs/DNS queries against workspace secret fingerprints."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
+        "vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs"
+      ],
+      "evidence": [
+        "records/SEC-20a/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "SEC-20a: guests resolve names only through the namespace resolver, judged per name; other resolvers, resolution ports, well-known DoH and DoT names and addresses, and rebinding answers are refused and logged. Not done: matching outbound URLs or DNS labels against workspace secret fingerprints (DLP), SNI inspection for resolvers not on the built-in list, and end-to-end WASIX validation (SEC-17c)."
     },
     {
       "id": "SEC-21",
