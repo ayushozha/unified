@@ -1,6 +1,6 @@
 # Repository-Level 5-Status Gap Analysis (`vendor/wasmer-engine` + `vendor/wasmer-next`)
 
-**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-17T22:45:00Z`
+**Audited Baseline:** `wasmer-engine 17118add9a` + `wasmer-next c460f4a6c5` · **Updated:** `2026-12-21T00:00:00Z`
 
 ## 1. Executive Summary by Status
 
@@ -293,7 +293,7 @@
 | `SEC-14` | Snapshot encryption | `P1` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/artifact_cache_and_dag.rs`, `records/ENG-20/02-experiment-and-benchmark.json (BLAKE3-Keyed-XOF-256 Encrypt-then-MAC at 610.2 MB/s encrypt / 614.0 MB/s decrypt)` | Add external KMS key-wrapping hook for enterprise BYOC. |
 | `SEC-15` | Artifact signing | `P1` | **Not Implemented** | — | Ed25519 signature check on .wasmu and base snapshots. |
 | `SEC-16` | Security auditing | `P0-Scale` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `25-attack internal exploit suite` | Expand automated fuzzing & external audit checklist. |
-| `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/policy/` | Add domain/CIDR/rate egress rules in wlk-policy. |
+| `SEC-17` | Egress controls | `P1` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/kernel/src/net.rs`, `vendor/wasmer-next/wlk/crates/policy/`, `vendor/wasmer-next/wlk/crates/vnet/src/api.rs` | SEC-17a lets a namespace policy tell TCP from UDP and refuse netlink and packet sockets at creation. Still missing: a scope policy with host and CIDR rules, pinned DNS answers and structured denial events (SEC-17b), and a sidecar that applies it to WASIX commands (SEC-17c). |
 | `SEC-18` | Resource exhaustion protection | `P0-Launch` | **Validated** | `vendor/wasmer-engine/lib/engine/src/entities/cow_vfs.rs`, `vendor/wasmer-engine/lib/engine/tests/cow_vfs_fd_quotas_and_diff.rs`, `benchmarks/omniworld/engine/src/chk21_bench.rs` |  |
 | `SEC-19` | Process-per-tenant + hardware MPK isolation | `P1` | **Not Implemented** | — | Isolate tenants across separate seccomp-jailed OS worker pools. |
 | `SEC-20` | Prompt-injection DLP & DNS/egress firewall | `P1` | **Not Implemented** | — | Inspect outbound URLs/DNS queries against workspace secret fingerprints. |

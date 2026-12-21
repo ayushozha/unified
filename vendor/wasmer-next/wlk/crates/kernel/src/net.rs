@@ -143,6 +143,26 @@ impl Kernel {
         self.cred(caller).ns_capable(&owner, cap)
     }
 
+    /// The embedder's admission policy for a socket family with no per-address check
+    /// (`AF_NETLINK`, `AF_PACKET`): `EPERM` when the caller's namespace has a policy
+    /// that refuses it.
+    fn admit_family(
+        &self,
+        caller: &Caller<'_>,
+        allows: impl FnOnce(&dyn wlk_vnet::NetworkPolicy) -> bool,
+    ) -> SysResult<()> {
+        let ns = self.ns(caller);
+        let policy = ns
+            .net
+            .network
+            .as_ref()
+            .and_then(|network| network.admission_policy());
+        match policy {
+            Some(policy) if !allows(policy.as_ref()) => Err(Errno::EPERM.into()),
+            _ => Ok(()),
+        }
+    }
+
     /// `CAP_NET_RAW` or `CAP_NET_ADMIN` over the network namespace's owner.
     fn net_capable_any(&self, caller: &Caller<'_>) -> bool {
         self.net_capable(caller, Cap::NetRaw) || self.net_capable(caller, Cap::NetAdmin)
@@ -272,11 +292,13 @@ impl Kernel {
                 ));
             }
             AddressFamily::AF_NETLINK => {
+                self.admit_family(caller, |p| p.allows_netlink())?;
                 return self
                     .netlink_socket(caller, kind, protocol, flags)
                     .map(Arc::new);
             }
             AddressFamily::AF_PACKET => {
+                self.admit_family(caller, |p| p.allows_packet())?;
                 return self
                     .packet_socket(caller, kind, protocol, flags)
                     .map(Arc::new);

@@ -1,6 +1,6 @@
 # Crate Index: `wlk-kernel` (`vendor/wasmer-next/wlk/crates/kernel`)
 
-- **Source tree:** `wasmer-next` · **Files:** `192` · **Lines:** `162918` · **Functions:** `7127` (`1929` public)
+- **Source tree:** `wasmer-next` · **Files:** `192` · **Lines:** `162988` · **Functions:** `7134` (`1929` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -85,7 +85,7 @@
 | `src/net/provider.rs` | 113 | 1 (1) | `locks`, `panics` | Namespace-pinned optional provider controls for the v1 adapter. This private ioctl |
 | `src/net/sctp.rs` | 208 | 6 (3) | `panics` | The SCTP socket options the socket layer serves itself (`net/sctp/socket.c`): those that |
 | `src/net/vsock.rs` | 2104 | 117 (35) | `locks`, `panics` | `AF_VSOCK` sockets (`net/vmw_vsock/af_vsock.c`), stream and seqpacket, with the transports a |
-| `src/net.rs` | 3155 | 101 (35) | `locks`, `panics` | The socket syscalls, as Linux's `net/socket.c`: descriptor handling, guest struct decoding |
+| `src/net.rs` | 3177 | 102 (35) | `locks`, `panics` | The socket syscalls, as Linux's `net/socket.c`: descriptor handling, guest struct decoding |
 | `src/netlink/diag.rs` | 951 | 28 (1) | `panics` | The `NETLINK_SOCK_DIAG` requests (`net/core/sock_diag.c`): socket dumps for `ss`, from the |
 | `src/netlink/generic.rs` | 191 | 2 (1) | `panics` | The only registered generic family: nlctrl (net/netlink/genetlink.c: |
 | `src/netlink/rtnl.rs` | 1083 | 50 (17) | `panics` | The `NETLINK_ROUTE` requests (`net/core/rtnetlink.c`, `net/ipv4/devinet.c`, |
@@ -152,7 +152,7 @@
 | `src/tests/net/readback.rs` | 443 | 26 (0) | `locks`, `panics` | Optional peer-only UDP readback through the actual kernel and canonical Net. |
 | `src/tests/net/switch/fleet.rs` | 135 | 7 (0) | `panics` | The mutable guest bytes travel with the network. Kernel handles stay put. |
 | `src/tests/net/switch.rs` | 561 | 21 (0) | `panics` | One kernel per machine on the same socket-level switch. No host uplink. |
-| `src/tests/net.rs` | 3152 | 114 (2) | `locks`, `panics` | The socket syscalls against a small in-test network implementing the vnet traits. |
+| `src/tests/net.rs` | 3200 | 120 (2) | `locks`, `panics` | The socket syscalls against a small in-test network implementing the vnet traits. |
 | `src/tests/ns.rs` | 2200 | 75 (1) | `locks`, `panics` | Namespaces: `/proc/<pid>/ns`, nsfs files and their `NS_GET_*` requests. |
 | `src/tests/pidns.rs` | 1175 | 52 (0) | `panics` | Pid namespaces: pids per namespace and their reuse, the namespace's init, signals and waits |
 | `src/tests/printk.rs` | 327 | 11 (0) | `panics` | The kernel log (`kernel/printk/printk.c`): `syslog(2)`, `/dev/kmsg`, `/proc/kmsg` and their |

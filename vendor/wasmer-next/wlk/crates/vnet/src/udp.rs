@@ -774,7 +774,7 @@ impl UdpSocket {
         };
         let requested = original_bind.unwrap_or(requested);
         if explicit {
-            self.net.admit(requested, crate::PolicyDirection::Inbound)?;
+            self.net.admit_udp(requested, crate::PolicyDirection::Inbound)?;
         }
         let _control = self.endpoint_control.lock().unwrap();
         let (request, admission) = {
@@ -919,7 +919,7 @@ impl UdpSocket {
                 return Ok(None);
             }
             if explicit || matches!(request.purpose, EndpointBindPurpose::Listen { .. }) {
-                self.net.admit(requested, crate::PolicyDirection::Inbound)?;
+                self.net.admit_udp(requested, crate::PolicyDirection::Inbound)?;
             }
             {
                 let _control = self.endpoint_control.lock().unwrap();
@@ -1784,7 +1784,7 @@ impl UdpSocket {
                 let dst = policy_destination(&g, msg);
                 drop(g);
                 if let Some(dst) = dst {
-                    admission = self.net.admit(dst, crate::PolicyDirection::Outbound)?;
+                    admission = self.net.admit_udp(dst, crate::PolicyDirection::Outbound)?;
                 }
                 g = self.lock();
                 if policy_destination(&g, msg) == dst {
@@ -2256,7 +2256,7 @@ impl UdpSocket {
             };
             let current_admission = self
                 .net
-                .admit(policy_dst.unwrap_or(dst), crate::PolicyDirection::Outbound)?;
+                .admit_udp(policy_dst.unwrap_or(dst), crate::PolicyDirection::Outbound)?;
             if current_admission != admission {
                 return Err(Errno::EPERM);
             }
@@ -2330,7 +2330,7 @@ impl UdpSocket {
                 };
                 let current_admission = self
                     .net
-                    .admit(policy_dst.unwrap_or(dst), crate::PolicyDirection::Outbound)?;
+                    .admit_udp(policy_dst.unwrap_or(dst), crate::PolicyDirection::Outbound)?;
                 if current_admission != admission {
                     return Err(Errno::EPERM);
                 }
@@ -2785,7 +2785,7 @@ impl Socket for UdpSocket {
 
     fn bind(&self, addr: SocketAddr, privileged: bool) -> NetResult<()> {
         let requested = addr;
-        self.net.admit(addr, crate::PolicyDirection::Inbound)?;
+        self.net.admit_udp(addr, crate::PolicyDirection::Inbound)?;
         let control = self
             .net
             .endpoints()
@@ -2881,7 +2881,7 @@ impl Socket for UdpSocket {
             crate::endpoint::EndpointAutobind::Connect(destination) => {
                 let admission = self
                     .net
-                    .admit(destination, crate::PolicyDirection::Outbound)?;
+                    .admit_udp(destination, crate::PolicyDirection::Outbound)?;
                 let g = self.lock();
                 if self.domain() == Domain::Inet6
                     && canonical(destination).is_ipv4()
@@ -2943,7 +2943,7 @@ impl Socket for UdpSocket {
     /// `ip4_datagram_connect`: sets the default peer, binds if needed, and takes the route's
     /// source address if bound to the wildcard.
     fn connect(&self, addr: SocketAddr) -> NetResult<()> {
-        let admission = self.net.admit(addr, crate::PolicyDirection::Outbound)?;
+        let admission = self.net.admit_udp(addr, crate::PolicyDirection::Outbound)?;
         let mut control = self
             .net
             .endpoints()
@@ -3019,7 +3019,7 @@ impl Socket for UdpSocket {
             // is accepted until the caller's current authorization is checked again.
             drop(g);
             drop(control.take());
-            let current_admission = self.net.admit(addr, crate::PolicyDirection::Outbound)?;
+            let current_admission = self.net.admit_udp(addr, crate::PolicyDirection::Outbound)?;
             control = namespace
                 .as_ref()
                 .map(|_| self.endpoint_control.lock().unwrap());

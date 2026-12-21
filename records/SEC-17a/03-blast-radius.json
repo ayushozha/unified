@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-17a",
+  "timestamp_utc": "2026-12-21T08:38:56Z",
+  "touched_crates": [
+    "wlk-vnet",
+    "wlk-kernel"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/security/egress_scope.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wlk-kernel/README.md",
+    "knowledge-base/index/wasmer-next__wlk-vnet/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-131-transport-admission.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/SEC-17a/01-research.md",
+    "records/SEC-17a/02-experiment-and-benchmark.json",
+    "records/SEC-17a/03-blast-radius.json",
+    "records/SEC-17a/03-blast-radius.md",
+    "vendor/wasmer-next/wlk/crates/kernel/src/net.rs",
+    "vendor/wasmer-next/wlk/crates/kernel/src/tests/net.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/examples/admission_bench.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/api.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/net.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/tcp.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/tests.rs",
+    "vendor/wasmer-next/wlk/crates/vnet/src/udp.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_vnet::NetworkPolicy::allows_transport",
+    "wlk_vnet::NetworkPolicy::allows_netlink",
+    "wlk_vnet::NetworkPolicy::allows_packet",
+    "wlk_vnet::PolicyTransport",
+    "wlk_vnet::Network::admission_policy"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "No unsafe code and no new allocation on the admission path. Peak RSS of the benchmark process was 3137536 bytes on the base and 3231744 on the candidate."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "Admission is a pure function of the policy and the destination. No state, randomness or time is added. Namespace checkpoint and replay tests in the full wlk-vnet suite pass unchanged."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Security",
+      "verification": "Strictly narrows what a guest can do: a policy can now refuse UDP apart from TCP, and netlink and packet sockets at creation (EPERM). Defaults return the old answers, so no existing policy admits more. Raw IP, ICMP, SCTP and vsock remain refused under any policy. The SDK policy layer still calls allows_socket without a transport (EC-131); a policy must answer it as TCP."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Pure Rust in platform-independent crates. Measured and tested on x86-64 Linux under WSL2 only; macOS was not run for this change."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Host-side network code; no generated code, ABI or compiler tier involved."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Additive only: three trait methods with default bodies, one new enum and one Network method with a default. Every existing implementor compiles unchanged. No guest-visible ABI change; refusals use the existing EPERM."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "connect() admission p50 / p95 / p99, median of 5 rounds of 20,000 samples: TCP 97 / 103 / 120 ns on the base and 77 / 86 / 93 ns on the candidate; UDP 100 / 106 / 118 ns and 79 / 83 / 98 ns. The candidate is not slower; the difference is within round-to-round noise."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "One branch of focused commits merged with a merge commit; git revert -m 1 <merge_sha> removes it. Nothing else depends on the new methods until SEC-17b merges."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "test result: ok. 255 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s"
+    },
+    {
+      "command": "cargo test --locked -p wlk-kernel net::",
+      "passed": true,
+      "summary": "test result: ok. 85 passed; 0 failed; 0 ignored; 0 measured; 1217 filtered out; finished in 0.95s"
+    },
+    {
+      "command": "cargo test -p wlk-vnet --locked admission_",
+      "passed": true,
+      "summary": "9 passed, including admission_reports_the_transport_and_can_refuse_udp_only."
+    },
+    {
+      "command": "cargo test -p wlk-kernel --locked policy_can_refuse",
+      "passed": true,
+      "summary": "policy_can_refuse_netlink_and_packet_sockets_at_creation passed."
+    }
+  ],
+  "not_run": [
+    "macOS and Windows builds.",
+    "WASIX guests end to end; those come with SEC-17c."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

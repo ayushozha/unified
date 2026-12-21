@@ -597,16 +597,33 @@ impl Net {
             && state.provider_activity_known
     }
 
-    pub(crate) fn admit(
+    pub(crate) fn admit_tcp(
         &self,
         addr: SocketAddr,
         direction: crate::PolicyDirection,
+    ) -> NetResult<Admission> {
+        self.admit(addr, direction, crate::PolicyTransport::Tcp)
+    }
+
+    pub(crate) fn admit_udp(
+        &self,
+        addr: SocketAddr,
+        direction: crate::PolicyDirection,
+    ) -> NetResult<Admission> {
+        self.admit(addr, direction, crate::PolicyTransport::Udp)
+    }
+
+    fn admit(
+        &self,
+        addr: SocketAddr,
+        direction: crate::PolicyDirection,
+        transport: crate::PolicyTransport,
     ) -> NetResult<Admission> {
         if self
             .config
             .policy
             .as_ref()
-            .is_none_or(|p| p.allows_socket(addr, direction))
+            .is_none_or(|p| p.allows_transport(addr, direction, transport))
         {
             return Ok(Admission::Allowed);
         }
@@ -1395,6 +1412,10 @@ pub(crate) enum UdpRoute {
 }
 
 impl Network for Net {
+    fn admission_policy(&self) -> Option<Arc<dyn crate::NetworkPolicy>> {
+        self.config.policy.clone()
+    }
+
     fn packet_uplink(&self) -> u32 {
         self.uplink_index()
     }
