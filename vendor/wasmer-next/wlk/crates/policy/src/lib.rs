@@ -2,6 +2,8 @@
 //! A permitted package is trusted to execute its bundled guest code. Launch
 //! names constrain the host API, not calls made inside the guest.
 
+pub mod scope;
+
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fmt::Write};
