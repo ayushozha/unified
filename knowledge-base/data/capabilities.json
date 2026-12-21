@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T00:00:00Z",
+  "updated_at_utc": "2026-12-21T01:00:00Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -3557,13 +3557,16 @@
       "code_locations": [
         "vendor/wasmer-next/wlk/crates/kernel/src/net.rs",
         "vendor/wasmer-next/wlk/crates/policy/",
+        "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
+        "vendor/wasmer-next/wlk/crates/policy/tests/scope.rs",
         "vendor/wasmer-next/wlk/crates/vnet/src/api.rs",
         "vendor/wasmer-next/wlk/crates/vnet/src/net.rs"
       ],
       "evidence": [
-        "records/SEC-17a/02-experiment-and-benchmark.json"
+        "records/SEC-17a/02-experiment-and-benchmark.json",
+        "records/SEC-17b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "SEC-17a lets a namespace policy tell TCP from UDP and refuse netlink and packet sockets at creation. Still missing: a scope policy with host and CIDR rules, pinned DNS answers and structured denial events (SEC-17b), and a sidecar that applies it to WASIX commands (SEC-17c)."
+      "gaps": "SEC-17a and SEC-17b add transport-aware admission and ScopePolicy: digest-bound host and CIDR rules, DNS pinning, hard blocks for metadata, link-local and IPv6 bypasses, technique-gated UDP, listen, netlink and packet capture, and structured denial events. Still missing: guest resolver and DoH refusal with a rebinding guard (SEC-20a) and the sidecar that applies the policy to WASIX commands (SEC-17c)."
     },
     {
       "id": "SEC-18",

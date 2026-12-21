@@ -1,0 +1,790 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-17b",
+  "capability_ids": [
+    "SEC-17",
+    "SEC-20"
+  ],
+  "timestamp_utc": "2026-12-21T08:48:33Z",
+  "hardware": {
+    "cpu": "Intel(R) Core(TM) Ultra 9 285HX",
+    "cores": 24,
+    "ram_gb": 86.4,
+    "os": "Linux 6.18.33.2-microsoft-standard-WSL2 x86_64",
+    "compiler": "rustc 1.96.1 (31fca3adb 2026-06-26)"
+  },
+  "reproduce_command": "python3 benchmarks/security/egress_scope.py SEC-17b --base 310a2955 --rounds 5",
+  "method": "One host process per round on HEAD. Each connect sample times one connect() on a fresh socket in a host-default namespace with no backend, so the policy runs and routing then fails. baseline_* use an allow-all policy (the SEC-17a hook alone); scope_* use ScopePolicy with a five-rule document; large_* with 1,001 host and 1,001 CIDR rules. dns_* time one allows_domain call. The first 1,000 samples per operation are discarded as warm-up.",
+  "base_ref": "310a2955b6025646d283cac7e7232fea7ba1703c",
+  "candidate_ref": "281cb1f4243f5efee30903c7ff7d439707407f65",
+  "baseline_metrics": {
+    "latency": {
+      "baseline_tcp_connect": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 78,
+        "p95_ns": 86,
+        "p99_ns": 99,
+        "mean_ns": 80.9,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 77,
+            "p95_ns": 80,
+            "p99_ns": 89,
+            "mean_ns": 80.0
+          },
+          {
+            "n": 20000,
+            "p50_ns": 83,
+            "p95_ns": 106,
+            "p99_ns": 124,
+            "mean_ns": 87.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 78,
+            "p95_ns": 92,
+            "p99_ns": 128,
+            "mean_ns": 86.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 77,
+            "p95_ns": 86,
+            "p99_ns": 99,
+            "mean_ns": 80.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 78,
+            "p95_ns": 80,
+            "p99_ns": 88,
+            "mean_ns": 80.4
+          }
+        ]
+      },
+      "baseline_udp_connect": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 79,
+        "p95_ns": 86,
+        "p99_ns": 96,
+        "mean_ns": 83.5,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 79,
+            "p95_ns": 82,
+            "p99_ns": 93,
+            "mean_ns": 82.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 82,
+            "p95_ns": 91,
+            "p99_ns": 96,
+            "mean_ns": 83.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 90,
+            "p95_ns": 94,
+            "p99_ns": 110,
+            "mean_ns": 92.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 79,
+            "p95_ns": 82,
+            "p99_ns": 93,
+            "mean_ns": 82.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 78,
+            "p95_ns": 86,
+            "p99_ns": 97,
+            "mean_ns": 98.0
+          }
+        ]
+      }
+    },
+    "memory": {
+      "max_rss_bytes_median": 5214208,
+      "max_rss_bytes_per_round": [
+        5197824,
+        5259264,
+        5214208,
+        5201920,
+        5214208
+      ],
+      "ri_phys_footprint": null,
+      "note": "Linux host: ri_phys_footprint is a Darwin counter and does not exist here; peak RSS from /usr/bin/time -v."
+    }
+  },
+  "candidate_metrics": {
+    "latency": {
+      "scope_tcp_allowed_cidr": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 129,
+        "p95_ns": 144,
+        "p99_ns": 163,
+        "mean_ns": 161.4,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 135,
+            "p99_ns": 148,
+            "mean_ns": 186.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 131,
+            "p95_ns": 157,
+            "p99_ns": 217,
+            "mean_ns": 168.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 144,
+            "p99_ns": 163,
+            "mean_ns": 145.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 144,
+            "p99_ns": 164,
+            "mean_ns": 161.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 144,
+            "p99_ns": 160,
+            "mean_ns": 140.1
+          }
+        ]
+      },
+      "scope_tcp_allowed_pinned_host": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 154,
+        "p95_ns": 178,
+        "p99_ns": 254,
+        "mean_ns": 197.7,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 153,
+            "p95_ns": 171,
+            "p99_ns": 254,
+            "mean_ns": 202.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 155,
+            "p95_ns": 180,
+            "p99_ns": 255,
+            "mean_ns": 197.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 153,
+            "p95_ns": 167,
+            "p99_ns": 221,
+            "mean_ns": 167.6
+          },
+          {
+            "n": 20000,
+            "p50_ns": 161,
+            "p95_ns": 628,
+            "p99_ns": 804,
+            "mean_ns": 351.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 154,
+            "p95_ns": 178,
+            "p99_ns": 247,
+            "mean_ns": 162.1
+          }
+        ]
+      },
+      "scope_tcp_denied_out_of_scope": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 156,
+        "p95_ns": 212,
+        "p99_ns": 382,
+        "mean_ns": 191.4,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 160,
+            "p95_ns": 221,
+            "p99_ns": 382,
+            "mean_ns": 198.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 156,
+            "p95_ns": 212,
+            "p99_ns": 756,
+            "mean_ns": 191.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 154,
+            "p95_ns": 191,
+            "p99_ns": 339,
+            "mean_ns": 181.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 172,
+            "p95_ns": 496,
+            "p99_ns": 664,
+            "mean_ns": 279.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 156,
+            "p95_ns": 182,
+            "p99_ns": 293,
+            "mean_ns": 181.0
+          }
+        ]
+      },
+      "scope_tcp_denied_metadata": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 127,
+        "p95_ns": 155,
+        "p99_ns": 223,
+        "mean_ns": 142.8,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 127,
+            "p95_ns": 238,
+            "p99_ns": 332,
+            "mean_ns": 176.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 155,
+            "p99_ns": 228,
+            "mean_ns": 175.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 127,
+            "p95_ns": 146,
+            "p99_ns": 170,
+            "mean_ns": 134.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 127,
+            "p95_ns": 138,
+            "p99_ns": 167,
+            "mean_ns": 133.3
+          },
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 155,
+            "p99_ns": 223,
+            "mean_ns": 142.8
+          }
+        ]
+      },
+      "scope_udp_denied": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 128,
+        "p95_ns": 166,
+        "p99_ns": 221,
+        "mean_ns": 142.4,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 125,
+            "p95_ns": 136,
+            "p99_ns": 148,
+            "mean_ns": 129.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 137,
+            "p95_ns": 151,
+            "p99_ns": 221,
+            "mean_ns": 146.1
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 174,
+            "p99_ns": 247,
+            "mean_ns": 146.3
+          },
+          {
+            "n": 20000,
+            "p50_ns": 125,
+            "p95_ns": 166,
+            "p99_ns": 222,
+            "mean_ns": 142.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 184,
+            "p99_ns": 206,
+            "mean_ns": 141.5
+          }
+        ]
+      },
+      "scope_dns_allowed": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 77,
+        "p95_ns": 81,
+        "p99_ns": 90,
+        "mean_ns": 82.5,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 77,
+            "p95_ns": 81,
+            "p99_ns": 90,
+            "mean_ns": 181.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 75,
+            "p95_ns": 80,
+            "p99_ns": 88,
+            "mean_ns": 77.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 80,
+            "p95_ns": 91,
+            "p99_ns": 96,
+            "mean_ns": 82.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 78,
+            "p95_ns": 81,
+            "p99_ns": 92,
+            "mean_ns": 103.1
+          },
+          {
+            "n": 20000,
+            "p50_ns": 71,
+            "p95_ns": 76,
+            "p99_ns": 83,
+            "mean_ns": 74.3
+          }
+        ]
+      },
+      "scope_dns_denied": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 182,
+        "p95_ns": 219,
+        "p99_ns": 304,
+        "mean_ns": 259.2,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 182,
+            "p95_ns": 219,
+            "p99_ns": 338,
+            "mean_ns": 348.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 191,
+            "p95_ns": 223,
+            "p99_ns": 304,
+            "mean_ns": 259.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 195,
+            "p95_ns": 227,
+            "p99_ns": 320,
+            "mean_ns": 275.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 181,
+            "p95_ns": 201,
+            "p99_ns": 279,
+            "mean_ns": 235.3
+          },
+          {
+            "n": 20000,
+            "p50_ns": 181,
+            "p95_ns": 200,
+            "p99_ns": 232,
+            "mean_ns": 231.1
+          }
+        ]
+      },
+      "large_tcp_allowed_cidr": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 784,
+        "p95_ns": 898,
+        "p99_ns": 1108,
+        "mean_ns": 955.8,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 780,
+            "p95_ns": 898,
+            "p99_ns": 1840,
+            "mean_ns": 1229.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 789,
+            "p95_ns": 906,
+            "p99_ns": 1052,
+            "mean_ns": 940.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 782,
+            "p95_ns": 881,
+            "p99_ns": 1108,
+            "mean_ns": 843.6
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1083,
+            "p95_ns": 1264,
+            "p99_ns": 1394,
+            "mean_ns": 1035.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 784,
+            "p95_ns": 886,
+            "p99_ns": 1107,
+            "mean_ns": 955.8
+          }
+        ]
+      },
+      "large_tcp_allowed_pinned_host": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 1838,
+        "p95_ns": 2133,
+        "p99_ns": 3107,
+        "mean_ns": 2092.5,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 1813,
+            "p95_ns": 2174,
+            "p99_ns": 2997,
+            "mean_ns": 2748.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1838,
+            "p95_ns": 2113,
+            "p99_ns": 3107,
+            "mean_ns": 2084.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1919,
+            "p95_ns": 2133,
+            "p99_ns": 3216,
+            "mean_ns": 2052.6
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1934,
+            "p95_ns": 2265,
+            "p99_ns": 2815,
+            "mean_ns": 2092.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1808,
+            "p95_ns": 2086,
+            "p99_ns": 3318,
+            "mean_ns": 2102.6
+          }
+        ]
+      },
+      "large_tcp_denied_out_of_scope": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 812,
+        "p95_ns": 974,
+        "p99_ns": 1779,
+        "mean_ns": 941.8,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 878,
+            "p95_ns": 1011,
+            "p99_ns": 1779,
+            "mean_ns": 941.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 810,
+            "p95_ns": 946,
+            "p99_ns": 2109,
+            "mean_ns": 1023.4
+          },
+          {
+            "n": 20000,
+            "p50_ns": 813,
+            "p95_ns": 1227,
+            "p99_ns": 1949,
+            "mean_ns": 977.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 812,
+            "p95_ns": 904,
+            "p99_ns": 1160,
+            "mean_ns": 855.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 812,
+            "p95_ns": 974,
+            "p99_ns": 1671,
+            "mean_ns": 918.3
+          }
+        ]
+      },
+      "large_tcp_denied_metadata": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 128,
+        "p95_ns": 155,
+        "p99_ns": 225,
+        "mean_ns": 138.1,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 124,
+            "p95_ns": 142,
+            "p99_ns": 225,
+            "mean_ns": 129.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 245,
+            "p99_ns": 349,
+            "mean_ns": 157.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 134,
+            "p95_ns": 178,
+            "p99_ns": 280,
+            "mean_ns": 166.7
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 155,
+            "p99_ns": 200,
+            "mean_ns": 137.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 130,
+            "p95_ns": 145,
+            "p99_ns": 222,
+            "mean_ns": 138.1
+          }
+        ]
+      },
+      "large_udp_denied": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 129,
+        "p95_ns": 160,
+        "p99_ns": 247,
+        "mean_ns": 135.0,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 160,
+            "p99_ns": 247,
+            "mean_ns": 135.0
+          },
+          {
+            "n": 20000,
+            "p50_ns": 129,
+            "p95_ns": 143,
+            "p99_ns": 226,
+            "mean_ns": 134.3
+          },
+          {
+            "n": 20000,
+            "p50_ns": 130,
+            "p95_ns": 161,
+            "p99_ns": 257,
+            "mean_ns": 141.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 128,
+            "p95_ns": 148,
+            "p99_ns": 219,
+            "mean_ns": 134.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 130,
+            "p95_ns": 217,
+            "p99_ns": 341,
+            "mean_ns": 167.7
+          }
+        ]
+      },
+      "large_dns_allowed": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 1798,
+        "p95_ns": 2009,
+        "p99_ns": 2984,
+        "mean_ns": 1975.2,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 1827,
+            "p95_ns": 2086,
+            "p99_ns": 2978,
+            "mean_ns": 1975.2
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1829,
+            "p95_ns": 1986,
+            "p99_ns": 2316,
+            "mean_ns": 1973.9
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1739,
+            "p95_ns": 2009,
+            "p99_ns": 2984,
+            "mean_ns": 1999.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1725,
+            "p95_ns": 1927,
+            "p99_ns": 3003,
+            "mean_ns": 1880.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 1798,
+            "p95_ns": 2036,
+            "p99_ns": 3447,
+            "mean_ns": 2056.5
+          }
+        ]
+      },
+      "large_dns_denied": {
+        "n_per_round": 20000,
+        "rounds": 5,
+        "p50_ns": 485,
+        "p95_ns": 654,
+        "p99_ns": 789,
+        "mean_ns": 613.4,
+        "per_round": [
+          {
+            "n": 20000,
+            "p50_ns": 502,
+            "p95_ns": 610,
+            "p99_ns": 757,
+            "mean_ns": 588.3
+          },
+          {
+            "n": 20000,
+            "p50_ns": 505,
+            "p95_ns": 644,
+            "p99_ns": 804,
+            "mean_ns": 604.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 478,
+            "p95_ns": 654,
+            "p99_ns": 765,
+            "mean_ns": 638.5
+          },
+          {
+            "n": 20000,
+            "p50_ns": 479,
+            "p95_ns": 680,
+            "p99_ns": 789,
+            "mean_ns": 675.8
+          },
+          {
+            "n": 20000,
+            "p50_ns": 485,
+            "p95_ns": 669,
+            "p99_ns": 1622,
+            "mean_ns": 613.4
+          }
+        ]
+      }
+    },
+    "memory": {
+      "max_rss_bytes_median": 5214208,
+      "max_rss_bytes_per_round": [
+        5197824,
+        5259264,
+        5214208,
+        5201920,
+        5214208
+      ],
+      "ri_phys_footprint": null,
+      "note": "Linux host: ri_phys_footprint is a Darwin counter and does not exist here; peak RSS from /usr/bin/time -v."
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "cargo test --locked -p wlk-policy",
+      "passed": true,
+      "detail": "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s; test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    },
+    {
+      "name": "cargo test --locked -p wlk-vnet",
+      "passed": true,
+      "detail": "test result: ok. 255 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s"
+    },
+    {
+      "name": "cargo clippy --locked -p wlk-policy --all-targets -- -D warnings",
+      "passed": true,
+      "detail": "no findings"
+    }
+  ],
+  "verdict": "PASS"
+}
