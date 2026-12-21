@@ -5,8 +5,10 @@
 //! Decisions, in order. Any failure refuses, and every refusal is recorded as a
 //! [`Denial`]:
 //!
-//! 1. The policy bytes still hash to the approved digest, and now is inside
-//!    `notBefore..=notAfter`.
+//! 1. The policy bytes hash to the approved digest (checked once, when the policy is made:
+//!    the verified bytes are kept immutably with the rules compiled from them, so a later
+//!    rehash could never differ), and now is inside `notBefore..=notAfter`, checked on
+//!    every call.
 //! 2. Addresses are canonical first: an IPv4-mapped or IPv4-compatible IPv6 address, or one
 //!    under the NAT64 well-known prefix, is judged as the IPv4 address it carries.
 //! 3. Addresses no scope can grant are refused: unspecified, link-local, cloud metadata,
@@ -27,7 +29,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
     fmt::{self, Write as _},
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::{Arc, Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -154,14 +156,6 @@ impl Cidr {
             _ => false,
         }
     }
-}
-
-fn cidr(text: &str) -> Cidr {
-    // Only for the built-in constant tables below.
-    Cidr::parse(text).unwrap_or(Cidr {
-        ip: IpAddr::V6(Ipv6Addr::UNSPECIFIED),
-        prefix: 0,
-    })
 }
 
 /// Address classes no scope can grant, with the reason a denial reports.
@@ -365,10 +359,9 @@ struct Log {
 pub struct ScopePolicy(Arc<Inner>);
 
 struct Inner {
-    bytes: Vec<u8>,
-    digest: [u8; 32],
     digest_hex: String,
     rules: Rules,
+    hard_blocks: Vec<(Cidr, &'static str)>,
     host_aliases: Vec<IpAddr>,
     dns_servers: Vec<IpAddr>,
     clock: Clock,
@@ -438,10 +431,12 @@ impl ScopePolicy {
             serde_json::from_slice(bytes).map_err(|e| bad(format!("invalid policy: {e}")))?;
         let rules = Rules::compile(doc)?;
         Ok(Self(Arc::new(Inner {
-            bytes: bytes.to_vec(),
-            digest,
             digest_hex,
             rules,
+            hard_blocks: HARD_BLOCKS
+                .iter()
+                .map(|(block, why)| Cidr::parse(block).map(|c| (c, *why)))
+                .collect::<Result<_, _>>()?,
             host_aliases: options.host_aliases.into_iter().map(canonical).collect(),
             dns_servers: options.dns_servers.into_iter().map(canonical).collect(),
             clock: options.clock.unwrap_or_else(|| Arc::new(system_ms)),
@@ -518,12 +513,8 @@ impl ScopePolicy {
         }
     }
 
-    /// Step 1: the approved bytes and the time window, rechecked on every call.
+    /// Step 1: the time window, rechecked on every call.
     fn current(&self) -> Result<&Rules, Refusal> {
-        let digest: [u8; 32] = Sha256::digest(&self.0.bytes).into();
-        if digest != self.0.digest {
-            return Err(refuse("policy_digest_mismatch"));
-        }
         let now = (self.0.clock)();
         let rules = &self.0.rules;
         if rules.not_before.is_some_and(|t| now < t) {
@@ -539,9 +530,10 @@ impl ScopePolicy {
         if self.0.host_aliases.contains(&ip) {
             return Some("host_alias");
         }
-        HARD_BLOCKS
+        self.0
+            .hard_blocks
             .iter()
-            .find(|(block, _)| cidr(block).contains(ip))
+            .find(|(block, _)| block.contains(ip))
             .map(|(_, why)| *why)
     }
 

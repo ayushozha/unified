@@ -30,7 +30,7 @@ Neither pins DNS answers. Neither blocks cloud metadata or the IPv6 encodings of
   - Any digest difference refuses.
   - A document that is not a JSON object refuses.
   - Unknown or duplicate keys refuse, and so do bad CIDRs, addresses written as hosts, and glob syntax.
-  - The digest and the time window are rechecked on every call.
+  - The digest is checked once, when the policy is made: the verified bytes are kept immutably with the rules compiled from them, so a per-call rehash could never differ and would only cost time (16 µs per decision for an 80 KB document in a first measurement). The time window is rechecked on every call.
 - Addresses are canonical before any rule applies. IPv4-mapped, IPv4-compatible and NAT64 well-known (`64:ff9b::/96`) IPv6 addresses are judged as the IPv4 address they carry.
 - These classes can never be granted:
   - unspecified, link-local and multicast
