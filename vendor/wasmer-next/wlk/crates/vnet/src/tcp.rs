@@ -933,7 +933,7 @@ impl TcpSocket {
         };
         let requested = original_bind.unwrap_or(requested);
         if explicit || matches!(purpose, EndpointBindPurpose::Listen { .. }) {
-            self.net.admit(requested, crate::PolicyDirection::Inbound)?;
+            self.net.admit_tcp(requested, crate::PolicyDirection::Inbound)?;
         }
         let (request, admission, freebind) = {
             let mut g = self.lock();
@@ -1058,7 +1058,7 @@ impl TcpSocket {
                 return Ok(None);
             }
             if explicit || matches!(request.purpose, EndpointBindPurpose::Listen { .. }) {
-                self.net.admit(requested, crate::PolicyDirection::Inbound)?;
+                self.net.admit_tcp(requested, crate::PolicyDirection::Inbound)?;
             }
             {
                 let g = self.lock();
@@ -1765,7 +1765,7 @@ impl Socket for TcpSocket {
     }
 
     fn bind(&self, addr: SocketAddr, privileged: bool) -> NetResult<()> {
-        self.net.admit(addr, crate::PolicyDirection::Inbound)?;
+        self.net.admit_tcp(addr, crate::PolicyDirection::Inbound)?;
         let requested = addr;
         let mapped = matches!(addr, SocketAddr::V6(v6) if v6.ip().to_ipv4_mapped().is_some());
         let addr = canonical(addr);
@@ -1826,7 +1826,7 @@ impl Socket for TcpSocket {
     fn listen(&self, backlog: u32) -> NetResult<()> {
         let mut g = loop {
             let requested = self.lock().policy_bind;
-            self.net.admit(
+            self.net.admit_tcp(
                 requested.unwrap_or(unbound(self.domain())),
                 crate::PolicyDirection::Inbound,
             )?;
@@ -1927,9 +1927,10 @@ impl Socket for TcpSocket {
         let (socket, peer) = l.pop()?;
         // Historical host networking admits the accepted peer as an outbound address.
         if self.net.config.policy.as_ref().is_some_and(|p| {
-            !p.allows_socket(
+            !p.allows_transport(
                 present(self.domain(), peer),
                 crate::PolicyDirection::Outbound,
+                crate::PolicyTransport::Tcp,
             )
         }) {
             return Err(Errno::EPERM);
@@ -1941,7 +1942,7 @@ impl Socket for TcpSocket {
     }
 
     fn connect(&self, addr: SocketAddr) -> NetResult<()> {
-        let mut admission = self.net.admit(addr, crate::PolicyDirection::Outbound)?;
+        let mut admission = self.net.admit_tcp(addr, crate::PolicyDirection::Outbound)?;
         let mapped = matches!(addr, SocketAddr::V6(v6) if v6.ip().to_ipv4_mapped().is_some());
         let dst = connect_target(canonical(addr));
         // Canonical table keys omit IPv6 scope/flow, but the physical provider needs the
@@ -2031,7 +2032,7 @@ impl Socket for TcpSocket {
                 drop(g);
                 let choice = namespace.provider.select(&query)?;
                 // Selection admits no transport work. Recheck policy before the factory.
-                admission = self.net.admit(addr, crate::PolicyDirection::Outbound)?;
+                admission = self.net.admit_tcp(addr, crate::PolicyDirection::Outbound)?;
                 g = self.lock();
                 if g.bind_pending.is_some() {
                     return Err(Errno::EALREADY);

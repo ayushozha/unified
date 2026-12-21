@@ -352,6 +352,11 @@ pub enum NewLinkKind {
 
 /// A network namespace: what the kernel's `socket` and the network pseudo files use.
 pub trait Network: Send + Sync {
+    /// The embedder admission policy of this namespace, if any.
+    fn admission_policy(&self) -> Option<Arc<dyn NetworkPolicy>> {
+        None
+    }
+
     /// The backend uplink's interface index, or 0 when there is none.
     fn packet_uplink(&self) -> u32 {
         0
@@ -918,6 +923,38 @@ pub trait NetworkPolicy: std::fmt::Debug + Send + Sync {
     fn allows_domain(&self, domain: &str) -> bool;
     /// Called for an admitted question before its resolved addresses reach the guest.
     fn resolved_domain(&self, domain: &str, addrs: &[IpAddr]);
+
+    /// [`Self::allows_socket`] with the transport the guest uses. Every TCP and UDP
+    /// admission calls this; the default ignores the transport.
+    fn allows_transport(
+        &self,
+        addr: SocketAddr,
+        direction: PolicyDirection,
+        transport: PolicyTransport,
+    ) -> bool {
+        let _ = transport;
+        self.allows_socket(addr, direction)
+    }
+
+    /// Whether the guest may open `AF_NETLINK` sockets in a namespace under this policy.
+    /// Asked when the socket is created; the default keeps them available.
+    fn allows_netlink(&self) -> bool {
+        true
+    }
+
+    /// Whether the guest may open `AF_PACKET` sockets (packet capture and injection) in a
+    /// namespace under this policy. Asked when the socket is created; the default keeps
+    /// them available, still subject to `CAP_NET_RAW`.
+    fn allows_packet(&self) -> bool {
+        true
+    }
+}
+
+/// The transport a [`NetworkPolicy`] admission is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PolicyTransport {
+    Tcp,
+    Udp,
 }
 
 /// Where traffic for destinations outside the namespace goes: host sockets or a virtual switch.

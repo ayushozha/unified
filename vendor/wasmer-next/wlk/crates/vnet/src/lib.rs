@@ -38,7 +38,7 @@ pub use api::{
     ConnectTimer, Control, DatagramReadback, DatagramReadbackAdmission, DatagramReadbackValue,
     Domain, EchoIgnore, Found, FrameKind, GroupSources, IcmpEntry, InboundSink, Interface, Lookup,
     LookupContext, LookupDone, LookupError, Network, NetworkPolicy, NewLink, NewLinkKind,
-    OptionAdmission, PolicyDirection, PortEntry, Publication, PublishedDatagram, QueuedError,
+    OptionAdmission, PolicyDirection, PolicyTransport, PortEntry, Publication, PublishedDatagram, QueuedError,
     RecvMsg, Room, SctpAssocEntry, SctpEndpoint, SctpOps, SendMsg, Shutdown, Socket, SocketKind,
     StreamState, TcpOptionPolicy, VsockInboundSink, VsockPublication,
 };
