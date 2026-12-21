@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-17b",
+  "timestamp_utc": "2026-12-21T08:48:33Z",
+  "touched_crates": [
+    "wlk-policy"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/security/egress_scope.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wlk-policy/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-132-scope-policy.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/SEC-17b/01-research.md",
+    "records/SEC-17b/02-experiment-and-benchmark.json",
+    "records/SEC-17b/03-blast-radius.json",
+    "records/SEC-17b/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/crates/policy/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/policy/examples/scope_bench.rs",
+    "vendor/wasmer-next/wlk/crates/policy/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
+    "vendor/wasmer-next/wlk/crates/policy/tests/scope.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_policy::scope::ScopePolicy",
+    "wlk_policy::scope::ScopeOptions",
+    "wlk_policy::scope::Denial",
+    "wlk_policy::scope::HostRule",
+    "wlk_policy::scope::PolicyError",
+    "wlk_policy::scope::canonical",
+    "wlk_policy::scope::normal_name",
+    "wlk_policy::scope::MAX_POLICY_BYTES",
+    "wlk_policy::scope::MAX_QUEUED_DENIALS",
+    "wlk_policy::scope::MAX_PINNED_ADDRESSES",
+    "wlk_policy::scope::TECHNIQUE_UDP",
+    "wlk_policy::scope::TECHNIQUE_LISTEN",
+    "wlk_policy::scope::TECHNIQUE_NETLINK",
+    "wlk_policy::scope::TECHNIQUE_PACKET_CAPTURE"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "No unsafe code. State is bounded: at most 1 MiB of policy, 65,536 pinned addresses (then a pin_table_full denial and the answer is not pinned) and 4,096 queued denials (then the oldest is dropped and counted). Locks recover from poisoning; the sink is called outside the locks."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "Decisions depend on the policy, the pins learned this session and the clock (time window only). The clock is injectable for replay. Pins are per policy instance; clones share them by design, so one namespace session has one pin table."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Adversarial tests cover: digest exactness; refusal of non-objects and unknown or duplicate keys; DNS pinning; denied-host shared addresses; deny precedence; metadata, link-local, host alias, mapped, compatible, NAT64, 6to4 and Teredo bypasses; the time window on every call; techniques; ports; and enforcement inside a real namespace with raw and ICMP sockets refused. Not covered here: guest DoH and resolver refusal and rebinding to private ranges (SEC-20a), and end-to-end WASIX guests (SEC-17c). The digest is verified once at construction because the verified bytes are immutable; it is not re-hashed per call."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Pure Rust with no OS calls. Built and tested on x86-64 Linux under WSL2 only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Host-side policy code; no compiler tier involved."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "New module and new public types only. wlk-policy gains an in-tree dependency on wlk-vnet; both lockfiles change by those edges alone. The existing manifest API and its tests are unchanged (5 passed)."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "connect() admission p50 / p95 / p99 with no backend: allow-all hook 78 / 86 / 99 ns; scope policy (5 rules) allowed by CIDR 129 / 144 / 163 ns, allowed by pinned host 154 / 178 / 254 ns, denied out of scope 156 / 212 / 382 ns, denied metadata 127 / 155 / 223 ns; with 1,001 host and 1,001 CIDR rules allowed by CIDR 784 / 898 / 1108 ns, allowed by pinned host 1838 / 2133 / 3107 ns. allows_domain: 77 / 81 / 90 ns allowed and 182 / 219 / 304 ns denied (small). Rules are scanned linearly, so cost grows with rule count; under 2 us at p50 with 2,002 rules."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "Merged with a merge commit; git revert -m 1 <merge_sha> removes the module, the dependency edge and the bench. Nothing depends on it until SEC-20a and SEC-17c merge."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p wlk-policy",
+      "passed": true,
+      "summary": "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s; test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    },
+    {
+      "command": "cargo test --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "test result: ok. 255 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-policy --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "cargo fmt -p wlk-policy --check",
+      "passed": true,
+      "summary": "Formatted."
+    }
+  ],
+  "not_run": [
+    "macOS and Windows builds.",
+    "WASIX guests end to end (SEC-17c)."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

@@ -1,7 +1,7 @@
 [package]
 name = "wlk-policy"
 version.workspace = true
-description = "Explicit permissions for offline WASIX packages and launch requests"
+description = "Explicit permissions for WASIX packages, launch requests and network scope"
 authors.workspace = true
 edition.workspace = true
 homepage.workspace = true
@@ -14,3 +14,7 @@ rust-version.workspace = true
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json = "1"
 sha2.workspace = true
+wlk-vnet = { version = "=0.0.2", path = "../vnet" }
+
+[dev-dependencies]
+wlk-abi = { version = "=0.0.2", path = "../abi" }

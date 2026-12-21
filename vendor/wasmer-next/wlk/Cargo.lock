@@ -1269,6 +1269,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "wlk-abi",
+ "wlk-vnet",
 ]
 
 [[package]]
