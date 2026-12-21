@@ -46,6 +46,27 @@ CONFIG = {
         "or UDP socket to 192.0.2.1:443, which runs the policy admission and then fails to route. "
         "The first 1,000 samples per transport are discarded as warm-up.",
     },
+    "SEC-17b": {
+        "capabilities": ["SEC-17", "SEC-20"],
+        "workspace": WLK,
+        "package": "wlk-policy",
+        "example": "scope_bench",
+        "bench_file": "crates/policy/examples/scope_bench.rs",
+        "args": ["20000"],
+        # The base has no scope policy to time, so both sides come from HEAD's binary:
+        # operations named baseline_* are the allow-all policy of SEC-17a.
+        "same_binary_baseline": "baseline_",
+        "tests": [
+            ["cargo", "test", "--locked", "-p", "wlk-policy"],
+            ["cargo", "test", "--locked", "-p", "wlk-vnet"],
+            ["cargo", "clippy", "--locked", "-p", "wlk-policy", "--all-targets", "--", "-D", "warnings"],
+        ],
+        "method": "One host process per round on HEAD. Each connect sample times one connect() on a "
+        "fresh socket in a host-default namespace with no backend, so the policy runs and routing then "
+        "fails. baseline_* use an allow-all policy (the SEC-17a hook alone); scope_* use ScopePolicy "
+        "with a five-rule document; large_* with 1,001 host and 1,001 CIDR rules. dns_* time one "
+        "allows_domain call. The first 1,000 samples per operation are discarded as warm-up.",
+    },
 }
 
 
@@ -103,6 +124,10 @@ def summarize(results):
     }
 
 
+def split(summary, keep):
+    return {**summary, "latency": {k: v for k, v in summary["latency"].items() if keep(k)}}
+
+
 def tests(cfg):
     checks = []
     for cmd in cfg["tests"]:
@@ -145,8 +170,13 @@ def main():
     cache = Path(os.environ.get("EGRESS_SCOPE_CACHE", Path.home() / ".cache" / "unified-egress-scope"))
     with tempfile.TemporaryDirectory() as tmp:
         scratch = Path(tmp)
-        base = side(args.base, cfg, args.rounds, scratch, cache)
         head = side("HEAD", cfg, args.rounds, scratch, cache)
+        prefix = cfg.get("same_binary_baseline")
+        if prefix:
+            base = split(head, lambda name: name.startswith(prefix))
+            head = split(head, lambda name: not name.startswith(prefix))
+        else:
+            base = side(args.base, cfg, args.rounds, scratch, cache)
     checks = tests(cfg)
     record = {
         "schema_version": "1.0.0",
@@ -166,9 +196,10 @@ def main():
     out = Path(args.out) if args.out else ROOT / "records" / args.id / "02-experiment-and-benchmark.json"
     out.write_text(json.dumps(record, indent=2) + "\n")
     print(json.dumps({k: record[k] for k in ("verdict", "candidate_ref")}))
-    for name, op in head["latency"].items():
-        b = base["latency"][name]
-        print(f"{name}: p50 {b['p50_ns']} -> {op['p50_ns']} ns, p99 {b['p99_ns']} -> {op['p99_ns']} ns")
+    for name, op in {**base["latency"], **head["latency"]}.items():
+        b = base["latency"].get(name)
+        before = f"{b['p50_ns']} -> " if b else ""
+        print(f"{name}: p50 {before}{op['p50_ns']} ns, p99 {op['p99_ns']} ns")
 
 
 if __name__ == "__main__":
