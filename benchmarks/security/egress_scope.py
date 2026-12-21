@@ -136,8 +136,10 @@ def tests(cfg):
         failed = sum(int(m) for m in re.findall(r"(\d+) failed", " ".join(lines)))
         checks.append({
             "name": " ".join(cmd),
-            "passed": done.returncode == 0 and bool(lines) and failed == 0,
-            "detail": "; ".join(l for l in lines if not l.startswith("test result: ok. 0 passed")) or done.stderr[-500:],
+            # A test command must report results; a lint passes on its exit status alone.
+            "passed": done.returncode == 0 and failed == 0 and (bool(lines) or cmd[1] != "test"),
+            "detail": "; ".join(l for l in lines if not l.startswith("test result: ok. 0 passed"))
+            or ("no findings" if done.returncode == 0 else done.stderr[-500:]),
         })
     return checks
 
