@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T02:00:00Z",
+  "updated_at_utc": "2026-12-21T04:00:00Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -3553,20 +3553,24 @@
       "description": "Restrict external data transmission.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Implemented",
       "code_locations": [
+        "vendor/wasmer-next/lib/scope-sidecar/",
         "vendor/wasmer-next/wlk/crates/kernel/src/net.rs",
         "vendor/wasmer-next/wlk/crates/policy/",
         "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
+        "vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs",
         "vendor/wasmer-next/wlk/crates/policy/tests/scope.rs",
         "vendor/wasmer-next/wlk/crates/vnet/src/api.rs",
         "vendor/wasmer-next/wlk/crates/vnet/src/net.rs"
       ],
       "evidence": [
         "records/SEC-17a/02-experiment-and-benchmark.json",
-        "records/SEC-17b/02-experiment-and-benchmark.json"
+        "records/SEC-17b/02-experiment-and-benchmark.json",
+        "records/SEC-17c/02-experiment-and-benchmark.json",
+        "records/SEC-20a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "SEC-17a and SEC-17b add transport-aware admission and ScopePolicy: digest-bound host and CIDR rules, DNS pinning, hard blocks for metadata, link-local and IPv6 bypasses, technique-gated UDP, listen, netlink and packet capture, and structured denial events. Still missing: guest resolver and DoH refusal with a rebinding guard (SEC-20a) and the sidecar that applies the policy to WASIX commands (SEC-17c)."
+      "gaps": "SEC-17a-c: transport-aware admission, ScopePolicy (digest-bound host and CIDR rules, DNS pinning, hard blocks, technique gates, structured denials) and the unified-scope sidecar that confines real WASIX guests, proven end to end. Remaining: raw IP and ICMP are never granted (route to an OS sandbox); no SNI inspection, so DoH fronted by an in-scope host is not caught; the host network is Unix-only (Windows through WSL2)."
     },
     {
       "id": "SEC-18",
@@ -3607,13 +3611,15 @@
       "tier": "P1",
       "status": "Partially Implemented",
       "code_locations": [
+        "vendor/wasmer-next/lib/scope-sidecar/",
         "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
         "vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs"
       ],
       "evidence": [
+        "records/SEC-17c/02-experiment-and-benchmark.json",
         "records/SEC-20a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "SEC-20a: guests resolve names only through the namespace resolver, judged per name; other resolvers, resolution ports, well-known DoH and DoT names and addresses, and rebinding answers are refused and logged. Not done: matching outbound URLs or DNS labels against workspace secret fingerprints (DLP), SNI inspection for resolvers not on the built-in list, and end-to-end WASIX validation (SEC-17c)."
+      "gaps": "SEC-20a and SEC-17c: guests resolve names only through the namespace resolver, judged per name; other resolvers, resolution ports, well-known DoH and DoT names and addresses, and rebinding answers are refused, logged, and shown refused for a real WASIX guest. Not done: matching outbound URLs or DNS labels against workspace secret fingerprints (DLP), and SNI inspection for resolvers not on the built-in list."
     },
     {
       "id": "SEC-21",

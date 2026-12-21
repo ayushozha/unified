@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-17c",
+  "timestamp_utc": "2026-12-21T09:44:29Z",
+  "touched_crates": [
+    "unified-scope"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/security/egress_scope.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-134-scope-sidecar.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/SEC-17c/01-research.md",
+    "records/SEC-17c/02-experiment-and-benchmark.json",
+    "records/SEC-17c/03-blast-radius.json",
+    "records/SEC-17c/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/scope-sidecar/Cargo.toml",
+    "vendor/wasmer-next/lib/scope-sidecar/PROTOCOL.md",
+    "vendor/wasmer-next/lib/scope-sidecar/examples/sidecar_bench.rs",
+    "vendor/wasmer-next/lib/scope-sidecar/src/lib.rs",
+    "vendor/wasmer-next/lib/scope-sidecar/src/main.rs",
+    "vendor/wasmer-next/lib/scope-sidecar/tests/e2e.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "unified_scope::serve",
+    "unified_scope::default_cache_dir",
+    "unified_scope::PROTOCOL",
+    "unified_scope::GUEST_WORKDIR",
+    "unified_scope::DEFAULT_PACKAGES",
+    "unified_scope::REFUSED_TECHNIQUES",
+    "binary unified-scope (wire protocol 1, PROTOCOL.md)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No unsafe code. Output is streamed in 16 KiB chunks; the SDK retains at most 1 MiB per stream.",
+      "verification": "Peak RSS 151277568 bytes for the bench process."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "One run at a time per session; a second run gets busy. Denials are tagged with the run that caused them.",
+      "verification": "runs_stream_write_the_workdir_and_stop_on_cancel_or_timeout."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "End to end, a CPython WASIX guest under the sidecar reaches its one in-scope host:port and is refused, with a streamed denial, on: another port, 169.254.169.254, ::ffff:169.254.169.254, the host alias 10.0.2.2, an out-of-scope address, UDP to 8.8.8.8:53, DoH to 1.1.1.1:443, resolving dns.google, resolving an out-of-scope name, bind/listen, a raw ICMP socket, and an HTTP redirect from the in-scope server to 203.0.113.10. The binary was smoke-tested over stdio. The sidecar itself, not the guest, downloads packages from the registry. Trust boundary: whoever writes the sidecar's stdin sets the scope, which is intended for a child process of the Anchrix engine. Not covered: SNI or DoH via an in-scope CDN, DNS-label exfiltration through allowed names, DLP.",
+      "verification": "a_python_guest_reaches_only_its_scope; protocol_errors_leave_the_sidecar_usable (digest mismatch, unknown policy key, IP as host rule, relative workdir)."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The host network is Unix-only: on Windows start answers start_failed; spawn through WSL2 (EC-138).",
+      "verification": "Tested on x86-64 Linux under WSL2; macOS not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Uses the SDK default engine (Cranelift on Unix).",
+      "verification": "Release build in Gate 3."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "New crate and binary only; no existing crate changes. Wire protocol versioned (protocol 1).",
+      "verification": "PROTOCOL.md."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Guest-observed TCP connect p50/p95/p99: no rules 78.9 / 129.4 / 212.2 µs; through the sidecar with ScopePolicy 80.4 / 134.4 / 201.7 µs; refused by policy 7.8 / 14.4 / 39.4 µs.",
+      "verification": "02-experiment-and-benchmark.json"
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "git revert -m 1 <merge_sha> removes the crate and the workspace member.",
+      "verification": "No other crate depends on it."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p unified-scope -- --include-ignored",
+      "passed": true,
+      "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.58s"
+    },
+    {
+      "command": "cargo clippy --locked -p unified-scope --no-deps --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    }
+  ],
+  "not_run": [
+    "macOS and Windows (WSL2 only).",
+    "bash-curl guests (curl package not loaded by default)."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
