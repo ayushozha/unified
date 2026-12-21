@@ -1,0 +1,175 @@
+"""Gate 3 runner for the guest egress scope work (SEC-17a/17b, SEC-20a, SEC-17c).
+
+Run on Linux from a git checkout of ayushozha/unified:
+
+    python3 benchmarks/security/egress_scope.py SEC-17a [--base origin/main] [--rounds 5]
+
+For each side (the base ref and HEAD) it exports the tree with `git archive`, builds the
+sub-feature's benchmark in release mode and runs it `--rounds` times, one side after the
+other, never in parallel. Each round prints per-operation latency percentiles; the record
+keeps every round and the median of each percentile. Peak RSS comes from `/usr/bin/time -v`.
+Then it runs the sub-feature's test commands on HEAD and records their `test result` lines.
+"""
+
+import argparse
+import json
+import os
+import platform
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WLK = "vendor/wasmer-next/wlk"
+
+# Per sub-feature: which example to time, which bench file to copy into the base when it
+# predates it, and which test commands prove the change (run in the WLK workspace on HEAD).
+CONFIG = {
+    "SEC-17a": {
+        "capabilities": ["SEC-17", "SEC-20"],
+        "workspace": WLK,
+        "package": "wlk-vnet",
+        "example": "admission_bench",
+        "bench_file": "crates/vnet/examples/admission_bench.rs",
+        "args": ["20000"],
+        "tests": [
+            ["cargo", "test", "--locked", "-p", "wlk-vnet"],
+            ["cargo", "test", "--locked", "-p", "wlk-kernel", "net::"],
+        ],
+        "method": "One host process per round. An allow-all embedder policy is installed on a "
+        "host-default namespace with no backend. Each sample times one connect() on a fresh TCP "
+        "or UDP socket to 192.0.2.1:443, which runs the policy admission and then fails to route. "
+        "The first 1,000 samples per transport are discarded as warm-up.",
+    },
+}
+
+
+def run(cmd, cwd, env=None, check=True):
+    done = subprocess.run(cmd, cwd=cwd, env=env, text=True, capture_output=True)
+    if check and done.returncode:
+        sys.exit(f"command failed ({done.returncode}): {' '.join(cmd)}\n{done.stdout[-4000:]}\n{done.stderr[-4000:]}")
+    return done
+
+
+def export(ref, dest):
+    archive = subprocess.run(["git", "archive", ref, WLK], cwd=ROOT, capture_output=True, check=True)
+    subprocess.run(["tar", "-x", "-C", str(dest)], input=archive.stdout, check=True)
+
+
+def side(ref, cfg, rounds, scratch, cache):
+    tree = scratch / ref.replace("/", "_")
+    tree.mkdir(parents=True)
+    export(ref, tree)
+    ws = tree / cfg["workspace"]
+    bench = ws / cfg["bench_file"]
+    if not bench.exists():
+        bench.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / cfg["workspace"] / cfg["bench_file"], bench)
+    env = dict(os.environ, CARGO_TARGET_DIR=str(cache / ref.replace("/", "_")))
+    run(["cargo", "build", "--release", "--locked", "-p", cfg["package"], "--example", cfg["example"]], ws, env)
+    binary = Path(env["CARGO_TARGET_DIR"]) / "release" / "examples" / cfg["example"]
+    results = []
+    for _ in range(rounds):
+        done = run(["/usr/bin/time", "-v", str(binary), *cfg["args"]], ws)
+        rss = int(re.search(r"Maximum resident set size \(kbytes\): (\d+)", done.stderr).group(1)) * 1024
+        results.append({"ops": json.loads(done.stdout), "max_rss_bytes": rss})
+    return summarize(results)
+
+
+def summarize(results):
+    ops = {}
+    for name in results[0]["ops"]:
+        rows = [r["ops"][name] for r in results]
+        ops[name] = {
+            "n_per_round": rows[0]["n"],
+            "rounds": len(rows),
+            **{k: statistics.median(r[k] for r in rows) for k in ("p50_ns", "p95_ns", "p99_ns", "mean_ns")},
+            "per_round": rows,
+        }
+    rss = [r["max_rss_bytes"] for r in results]
+    return {
+        "latency": ops,
+        "memory": {
+            "max_rss_bytes_median": statistics.median(rss),
+            "max_rss_bytes_per_round": rss,
+            "ri_phys_footprint": None,
+            "note": "Linux host: ri_phys_footprint is a Darwin counter and does not exist here; peak RSS from /usr/bin/time -v.",
+        },
+    }
+
+
+def tests(cfg):
+    checks = []
+    for cmd in cfg["tests"]:
+        done = run(cmd, ROOT / cfg["workspace"], check=False)
+        lines = re.findall(r"test result: .*", done.stdout)
+        failed = sum(int(m) for m in re.findall(r"(\d+) failed", " ".join(lines)))
+        checks.append({
+            "name": " ".join(cmd),
+            "passed": done.returncode == 0 and bool(lines) and failed == 0,
+            "detail": "; ".join(l for l in lines if not l.startswith("test result: ok. 0 passed")) or done.stderr[-500:],
+        })
+    return checks
+
+
+def hardware():
+    cpu = "unknown"
+    for line in Path("/proc/cpuinfo").read_text().splitlines():
+        if line.startswith("model name"):
+            cpu = line.split(":", 1)[1].strip()
+            break
+    mem = int(re.search(r"MemTotal:\s+(\d+)", Path("/proc/meminfo").read_text()).group(1))
+    rustc = run(["rustc", "--version"], ROOT / WLK).stdout.strip()
+    return {
+        "cpu": cpu,
+        "cores": os.cpu_count(),
+        "ram_gb": round(mem / 1024 / 1024, 1),
+        "os": f"{platform.system()} {platform.release()} {platform.machine()}",
+        "compiler": rustc,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("id", choices=sorted(CONFIG))
+    parser.add_argument("--base", default="origin/main")
+    parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument("--out")
+    args = parser.parse_args()
+    cfg = CONFIG[args.id]
+    cache = Path(os.environ.get("EGRESS_SCOPE_CACHE", Path.home() / ".cache" / "unified-egress-scope"))
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp)
+        base = side(args.base, cfg, args.rounds, scratch, cache)
+        head = side("HEAD", cfg, args.rounds, scratch, cache)
+    checks = tests(cfg)
+    record = {
+        "schema_version": "1.0.0",
+        "subfeature_id": args.id,
+        "capability_ids": cfg["capabilities"],
+        "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "hardware": hardware(),
+        "reproduce_command": f"python3 benchmarks/security/egress_scope.py {args.id} --base {args.base} --rounds {args.rounds}",
+        "method": cfg["method"],
+        "base_ref": run(["git", "rev-parse", args.base], ROOT).stdout.strip(),
+        "candidate_ref": run(["git", "rev-parse", "HEAD"], ROOT).stdout.strip(),
+        "baseline_metrics": base,
+        "candidate_metrics": head,
+        "correctness_checks": checks,
+        "verdict": "PASS" if all(c["passed"] for c in checks) else "FAIL",
+    }
+    out = Path(args.out) if args.out else ROOT / "records" / args.id / "02-experiment-and-benchmark.json"
+    out.write_text(json.dumps(record, indent=2) + "\n")
+    print(json.dumps({k: record[k] for k in ("verdict", "candidate_ref")}))
+    for name, op in head["latency"].items():
+        b = base["latency"][name]
+        print(f"{name}: p50 {b['p50_ns']} -> {op['p50_ns']} ns, p99 {b['p99_ns']} -> {op['p99_ns']} ns")
+
+
+if __name__ == "__main__":
+    main()
