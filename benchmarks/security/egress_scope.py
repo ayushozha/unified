@@ -66,6 +66,23 @@ CONFIG = {
         "fails. baseline_* use an allow-all policy (the SEC-17a hook alone); scope_* use ScopePolicy "
         "with a five-rule document; large_* with 1,001 host and 1,001 CIDR rules. dns_* time one "
         "allows_domain call. The first 1,000 samples per operation are discarded as warm-up.",
+     },
+    "SEC-20a": {
+        "capabilities": ["SEC-20", "SEC-17"],
+        "workspace": WLK,
+        "package": "wlk-policy",
+        "example": "scope_bench",
+        "bench_file": "crates/policy/examples/scope_bench.rs",
+        "args": ["20000"],
+        "tests": [
+            ["cargo", "test", "--locked", "-p", "wlk-policy"],
+            ["cargo", "test", "--locked", "-p", "wlk-vnet"],
+            ["cargo", "clippy", "--locked", "-p", "wlk-policy", "--all-targets", "--", "-D", "warnings"],
+        ],
+        "method": "The SEC-17b scope benchmark built on the base (ScopePolicy without the DNS firewall) "
+        "and on HEAD, one process per round, sides one after the other. Same operations as SEC-17b: "
+        "connect() admission on a host-default namespace with no backend and allows_domain, with a "
+        "five-rule and a 2,002-rule document. The first 1,000 samples per operation are discarded.",
     },
 }
 

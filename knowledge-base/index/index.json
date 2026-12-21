@@ -1286,8 +1286,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/policy",
       "files": 2,
-      "lines": 785,
-      "fns": 41,
+      "lines": 981,
+      "fns": 43,
       "pub_fns": 13,
       "flag_file_counts": {
         "unsafe": 0,

@@ -127,3 +127,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-130-isolated-reactor.md](mem-130-isolated-reactor.md) | **INT-02d** · Preserve state in a mounted executor until its owner goes away or a checkout displaces it. Share only the immutable initial state across workers. |
 | [mem-131-transport-admission.md](mem-131-transport-admission.md) | **SEC-17a** · The network policy sees TCP versus UDP and can refuse netlink and packet sockets at creation; defaults keep existing policies unchanged. |
 | [mem-132-scope-policy.md](mem-132-scope-policy.md) | **SEC-17b** · A digest-bound scope policy: pinned host rules, deny precedence, hard blocks for metadata and IPv6 bypasses, technique-gated UDP/listen/netlink/packet, structured denials. |
+| [mem-133-dns-firewall.md](mem-133-dns-firewall.md) | **SEC-20a** · Refuse other resolvers, DoH and DoT names and resolution ports; never pin private or blocked answers for public names (rebinding). |

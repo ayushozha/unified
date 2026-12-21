@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-20a",
+  "timestamp_utc": "2026-12-21T09:02:47Z",
+  "touched_crates": [
+    "wlk-policy"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/security/egress_scope.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wlk-policy/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-133-dns-firewall.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/SEC-20a/01-research.md",
+    "records/SEC-20a/02-experiment-and-benchmark.json",
+    "records/SEC-20a/03-blast-radius.json",
+    "records/SEC-20a/03-blast-radius.md",
+    "vendor/wasmer-next/wlk/crates/policy/src/scope.rs",
+    "vendor/wasmer-next/wlk/crates/policy/tests/dns_firewall.rs",
+    "vendor/wasmer-next/wlk/crates/policy/tests/scope.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_policy::scope::TECHNIQUE_DIRECT_DNS",
+    "wlk_policy::scope::RESOLVER_PORTS",
+    "wlk_policy::scope::ScopePolicy (resolver_refused and rebinding_refused decisions)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "No unsafe code. Three small fixed tables are parsed once per policy. No allocation on the name check."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "Decisions remain a pure function of the policy, the session's pins and the clock window."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Adversarial tests: resolution ports 53, 853, 5353 and 5355 over UDP and TCP on in-scope addresses; DoH to Google, Cloudflare, Quad9 and OpenDNS addresses inside broad allow blocks, including mapped and NAT64 encodings; DoH and DoT names under subdomain rules; exact grants that do not widen; rebinding answers in RFC 1918, shared, loopback, unique-local, metadata and host-alias ranges, with a CIDR-granted internal answer still pinned; the namespace resolver works while others fail with EPERM. Not covered: resolvers missing from the built-in list inside a broad scope, DoH fronted by an in-scope host (no SNI inspection), and data encoded in subdomain labels of allowed names sent through the namespace resolver."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Pure Rust; tested on x86-64 Linux under WSL2 only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Not applicable."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Two intended behaviour changes in ScopePolicy, which has had no embedder yet: resolution ports on in-scope addresses are refused, and private answers for host-rule names are not pinned. Mapped IPv6 CIDRs now take an IPv6 prefix (::ffff:a.b.c.d/128). Before, any prefix above 32 was rejected, so no accepted document changes meaning."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Base (SEC-17b) vs candidate p50 / p95 / p99: 5-rule allowed by CIDR 128 / 134 / 149 ns vs 147 / 164 / 283 ns; pinned host 150 / 162 / 230 ns vs 174 / 189 / 279 ns; allows_domain allowed 74 / 80 / 87 ns vs 91 / 103 / 121 ns; 2,002-rule pinned host 1932 / 2048 / 2518 ns vs 1831 / 2056 / 3009 ns. At most about 20 ns added per decision. Two regressions found during the work (a per-name allocation and a slower suffix match) were fixed before this run."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "git revert -m 1 <merge_sha> restores SEC-17b behaviour."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p wlk-policy",
+      "passed": true,
+      "summary": "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s; test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s; test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    },
+    {
+      "command": "cargo test --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "test result: ok. 255 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-policy --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    }
+  ],
+  "not_run": [
+    "macOS and Windows builds.",
+    "WASIX guests end to end (SEC-17c)."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
