@@ -4925,3 +4925,51 @@ fn views_share_the_namespace_and_keep_their_own_backends() {
     drop((first, l, s));
     assert_eq!(tcp(&n).bind(at, false), Ok(()));
 }
+
+/// SEC-17a: every TCP and UDP admission tells the policy its transport, so a policy can
+/// admit one transport to an address and refuse the other before any backend I/O.
+#[test]
+fn admission_reports_the_transport_and_can_refuse_udp_only() {
+    use crate::{PolicyDirection, PolicyTransport};
+
+    #[derive(Debug, Default)]
+    struct TcpOnly(Mutex<Vec<(SocketAddr, PolicyDirection, PolicyTransport)>>);
+
+    impl crate::NetworkPolicy for TcpOnly {
+        fn allows_socket(&self, _: SocketAddr, _: PolicyDirection) -> bool {
+            false
+        }
+        fn allows_domain(&self, _: &str) -> bool {
+            false
+        }
+        fn resolved_domain(&self, _: &str, _: &[std::net::IpAddr]) {}
+        fn allows_transport(
+            &self,
+            addr: SocketAddr,
+            direction: PolicyDirection,
+            transport: PolicyTransport,
+        ) -> bool {
+            self.0.lock().unwrap().push((addr, direction, transport));
+            transport == PolicyTransport::Tcp
+        }
+    }
+
+    let policy = Arc::new(TcpOnly::default());
+    let (n, backend) = backed_with(NetConfig {
+        policy: Some(policy.clone()),
+        ..NetConfig::host_default()
+    });
+    let target = a("192.0.2.7:443");
+    let udp = n.socket(Domain::Inet, SocketKind::Datagram, 0, UID).unwrap();
+    assert_eq!(send_to(&*udp, b"quic", Some(target)), Err(Errno::EPERM));
+    assert_eq!(udp.connect(target), Err(Errno::EPERM));
+    assert!(backend.dgrams.lock().unwrap().is_empty());
+
+    let tcp = n.socket(Domain::Inet, SocketKind::Stream, 0, UID).unwrap();
+    let _ = tcp.connect(target);
+    assert_eq!(backend.streams.lock().unwrap().len(), 1);
+
+    let seen = policy.0.lock().unwrap();
+    assert!(seen.contains(&(target, PolicyDirection::Outbound, PolicyTransport::Udp)));
+    assert!(seen.contains(&(target, PolicyDirection::Outbound, PolicyTransport::Tcp)));
+}

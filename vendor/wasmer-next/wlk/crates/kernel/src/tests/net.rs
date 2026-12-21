@@ -3149,3 +3149,51 @@ fn packet_blocking_receive_is_woken_by_backend() {
         std::task::Poll::Ready(Ok(frame.len() as u32))
     );
 }
+
+/// SEC-17a: a policy that refuses netlink and packet sockets.
+#[derive(Debug)]
+struct NoNetlinkOrPacket;
+impl wlk_vnet::NetworkPolicy for NoNetlinkOrPacket {
+    fn allows_socket(&self, _: SocketAddr, _: wlk_vnet::PolicyDirection) -> bool {
+        true
+    }
+    fn allows_domain(&self, _: &str) -> bool {
+        true
+    }
+    fn resolved_domain(&self, _: &str, _: &[std::net::IpAddr]) {}
+    fn allows_netlink(&self) -> bool {
+        false
+    }
+    fn allows_packet(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn policy_can_refuse_netlink_and_packet_sockets_at_creation() {
+    use wlk_vnet::{Net, NetConfig};
+    for refuse in [false, true] {
+        let mut config = NetConfig::host_default();
+        if refuse {
+            config.policy = Some(Arc::new(NoNetlinkOrPacket));
+        } else {
+            config.policy = Some(Arc::new(PacketPolicy));
+        }
+        let net = Net::new(config, None);
+        let (kernel, task, memory) = super::cred::machine_with(|k| {
+            k.with_credentials(Credentials::new(0, 0)).with_network(net)
+        });
+        let caller = Caller::new(task, &memory);
+        // SOCK_RAW, NETLINK_ROUTE
+        let netlink = block_on(kernel.socket(&caller, AddressFamily::AF_NETLINK, 3, 0));
+        // SOCK_RAW, ETH_P_ALL in network byte order
+        let packet = block_on(kernel.socket(&caller, AddressFamily::AF_PACKET, 3, 0x0300));
+        if refuse {
+            assert_eq!(errno(netlink), Errno::EPERM);
+            assert_eq!(errno(packet), Errno::EPERM);
+        } else {
+            assert!(netlink.is_ok());
+            assert!(packet.is_ok());
+        }
+    }
+}
