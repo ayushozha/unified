@@ -54,6 +54,7 @@ members = [
   "lib/sdk/world",
   "lib/sdk/latency",
   "lib/sdk/rl-python",
+  "lib/scope-sidecar",
   "lib/sdk/uniffi",
   "lib/sdk/js/bindings",
   "lib/package-sdk",

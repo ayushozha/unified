@@ -1,0 +1,25 @@
+[package]
+name = "unified-scope"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Sidecar that runs commands in a WASIX sandbox confined to a digest-bound network scope, over JSON Lines"
+
+[[bin]]
+name = "unified-scope"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time"] }
+wasmer-sdk = { path = "../sdk/native" }
+wlk-policy = { version = "=0.0.2", path = "../../wlk/crates/policy" }
+wlk-vnet.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+sha2.workspace = true
