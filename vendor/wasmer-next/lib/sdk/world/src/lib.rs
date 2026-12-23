@@ -28,6 +28,8 @@ mod budget;
 pub use budget::AgentBudget;
 mod parity;
 mod persistence;
+#[cfg(feature = "receipts")]
+pub mod receipt;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
 pub use wasmer::{Type, Value};

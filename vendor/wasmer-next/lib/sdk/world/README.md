@@ -167,3 +167,15 @@ Full queues, oversized claims and memory pressure return
 Neither consumes guest budget. The immediate methods still return without
 queueing and cannot pass an existing waiter. A queued step requires a
 priority guard. Use a separate caller per concurrent pool.
+
+## Sign a rollout
+
+Enable the `receipts` feature to sign rollouts. `Program::rollout` records an
+episode from its seeded reset and `Receipt::sign` returns a DSSE envelope over
+the module digest, limits, seed, a hash chain of every step, fuel, reward and
+final state. A third party can check the signature with `receipt::verify`, the
+steps with `receipt::verify_transcript`, or everything with
+`Program::verify_receipt`, which runs the episode again. Only the last one shows
+that the reward is true. Supply your own Ed25519 key. Assign the seed yourself
+if the signer could otherwise pick the best of many. Imports from the host are
+unsupported, so receipts cover self-contained environments only.

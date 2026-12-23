@@ -7,6 +7,10 @@ license.workspace = true
 publish = false
 description = "Branchable, metered WebAssembly environments for native applications"
 
+[features]
+# Signed, replayable rollout receipts (SEC-21).
+receipts = ["dep:wlk-rollout-receipt"]
+
 [dependencies]
 rayon = "1.12"
 wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
@@ -15,11 +19,13 @@ serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2.workspace = true
 tempfile.workspace = true
+wlk-rollout-receipt = { version = "=0.0.2", path = "../../../wlk/crates/rollout-receipt", optional = true }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 libc.workspace = true
 
 [dev-dependencies]
 futures.workspace = true
+wat.workspace = true
 wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record", features = ["ledger"] }
 wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }
