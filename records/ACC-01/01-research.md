@@ -33,7 +33,7 @@ A new crate, `vendor/wasmer-next/lib/inference-bridge`, package `wasmer-inferenc
 
 - **Where it lives.** The task suggested `wlk/crates/`. That workspace is the sealed kernel and its lockfile has no HTTP client. The `wasmer-next` workspace already locks `reqwest`, `tokio` and `serde_json`, and there the tests can use real `wasmer-world` worlds.
 - **Parking.** `Bridge::submit` puts a request in an ordered queue and returns a `Ticket`. A semaphore limits requests that are queued or running. When it is full, `submit` waits. A parked request is a queue entry and a small reply slot, not a socket or an HTTP task.
-- **Sending.** One dispatcher waits for a free place in the server batch (`max_in_flight` prompts), then takes the oldest request and any that directly follow it with the same parameters, up to `max_batch`. They go out as one `/completions` call with a list of prompts. There is no added waiting time to fill a batch. Chat has no list form, so each chat request is its own call.
+- **Sending.** One dispatcher waits for a free place in the server batch (`max_in_flight` prompts), then takes the oldest request and any that directly follow it with the same parameters, up to `max_batch`. They go out as one `/completions` call with a list of prompts. Before it takes them it yields to the scheduler once, so that places freed by answers that ended together are used together. It never waits on a timer. Chat has no list form, so each chat request is its own call.
 - **Mapping.** `choices[].index` selects the world. Shared calls are always streamed, so a world resumes when its own answer ends, not when the slowest one does.
 - **Streaming.** Text is added to the world's reply slot. A slow reader gets several tokens at once, never out of order, and cannot hold up its neighbours or grow a token queue.
 - **Cancel.** Dropping a `Ticket` removes a queued request at once. If it is already sent, the HTTP call is closed when every world in it is gone.
@@ -50,7 +50,7 @@ A new crate, `vendor/wasmer-next/lib/inference-bridge`, package `wasmer-inferenc
 ## Alternatives rejected
 
 - **One HTTP task per world.** This is the baseline in the benchmark. It needs a socket per world, and macOS has 16,384 temporary ports per destination.
-- **A fixed wait to fill a batch.** It adds delay when the server is idle. When the server is busy the queue is already deep.
+- **A fixed wait to fill a batch.** Tried with 1 ms at 30,000 worlds, 3 runs each: 961 to 988 HTTP calls, but 8,495 to 8,767 answers/s. Yielding once gave 1,944 to 2,230 calls and 9,944 to 10,017 answers/s. Neither gave 13,743 to 15,379 calls and 9,588 to 10,075 answers/s. Yielding once was kept.
 - **A channel per world for tokens.** It is either unbounded or lets one slow world stall the others in its call.
 
 ## Expected blast radius

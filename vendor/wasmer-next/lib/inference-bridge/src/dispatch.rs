@@ -18,7 +18,7 @@ use std::{
 };
 use tokio::{
     sync::{Notify, OwnedSemaphorePermit, Semaphore},
-    task::JoinHandle,
+    task::{JoinHandle, yield_now},
     time::{Instant, sleep_until, timeout},
 };
 
@@ -227,6 +227,9 @@ impl Shared {
 
     async fn dispatch(self: Arc<Self>) {
         while let Ok(slot) = self.slots.clone().acquire_owned().await {
+            // Answers often end together. Let their slots come free first, so that
+            // the next worlds share calls.
+            yield_now().await;
             let batch = self.next_batch(slot).await;
             tokio::spawn(self.clone().call(batch));
         }

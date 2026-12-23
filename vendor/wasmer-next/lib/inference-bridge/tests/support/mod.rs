@@ -12,7 +12,7 @@ use axum::{
     extract::State,
     http::{StatusCode, header::RETRY_AFTER},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
 };
 use serde_json::{Value, json};
 use std::{
@@ -92,6 +92,7 @@ impl Server {
         let router = Router::new()
             .route("/v1/completions", post(answer))
             .route("/v1/chat/completions", post(answer))
+            .route("/calls", get(calls))
             .with_state(server.clone());
         tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         (server, url)
@@ -196,6 +197,11 @@ fn prompts(body: &Value) -> Vec<String> {
         }
         single => vec![one(single)],
     }
+}
+
+/// Accepted HTTP calls so far, for a client in another process.
+async fn calls(State(server): State<Arc<Server>>) -> String {
+    server.log.lock().unwrap().calls.len().to_string()
 }
 
 async fn answer(
