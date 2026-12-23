@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -30,7 +30,7 @@
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
-| 14. Unified Control Plane | **8** | 0 | 0 | 0 | 0 | 8 |
+| 14. Unified Control Plane | **8** | 0 | 1 | 0 | 0 | 7 |
 | 15. Plugin & Host Interface Layer | **5** | 0 | 0 | 0 | 2 | 3 |
 | 16. GPU, Graphics & Device Interface | **11** | 0 | 0 | 0 | 3 | 8 |
 | 17. Durable Events, Queues & Streams | **7** | 0 | 0 | 0 | 0 | 7 |
@@ -379,7 +379,7 @@
 | `CTL-01` | Single world resource model | `P0-Launch` | **Not Implemented** | — | The engine has worlds and slots, but each benchmark and SDK drives them its own way. Define one lifecycle and state machine and move the SDKs onto it. |
 | `CTL-02` | One control API schema | `P0-Launch` | **Not Implemented** | — | No shared schema exists. SDK-16 becomes a transport for this schema instead of a separate API. |
 | `CTL-03` | One scheduler and placement engine | `P0-Launch` | **Not Implemented** | — | PAR-06, PAR-08, RT-06 and PAR-11 are separate schedulers or unbuilt. Merge them behind one placement decision. |
-| `CTL-04` | One metadata and state store | `P0-Launch` | **Not Implemented** | — | State lives in per-process memory and ad hoc files. Needed before distributed pools, migration and billing can be correct. |
+| `CTL-04` | One metadata and state store | `P0-Launch` | **Implemented** | `vendor/wasmer-next/wlk/crates/state-store/`, `benchmarks/state-store/`, `records/CTL-04/02-experiment-and-benchmark.json` | Single node, one process, no callers yet: worlds (CTL-01), checkpoint indexes and schedulers still have to move onto it. No distributed backend and no change notifications. All records must fit in memory, and compaction pauses commits (typically 53 ms for the slowest commit with 100,000 records). A single durable write is no faster than SQLite. Not run on Linux or Windows, and not tested against real power loss. etcd and FoundationDB were not measured. |
 | `CTL-05` | Declarative world manifest | `P1` | **Not Implemented** | — | Settings are passed as code or flags today. Define the manifest and validate it at admission. |
 | `CTL-06` | One policy engine | `P0-Launch` | **Not Implemented** | — | SEC-08, SEC-17 and AGT-19 each enforce their own rules. Route them through one decision point with one audit record. |
 | `CTL-07` | Namespaces and ownership | `P1` | **Not Implemented** | — | No shared naming model. SEC-13, INF-11, INF-12 and INF-13 all depend on it. |

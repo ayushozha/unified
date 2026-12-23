@@ -1,0 +1,145 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CTL-04",
+  "timestamp_utc": "2026-12-23T07:48:34Z",
+  "touched_crates": [
+    "wlk-state-store",
+    "wlk-record"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/state-store/Cargo.lock",
+    "benchmarks/state-store/Cargo.toml",
+    "benchmarks/state-store/run.py",
+    "benchmarks/state-store/src/main.rs",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wlk-record/README.md",
+    "knowledge-base/index/wasmer-next__wlk-state-store/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-410-state-store.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/CTL-04/01-research.md",
+    "records/CTL-04/02-experiment-and-benchmark.json",
+    "records/CTL-04/03-blast-radius.json",
+    "records/CTL-04/03-blast-radius.md",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/record/src/ledger.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/state-store/src/durable.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/src/durable/tests.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/src/log.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/tests/crash.rs",
+    "vendor/wasmer-next/wlk/crates/state-store/tests/store.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_state_store::StateStore",
+    "wlk_state_store::DurableStore",
+    "wlk_state_store::DurableStore::open",
+    "wlk_state_store::Recovery",
+    "wlk_state_store::OpenError",
+    "wlk_state_store::StoreError",
+    "wlk_state_store::Key",
+    "wlk_state_store::Record",
+    "wlk_state_store::Write",
+    "wlk_state_store::Lease",
+    "wlk_state_store::SyncPolicy",
+    "wlk_state_store::MAX_NAME",
+    "wlk_state_store::MAX_COMMIT",
+    "wlk_state_store::MAX_TTL",
+    "wlk_record::ledger::sync (was private)",
+    "wlk_record::ledger::sync_parent (was private)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "All records stay in host memory. Requests are bounded: 1 MiB per commit, 4 MiB per flush.",
+      "verification": "No unsafe code in the crate. With 10,000 records of 256 bytes the process used 14.5 MB physical footprint and 15.2 MB RSS, against 6.8 MB and 8.9 MB for SQLite. The number of records is not limited."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Host-side state outside every guest image, so rewinding a world does not change it.",
+      "verification": "Versions and tokens come from one counter that never repeats, also after deletes and restarts (a_recreated_key_never_repeats_a_version). Lease expiry uses the monotonic clock, never the wall clock."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Guests cannot reach the store. Callers are trusted: a lease token is a number, not a secret. Checksums detect damage, not deliberate edits.",
+      "verification": "Tests cover stale owners, missing and wrong leases, one winner among eight workers, a bit flip at every seventh byte, missing and repeated commits, and cuts at every byte. The log is not encrypted or authenticated."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Standard library file calls only; the macOS flush comes from the ledger. The file lock may not hold on network file systems.",
+      "verification": "Built and tested on macOS arm64 only. Linux and Windows were not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Host-side code with no compiler tier involved.",
+      "verification": "No engine or compiler file changed."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "A new crate, and two ledger functions made public. No signature or guest ABI changed.",
+      "verification": "All 25 wlk-record tests pass with the ledger feature."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No existing path calls the store.",
+      "verification": "Full-flush write p50 / p95 / p99: 4.87 / 6.59 / 9.96 ms, SQLite 4.67 / 6.97 / 9.25 ms. Read: 0.29 / 0.79 / 1.08 us, SQLite 2.7 / 3.4 / 5.8 us. Compaction pauses commits: 53 ms for the slowest commit with 100,000 records. Measured at a 1-minute load of 206 to 300."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Nothing depends on the crate.",
+      "verification": "git revert -m 1 <merge_sha> removes it. Not rehearsed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p wlk-state-store",
+      "passed": true,
+      "summary": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s; test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 26.49s; test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s; 25 kills, 802 commits reported, 0 logs cut mid-write"
+    },
+    {
+      "command": "cargo test --locked -p wlk-record --features ledger",
+      "passed": true,
+      "summary": "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-state-store --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-record --features ledger -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check (all new files and ledger.rs)",
+      "passed": true,
+      "summary": "clean"
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds.",
+    "Real power loss.",
+    "etcd and FoundationDB comparison.",
+    "wlk-record clippy with all targets: stops on an existing wlk-vnet error."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
