@@ -28,6 +28,8 @@ mod http;
 #[cfg(test)]
 mod latency_test;
 mod episodes;
+#[cfg(test)]
+mod failure_bank;
 mod live_load;
 mod py_vm;
 mod rl;
