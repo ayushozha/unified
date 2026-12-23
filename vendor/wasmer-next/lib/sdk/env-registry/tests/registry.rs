@@ -56,7 +56,7 @@ fn index(root: &Path) -> PathBuf {
 
 #[test]
 fn a_resolved_environment_runs_like_its_source() -> Result {
-    let (_dir, registry) = registry(&["1.0.0", "1.1.0"])?;
+    let (dir, registry) = registry(&["1.0.0", "1.1.0"])?;
     for (requirement, expected) in [("^1", "1.1.0"), ("~1.0", "1.0.0"), ("=1.0.0", "1.0.0")] {
         assert_eq!(
             resolve(&registry, requirement)?.version.to_string(),
@@ -84,6 +84,13 @@ fn a_resolved_environment_runs_like_its_source() -> Result {
         assert_eq!(packaged.step(action)?, original.step(action)?);
     }
     assert_eq!(packaged.snapshot().memory(), original.snapshot().memory());
+    // A program's identity is its source bytes, and packing turned WAT into Wasm.
+    let checkpoint = dir.path().join("loose.wchk");
+    original.save(&checkpoint)?;
+    assert!(matches!(
+        packaged.restore(&checkpoint),
+        Err(wasmer_world::Error::Checkpoint(_))
+    ));
 
     let mut verifier = programs.verifier.ok_or("no verifier")?.create();
     let mut grade = |observation| verifier.call("grade", &[Value::I32(observation)]);
