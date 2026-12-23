@@ -1,4 +1,4 @@
-use super::{BatchPriority, Error, PoolAdmission, Step, World};
+use super::{BatchPriority, Error, PoolAdmission, Snapshot, Step, World};
 use rayon::{ThreadPool, ThreadPoolBuilder, prelude::*};
 use std::time::Instant;
 
@@ -94,6 +94,11 @@ impl Pool {
     /// Fixed number of lanes in each call.
     pub fn size(&self) -> usize {
         self.worlds.len()
+    }
+
+    /// Handles to every lane's committed state, in input order.
+    pub fn snapshots(&self) -> Vec<Snapshot> {
+        self.worlds.iter().map(World::snapshot).collect()
     }
 
     /// Number of threads available to this pool.

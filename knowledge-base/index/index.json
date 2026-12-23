@@ -885,10 +885,10 @@
       "crate": "wasmer-rl-python",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/rl-python",
-      "files": 4,
-      "lines": 1196,
-      "fns": 71,
-      "pub_fns": 4,
+      "files": 5,
+      "lines": 1283,
+      "fns": 73,
+      "pub_fns": 6,
       "flag_file_counts": {
         "unsafe": 1,
         "mmap-cow": 0,
@@ -926,9 +926,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/world",
       "files": 15,
-      "lines": 2858,
-      "fns": 134,
-      "pub_fns": 67,
+      "lines": 2863,
+      "fns": 135,
+      "pub_fns": 68,
       "flag_file_counts": {
         "unsafe": 2,
         "mmap-cow": 0,
@@ -1358,6 +1358,26 @@
         "asyncify": 0,
         "locks": 11,
         "panics": 10
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-observation-frames",
+      "crate": "wlk-observation-frames",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/observation-frames",
+      "files": 3,
+      "lines": 884,
+      "fns": 40,
+      "pub_fns": 21,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 2
       }
     },
     {

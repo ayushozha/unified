@@ -10,8 +10,8 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 
 | # | Market | Built from sections | Capabilities | Validated | Not started |
 | --- | --- | --- | ---: | ---: | ---: |
-| 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 19 |
-| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 14 |
+| 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 18 |
+| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 13 |
 | 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 26 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
 | 5 | Durable computing | 2, 7, 17 | 58 | 28 | 21 |
@@ -24,7 +24,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 28 |
 | 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 24 |
 | 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
-| 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 9 |
+| 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 8 |
 
 ## 1. Core Execution Engine
 
@@ -181,7 +181,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `RL-24` | **Async off-policy rollout buffer** | Decouple CPU environment stepping from GPU token generation waves. | `P0` | `P0-Scale` | **Not Implemented** |
 | `RL-25` | **Anti-reward-hacking canary & monkey-patch traps** | Detect sys._getframe, builtins tampering, and test snooping. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `RL-26` | **Hard-state snapshot mining (Failure Bank)** | Archive high-uncertainty mid-episode snapshots as future start states. | `P1` | `P1` | **Implemented** |
-| `RL-27` | **Multi-modal binary observation framing** | Zero-copy PNG/canvas/audio/chart observation buffers. | `P2` | `P2` | **Not Implemented** |
+| `RL-27` | **Multi-modal binary observation framing** | Zero-copy PNG/canvas/audio/chart observation buffers. | `P2` | `P2` | **Implemented** |
 | `RL-28` | **Turnkey public leaderboard adapters** | Adapters for LiveCodeBench, MATH-500, BFCL, Tau-bench, Vending-Bench. | `P0` | `P0-Launch` | **Partially Implemented** |
 
 ## 7. Long-Horizon Agent Infrastructure

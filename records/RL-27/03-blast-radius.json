@@ -1,0 +1,163 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-27",
+  "timestamp_utc": "2026-12-23T08:03:21Z",
+  "touched_crates": [
+    "wlk-observation-frames",
+    "wasmer-world",
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/wlk/observation_frames.py",
+    "benchmarks/wlk/observation_vectors.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-rl-python/README.md",
+    "knowledge-base/index/wasmer-next__wasmer-world/README.md",
+    "knowledge-base/index/wasmer-next__wlk-observation-frames/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-470-observation-frames.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/RL-27/01-research.md",
+    "records/RL-27/02-experiment-and-benchmark.json",
+    "records/RL-27/03-blast-radius.json",
+    "records/RL-27/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/sdk/rl-python/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/frames.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/frames.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/frames.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_frames.py",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/src/batch.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/fixtures/frames.wat",
+    "vendor/wasmer-next/lib/sdk/world/tests/observation_frames.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/observation_frames/measure.rs",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/observation-frames/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/observation-frames/README.md",
+    "vendor/wasmer-next/wlk/crates/observation-frames/src/header.rs",
+    "vendor/wasmer-next/wlk/crates/observation-frames/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/observation-frames/src/tests.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_observation_frames::Frame",
+    "wlk_observation_frames::FrameError",
+    "wlk_observation_frames::Header",
+    "wlk_observation_frames::Content",
+    "wlk_observation_frames::DType",
+    "wlk_observation_frames::ImageLayout",
+    "wlk_observation_frames::AudioLayout",
+    "wlk_observation_frames::Colour",
+    "wlk_observation_frames::batch_len",
+    "wlk_observation_frames::copy_batch",
+    "wlk_observation_frames::MAGIC",
+    "wlk_observation_frames::VERSION",
+    "wlk_observation_frames::HEADER_BYTES",
+    "wlk_observation_frames::MAX_DIMS",
+    "wasmer_world::Pool::snapshots",
+    "wasmer_rl.frames.Frame",
+    "wasmer_rl.frames.read",
+    "wasmer_rl.frames.read_pool",
+    "wasmer_rl.frames.stack"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "The crate forbids unsafe code. Views borrow the snapshot, and two compile-fail tests show they cannot outlive or watch changing memory. Reading a 1080p frame allocated 0 bytes at the same address. Each view pins one checkpoint (EC-473)."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "Reading has no effect on a world. Old and new views kept their exact bytes across steps, a rewind and dropping the world. A trapped step left the previous frame in place."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Headers are guest controlled. Tests cover wrapped offsets, exact bounds, huge dimensions, overlapping strides, length mismatches and out-of-range addresses, from byte buffers and from a real guest. 200,000 mutated headers never panicked. Sequence, timestamp and pixel content remain guest claims."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Platform",
+      "verification": "Pure Rust with explicit little-endian fields. Built and tested on macOS arm64 only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No compiler change. The guest fixture was run with Cranelift only."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Additions only. The step API and integer observations are unchanged. The wire format carries a version and refuses unknown versions and flags."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "Existing step code is unchanged, and frames cost nothing unless read. See the table in 03-blast-radius.md, including the cases that are slower."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "Nothing else depends on the crate, so reverting the merge removes it."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wlk-observation-frames",
+      "passed": true,
+      "summary": "8 unit tests, 1 doc test and 2 compile-fail tests passed"
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world",
+      "passed": true,
+      "summary": "66 passed, 0 failed, 8 ignored measurement tests"
+    },
+    {
+      "command": "python -m pytest tests/test_frames.py tests/test_world.py tests/test_gymnasium.py tests/test_parity.py",
+      "passed": true,
+      "summary": "47 passed"
+    },
+    {
+      "command": "cargo clippy --locked --no-deps -p wasmer-world -p wasmer-rl-python --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-observation-frames --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check on the changed Rust files",
+      "passed": true,
+      "summary": "formatted"
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds.",
+    "The rest of the Python test suite and the OpenEnv tests.",
+    "LLVM and Singlepass guests."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

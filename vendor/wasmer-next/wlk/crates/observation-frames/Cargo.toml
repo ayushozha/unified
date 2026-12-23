@@ -1,0 +1,15 @@
+[package]
+name = "wlk-observation-frames"
+version.workspace = true
+description = "Checked image, audio and tensor observation frames in guest memory"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crc32fast = "1.5"
+thiserror.workspace = true

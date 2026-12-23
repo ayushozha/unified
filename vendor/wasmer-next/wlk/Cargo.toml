@@ -26,6 +26,7 @@ members = [
   "crates/failure-bank",
   "crates/native",
   "crates/world-lifecycle",
+  "crates/observation-frames",
 ]
 resolver = "2"
 

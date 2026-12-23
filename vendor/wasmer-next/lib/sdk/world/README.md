@@ -76,6 +76,13 @@ the guest in compressed form, without encryption or a producer signature.
 Saving atomically replaces the destination after syncing the new file.
 A failed restore preserves all state of the running world.
 
+## Image and audio observations
+
+A guest can return the address of an [observation frame](../../../wlk/crates/observation-frames/README.md)
+as its integer observation. Read it in place with
+`Frame::read(snapshot.memory(), step.observation as u32)`. After a batch,
+`pool.snapshots()` returns one handle per lane in input order.
+
 ## Limit concurrent batches
 
 Use one `PoolAdmission` value across all cooperating pools. Each construction,

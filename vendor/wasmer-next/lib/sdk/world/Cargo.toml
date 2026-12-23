@@ -25,8 +25,10 @@ wlk-rollout-receipt = { version = "=0.0.2", path = "../../../wlk/crates/rollout-
 libc.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
 futures.workspace = true
 wat.workspace = true
+wlk-observation-frames = { version = "=0.0.2", path = "../../../wlk/crates/observation-frames" }
 wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record", features = ["ledger"] }
 wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }
 
