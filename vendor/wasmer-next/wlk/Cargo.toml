@@ -21,6 +21,7 @@ members = [
   "crates/record",
   "crates/policy",
   "crates/state-store",
+  "crates/rollout-receipt",
   "crates/checkpoint",
   "crates/native",
   "crates/world-lifecycle",

@@ -8224,7 +8224,9 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "wasmer-engine",
+ "wat",
  "wlk-record",
+ "wlk-rollout-receipt",
  "wlk-syscalls",
 ]
 
@@ -8840,6 +8842,18 @@ dependencies = [
  "libc",
  "sha2",
  "wlk-syscalls",
+]
+
+[[package]]
+name = "wlk-rollout-receipt"
+version = "0.0.2"
+dependencies = [
+ "base64 0.22.1",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

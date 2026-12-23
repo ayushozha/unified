@@ -26,6 +26,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-trace](https://docs.rs/wlk-trace) | Syscall tracing layer that emits each call and its result. |
 | [wlk-record](https://docs.rs/wlk-record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](https://docs.rs/wlk-policy) | Offline package identities, command admission, stdin, private workspace and sandbox loopback permissions. |
+| [wlk-rollout-receipt](crates/rollout-receipt) | Signed, byte-stable receipts for deterministic rollouts, with signature and hash chain checks. |
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
 | [wlk-world-lifecycle](https://docs.rs/wlk-world-lifecycle) | One lifecycle, state machine and serialisable record for a world. |
 | [wlk-state-store](https://docs.rs/wlk-state-store) | Versioned records with compare-and-swap commits and fenced leases in one crash-consistent store. |

@@ -1,0 +1,19 @@
+[package]
+name = "wlk-rollout-receipt"
+version.workspace = true
+description = "Signed receipts for deterministic rollouts"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+base64 = "0.22"
+ring = "0.17.14"
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = "1"
+sha2.workspace = true
+thiserror.workspace = true

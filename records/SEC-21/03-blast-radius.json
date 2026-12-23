@@ -1,0 +1,156 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-21",
+  "timestamp_utc": "2026-12-23T07:54:41Z",
+  "touched_crates": [
+    "wlk-rollout-receipt",
+    "wasmer-world"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/security/rollout_receipts.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-world/README.md",
+    "knowledge-base/index/wasmer-next__wlk-rollout-receipt/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-490-rollout-receipts.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/SEC-21/01-research.md",
+    "records/SEC-21/02-experiment-and-benchmark.json",
+    "records/SEC-21/03-blast-radius.json",
+    "records/SEC-21/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/lib/sdk/world/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world/README.md",
+    "vendor/wasmer-next/lib/sdk/world/examples/receipt_bench.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world/src/receipt.rs",
+    "vendor/wasmer-next/lib/sdk/world/tests/fixtures/gridworld.wat",
+    "vendor/wasmer-next/lib/sdk/world/tests/receipt.rs",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/rollout-receipt/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/rollout-receipt/src/envelope.rs",
+    "vendor/wasmer-next/wlk/crates/rollout-receipt/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/rollout-receipt/src/tests.rs",
+    "vendor/wasmer-next/wlk/crates/rollout-receipt/src/wire.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_rollout_receipt::Digest",
+    "wlk_rollout_receipt::Error",
+    "wlk_rollout_receipt::Environment",
+    "wlk_rollout_receipt::Step",
+    "wlk_rollout_receipt::Chain",
+    "wlk_rollout_receipt::Receipt",
+    "wlk_rollout_receipt::SigningKey",
+    "wlk_rollout_receipt::PublicKey",
+    "wlk_rollout_receipt::verify",
+    "wlk_rollout_receipt::MAX_ENVELOPE_BYTES",
+    "wasmer_world::Program::rollout",
+    "wasmer_world::Program::verify_receipt",
+    "wasmer_world::receipt::Rollout",
+    "wasmer_world::receipt::ReceiptError",
+    "wasmer_world::receipt::verify_transcript"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No unsafe code in the library. Recording keeps one hash and a few counters, whatever the episode length. Envelopes over 16 KiB are refused before parsing.",
+      "verification": "The benchmark example has one unsafe call that reads Darwin memory counters. Memory per arm was not isolated."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The same rollout gives identical bytes in two compilations, on another thread and in separate processes. A failed step changes neither world nor record. NaN payload bits could differ between CPU types (EC-493).",
+      "verification": "two_runs_give_identical_bytes, a_failed_step_leaves_no_trace, and same_envelope_in_every_process in the benchmark. Not run on another CPU type."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "A signature alone does not show that a reward is true (EC-490). Small-order keys, other spellings and other payload types are refused. Private keys come from the caller; ring does not wipe them from memory.",
+      "verification": "Every single-bit flip of the lowest bit of each byte and every truncation of an envelope is refused; eight signed lies are each caught by re-running; four RFC 8032 vectors pass through the signing path. No outside cryptography review."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Pure Rust apart from ring, which supports Linux, Windows and macOS on x86-64 and arm64.",
+      "verification": "Built and tested on macOS arm64 only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No compiler change. The engine name in the receipt separates compiler settings, so a different one is refused rather than misjudged.",
+      "verification": "Tested with Cranelift, the only compiler World uses."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "New crate, new module and an off-by-default feature. World gains no change without the feature. The wlk lockfile gains ring and its dependencies; the wasmer-next lockfile gains only the new crate.",
+      "verification": "All existing wasmer-world tests pass; clippy is clean with and without the feature."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Plain World steps are untouched. A signed rollout ran at 82,173 steps per second against 93,464 plain (-12.1%).",
+      "verification": "Step p50 / p95 / p99: plain 8.8 / 14.8 / 36.0 us, signed 9.9 / 25.2 / 59.2 us, at 1-minute load 76.23 to 155.17. Throughput was noisy. Across the five processes the change against plain World ranged from +1.8% to -14.8% for a built receipt and from -6.2% to -18.7% for a signed one, and in two processes the signed arm was faster than the unsigned one. The parts timed on their own (about 97 ns per link and 19 us per signature at the median) add up to about 26 us per 66-step episode, so part of the -12.1% may be machine load. Repeat on an idle machine before quoting it."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "New files, one feature and two lines in wasmer-world lib.rs.",
+      "verification": "The branch diff applied in reverse in a spare Git index gives the base tree."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wlk-rollout-receipt",
+      "passed": true,
+      "summary": "9 passed, 0 failed, 0 ignored"
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world --features receipts",
+      "passed": true,
+      "summary": "69 passed, 0 failed, 6 ignored"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-rollout-receipt --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "cargo clippy --locked -p wasmer-world --all-targets --features receipts -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "cargo clippy --locked -p wasmer-world --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check wlk/crates/rollout-receipt/src/lib.rs lib/sdk/world/src/receipt.rs lib/sdk/world/tests/receipt.rs lib/sdk/world/examples/receipt_bench.rs",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "python3 scripts/check-engine-free.py",
+      "passed": true,
+      "summary": "checked 23 workspace packages: no direct Wasmer dependencies"
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds.",
+    "Verification on another CPU type.",
+    "WASIX and Python guests, which receipts do not cover.",
+    "wasmer-rl and wasmer-cli test suites; both use wasmer-world without the new feature."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

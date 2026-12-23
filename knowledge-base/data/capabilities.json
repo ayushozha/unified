@@ -3628,10 +3628,18 @@
       "description": "Signed cryptographic proofs of (module, seed, actions, fuel, reward).",
       "priority": "P2",
       "tier": "P2",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Emit Ed25519 signed execution receipts for decentralized RL & audits."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/rollout-receipt/",
+        "vendor/wasmer-next/lib/sdk/world/src/receipt.rs",
+        "vendor/wasmer-next/lib/sdk/world/tests/receipt.rs",
+        "benchmarks/security/rollout_receipts.py"
+      ],
+      "evidence": [
+        "records/SEC-21/02-experiment-and-benchmark.json",
+        "records/SEC-21/03-blast-radius.json"
+      ],
+      "gaps": "Rust API for numeric World environments, tested on macOS arm64 only. No Python binding, no receipts for WASIX or Python guests, no branch-tree receipts and no cross-CPU verification run. No other receipt product was measured."
     },
     {
       "id": "SEC-22",
