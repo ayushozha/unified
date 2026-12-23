@@ -132,6 +132,9 @@ pub trait StateStore: Send + Sync {
     fn commit(&self, writes: &[Write], lease: Option<&Lease>) -> Result<u64, StoreError>;
 
     /// Take ownership of `key` for `ttl`. The record itself need not exist.
+    ///
+    /// An owner that tracks the end of its lease should count from before the
+    /// call, so it never believes it owns the key for longer than the store does.
     fn acquire(&self, key: &Key, owner: &str, ttl: Duration) -> Result<Lease, StoreError>;
 
     /// Restart the lease's time. Owners should renew well before `ttl` ends.
