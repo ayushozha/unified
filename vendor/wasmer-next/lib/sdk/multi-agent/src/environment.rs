@@ -187,8 +187,12 @@ impl Environment {
             .ok_or_else(|| Error::Config("the host network has no loopback alias".into()))?;
         let mut builders = Vec::new();
         let mut addresses = Vec::new();
-        for _ in 0..=config.agents.len() {
-            let free = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?;
+        // Held together until all are chosen, so that no port is given out twice.
+        let free = (0..=config.agents.len())
+            .map(|_| std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)))
+            .collect::<Result<Vec<_>, _>>()?;
+        for socket in free {
+            let free = socket.local_addr()?;
             builders.push(
                 client
                     .sandboxes()

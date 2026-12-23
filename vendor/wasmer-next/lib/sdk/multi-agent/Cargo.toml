@@ -26,5 +26,9 @@ host-baseline = []
 wlk-abi.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
+[[example]]
+name = "messages"
+required-features = ["host-baseline"]
+
 [lints.rust]
 unsafe_code = "forbid"
