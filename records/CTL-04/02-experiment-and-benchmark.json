@@ -1,0 +1,1430 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CTL-04",
+  "capability_ids": [
+    "CTL-04"
+  ],
+  "timestamp_utc": "2026-12-23T07:47:25Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "lockf -k ~/.local/share/unified-ci/timing.lock python3 benchmarks/state-store/run.py",
+  "candidate_ref": "d446c538103577524e846501a483c99083c8f142",
+  "method": "5 rounds, one process per system, policy and round, in alternating order. 10,000 records of 256 bytes. write: one thread replaces a record at its expected version. write_8_threads: eight threads each replace their own record. durable_store_100k_records rewrites 100,000 records six times, 1,000 per commit; its max_ns is a commit that also had to compact the log. Per number, the table holds the median of the rounds. The clock ticks every 42 ns on this machine, so reads and renewals are only known to that step. SQLite is upstream's, built by the rusqlite crate, in WAL mode with cached statements and one connection per thread. macOS's own copy is not used: with fullfsync on it issues F_BARRIERFSYNC, a weaker flush.",
+  "contention": {
+    "note": "Other builders were compiling on this machine during the run. Compare systems within this file only.",
+    "load_1m_before_and_after_each_round": [
+      244.51,
+      276.09,
+      291.73,
+      300.12,
+      284.38,
+      206.21
+    ]
+  },
+  "policies": {
+    "full": "flush the device cache: F_FULLFSYNC on macOS, fdatasync on Linux",
+    "os": "plain fsync: survives a process crash, not always power loss",
+    "none": "write only: survives a process crash, not an OS crash"
+  },
+  "baseline_metrics": {
+    "sqlite_wal": {
+      "full": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 4488834,
+          "p95_ns": 8089041,
+          "p99_ns": 10066542,
+          "max_ns": 18753250,
+          "mean_ns": 4943614,
+          "p50_ns_per_round": [
+            4379167,
+            4224250,
+            5065792,
+            17086584,
+            4488834
+          ],
+          "p99_ns_per_round": [
+            7255458,
+            6927625,
+            13999375,
+            25394625,
+            10066542
+          ]
+        },
+        "lease_renew": {
+          "n": 300,
+          "p50_ns": 4564958,
+          "p95_ns": 5289916,
+          "p99_ns": 6381542,
+          "max_ns": 8357000,
+          "mean_ns": 4589614,
+          "p50_ns_per_round": [
+            4564958,
+            4217833,
+            5525500,
+            4260375,
+            4946083
+          ],
+          "p99_ns_per_round": [
+            6046541,
+            6381542,
+            12850791,
+            6199584,
+            9214000
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 6816176,
+          "per_round": [
+            6717872,
+            6734256,
+            6898096,
+            6816176,
+            7209392
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 5455896,
+          "per_round": [
+            5357592,
+            5373976,
+            5537816,
+            5455896,
+            5849112
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 2708,
+          "p95_ns": 3375,
+          "p99_ns": 5750,
+          "max_ns": 15346583,
+          "mean_ns": 3230,
+          "p50_ns_per_round": [
+            2584,
+            2708,
+            2709,
+            2541,
+            2709
+          ],
+          "p99_ns_per_round": [
+            5667,
+            5750,
+            6000,
+            3209,
+            5958
+          ]
+        },
+        "reopen_ns": {
+          "median": 1458917,
+          "per_round": [
+            1918208,
+            1403375,
+            1458917,
+            4587625,
+            1372834
+          ]
+        },
+        "rss_bytes": {
+          "median": 8880128,
+          "per_round": [
+            8781824,
+            8798208,
+            8962048,
+            8880128,
+            9273344
+          ]
+        },
+        "sqlite_version": "3.55.0",
+        "write": {
+          "n": 300,
+          "p50_ns": 4665750,
+          "p95_ns": 6969167,
+          "p99_ns": 9250541,
+          "max_ns": 19071084,
+          "mean_ns": 5123629,
+          "p50_ns_per_round": [
+            4970417,
+            4296000,
+            5122458,
+            4483208,
+            4665750
+          ],
+          "p99_ns_per_round": [
+            9250541,
+            7983417,
+            14660708,
+            6512500,
+            10995875
+          ]
+        },
+        "write_8_threads": {
+          "n": 2400,
+          "p50_ns": 4353208,
+          "p95_ns": 7898000,
+          "p99_ns": 13628958,
+          "max_ns": 9655188959,
+          "mean_ns": 21601580,
+          "p50_ns_per_round": [
+            4353208,
+            4255000,
+            4686500,
+            4228333,
+            4766833
+          ],
+          "p99_ns_per_round": [
+            9281667,
+            8718750,
+            13628958,
+            16035542,
+            123453083
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 194,
+          "per_round": [
+            203,
+            218,
+            185,
+            194,
+            180
+          ]
+        }
+      },
+      "os": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 38708,
+          "p95_ns": 68709,
+          "p99_ns": 120916,
+          "max_ns": 3309375,
+          "mean_ns": 55422,
+          "p50_ns_per_round": [
+            38708,
+            42334,
+            36542,
+            39042,
+            38667
+          ],
+          "p99_ns_per_round": [
+            144542,
+            188375,
+            120916,
+            119333,
+            120375
+          ]
+        },
+        "lease_renew": {
+          "n": 2000,
+          "p50_ns": 37333,
+          "p95_ns": 52083,
+          "p99_ns": 102042,
+          "max_ns": 2174958,
+          "mean_ns": 40317,
+          "p50_ns_per_round": [
+            36959,
+            37625,
+            36542,
+            37333,
+            38166
+          ],
+          "p99_ns_per_round": [
+            87375,
+            135750,
+            75959,
+            102042,
+            124125
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 6685104,
+          "per_round": [
+            6635952,
+            6963632,
+            6668720,
+            6685104,
+            6783432
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 5324824,
+          "per_round": [
+            5275672,
+            5603352,
+            5308440,
+            5324824,
+            5423152
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 2750,
+          "p95_ns": 3750,
+          "p99_ns": 6000,
+          "max_ns": 28676875,
+          "mean_ns": 3605,
+          "p50_ns_per_round": [
+            2750,
+            2750,
+            2709,
+            2667,
+            2750
+          ],
+          "p99_ns_per_round": [
+            6333,
+            6209,
+            5917,
+            5834,
+            6000
+          ]
+        },
+        "reopen_ns": {
+          "median": 1481292,
+          "per_round": [
+            1314583,
+            1354292,
+            1481292,
+            1602375,
+            2292209
+          ]
+        },
+        "rss_bytes": {
+          "median": 8749056,
+          "per_round": [
+            8699904,
+            9027584,
+            8732672,
+            8749056,
+            8830976
+          ]
+        },
+        "sqlite_version": "3.55.0",
+        "write": {
+          "n": 2000,
+          "p50_ns": 41000,
+          "p95_ns": 68834,
+          "p99_ns": 136042,
+          "max_ns": 5796833,
+          "mean_ns": 54801,
+          "p50_ns_per_round": [
+            40458,
+            41000,
+            40625,
+            43708,
+            41416
+          ],
+          "p99_ns_per_round": [
+            276583,
+            136042,
+            140666,
+            120334,
+            107917
+          ]
+        },
+        "write_8_threads": {
+          "n": 16000,
+          "p50_ns": 37375,
+          "p95_ns": 52541,
+          "p99_ns": 113500,
+          "max_ns": 892772041,
+          "mean_ns": 259769,
+          "p50_ns_per_round": [
+            37375,
+            37041,
+            36792,
+            38209,
+            38709
+          ],
+          "p99_ns_per_round": [
+            107417,
+            114166,
+            95375,
+            143250,
+            113500
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 16461,
+          "per_round": [
+            18643,
+            21329,
+            16461,
+            10908,
+            14654
+          ]
+        }
+      },
+      "none": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 6959,
+          "p95_ns": 19333,
+          "p99_ns": 46000,
+          "max_ns": 2531125,
+          "mean_ns": 20482,
+          "p50_ns_per_round": [
+            7458,
+            6959,
+            6750,
+            6584,
+            7334
+          ],
+          "p99_ns_per_round": [
+            119333,
+            30250,
+            65042,
+            26000,
+            46000
+          ]
+        },
+        "lease_renew": {
+          "n": 20000,
+          "p50_ns": 7250,
+          "p95_ns": 9500,
+          "p99_ns": 17833,
+          "max_ns": 48721459,
+          "mean_ns": 11315,
+          "p50_ns_per_round": [
+            7250,
+            7250,
+            7167,
+            7000,
+            7417
+          ],
+          "p99_ns_per_round": [
+            19500,
+            17833,
+            12834,
+            13709,
+            19333
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 9208240,
+          "per_round": [
+            9437640,
+            9322952,
+            9208240,
+            9060784,
+            9126344
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 7847960,
+          "per_round": [
+            8077360,
+            7962672,
+            7847960,
+            7700504,
+            7766064
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 2709,
+          "p95_ns": 4875,
+          "p99_ns": 6250,
+          "max_ns": 37398375,
+          "mean_ns": 4621,
+          "p50_ns_per_round": [
+            2833,
+            2708,
+            2666,
+            2709,
+            2792
+          ],
+          "p99_ns_per_round": [
+            6083,
+            6250,
+            6334,
+            5791,
+            6250
+          ]
+        },
+        "reopen_ns": {
+          "median": 1435333,
+          "per_round": [
+            1357125,
+            1435333,
+            1437833,
+            1347917,
+            2429792
+          ]
+        },
+        "rss_bytes": {
+          "median": 11272192,
+          "per_round": [
+            11485184,
+            11370496,
+            11272192,
+            11124736,
+            11173888
+          ]
+        },
+        "sqlite_version": "3.55.0",
+        "write": {
+          "n": 20000,
+          "p50_ns": 9417,
+          "p95_ns": 11375,
+          "p99_ns": 19958,
+          "max_ns": 12416792,
+          "mean_ns": 13684,
+          "p50_ns_per_round": [
+            9625,
+            9333,
+            9417,
+            9375,
+            9667
+          ],
+          "p99_ns_per_round": [
+            31166,
+            19958,
+            17916,
+            24791,
+            18917
+          ]
+        },
+        "write_8_threads": {
+          "n": 160000,
+          "p50_ns": 7916,
+          "p95_ns": 13917,
+          "p99_ns": 26125,
+          "max_ns": 1294860917,
+          "mean_ns": 58914,
+          "p50_ns_per_round": [
+            7750,
+            9500,
+            7916,
+            7708,
+            8083
+          ],
+          "p99_ns_per_round": [
+            26125,
+            30750,
+            22625,
+            37000,
+            25625
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 95140,
+          "per_round": [
+            95210,
+            82573,
+            95140,
+            94024,
+            97500
+          ]
+        }
+      }
+    },
+    "bare_append_and_flush": {
+      "full": {
+        "phys_footprint_bytes": {
+          "median": 1360280,
+          "per_round": [
+            1360280,
+            1360280,
+            1360280,
+            1360280,
+            1360280
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 0,
+          "per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rss_bytes": {
+          "median": 2129920,
+          "per_round": [
+            2129920,
+            2129920,
+            2129920,
+            2129920,
+            2129920
+          ]
+        },
+        "write": {
+          "n": 300,
+          "p50_ns": 4236375,
+          "p95_ns": 5303333,
+          "p99_ns": 7752375,
+          "max_ns": 10176541,
+          "mean_ns": 4435133,
+          "p50_ns_per_round": [
+            4279750,
+            4236375,
+            4873416,
+            4219625,
+            4209167
+          ],
+          "p99_ns_per_round": [
+            7070416,
+            6330667,
+            7752375,
+            8346667,
+            8155833
+          ]
+        }
+      },
+      "os": {
+        "phys_footprint_bytes": {
+          "median": 1376664,
+          "per_round": [
+            1393048,
+            1376664,
+            1376664,
+            1376664,
+            1376664
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 16384,
+          "per_round": [
+            32768,
+            16384,
+            16384,
+            16384,
+            16384
+          ]
+        },
+        "rss_bytes": {
+          "median": 2146304,
+          "per_round": [
+            2162688,
+            2146304,
+            2146304,
+            2146304,
+            2146304
+          ]
+        },
+        "write": {
+          "n": 2000,
+          "p50_ns": 28750,
+          "p95_ns": 51208,
+          "p99_ns": 84541,
+          "max_ns": 2489416,
+          "mean_ns": 34847,
+          "p50_ns_per_round": [
+            27958,
+            28750,
+            28000,
+            33583,
+            30958
+          ],
+          "p99_ns_per_round": [
+            75250,
+            98708,
+            84541,
+            84542,
+            74083
+          ]
+        }
+      },
+      "none": {
+        "phys_footprint_bytes": {
+          "median": 1540504,
+          "per_round": [
+            1540504,
+            1540504,
+            1540504,
+            1540504,
+            1540504
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 180224,
+          "per_round": [
+            180224,
+            180224,
+            180224,
+            180224,
+            180224
+          ]
+        },
+        "rss_bytes": {
+          "median": 2310144,
+          "per_round": [
+            2310144,
+            2310144,
+            2310144,
+            2310144,
+            2310144
+          ]
+        },
+        "write": {
+          "n": 20000,
+          "p50_ns": 2084,
+          "p95_ns": 5250,
+          "p99_ns": 7500,
+          "max_ns": 705500,
+          "mean_ns": 2598,
+          "p50_ns_per_round": [
+            2125,
+            2084,
+            2083,
+            2083,
+            2167
+          ],
+          "p99_ns_per_round": [
+            9625,
+            7500,
+            6208,
+            8500,
+            6417
+          ]
+        }
+      }
+    }
+  },
+  "candidate_metrics": {
+    "durable_store": {
+      "full": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 4343625,
+          "p95_ns": 7556833,
+          "p99_ns": 8265500,
+          "max_ns": 17396875,
+          "mean_ns": 5028896,
+          "p50_ns_per_round": [
+            4199959,
+            4254250,
+            4343625,
+            5192375,
+            5243709
+          ],
+          "p99_ns_per_round": [
+            7478834,
+            6627500,
+            10846666,
+            19126500,
+            8265500
+          ]
+        },
+        "lease_renew": {
+          "n": 300,
+          "p50_ns": 84,
+          "p95_ns": 250,
+          "p99_ns": 375,
+          "max_ns": 917,
+          "mean_ns": 142,
+          "p50_ns_per_round": [
+            83,
+            167,
+            208,
+            84,
+            84
+          ],
+          "p99_ns_per_round": [
+            292,
+            375,
+            4000,
+            292,
+            375
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 14516680,
+          "per_round": [
+            14598624,
+            14254536,
+            14090696,
+            14713288,
+            14516680
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 13156400,
+          "per_round": [
+            13238344,
+            12894256,
+            12730416,
+            13353008,
+            13156400
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 291,
+          "p95_ns": 792,
+          "p99_ns": 1084,
+          "max_ns": 889125,
+          "mean_ns": 336,
+          "p50_ns_per_round": [
+            333,
+            250,
+            333,
+            291,
+            250
+          ],
+          "p99_ns_per_round": [
+            1084,
+            1042,
+            1125,
+            1084,
+            541
+          ]
+        },
+        "reopen_ns": {
+          "median": 16969083,
+          "per_round": [
+            23379541,
+            8882625,
+            16969083,
+            18139416,
+            16617833
+          ]
+        },
+        "rss_bytes": {
+          "median": 15155200,
+          "per_round": [
+            15482880,
+            15155200,
+            14991360,
+            14417920,
+            15417344
+          ]
+        },
+        "write": {
+          "n": 300,
+          "p50_ns": 4874792,
+          "p95_ns": 6592792,
+          "p99_ns": 9956750,
+          "max_ns": 11540083,
+          "mean_ns": 4948056,
+          "p50_ns_per_round": [
+            4874792,
+            4151667,
+            4582417,
+            5227541,
+            5070375
+          ],
+          "p99_ns_per_round": [
+            9114833,
+            7578000,
+            12091208,
+            19493125,
+            9956750
+          ]
+        },
+        "write_8_threads": {
+          "n": 2400,
+          "p50_ns": 9272916,
+          "p95_ns": 13926792,
+          "p99_ns": 21360459,
+          "max_ns": 28657083,
+          "mean_ns": 9088268,
+          "p50_ns_per_round": [
+            8569250,
+            8252708,
+            9272916,
+            9536625,
+            9657541
+          ],
+          "p99_ns_per_round": [
+            14114959,
+            13839667,
+            24050000,
+            25358667,
+            21360459
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 822,
+          "per_round": [
+            935,
+            970,
+            822,
+            782,
+            782
+          ]
+        }
+      },
+      "os": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 33458,
+          "p95_ns": 70042,
+          "p99_ns": 111791,
+          "max_ns": 366375,
+          "mean_ns": 39594,
+          "p50_ns_per_round": [
+            33334,
+            33458,
+            32375,
+            34875,
+            35583
+          ],
+          "p99_ns_per_round": [
+            126666,
+            117000,
+            111791,
+            99375,
+            96792
+          ]
+        },
+        "lease_renew": {
+          "n": 2000,
+          "p50_ns": 83,
+          "p95_ns": 125,
+          "p99_ns": 208,
+          "max_ns": 583,
+          "mean_ns": 83,
+          "p50_ns_per_round": [
+            83,
+            83,
+            83,
+            83,
+            83
+          ],
+          "p99_ns_per_round": [
+            208,
+            167,
+            167,
+            250,
+            208
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 15729096,
+          "per_round": [
+            15778248,
+            15548872,
+            15974856,
+            15729096,
+            15188424
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 14368816,
+          "per_round": [
+            14417968,
+            14188592,
+            14614576,
+            14368816,
+            13828144
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 333,
+          "p95_ns": 750,
+          "p99_ns": 958,
+          "max_ns": 679166,
+          "mean_ns": 370,
+          "p50_ns_per_round": [
+            375,
+            333,
+            292,
+            334,
+            292
+          ],
+          "p99_ns_per_round": [
+            1166,
+            1000,
+            792,
+            875,
+            958
+          ]
+        },
+        "reopen_ns": {
+          "median": 10357250,
+          "per_round": [
+            10357250,
+            10315333,
+            9545667,
+            10896500,
+            10454458
+          ]
+        },
+        "rss_bytes": {
+          "median": 16629760,
+          "per_round": [
+            16678912,
+            16449536,
+            16875520,
+            16629760,
+            16089088
+          ]
+        },
+        "write": {
+          "n": 2000,
+          "p50_ns": 34333,
+          "p95_ns": 59375,
+          "p99_ns": 97000,
+          "max_ns": 1840292,
+          "mean_ns": 39307,
+          "p50_ns_per_round": [
+            34292,
+            32958,
+            34833,
+            36167,
+            34333
+          ],
+          "p99_ns_per_round": [
+            97000,
+            95125,
+            99167,
+            193208,
+            89083
+          ]
+        },
+        "write_8_threads": {
+          "n": 16000,
+          "p50_ns": 94791,
+          "p95_ns": 259458,
+          "p99_ns": 1180292,
+          "max_ns": 11440417,
+          "mean_ns": 133798,
+          "p50_ns_per_round": [
+            90500,
+            101208,
+            92667,
+            94791,
+            95500
+          ],
+          "p99_ns_per_round": [
+            706417,
+            2863458,
+            1180292,
+            3000416,
+            705625
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 57309,
+          "per_round": [
+            64525,
+            31320,
+            57309,
+            30125,
+            63802
+          ]
+        }
+      },
+      "none": {
+        "lease_acquire": {
+          "n": 300,
+          "p50_ns": 3041,
+          "p95_ns": 7250,
+          "p99_ns": 15459,
+          "max_ns": 39791,
+          "mean_ns": 3675,
+          "p50_ns_per_round": [
+            3000,
+            3083,
+            3041,
+            2709,
+            6208
+          ],
+          "p99_ns_per_round": [
+            15459,
+            25666,
+            10083,
+            8542,
+            40333
+          ]
+        },
+        "lease_renew": {
+          "n": 20000,
+          "p50_ns": 83,
+          "p95_ns": 84,
+          "p99_ns": 125,
+          "max_ns": 500,
+          "mean_ns": 82,
+          "p50_ns_per_round": [
+            83,
+            83,
+            83,
+            83,
+            83
+          ],
+          "p99_ns_per_round": [
+            125,
+            125,
+            125,
+            125,
+            125
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 20316616,
+          "per_round": [
+            18973152,
+            20955592,
+            20316616,
+            20922824,
+            20087240
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 18956336,
+          "per_round": [
+            17612872,
+            19595312,
+            18956336,
+            19562544,
+            18743344
+          ]
+        },
+        "read": {
+          "n": 100000,
+          "p50_ns": 292,
+          "p95_ns": 750,
+          "p99_ns": 1042,
+          "max_ns": 1480750,
+          "mean_ns": 412,
+          "p50_ns_per_round": [
+            292,
+            292,
+            292,
+            292,
+            375
+          ],
+          "p99_ns_per_round": [
+            1042,
+            834,
+            625,
+            1083,
+            1083
+          ]
+        },
+        "reopen_ns": {
+          "median": 9756750,
+          "per_round": [
+            11717125,
+            10642333,
+            9025541,
+            9756750,
+            9019250
+          ]
+        },
+        "rss_bytes": {
+          "median": 21217280,
+          "per_round": [
+            19857408,
+            21856256,
+            21217280,
+            21823488,
+            20987904
+          ]
+        },
+        "write": {
+          "n": 20000,
+          "p50_ns": 4333,
+          "p95_ns": 8667,
+          "p99_ns": 13542,
+          "max_ns": 4401750,
+          "mean_ns": 6463,
+          "p50_ns_per_round": [
+            4250,
+            4208,
+            4375,
+            4333,
+            4333
+          ],
+          "p99_ns_per_round": [
+            13542,
+            12375,
+            15708,
+            24167,
+            12000
+          ]
+        },
+        "write_8_threads": {
+          "n": 160000,
+          "p50_ns": 11209,
+          "p95_ns": 209042,
+          "p99_ns": 848458,
+          "max_ns": 7799875,
+          "mean_ns": 63444,
+          "p50_ns_per_round": [
+            7542,
+            11209,
+            11916,
+            8042,
+            14167
+          ],
+          "p99_ns_per_round": [
+            916416,
+            775542,
+            922750,
+            683958,
+            848458
+          ]
+        },
+        "write_8_threads_per_s": {
+          "median": 102983,
+          "per_round": [
+            100793,
+            110941,
+            101781,
+            131220,
+            102983
+          ]
+        }
+      }
+    },
+    "durable_store_100k_records": {
+      "full": {
+        "commit_of_1000_records": {
+          "n": 600,
+          "p50_ns": 5816166,
+          "p95_ns": 7486666,
+          "p99_ns": 27356792,
+          "max_ns": 52753875,
+          "mean_ns": 6443965,
+          "p50_ns_per_round": [
+            5986625,
+            5816166,
+            5829792,
+            5790750,
+            5797542
+          ],
+          "p99_ns_per_round": [
+            27399916,
+            27356792,
+            24868333,
+            26242000,
+            28943000
+          ]
+        },
+        "log_bytes": {
+          "median": 51129552,
+          "per_round": [
+            51129552,
+            51129552,
+            51129552,
+            51129552,
+            51129552
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 45335032,
+          "per_round": [
+            45416952,
+            43827728,
+            43827704,
+            45335032,
+            45466104
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 43974752,
+          "per_round": [
+            44056672,
+            42467448,
+            42467424,
+            43974752,
+            44105824
+          ]
+        },
+        "reopen_ns": {
+          "median": 140302542,
+          "per_round": [
+            199546042,
+            132057375,
+            174673709,
+            131902750,
+            140302542
+          ]
+        },
+        "rss_bytes": {
+          "median": 100040704,
+          "per_round": [
+            99254272,
+            100040704,
+            99794944,
+            100614144,
+            100941824
+          ]
+        }
+      },
+      "os": {
+        "commit_of_1000_records": {
+          "n": 600,
+          "p50_ns": 970791,
+          "p95_ns": 1994666,
+          "p99_ns": 25513833,
+          "max_ns": 110971042,
+          "mean_ns": 1798212,
+          "p50_ns_per_round": [
+            970791,
+            951417,
+            965584,
+            972208,
+            972167
+          ],
+          "p99_ns_per_round": [
+            43569625,
+            16295625,
+            25513833,
+            34070208,
+            16313959
+          ]
+        },
+        "log_bytes": {
+          "median": 51129552,
+          "per_round": [
+            51129552,
+            51129552,
+            51129552,
+            51129552,
+            51129552
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 45367776,
+          "per_round": [
+            45285880,
+            45367776,
+            45285880,
+            45400568,
+            45400568
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 44007496,
+          "per_round": [
+            43925600,
+            44007496,
+            43925600,
+            44056696,
+            44040288
+          ]
+        },
+        "reopen_ns": {
+          "median": 328491375,
+          "per_round": [
+            328491375,
+            261282792,
+            375148709,
+            354614125,
+            245144417
+          ]
+        },
+        "rss_bytes": {
+          "median": 99532800,
+          "per_round": [
+            99532800,
+            100007936,
+            98910208,
+            99254272,
+            99909632
+          ]
+        }
+      },
+      "none": {
+        "commit_of_1000_records": {
+          "n": 600,
+          "p50_ns": 833292,
+          "p95_ns": 3209042,
+          "p99_ns": 19882167,
+          "max_ns": 71125708,
+          "mean_ns": 1784885,
+          "p50_ns_per_round": [
+            833292,
+            840791,
+            832542,
+            827208,
+            859584
+          ],
+          "p99_ns_per_round": [
+            23860542,
+            21575584,
+            12437083,
+            19882167,
+            17328458
+          ]
+        },
+        "log_bytes": {
+          "median": 51129552,
+          "per_round": [
+            51129552,
+            51129552,
+            51129552,
+            51129552,
+            51129552
+          ]
+        },
+        "phys_footprint_bytes": {
+          "median": 45302264,
+          "per_round": [
+            45318648,
+            45351440,
+            43844088,
+            45269520,
+            45302264
+          ]
+        },
+        "phys_footprint_growth_bytes": {
+          "median": 43941984,
+          "per_round": [
+            43958368,
+            43991160,
+            42483808,
+            43909240,
+            43941984
+          ]
+        },
+        "reopen_ns": {
+          "median": 205823875,
+          "per_round": [
+            229188542,
+            215800583,
+            205823875,
+            143007542,
+            198861792
+          ]
+        },
+        "rss_bytes": {
+          "median": 100827136,
+          "per_round": [
+            99123200,
+            100827136,
+            101367808,
+            99352576,
+            100859904
+          ]
+        }
+      }
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "name": "etcd",
+      "result": "NOT MEASURED",
+      "reason": "Not installed, and downloads were not allowed."
+    },
+    {
+      "name": "FoundationDB",
+      "result": "NOT MEASURED",
+      "reason": "Not installed, and downloads were not allowed."
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "cargo test --locked -p wlk-state-store",
+      "passed": true,
+      "detail": "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s; test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 26.49s; test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.08s; 25 kills, 802 commits reported, 0 logs cut mid-write"
+    },
+    {
+      "name": "cargo test --locked -p wlk-record --features ledger",
+      "passed": true,
+      "detail": "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s"
+    }
+  ],
+  "verdict": "PASS"
+}
