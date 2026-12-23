@@ -74,6 +74,15 @@ impl Drop for Process {
     }
 }
 
+/// The kernel freezes a group in the background and reports when it is done.
+fn wait_until_frozen(pool: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !read(pool.join("cgroup.events")).contains("frozen 1") {
+        assert!(Instant::now() < deadline, "never froze");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 fn tick(governor: &mut Governor, wait_ms: u64) -> Plan {
     thread::sleep(Duration::from_millis(wait_ms));
     governor.tick(Instant::now()).unwrap()
@@ -86,7 +95,8 @@ fn pool_runs_only_on_spare_cpus() {
     let mut process = Process::busy();
     governor.pool().add(process.0.id()).unwrap();
     // Frozen until the first plan: it must not run on every CPU meanwhile.
-    thread::sleep(Duration::from_millis(100));
+    let pool = group("spare");
+    wait_until_frozen(&pool);
     let frozen = process.cpu_time();
     thread::sleep(Duration::from_millis(300));
     assert_eq!(process.cpu_time(), frozen);
@@ -96,7 +106,6 @@ fn pool_runs_only_on_spare_cpus() {
     assert_eq!(allowed(process.0.id()), "2-3");
     thread::sleep(Duration::from_millis(300));
     assert!(process.cpu_time() > frozen);
-    let pool = group("spare");
     assert_eq!(read(pool.join("cpu.weight")), "1");
     assert_eq!(read(pool.join("memory.max")), plan.memory_max.to_string());
     assert_eq!(read(pool.join("memory.high")), plan.memory_high.to_string());
@@ -109,7 +118,7 @@ fn pool_runs_only_on_spare_cpus() {
     };
     let mut governor = self::governor("spare", everything, None);
     assert_eq!(tick(&mut governor, 0).worlds, 0);
-    thread::sleep(Duration::from_millis(100));
+    wait_until_frozen(&pool);
     let stopped = process.cpu_time();
     thread::sleep(Duration::from_millis(300));
     assert_eq!(process.cpu_time(), stopped);

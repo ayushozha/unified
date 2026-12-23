@@ -79,7 +79,9 @@ impl PoolCgroup {
     /// makes the kernel kill processes in the pool.
     ///
     /// Leaves the pool frozen if nothing is spare or if the kernel did not
-    /// grant exactly the planned CPUs.
+    /// grant exactly the planned CPUs. Freezing finishes in the background,
+    /// usually at once; `cgroup.events` says when. Until then the pool stays on
+    /// its previous CPUs.
     pub fn apply(&self, plan: &Plan, evict: bool) -> io::Result<()> {
         if plan.worlds == 0 {
             self.freeze(true)?;
