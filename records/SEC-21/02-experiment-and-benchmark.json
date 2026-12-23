@@ -13,6 +13,7 @@
     "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
   },
   "machine_contention": "Machine contended: nine other builders were compiling. 1-minute load before and after each round: 155.17, 136.08, 115.25, 100.77, 88.69, 76.23. The timing lock serialises benchmarks only, not that load.",
+  "noise": "Throughput was noisy. Across the five processes the change against plain World ranged from +1.8% to -14.8% for a built receipt and from -6.2% to -18.7% for a signed one, and in two processes the signed arm was faster than the unsigned one. The parts timed on their own (about 97 ns per link and 19 us per signature at the median) add up to about 26 us per 66-step episode, so part of the -12.1% may be machine load. Repeat on an idle machine before quoting it.",
   "reproduce_command": "cd vendor/wasmer-next && cargo +nightly build --release --locked -p wasmer-world --features receipts --example receipt_bench && cd ../.. && lockf -k ~/.local/share/unified-ci/timing.lock python3.14 benchmarks/security/rollout_receipts.py --bin <target>/release/examples/receipt_bench --out results.json",
   "method": "5 fresh processes, 3000 episodes and 198808 steps each, random walks in tests/fixtures/gridworld.wat (seeds 100 and up; the first 100 are warm-up). Each episode runs once per arm in rotating order. *_step is episode time divided by its steps, so percentiles are across episodes. steps_per_second is all steps over all time. Values are the median across processes of each process's percentile.",
   "base_ref": "3716e2d63adcc5c6a0c7cc675191f4f32563bf2b",

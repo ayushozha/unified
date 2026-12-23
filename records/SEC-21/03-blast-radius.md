@@ -19,6 +19,8 @@ Nobody is affected until they enable the feature.
 | Receipt built | 91,073 | -2.6% | 9.4 / 18.9 / 35.4 |
 | Receipt built and signed | 82,173 | -12.1% | 9.9 / 25.2 / 59.2 |
 
+Throughput was noisy. Across the five processes the change against plain World ranged from +1.8% to -14.8% for a built receipt and from -6.2% to -18.7% for a signed one, and in two processes the signed arm was faster than the unsigned one. The parts timed on their own (about 97 ns per link and 19 µs per signature at the median) add up to about 26 µs per 66-step episode, so part of the -12.1% may be machine load. Repeat on an idle machine before quoting it.
+
 | Once per episode | p50 / p95 / p99 (µs) |
 | --- | --- |
 | Sign | 19.4 / 22.5 / 37.4 |
