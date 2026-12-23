@@ -56,3 +56,9 @@ Low. A new crate, a workspace member line, a test-only module in `benchmarks/omn
 ## Plan to prove it
 
 Unit tests for frequencies, weights, seeds, limits, updates and threads. One end-to-end test on the OmniWorld CPython and SQLite world: run episodes, bank snapshots from failing ones, sample, restore, compare the digest and continue the episode. Benchmarks at 1,000, 100,000 and 1,000,000 entries against uniform sampling and an O(n) weighted scan, and restore-from-bank against a fresh reset.
+
+## Found while building
+
+- A `WorldSlot` mounts only on an executor that holds the same compiled `Module` value. Two workers that each loaded the same CPython file could not exchange snapshots. Workers that share a bank must share one `Engine` and `Module` (EC-460).
+- Hashing a snapshot reads every page, and Darwin then counts the shared pages again for that mapping. The bank should hold a fresh fork of the hashed snapshot (EC-461).
+- The first byte charge left out the function tables. The benchmark's own check failed, with footprint growth 0.2% above the charge, and the tables were added (EC-462).
