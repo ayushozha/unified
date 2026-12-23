@@ -47,6 +47,7 @@ members = [
   "lib/config",
   "lib/extension",
   "lib/gui",
+  "lib/inference-bridge",
   "lib/media",
   "lib/module-cache",
   "lib/napi",
