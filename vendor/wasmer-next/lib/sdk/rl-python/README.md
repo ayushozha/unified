@@ -36,6 +36,8 @@ assert view.readonly and view[0] == 5
 view.release()
 ```
 
+To read image, audio and tensor observations as NumPy arrays, see [observation frames](frames.md).
+
 Use `World.create(source, pages=2, fuel=1000)` for a single environment.
 Use `World.builder(source).pages(2).fuel(1000).compile()` for repeated creation.
 Each builder method returns a new configuration and leaves the original intact.

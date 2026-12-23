@@ -7992,6 +7992,7 @@ dependencies = [
  "tokio",
  "wasmer-sdk",
  "wasmer-world",
+ "wlk-observation-frames",
  "wlk-policy",
  "wlk-record",
  "wlk-syscalls",

@@ -18,6 +18,7 @@ wasmer-sdk = { path = "../native" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "time", "io-util", "macros", "sync"] }
 semver.workspace = true
+wlk-observation-frames = { version = "=0.0.2", path = "../../../wlk/crates/observation-frames" }
 wlk-policy = { version = "=0.0.2", path = "../../../wlk/crates/policy" }
 wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record" }
 wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }

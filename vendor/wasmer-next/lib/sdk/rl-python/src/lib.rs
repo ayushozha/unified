@@ -1,6 +1,7 @@
 //! Python bindings for Wasmer World. Guest execution runs without the GIL.
 
 mod commands;
+mod frames;
 use commands::{CommandWorld, DEFAULT_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use pyo3::{
     IntoPyObjectExt,
@@ -349,7 +350,9 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Program>()?;
     module.add_class::<World>()?;
     module.add_class::<Pool>()?;
-    module.add_class::<Snapshot>()
+    module.add_class::<Snapshot>()?;
+    module.add_function(wrap_pyfunction!(frames::describe_frame, module)?)?;
+    module.add_function(wrap_pyfunction!(frames::pool_snapshots, module)?)
 }
 
 fn transition(py: Python<'_>, step: wasmer_world::Step) -> PyResult<Py<PyAny>> {
