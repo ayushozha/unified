@@ -132,16 +132,18 @@ impl Registry {
     /// Read, verify and decode a resolved version.
     pub fn load(&self, entry: &Entry) -> Result<Environment, Error> {
         let path = self.blob_path(&entry.digest);
+        let mismatch = || corrupt(&path, "size or SHA-256 differs from the index");
+        let file = File::open(&path).map_err(io(&path))?;
+        if file.metadata().map_err(io(&path))?.len() != entry.size {
+            return Err(mismatch());
+        }
         // Hash and decode one private copy: a mapped file could change in between.
-        let mut webc = Vec::new();
-        File::open(&path)
-            .and_then(|file| {
-                file.take(entry.size.saturating_add(1))
-                    .read_to_end(&mut webc)
-            })
+        let mut webc = Vec::with_capacity(entry.size as usize);
+        file.take(entry.size)
+            .read_to_end(&mut webc)
             .map_err(io(&path))?;
-        if webc.len() as u64 != entry.size || digest(&webc) != entry.digest {
-            return Err(corrupt(&path, "size or SHA-256 differs from the index"));
+        if digest(&webc) != entry.digest {
+            return Err(mismatch());
         }
         let environment = Environment::from_webc(webc)?;
         let manifest = environment.manifest();
