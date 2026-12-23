@@ -6,7 +6,9 @@ use crate::{
 };
 use sha2::{Digest as _, Sha256};
 use std::{collections::VecDeque, thread, time::Instant};
-use wasmer_engine::{Engine, WorldSlot, compute_slot_memory_group_digest, compute_world_state_digest};
+use wasmer_engine::{
+    Engine, WorldSlot, compute_slot_memory_group_digest, compute_world_state_digest,
+};
 use wlk_failure_bank::{
     Config, Digest, Eviction, FailureBank, Insertion, Origin, Reason, Sample, Stats,
 };
@@ -23,6 +25,8 @@ const ACTIONS: usize = 8;
 struct Runner {
     exec: PyWorldExecutor,
     clean: Slot,
+    /// Off only to measure what the extra fork saves.
+    fork_after_hash: bool,
 }
 
 struct Failure {
@@ -39,11 +43,17 @@ fn digest(slot: &Slot) -> Digest {
     compute_world_state_digest(&compute_slot_memory_group_digest(slot), &context)
 }
 
-/// Upper bound: all committed memory plus the encoded files and kernel state.
-/// Pages shared with other snapshots are charged in full.
+/// Upper bound: all committed memory, the function tables and the encoded files and
+/// kernel state. Pages shared with other snapshots are charged in full.
 fn charge(slot: &Slot) -> u64 {
     let context = slot.context().encode().expect("encode context").len();
-    (slot.used_pages().bytes().0 + context) as u64
+    let tables: usize = slot
+        .group()
+        .tables()
+        .iter()
+        .map(|table| size_of_val(table.entries()))
+        .sum();
+    (slot.used_pages().bytes().0 + tables + context) as u64
 }
 
 impl Runner {
@@ -53,7 +63,11 @@ impl Runner {
         let (code, out) = exec.exec_python(PY_BRIDGE_SETUP);
         assert_eq!(code, 0, "setup failed: {out}");
         let clean = exec.checkpoint_slot();
-        Self { exec, clean }
+        Self {
+            exec,
+            clean,
+            fork_after_hash: true,
+        }
     }
 
     /// A second worker with its own store. It must share the first one's compiled
@@ -64,6 +78,7 @@ impl Runner {
         Self {
             exec: ThreadWorldPool::new(engine, module).into_blank_world_executor(files),
             clean: clean.clone(),
+            fork_after_hash: true,
         }
     }
 
@@ -118,8 +133,17 @@ impl Runner {
                 step: step as u32,
                 reason: Reason::Failure,
             };
+            let key = digest(&slot);
+            // Hashing mapped every page of `slot` into this process, and Darwin
+            // counts shared pages once per mapping. Bank a fresh copy-on-write fork,
+            // whose pages are not counted until they are read.
+            let slot = if self.fork_after_hash {
+                slot.fork_cow().expect("fork")
+            } else {
+                slot
+            };
             let added = bank
-                .insert(digest(&slot), charge(&slot), 1.0, origin, slot)
+                .insert(key, charge(&slot), 1.0, origin, slot)
                 .expect("insert");
             let end = digest(&self.exec.checkpoint_slot());
             return matches!(added, Insertion::Added { .. }).then_some(Failure {
@@ -290,12 +314,39 @@ fn restore_latency() {
     );
 }
 
-/// Physical memory of a full bank, and what eviction gives back.
+/// Bytes in host pages that differ from the clean state, over all banked snapshots.
+/// The process counters cannot show this: they count a shared page once per mapping
+/// that has read it, and miss a page that no mapping has read.
+fn changed_bytes(clean: &Slot, bank: &Bank) -> usize {
+    let page = wasmer_engine::host_page_size();
+    let clean = clean.memory().as_slice();
+    let mut seen = std::collections::HashSet::new();
+    let mut bytes = 0;
+    for sample in bank.sample(10_000, 0.0, 0).expect("sample") {
+        if seen.insert(sample.id) {
+            let pages = sample.snapshot.memory().as_slice().chunks(page).enumerate();
+            bytes += pages
+                .filter(|(i, data)| clean.get(i * page..(i + 1) * page) != Some(*data))
+                .count()
+                * page;
+        }
+    }
+    assert_eq!(seen.len(), bank.stats().entries);
+    bytes
+}
+
+/// Memory of a full bank, and what dropping it gives back. `UNIFIED_MODE` is `forked`
+/// or `hashed`, which banks the very mapping that was read to compute the digest.
 #[test]
 #[ignore = "run with benchmarks/wlk/failure_bank.py"]
 fn retained_memory() {
     const ENTRIES: usize = 64;
     let mut runner = Runner::new();
+    runner.fork_after_hash = match std::env::var("UNIFIED_MODE").expect("mode").as_str() {
+        "forked" => true,
+        "hashed" => false,
+        other => panic!("unknown mode {other}"),
+    };
     // Warm up so that the interpreter's own growth is not counted.
     fill(&mut runner, &bank(ENTRIES), ENTRIES);
     let empty = memory();
@@ -303,12 +354,14 @@ fn retained_memory() {
     fill(&mut runner, &bank, ENTRIES);
     let full = memory();
     let stats: Stats = bank.stats();
+    let changed = changed_bytes(&runner.clean, &bank);
     drop(bank);
     let freed = memory();
     println!(
         "BANK_MEMORY {}",
         serde_json::json!({
             "entries": stats.entries, "banked_bytes": stats.banked_bytes,
+            "changed_bytes": changed,
             "empty": empty, "full": full, "after_drop": freed
         })
     );

@@ -59,8 +59,14 @@ if __name__ == "__main__":
     with patch.dict(os.environ, UNIFIED_SAMPLES=str(RESTORES)):
         for mode in ("bank", "reset", "replay", "bank-step", "reset-step", "replay-step"):
             restores[mode] = measure(TEST + "restore_latency", mode, RESTORES)
-    retained = test("retained_memory")
-    memory = json.loads(retained.stdout.split("BANK_MEMORY ", 1)[1].splitlines()[0])
+    memory = {}
+    for mode in ("hashed", "forked"):
+        with patch.dict(os.environ, UNIFIED_MODE=mode):
+            retained = test("retained_memory")
+        if retained.returncode:
+            raise RuntimeError(retained.stderr[-2000:] + retained.stdout[-1500:])
+        memory[mode] = json.loads(retained.stdout.split("BANK_MEMORY ", 1)[1].splitlines()[0])
+    growth = {mode: row["full"][0] - row["empty"][0] for mode, row in memory.items()}
     end_to_end = test("failing_episodes_become_start_states")
 
     digests = {mode: row["sha256"] for mode, row in restores.items()}
@@ -102,9 +108,8 @@ if __name__ == "__main__":
             },
             {
                 "name": "Budget covers the retained memory",
-                "passed": retained.returncode == 0
-                and memory["full"][0] - memory["empty"][0] <= memory["banked_bytes"],
-                "detail": "Physical footprint growth of a full bank did not exceed the bytes charged to it.",
+                "passed": all(growth[mode] <= row["banked_bytes"] for mode, row in memory.items()),
+                "detail": f"Physical footprint growth of a full bank, in bytes, was {growth}, never above the bytes charged to it. The counters are not physical memory here: see changed_bytes for the pages that differ from the clean state.",
             },
         ],
         "Every process ran alone under the repository timing lock, but the machine was shared with other builds. Sampler rows: one process per sampler and size, a full store, 20,000 timed calls per operation or as many as fit in 5 s, timer resolution about 42 ns. Insert replaces the oldest entry. The scan is given its running total for free. Snapshots are empty there, so only bookkeeping is timed. Restore rows: 32 banked states from bankrupt OmniWorld episodes in CPython 3.13 with SQLite, visited in the same order in each mode, one process per mode. The first sample is reported apart. The -step rows include the next guest turn, because copy-on-write restores move cost into the first page faults.",
