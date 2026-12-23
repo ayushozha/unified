@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -36,7 +36,7 @@
 | 17. Durable Events, Queues & Streams | **7** | 0 | 0 | 0 | 0 | 7 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **6** | 0 | 0 | 0 | 0 | 6 |
-| 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
+| 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 1 | 0 | 1 | 3 |
 | 21. Workflow Execution (layer over sections 7, 14 and 17) | **8** | 0 | 0 | 0 | 0 | 8 |
 | 22. Real-Time Data Processing (layer over sections 5, 8 and 17) | **6** | 0 | 0 | 0 | 0 | 6 |
 | 23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6) | **7** | 0 | 0 | 0 | 0 | 7 |
@@ -450,7 +450,7 @@
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
-| `ACC-01` | High-throughput vLLM / SGLang continuous-batching bridge | `P0-Scale` | **Not Implemented** | — | Build async batched token/tool RPC client for vLLM/SGLang. |
+| `ACC-01` | High-throughput vLLM / SGLang continuous-batching bridge | `P0-Scale` | **Implemented** | `benchmarks/wlk/inference_bridge.py`, `vendor/wasmer-next/lib/inference-bridge/`, `records/ACC-01/02-experiment-and-benchmark.json` | Measured only on a local stand-in server. Real vLLM, SGLang and GPUs, Linux and TLS are not tested. A plain client behind a semaphore had 3.6% more throughput and used less memory at 30,000 worlds; the bridge made 15 times fewer HTTP calls. No Python SDK binding, token usage counts, reasoning text or routing across servers. |
 | `ACC-02` | Host-accelerated tensor/ONNX/embedding callouts | `P1` | **Not Implemented** | — | Add gated host tensor/embedding inference import. |
 | `ACC-03` | Co-located GPU-node CPU governor (wasmer-rolloutd) | `P0-Scale` | **Not Implemented** | — | Add cgroup/cpuset reserve guard leaving GPU driver cores untouched. |
 | `ACC-04` | ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through | `P1` | **Partially Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `ARM64 NEON 128-bit SIMD validated in Forge-1M` | Benchmark x86_64 AVX2/AVX-512 codegen on Linux. |

@@ -5175,10 +5175,15 @@
       "description": "Multiplex 30k+ paused CPU worlds into GPU inference servers.",
       "priority": "P0",
       "tier": "P0-Scale",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Build async batched token/tool RPC client for vLLM/SGLang."
+      "status": "Implemented",
+      "code_locations": [
+        "benchmarks/wlk/inference_bridge.py",
+        "vendor/wasmer-next/lib/inference-bridge/"
+      ],
+      "evidence": [
+        "records/ACC-01/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Measured only on a local stand-in server. Real vLLM, SGLang and GPUs, Linux and TLS are not tested. A plain client behind a semaphore had 3.6% more throughput and used less memory at 30,000 worlds; the bridge made 15 times fewer HTTP calls. No Python SDK binding, token usage counts, reasoning text or routing across servers."
     },
     {
       "id": "ACC-02",
