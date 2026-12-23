@@ -8215,6 +8215,7 @@ dependencies = [
 name = "wasmer-world"
 version = "8.0.0-alpha.1"
 dependencies = [
+ "base64 0.23.1",
  "futures",
  "libc",
  "rayon",
@@ -8224,6 +8225,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "wasmer-engine",
+ "wlk-observation-frames",
  "wlk-record",
  "wlk-syscalls",
 ]
@@ -8801,6 +8803,14 @@ dependencies = [
  "wlk-vfs",
  "wlk-vnet",
  "wlk-wait",
+]
+
+[[package]]
+name = "wlk-observation-frames"
+version = "0.0.2"
+dependencies = [
+ "crc32fast",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
