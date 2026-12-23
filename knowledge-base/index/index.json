@@ -1346,9 +1346,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/record",
       "files": 10,
-      "lines": 3193,
+      "lines": 3195,
       "fns": 125,
-      "pub_fns": 37,
+      "pub_fns": 39,
       "flag_file_counts": {
         "unsafe": 1,
         "mmap-cow": 0,
@@ -1358,6 +1358,26 @@
         "asyncify": 0,
         "locks": 2,
         "panics": 4
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-state-store",
+      "crate": "wlk-state-store",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/state-store",
+      "files": 4,
+      "lines": 1107,
+      "fns": 45,
+      "pub_fns": 7,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
       }
     },
     {

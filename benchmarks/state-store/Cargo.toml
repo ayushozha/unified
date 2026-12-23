@@ -1,0 +1,19 @@
+[package]
+name = "state-store-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Kept out of the runtime's workspaces, so SQLite never enters their lockfiles.
+[workspace]
+
+[dependencies]
+libc = "0.2"
+# The de facto standard Rust binding. `bundled` builds upstream SQLite: Apple's
+# copy answers `PRAGMA fullfsync` with F_BARRIERFSYNC, which does not wait for
+# the device, so its numbers would not be comparable.
+rusqlite = { version = "0.44", features = ["bundled"] }
+wlk-state-store = { path = "../../vendor/wasmer-next/wlk/crates/state-store" }
+
+[profile.release]
+debug = false

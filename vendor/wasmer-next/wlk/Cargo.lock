@@ -1289,6 +1289,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wlk-state-store"
+version = "0.0.2"
+dependencies = [
+ "bincode",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "wlk-record",
+]
+
+[[package]]
 name = "wlk-stdio-web"
 version = "0.0.2"
 dependencies = [

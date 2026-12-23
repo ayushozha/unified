@@ -20,6 +20,7 @@ members = [
   "crates/trace",
   "crates/record",
   "crates/policy",
+  "crates/state-store",
   "crates/checkpoint",
   "crates/native",
   "crates/world-lifecycle",

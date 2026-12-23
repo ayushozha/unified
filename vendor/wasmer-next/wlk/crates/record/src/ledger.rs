@@ -563,7 +563,8 @@ fn now() -> u64 {
         .map_or(0, |d| d.as_nanos() as u64)
 }
 
-fn sync(file: &File, policy: SyncPolicy) -> io::Result<()> {
+/// Flush `file` as `policy` asks.
+pub fn sync(file: &File, policy: SyncPolicy) -> io::Result<()> {
     match policy {
         SyncPolicy::None => Ok(()),
         // Rust's std issues F_FULLFSYNC here on Apple targets.
@@ -583,7 +584,8 @@ fn sync(file: &File, policy: SyncPolicy) -> io::Result<()> {
     }
 }
 
-fn sync_parent(path: &Path) -> io::Result<()> {
+/// Flush the directory entry of `path`, after creating or renaming it.
+pub fn sync_parent(path: &Path) -> io::Result<()> {
     match path.parent().filter(|p| !p.as_os_str().is_empty()) {
         Some(dir) => File::open(dir)?.sync_all(),
         None => File::open(".")?.sync_all(),
