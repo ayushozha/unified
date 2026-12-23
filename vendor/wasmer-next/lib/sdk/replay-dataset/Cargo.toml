@@ -1,0 +1,26 @@
+[package]
+name = "wasmer-replay-dataset"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Export recorded episodes and branch trees to Arrow and Parquet"
+
+[dependencies]
+arrow-array = { version = "60", default-features = false }
+arrow-ipc = { version = "60", default-features = false }
+arrow-schema = { version = "60", default-features = false }
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tempfile.workspace = true
+thiserror.workspace = true
+wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record" }
+
+[dev-dependencies]
+base64.workspace = true
+libc.workspace = true
+sha2.workspace = true
+wasmer-world = { path = "../world" }
+wlk-syscalls.workspace = true
