@@ -1,0 +1,20 @@
+[package]
+name = "wlk-state-store"
+version.workspace = true
+description = "Versioned records and fenced leases in one crash-consistent store"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bincode.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+wlk-record = { version = "=0.0.2", path = "../record", features = ["ledger"] }
+
+[dev-dependencies]
+tempfile.workspace = true
