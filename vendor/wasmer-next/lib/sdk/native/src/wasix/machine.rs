@@ -43,6 +43,8 @@ pub(crate) struct MachineConfig {
     pub(crate) native_network: bool,
     /// No exit, loopback only ([`crate::net::Network::offline`]).
     pub(crate) offline: bool,
+    /// The embedder's own namespace ([`crate::net::Network::namespace`]).
+    pub(crate) namespace: Option<crate::net::Namespace>,
     /// The network's layers, innermost first.
     #[cfg_attr(all(feature = "sys", not(unix)), allow(dead_code))]
     pub(crate) layers: Vec<NetLayer>,
@@ -68,6 +70,16 @@ impl MachineConfig {
         use crate::net::{Exit, Layer};
         let native_network = matches!(exit, Exit::Host);
         let offline = matches!(exit, Exit::Offline);
+        let namespace = match exit {
+            Exit::Namespace(net) => Some(net.clone()),
+            _ => None,
+        };
+        // The namespace already has its policy; a second one would silently do nothing.
+        if namespace.is_some() && resources.rules.is_some() {
+            return Err(Error::InvalidArgument {
+                message: "a `namespace()` network brings its own rules".into(),
+            });
+        }
         let user = match wasix.user {
             // `(uid_t)-1` means "unchanged" to `setreuid` and friends, never an id.
             Some((uid, gid)) if uid == u32::MAX || gid == u32::MAX => {
@@ -173,6 +185,7 @@ impl MachineConfig {
             wasix1_http_client: wasix.http_client,
             native_network,
             offline,
+            namespace,
             layers,
         })
     }

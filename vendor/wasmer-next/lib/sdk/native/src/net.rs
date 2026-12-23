@@ -92,6 +92,17 @@ pub(crate) enum Exit {
     /// Nowhere: loopback only.
     Offline,
     Provider(DynNetworkProvider),
+    /// A namespace the embedder made, such as one on a virtual switch.
+    Namespace(Namespace),
+}
+
+#[derive(Clone)]
+pub(crate) struct Namespace(pub(crate) Arc<wlk_vnet::Net>);
+
+impl std::fmt::Debug for Namespace {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Namespace")
+    }
 }
 
 impl Network {
@@ -117,6 +128,14 @@ impl Network {
     #[must_use]
     pub fn provider(provider: DynNetworkProvider) -> Self {
         Self::exit(Exit::Provider(provider))
+    }
+
+    /// An existing namespace, such as one of a virtual switch, with the routes, peers and
+    /// admission policy it was made with. It takes no layers, sandbox rules or published
+    /// ports: those belong to whoever made the namespace.
+    #[must_use]
+    pub fn namespace(net: Arc<wlk_vnet::Net>) -> Self {
+        Self::exit(Exit::Namespace(Namespace(net)))
     }
 
     fn exit(exit: Exit) -> Self {
