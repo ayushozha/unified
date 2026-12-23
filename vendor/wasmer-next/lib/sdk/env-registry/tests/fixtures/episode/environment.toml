@@ -1,0 +1,30 @@
+name = "scalar-episode"
+version = "1.0.0"
+description = "Add actions to a seeded counter. The verifier alone knows the target."
+seed = "caller"
+
+[modules]
+environment = "../../../../world/tests/fixtures/episode.wat"
+verifier = "grade.wat"
+
+[entrypoint]
+module = "environment"
+protocol = "scalar"
+
+[verifier]
+module = "verifier"
+export = "grade"
+
+[observation]
+type = "discrete"
+n = 4294967296
+start = -2147483648
+
+# 2 ends the episode and 3 cuts it short.
+[action]
+type = "discrete"
+n = 4
+
+[limits]
+pages = 1
+fuel = 1000

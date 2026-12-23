@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-20",
+  "timestamp_utc": "2026-12-23T07:57:02Z",
+  "touched_crates": [
+    "wasmer-env-registry"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/wlk/environment_registry.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-env-registry/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-450-environment-registry.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/RL-20/01-research.md",
+    "records/RL-20/02-experiment-and-benchmark.json",
+    "records/RL-20/03-blast-radius.json",
+    "records/RL-20/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/env-registry/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/env-registry/README.md",
+    "vendor/wasmer-next/lib/sdk/env-registry/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/src/manifest.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/src/package.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/src/registry.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/tests/registry.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/tests/measure.rs",
+    "vendor/wasmer-next/lib/sdk/env-registry/tests/fixtures/episode/environment.toml",
+    "vendor/wasmer-next/lib/sdk/env-registry/tests/fixtures/episode/grade.wat"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_env_registry::Manifest",
+    "wasmer_env_registry::EntryPoint",
+    "wasmer_env_registry::Protocol",
+    "wasmer_env_registry::Verifier",
+    "wasmer_env_registry::Space",
+    "wasmer_env_registry::SeedPolicy",
+    "wasmer_env_registry::Limits",
+    "wasmer_env_registry::Environment",
+    "wasmer_env_registry::Programs",
+    "wasmer_env_registry::Registry",
+    "wasmer_env_registry::Entry",
+    "wasmer_env_registry::Error"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Memory",
+      "verification": "No unsafe code outside the macOS memory probe in the ignored benchmark. A package is read into one buffer of the indexed size after the file length is checked. The first version grew that buffer step by step; macOS kept the freed pieces and 8 MiB loads ended at 265 MB. With one buffer the process stayed at 75 MB after 401 loads."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Determinism",
+      "verification": "The same input packs to the same bytes. Page and fuel limits and the seed policy travel with the package. An episode from the registry matched the loose source step by step, including final memory. The verifier is a separate program with its own memory."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Security",
+      "verification": "Tests refuse flipped, cut, extended and swapped blobs, an index line pointing at another package, damaged index files, names that are paths, unlisted capabilities, and every truncation plus four values at every byte of a package without a panic. Not covered: someone who can write both the blob and its index line (needs signatures, SEC-21), and publisher-chosen limits, which have no host cap."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platform",
+      "verification": "Built and tested on macOS arm64 only. Uses std file locks and renames; Unix-only parts (file mode, directory sync) are behind cfg. Linux and Windows were not built."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "Uses the world crate's existing Cranelift setup. No compiler or engine file changed."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "A new crate that nothing depends on. The root Cargo.toml gains one member and Cargo.lock one package entry. No third-party crate was added."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Latency",
+      "verification": "No existing path changed. Small package: resolve and verified load took 93 and 52 us at p50 inside a warm load of 2.28 ms, against 2.31 ms from loose WAT. With 8 MiB of module data a warm load took 43.2 ms against 31.2 ms from loose Wasm, a real cost of hashing and copying, and 61.1 ms from loose WAT. Stepping a loaded world is unchanged."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "git revert -m 1 <merge_sha> removes the crate and its two workspace lines. Nothing depends on it. Not executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "CARGO_TARGET_DIR=<own> cargo +nightly test --offline --locked -p wasmer-env-registry",
+      "passed": true,
+      "summary": "11 integration tests and 1 README example passed; 2 benchmarks ignored. Without the file lock the two-process test fails, and without the digest check the tamper test fails."
+    },
+    {
+      "command": "CARGO_TARGET_DIR=<own> cargo +nightly test --offline --locked -p wasmer-world",
+      "passed": true,
+      "summary": "59 passed, 0 failed, 6 ignored."
+    },
+    {
+      "command": "CARGO_TARGET_DIR=<own> cargo +nightly test --offline --locked -p wasmer-package --lib -- --skip load_a_tarball --skip load_old_cowsay",
+      "passed": true,
+      "summary": "49 passed. The two skipped tests fail in this checkout because the wasmer-test-files folder is absent; this change does not touch the crate."
+    },
+    {
+      "command": "cargo clippy --offline --locked -p wasmer-env-registry --all-targets --no-deps -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check src/*.rs tests/*.rs",
+      "passed": true,
+      "summary": "clean"
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds.",
+    "Publishing over a network filesystem.",
+    "Serving the directory over HTTP.",
+    "Loads with a cold disk cache.",
+    "The revert command."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

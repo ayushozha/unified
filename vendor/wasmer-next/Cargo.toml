@@ -50,6 +50,7 @@ members = [
   "lib/media",
   "lib/module-cache",
   "lib/napi",
+  "lib/sdk/env-registry",
   "lib/sdk/native",
   "lib/sdk/world",
   "lib/sdk/world-lifecycle",

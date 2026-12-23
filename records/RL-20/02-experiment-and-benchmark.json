@@ -1,0 +1,370 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-20",
+  "capability_ids": [
+    "RL-20"
+  ],
+  "timestamp_utc": "2026-12-23T07:57:02Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/environment_registry.py",
+  "method": "9 fresh release processes per mode and size, in rotating order. A sample opens the source, compiles the environment and its verifier and creates one world. Running the world is outside the timer. 'wat' reads the loose WAT files as the repo does today, 'wasm' reads the same modules already converted, 'registry' opens the registry, resolves ^1, verifies the package and compiles it. Cold is the first sample in a process. The files were written moments earlier, so cold does not include reading from the disk. resolve_ns_by_versions reads one index file with that many versions. publish_ns covers 101 publishes with full disk syncs into a growing index. Other builds were running on the machine, so tails are contended.",
+  "baseline_metrics": {
+    "small": {
+      "wat": {
+        "cold_ns": {
+          "n": 9,
+          "mean": 6002981.44,
+          "p50": 2715792,
+          "p95": 29625417,
+          "p99": 29625417,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_ns": {
+          "n": 1800,
+          "mean": 2717089.38,
+          "p50": 2306875,
+          "p95": 4189333,
+          "p99": 11310584,
+          "p99.9": 33751039,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4702736,
+            "rss": 16285696
+          },
+          "live": {
+            "ri_phys_footprint": 7012904,
+            "rss": 18612224
+          }
+        }
+      },
+      "wasm": {
+        "cold_ns": {
+          "n": 9,
+          "mean": 8380490.67,
+          "p50": 2725000,
+          "p95": 53354750,
+          "p99": 53354750,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_ns": {
+          "n": 1800,
+          "mean": 3264765.4,
+          "p50": 2280459,
+          "p95": 5352917,
+          "p99": 32396042,
+          "p99.9": 56360959,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4702736,
+            "rss": 16285696
+          },
+          "live": {
+            "ri_phys_footprint": 6947368,
+            "rss": 18546688
+          }
+        }
+      }
+    },
+    "8 MiB": {
+      "wat": {
+        "cold_ns": {
+          "n": 9,
+          "mean": 77132865.89,
+          "p50": 59865000,
+          "p95": 209004208,
+          "p99": 209004208,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_ns": {
+          "n": 180,
+          "mean": 76647384.93,
+          "p50": 61051167,
+          "p95": 165400166,
+          "p99": 206530666,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 55345752,
+            "rss": 66895872
+          },
+          "live": {
+            "ri_phys_footprint": 73466456,
+            "rss": 85032960
+          }
+        }
+      },
+      "wasm": {
+        "cold_ns": {
+          "n": 9,
+          "mean": 43097467.56,
+          "p50": 39993292,
+          "p95": 127432875,
+          "p99": 127432875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "warm_ns": {
+          "n": 180,
+          "mean": 38410620.38,
+          "p50": 31182917,
+          "p95": 84098000,
+          "p99": 106127500,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 55296600,
+            "rss": 66797568
+          },
+          "live": {
+            "ri_phys_footprint": 73548376,
+            "rss": 85114880
+          }
+        }
+      }
+    }
+  },
+  "candidate_metrics": {
+    "small": {
+      "cold_ns": {
+        "n": 9,
+        "mean": 2940625,
+        "p50": 2709666,
+        "p95": 4165042,
+        "p99": 4165042,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_ns": {
+        "n": 1800,
+        "mean": 2426761.38,
+        "p50": 2277083,
+        "p95": 3424542,
+        "p99": 5642333,
+        "p99.9": 12427263,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 4669968,
+          "rss": 16252928
+        },
+        "live": {
+          "ri_phys_footprint": 6816296,
+          "rss": 18448384
+        }
+      },
+      "cold_resolve_ns": {
+        "n": 9,
+        "mean": 135972.22,
+        "p50": 119375,
+        "p95": 276208,
+        "p99": 276208,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_resolve_ns": {
+        "n": 1800,
+        "mean": 95207.78,
+        "p50": 92750,
+        "p95": 131750,
+        "p99": 185792,
+        "p99.9": 300543,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "cold_load_ns": {
+        "n": 9,
+        "mean": 100606.56,
+        "p50": 85208,
+        "p95": 256792,
+        "p99": 256792,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_load_ns": {
+        "n": 1800,
+        "mean": 52329.58,
+        "p50": 51542,
+        "p95": 65000,
+        "p99": 95583,
+        "p99.9": 156671,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "package_bytes": 2475
+    },
+    "8 MiB": {
+      "cold_ns": {
+        "n": 9,
+        "mean": 48760953.67,
+        "p50": 34566208,
+        "p95": 87087666,
+        "p99": 87087666,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_ns": {
+        "n": 180,
+        "mean": 49268498.34,
+        "p50": 43169625,
+        "p95": 96553125,
+        "p99": 120950666,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 55345752,
+          "rss": 66863104
+        },
+        "live": {
+          "ri_phys_footprint": 73400944,
+          "rss": 84983808
+        }
+      },
+      "cold_resolve_ns": {
+        "n": 9,
+        "mean": 190171.22,
+        "p50": 185542,
+        "p95": 292125,
+        "p99": 292125,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_resolve_ns": {
+        "n": 180,
+        "mean": 143561.32,
+        "p50": 135708,
+        "p95": 210584,
+        "p99": 388125,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "cold_load_ns": {
+        "n": 9,
+        "mean": 11898958.22,
+        "p50": 10697833,
+        "p95": 18327750,
+        "p99": 18327750,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_load_ns": {
+        "n": 180,
+        "mean": 11746498.66,
+        "p50": 10454708,
+        "p95": 19930333,
+        "p99": 32430500,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "package_bytes": 8391108
+    },
+    "resolve_ns_by_versions": {
+      "1": {
+        "n": 101,
+        "mean": 19586.6,
+        "p50": 18750,
+        "p95": 25041,
+        "p99": 27084,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "100": {
+        "n": 101,
+        "mean": 77843.22,
+        "p50": 66416,
+        "p95": 145167,
+        "p99": 171166,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "1000": {
+        "n": 101,
+        "mean": 642415.39,
+        "p50": 538500,
+        "p95": 1304875,
+        "p99": 2458334,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      }
+    },
+    "publish_ns": {
+      "n": 101,
+      "mean": 24632806.54,
+      "p50": 23407375,
+      "p95": 33682500,
+      "p99": 35523875,
+      "p99.9": null,
+      "p99.99": null,
+      "hdr_significant_digits": 3
+    },
+    "load_average_1m": {
+      "before": "55.40",
+      "after": "68.78"
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Same episodes (small)",
+      "passed": true,
+      "detail": "Every process reset and stepped 201 freshly loaded worlds. All 27 processes gave the transition SHA-256 ['2ad91a59e7ba2aa8cf01eb50190ab659b0218cdd48eab5db0deef6ad4acfa152']."
+    },
+    {
+      "name": "Same episodes (8 MiB)",
+      "passed": true,
+      "detail": "Every process reset and stepped 21 freshly loaded worlds. All 27 processes gave the transition SHA-256 ['93ff5adbd0a6adf1d214df0ad02575cc4d810b2bc66d15b03da1b18514f44100']."
+    }
+  ],
+  "verdict": "PASS",
+  "competitor_comparisons": [
+    {
+      "name": "Prime Intellect Environments Hub",
+      "result": "NOT MEASURED",
+      "reason": "Hosted service. This pass allows no network calls or downloads."
+    },
+    {
+      "name": "Hugging Face Hub",
+      "result": "NOT MEASURED",
+      "reason": "Hosted service. This pass allows no network calls or downloads."
+    }
+  ]
+}

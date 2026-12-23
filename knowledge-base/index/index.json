@@ -781,6 +781,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-env-registry",
+      "crate": "wasmer-env-registry",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/env-registry",
+      "files": 4,
+      "lines": 685,
+      "fns": 30,
+      "pub_fns": 17,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-sdk-js",
       "crate": "wasmer-sdk-js",
       "tree": "wasmer-next",
