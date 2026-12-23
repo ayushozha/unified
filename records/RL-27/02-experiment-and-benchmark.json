@@ -1,0 +1,980 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-27",
+  "capability_ids": [
+    "RL-27"
+  ],
+  "timestamp_utc": "2026-12-23T08:02:06Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "FRAMES_PYTHON=<python with numpy, gymnasium> PYTHONPATH=<unpacked wasmer_rl wheel> python3 benchmarks/wlk/observation_frames.py",
+  "method": "5 fresh release processes per content and path, run one at a time under the shared timing lock while other builders compiled, so the machine was contended. The first sample of each process is reported separately. Deliver starts after the guest step and ends when the bytes are ready to read. Read all adds one pass over every word, which includes the page faults a mapped view defers. The JSON path encodes base64, serializes, parses and decodes in Rust without a socket; it stands in for the existing OpenEnv JSON transport, which carries only integers today. Copied payload bytes are counted by the code, not by hardware. The batch baseline copies each world's bytes and concatenates them. Vector runners step eight environments that paint the same screen: NumPy in Python for Gymnasium, a Wasm guest for Wasmer.",
+  "baseline_metrics": {
+    "load_average": {
+      "before": [
+        78.13,
+        95.71,
+        115.71
+      ],
+      "after": [
+        48.32,
+        85.85,
+        111.19
+      ]
+    },
+    "copied_bytes": {
+      "84x84x4_u8": {
+        "payload_bytes": 28224,
+        "payload_bytes_copied_per_delivery": 28224,
+        "heap_bytes_requested_per_delivery": 28224,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 2202.04,
+          "p50": 2125,
+          "p95": 2416,
+          "p99": 2875,
+          "p99.9": 10007,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 2480.47,
+          "p50": 2417,
+          "p95": 2709,
+          "p99": 3291,
+          "p99.9": 10711,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 12142.18,
+          "p50": 11375,
+          "p95": 16041,
+          "p99": 20208,
+          "p99.9": 43679,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 5349.8,
+          "p50": 5500,
+          "p95": 5666,
+          "p99": 5666,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 454124.9,
+        "deliveries_read_in_full_per_second": 403148.8,
+        "steps_delivered_and_read_per_second": 68387.1,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4637200,
+            "rss": 14663680
+          },
+          "live": {
+            "ri_phys_footprint": 4735504,
+            "rss": 14761984
+          }
+        },
+        "sha256": [
+          "76d99c79089c517d93c8225a6fbf3da653493b474ab932e07d19dbe95991a541"
+        ]
+      },
+      "224x224x3_u8": {
+        "payload_bytes": 150528,
+        "payload_bytes_copied_per_delivery": 150528,
+        "heap_bytes_requested_per_delivery": 150528,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 8285.1,
+          "p50": 7917,
+          "p95": 11250,
+          "p99": 13208,
+          "p99.9": 26383,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 9863.83,
+          "p50": 9459,
+          "p95": 12792,
+          "p99": 14917,
+          "p99.9": 28095,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 29231.24,
+          "p50": 28042,
+          "p95": 36291,
+          "p99": 43917,
+          "p99.9": 73535,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 21516.8,
+          "p50": 20542,
+          "p95": 23667,
+          "p99": 23667,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 120698.6,
+        "deliveries_read_in_full_per_second": 101380.5,
+        "steps_delivered_and_read_per_second": 25578.7,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4768272,
+            "rss": 14794752
+          },
+          "live": {
+            "ri_phys_footprint": 5292560,
+            "rss": 15319040
+          }
+        },
+        "sha256": [
+          "b0f515cf5f030b02c49d600586bd7f9fe7b0c3b93c8d48dbd4f0f8c7f374ccf7"
+        ]
+      },
+      "1080p_rgb_u8": {
+        "payload_bytes": 6220800,
+        "payload_bytes_copied_per_delivery": 6220800,
+        "heap_bytes_requested_per_delivery": 6220800,
+        "deliver_ns": {
+          "n": 500,
+          "mean": 539730.74,
+          "p50": 465792,
+          "p95": 852458,
+          "p99": 2502208,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 500,
+          "mean": 645542.59,
+          "p50": 557292,
+          "p95": 1065542,
+          "p99": 2875583,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 500,
+          "mean": 1315763.86,
+          "p50": 1182541,
+          "p95": 2031833,
+          "p99": 3680584,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 1025000,
+          "p50": 985625,
+          "p95": 1460875,
+          "p99": 1460875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 1852.8,
+        "deliveries_read_in_full_per_second": 1549.1,
+        "steps_delivered_and_read_per_second": 509.9,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 10879504,
+            "rss": 20873216
+          },
+          "live": {
+            "ri_phys_footprint": 23331392,
+            "rss": 33308672
+          }
+        },
+        "sha256": [
+          "a0ad8e216cd19aee51f6973ec0b53bee3305c063681206b8a540f8b013c8ac8e"
+        ]
+      },
+      "audio_1s_48khz_stereo_i16": {
+        "payload_bytes": 192000,
+        "payload_bytes_copied_per_delivery": 192000,
+        "heap_bytes_requested_per_delivery": 192000,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 14801.49,
+          "p50": 12708,
+          "p95": 14708,
+          "p99": 30709,
+          "p99.9": 410111,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 17668.46,
+          "p50": 15375,
+          "p95": 17625,
+          "p99": 36251,
+          "p99.9": 792575,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 47205.57,
+          "p50": 41209,
+          "p95": 55209,
+          "p99": 115959,
+          "p99.9": 1401855,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 29283.4,
+          "p50": 29167,
+          "p95": 31875,
+          "p99": 31875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 67560.7,
+        "deliveries_read_in_full_per_second": 56598.0,
+        "steps_delivered_and_read_per_second": 15414.5,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 5030416,
+            "rss": 15056896
+          },
+          "live": {
+            "ri_phys_footprint": 5669392,
+            "rss": 15695872
+          }
+        },
+        "sha256": [
+          "ce57b7efebcc9234d11de1785bb5f098fa3fdff645762b5e7efb86cf51d00125"
+        ]
+      },
+      "batch_64x84x84x4_u8": {
+        "payload_bytes": 1806336,
+        "payload_bytes_copied_per_delivery": 3612672,
+        "heap_bytes_requested_per_delivery": 3627520,
+        "deliver_ns": {
+          "n": 1000,
+          "mean": 182280.77,
+          "p50": 171375,
+          "p95": 240209,
+          "p99": 315083,
+          "p99.9": 380415,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 1000,
+          "mean": 201143.76,
+          "p50": 190416,
+          "p95": 261999,
+          "p99": 335208,
+          "p99.9": 397823,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 1000,
+          "mean": 499415.86,
+          "p50": 445916,
+          "p95": 689167,
+          "p99": 804083,
+          "p99.9": 1682431,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 433583.4,
+          "p50": 431708,
+          "p95": 498875,
+          "p99": 498875,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 5486.0,
+        "deliveries_read_in_full_per_second": 4971.6,
+        "steps_delivered_and_read_per_second": 1427.4,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 5046872,
+            "rss": 15040512
+          },
+          "live": {
+            "ri_phys_footprint": 17465968,
+            "rss": 27443200
+          }
+        },
+        "sha256": [
+          "4f959e755d1fb736cc481bfebf2ba96e558f0dece22107c551a3500beb58cad0"
+        ]
+      }
+    },
+    "json_base64": {
+      "84x84x4_u8": {
+        "payload_bytes": 28224,
+        "payload_bytes_copied_per_delivery": 103506,
+        "heap_bytes_requested_per_delivery": 178928,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 37337.23,
+          "p50": 32417,
+          "p95": 40291,
+          "p99": 82042,
+          "p99.9": 757247,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 37606.85,
+          "p50": 32667,
+          "p95": 40624,
+          "p99": 82501,
+          "p99.9": 757759,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 16716.23,
+          "p50": 13583,
+          "p95": 23958,
+          "p99": 64083,
+          "p99.9": 199167,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 69366.8,
+          "p50": 54458,
+          "p95": 131833,
+          "p99": 131833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 26782.9,
+        "deliveries_read_in_full_per_second": 26590.9,
+        "steps_delivered_and_read_per_second": 18408.4,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4768296,
+            "rss": 14745600
+          },
+          "live": {
+            "ri_phys_footprint": 5259792,
+            "rss": 15286272
+          }
+        },
+        "sha256": [
+          "76d99c79089c517d93c8225a6fbf3da653493b474ab932e07d19dbe95991a541"
+        ]
+      },
+      "224x224x3_u8": {
+        "payload_bytes": 150528,
+        "payload_bytes_copied_per_delivery": 551954,
+        "heap_bytes_requested_per_delivery": 953520,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 165970.34,
+          "p50": 163542,
+          "p95": 177625,
+          "p99": 243125,
+          "p99.9": 469247,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 167756.28,
+          "p50": 165333,
+          "p95": 179500,
+          "p99": 245042,
+          "p99.9": 473599,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 32003.07,
+          "p50": 29959,
+          "p95": 41667,
+          "p99": 66167,
+          "p99.9": 143999,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 206858.4,
+          "p50": 201333,
+          "p95": 225917,
+          "p99": 225917,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 6025.2,
+        "deliveries_read_in_full_per_second": 5961.0,
+        "steps_delivered_and_read_per_second": 5006.0,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4882960,
+            "rss": 14909440
+          },
+          "live": {
+            "ri_phys_footprint": 6881808,
+            "rss": 16941056
+          }
+        },
+        "sha256": [
+          "b0f515cf5f030b02c49d600586bd7f9fe7b0c3b93c8d48dbd4f0f8c7f374ccf7"
+        ]
+      },
+      "1080p_rgb_u8": {
+        "payload_bytes": 6220800,
+        "payload_bytes_copied_per_delivery": 22809618,
+        "heap_bytes_requested_per_delivery": 39398576,
+        "deliver_ns": {
+          "n": 500,
+          "mean": 9813031.33,
+          "p50": 9270834,
+          "p95": 13570333,
+          "p99": 22160334,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 500,
+          "mean": 9917102.01,
+          "p50": 9375958,
+          "p95": 13671333,
+          "p99": 22266084,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 500,
+          "mean": 1461165.76,
+          "p50": 1351916,
+          "p95": 2121916,
+          "p99": 4223458,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 11092133.2,
+          "p50": 10454250,
+          "p95": 14539166,
+          "p99": 14539166,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 101.9,
+        "deliveries_read_in_full_per_second": 100.8,
+        "steps_delivered_and_read_per_second": 87.9,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 10945064,
+            "rss": 20955136
+          },
+          "live": {
+            "ri_phys_footprint": 42074664,
+            "rss": 52117504
+          }
+        },
+        "sha256": [
+          "a0ad8e216cd19aee51f6973ec0b53bee3305c063681206b8a540f8b013c8ac8e"
+        ]
+      },
+      "audio_1s_48khz_stereo_i16": {
+        "payload_bytes": 192000,
+        "payload_bytes_copied_per_delivery": 704018,
+        "heap_bytes_requested_per_delivery": 1216176,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 279431.92,
+          "p50": 252625,
+          "p95": 322917,
+          "p99": 843083,
+          "p99.9": 5963775,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 282132.02,
+          "p50": 255292,
+          "p95": 328334,
+          "p99": 845875,
+          "p99.9": 5963775,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 48796.66,
+          "p50": 43166,
+          "p95": 76917,
+          "p99": 135417,
+          "p99.9": 891903,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 355100.2,
+          "p50": 318792,
+          "p95": 577167,
+          "p99": 577167,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 3578.7,
+        "deliveries_read_in_full_per_second": 3544.4,
+        "steps_delivered_and_read_per_second": 3021.8,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4866600,
+            "rss": 14876672
+          },
+          "live": {
+            "ri_phys_footprint": 7258664,
+            "rss": 17268736
+          }
+        },
+        "sha256": [
+          "ce57b7efebcc9234d11de1785bb5f098fa3fdff645762b5e7efb86cf51d00125"
+        ]
+      }
+    }
+  },
+  "candidate_metrics": {
+    "load_average": {
+      "before": [
+        78.13,
+        95.71,
+        115.71
+      ],
+      "after": [
+        48.32,
+        85.85,
+        111.19
+      ]
+    },
+    "framed_view": {
+      "84x84x4_u8": {
+        "payload_bytes": 28224,
+        "payload_bytes_copied_per_delivery": 0,
+        "heap_bytes_requested_per_delivery": 0,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 581.26,
+          "p50": 541,
+          "p95": 708,
+          "p99": 875,
+          "p99.9": 6083,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 1969.24,
+          "p50": 1875,
+          "p95": 2334,
+          "p99": 3791,
+          "p99.9": 8375,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 12510.54,
+          "p50": 11917,
+          "p95": 16333,
+          "p99": 19958,
+          "p99.9": 41439,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 1524.8,
+          "p50": 1458,
+          "p95": 1833,
+          "p99": 1833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 1720399.9,
+        "deliveries_read_in_full_per_second": 507809.7,
+        "steps_delivered_and_read_per_second": 69061.8,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4833832,
+            "rss": 14843904
+          },
+          "live": {
+            "ri_phys_footprint": 4866576,
+            "rss": 14893056
+          }
+        },
+        "sha256": [
+          "76d99c79089c517d93c8225a6fbf3da653493b474ab932e07d19dbe95991a541"
+        ]
+      },
+      "224x224x3_u8": {
+        "payload_bytes": 150528,
+        "payload_bytes_copied_per_delivery": 0,
+        "heap_bytes_requested_per_delivery": 0,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 642.67,
+          "p50": 583,
+          "p95": 709,
+          "p99": 1584,
+          "p99.9": 6711,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 7751.32,
+          "p50": 7459,
+          "p95": 9208,
+          "p99": 13208,
+          "p99.9": 29007,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 30612.31,
+          "p50": 28375,
+          "p95": 36416,
+          "p99": 59667,
+          "p99.9": 123967,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 1641.8,
+          "p50": 1583,
+          "p95": 1917,
+          "p99": 1917,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 1556005.6,
+        "deliveries_read_in_full_per_second": 129010.2,
+        "steps_delivered_and_read_per_second": 26066.4,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 4915752,
+            "rss": 14942208
+          },
+          "live": {
+            "ri_phys_footprint": 5112360,
+            "rss": 15138816
+          }
+        },
+        "sha256": [
+          "b0f515cf5f030b02c49d600586bd7f9fe7b0c3b93c8d48dbd4f0f8c7f374ccf7"
+        ]
+      },
+      "1080p_rgb_u8": {
+        "payload_bytes": 6220800,
+        "payload_bytes_copied_per_delivery": 0,
+        "heap_bytes_requested_per_delivery": 0,
+        "deliver_ns": {
+          "n": 500,
+          "mean": 2922.09,
+          "p50": 2833,
+          "p95": 5333,
+          "p99": 6833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 500,
+          "mean": 344890.73,
+          "p50": 322500,
+          "p95": 475833,
+          "p99": 631041,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 500,
+          "mean": 932774.74,
+          "p50": 917750,
+          "p95": 1084917,
+          "p99": 1157625,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 9341.6,
+          "p50": 4667,
+          "p95": 23791,
+          "p99": 23791,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 342220.3,
+        "deliveries_read_in_full_per_second": 2899.5,
+        "steps_delivered_and_read_per_second": 782.7,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 10813992,
+            "rss": 20840448
+          },
+          "live": {
+            "ri_phys_footprint": 17089088,
+            "rss": 27099136
+          }
+        },
+        "sha256": [
+          "a0ad8e216cd19aee51f6973ec0b53bee3305c063681206b8a540f8b013c8ac8e"
+        ]
+      },
+      "audio_1s_48khz_stereo_i16": {
+        "payload_bytes": 192000,
+        "payload_bytes_copied_per_delivery": 0,
+        "heap_bytes_requested_per_delivery": 0,
+        "deliver_ns": {
+          "n": 5000,
+          "mean": 602.37,
+          "p50": 542,
+          "p95": 708,
+          "p99": 1000,
+          "p99.9": 6251,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 5000,
+          "mean": 9115.7,
+          "p50": 8917,
+          "p95": 10459,
+          "p99": 13250,
+          "p99.9": 27007,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 5000,
+          "mean": 33363.28,
+          "p50": 32333,
+          "p95": 39625,
+          "p99": 47625,
+          "p99.9": 84479,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 1483.4,
+          "p50": 1459,
+          "p95": 1625,
+          "p99": 1625,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 1660101.0,
+        "deliveries_read_in_full_per_second": 109700.8,
+        "steps_delivered_and_read_per_second": 23541.1,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 5030416,
+            "rss": 15056896
+          },
+          "live": {
+            "ri_phys_footprint": 5276176,
+            "rss": 15302656
+          }
+        },
+        "sha256": [
+          "ce57b7efebcc9234d11de1785bb5f098fa3fdff645762b5e7efb86cf51d00125"
+        ]
+      },
+      "batch_64x84x84x4_u8": {
+        "payload_bytes": 1806336,
+        "payload_bytes_copied_per_delivery": 1806336,
+        "heap_bytes_requested_per_delivery": 13312,
+        "deliver_ns": {
+          "n": 1000,
+          "mean": 158547.3,
+          "p50": 146458,
+          "p95": 213708,
+          "p99": 344083,
+          "p99.9": 423167,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliver_and_read_all_ns": {
+          "n": 1000,
+          "mean": 178297.33,
+          "p50": 165792,
+          "p95": 235875,
+          "p99": 371625,
+          "p99.9": 505343,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "guest_step_ns": {
+          "n": 1000,
+          "mean": 570159.81,
+          "p50": 488542,
+          "p95": 967041,
+          "p99": 1889625,
+          "p99.9": 4124671,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "first_deliver_ns": {
+          "n": 5,
+          "mean": 252608.4,
+          "p50": 240083,
+          "p95": 280708,
+          "p99": 280708,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "deliveries_per_second": 6307.3,
+        "deliveries_read_in_full_per_second": 5608.6,
+        "steps_delivered_and_read_per_second": 1336.1,
+        "median_memory_bytes": {
+          "start": {
+            "ri_phys_footprint": 5259888,
+            "rss": 15237120
+          },
+          "live": {
+            "ri_phys_footprint": 10355312,
+            "rss": 20332544
+          }
+        },
+        "sha256": [
+          "4f959e755d1fb736cc481bfebf2ba96e558f0dece22107c551a3500beb58cad0"
+        ]
+      }
+    },
+    "python_pool_8_lanes": {
+      "vector_step_ns": {
+        "n": 5000,
+        "mean": 152727.21,
+        "p50": 148083,
+        "p95": 204500,
+        "p99": 294042,
+        "p99.9": 1077247,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "frames_per_second": 52381.0,
+      "sha256": [
+        "b1c7ae52c569f9720cfc0d55a5a13ec9de389e6cf59c27ee5afcdc8322c6381e"
+      ]
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Same pixels and samples on every path",
+      "passed": true,
+      "detail": "One digest over a sum of every delivered word per content, across all paths and runs."
+    },
+    {
+      "name": "Views copy nothing",
+      "passed": true,
+      "detail": "No heap bytes were requested while delivering a single framed view."
+    },
+    {
+      "name": "Same screens from every vector runner",
+      "passed": true,
+      "detail": "SHA-256 over every byte of every batch from Gymnasium and the Wasmer pool."
+    }
+  ],
+  "verdict": "PASS",
+  "competitor_comparisons": [
+    {
+      "name": "Gymnasium SyncVectorEnv, 8 environments",
+      "vector_step_ns": {
+        "n": 5000,
+        "mean": 30040.25,
+        "p50": 28584,
+        "p95": 34667,
+        "p99": 70417,
+        "p99.9": 105343,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "frames_per_second": 266309.4,
+      "sha256": [
+        "b1c7ae52c569f9720cfc0d55a5a13ec9de389e6cf59c27ee5afcdc8322c6381e"
+      ]
+    },
+    {
+      "name": "Gymnasium AsyncVectorEnv with shared memory, 8 processes",
+      "vector_step_ns": {
+        "n": 5000,
+        "mean": 143672.51,
+        "p50": 124417,
+        "p95": 191000,
+        "p99": 288542,
+        "p99.9": 5263359,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "frames_per_second": 55682.2,
+      "sha256": [
+        "b1c7ae52c569f9720cfc0d55a5a13ec9de389e6cf59c27ee5afcdc8322c6381e"
+      ]
+    },
+    {
+      "name": "Arrow Flight, Ray object store, EnvPool",
+      "status": "NOT MEASURED",
+      "reason": "Not installed here, and this pass does not allow downloads."
+    }
+  ]
+}
