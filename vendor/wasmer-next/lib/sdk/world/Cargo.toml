@@ -29,3 +29,7 @@ futures.workspace = true
 wat.workspace = true
 wlk-record = { version = "=0.0.2", path = "../../../wlk/crates/record", features = ["ledger"] }
 wlk-syscalls = { version = "=0.0.2", path = "../../../wlk/crates/syscalls" }
+
+[[example]]
+name = "receipt_bench"
+required-features = ["receipts"]
