@@ -367,6 +367,12 @@ class Agent:
                 return "sent"
             except PermissionError:
                 return "refused"
+        if action == "malformed":
+            referee = self.net.peers["referee"]
+            deep = b'["]",' * 10000
+            self.net._pending += [(b"\xff{", referee), (b"[" * 60000, referee), (deep, referee)]
+            # Wide is not deep.
+            self.net.send("referee", [[]] * 1000)
         if action == "hang_in_turn":
             self.net.flush = lambda: time.sleep(3600)
         self.net.send("referee", action)
@@ -443,6 +449,19 @@ async fn a_failing_agent_is_truncated_and_the_others_go_on() {
     env.reset(Some(1)).await.unwrap();
     let step = env.step(all(&env, json!("print"))).await.unwrap();
     assert!(step.agents.values().all(|a| !a.truncated));
+
+    // Nor can an agent stop the referee with a message that json cannot read.
+    let mut actions = all(&env, json!("hello"));
+    actions.insert("agent_1".into(), json!("malformed"));
+    let step = env.step(actions).await.unwrap();
+    assert_eq!(step.messages.len(), 7);
+    assert_eq!(
+        step.agents["agent_0"].observation[0]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
 
     // Without a referee there is no outcome, until the next reset.
     let died = env.step(all(&env, json!("die"))).await;

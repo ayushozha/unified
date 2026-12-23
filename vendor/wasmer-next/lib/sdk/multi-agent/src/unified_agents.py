@@ -11,10 +11,24 @@ Either may have `state()`, whose JSON is hashed into the episode's digest.
 
 import hashlib
 import json
+import re
 import socket
 import sys
 
 MAX_DATAGRAM = 65507
+# Deep nesting exhausts the guest's stack inside `json`, which ends the process.
+MAX_NESTING = 100
+_STRING = re.compile(rb'"(?:[^"\\]|\\.)*"', re.DOTALL)
+
+
+def _parse(data):
+    if data.count(b"[") + data.count(b"{") > MAX_NESTING:
+        depth = 0
+        for byte in _STRING.sub(b"", data):
+            depth += (byte in b"[{") - (byte in b"]}")
+            if depth > MAX_NESTING:
+                raise ValueError("a message is nested too deeply")
+    return json.loads(data)
 
 
 class Net:
@@ -35,7 +49,10 @@ class Net:
         self._pending.append((data, self.peers[peer]))
 
     def receive(self, count=None):
-        """[(sender, message)] in arrival order: all that is here, or wait for `count`."""
+        """[(sender, message)] in arrival order: all that is here, or wait for `count`.
+
+        What is not JSON, or is nested too deeply, is dropped.
+        """
         self.socket.setblocking(count is not None)
         messages = []
         while count is None or len(messages) < count:
@@ -43,8 +60,12 @@ class Net:
                 data, address = self.socket.recvfrom(MAX_DATAGRAM)
             except BlockingIOError:
                 break
-            if address in self._names:
-                messages.append((self._names[address], json.loads(data)))
+            if address not in self._names:
+                continue
+            try:
+                messages.append((self._names[address], _parse(data)))
+            except ValueError:
+                pass  # A rival must not be able to stop this world with a malformed message.
         return messages
 
     def flush(self):
