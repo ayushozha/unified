@@ -220,9 +220,9 @@ fn a_pool_fills_one_contiguous_batch() {
     assert_eq!(batch.len(), LANES * 84 * 84 * 4);
     let (_, bytes) = allocated(|| copy_batch(&frames, &mut batch).unwrap());
     assert_eq!(bytes, 0);
-    for (lane, frame) in batch.chunks_exact(28_224).enumerate() {
+    for (lane, frame) in batch.as_chunks::<28_224>().0.iter().enumerate() {
         assert!(
-            frame == words(lane as u32 * 1000 + 1, 28_224),
+            frame[..] == words(lane as u32 * 1000 + 1, 28_224),
             "lane {lane}"
         );
     }
