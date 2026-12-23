@@ -22,6 +22,7 @@ members = [
   "crates/policy",
   "crates/checkpoint",
   "crates/native",
+  "crates/observation-frames",
 ]
 resolver = "2"
 
