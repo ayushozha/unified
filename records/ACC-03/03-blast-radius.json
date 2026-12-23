@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ACC-03",
+  "timestamp_utc": "2026-12-23T08:10:39Z",
+  "touched_crates": [
+    "wlk-cpu-governor"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/wlk/cpu_governor.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wlk-cpu-governor/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-430-cpu-governor.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/ACC-03/01-research.md",
+    "records/ACC-03/02-experiment-and-benchmark.json",
+    "records/ACC-03/03-blast-radius.json",
+    "records/ACC-03/03-blast-radius.md",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/examples/governor_bench.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/cgroup.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/cpus.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/governor.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/main.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/plan.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/src/topology.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/tests/cgroup_guest.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/tests/common/mod.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/tests/control.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/tests/discovery.rs",
+    "vendor/wasmer-next/wlk/crates/cpu-governor/tests/planner.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_cpu_governor::Core",
+    "wlk_cpu_governor::CpuSet",
+    "wlk_cpu_governor::DEFAULT_IRQ_DRIVERS",
+    "wlk_cpu_governor::Discovery",
+    "wlk_cpu_governor::Governor",
+    "wlk_cpu_governor::Plan",
+    "wlk_cpu_governor::Policy",
+    "wlk_cpu_governor::PoolCgroup",
+    "wlk_cpu_governor::Share",
+    "wlk_cpu_governor::Topology",
+    "wlk_cpu_governor::format_cpus",
+    "wlk_cpu_governor::parse_cpus",
+    "wlk_cpu_governor::plan",
+    "wasmer-rolloutd (binary)"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No unsafe code. The crate only reads and writes small kernel files. It can make the kernel kill processes in the pool's cgroup by lowering memory.max.",
+      "verification": "A guest test shows a 300 MiB process survives three ticks over budget and is killed on the fourth. Memory pressure alone changes only memory.high."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Decisions are a pure function of the machine, the policy, the share and the pool's memory use. World state is not touched. Freezing or slowing worlds changes their wall-clock timing, not their results.",
+      "verification": "Planner property test over 20,000 random machines with a fixed seed."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The daemon normally runs as root, because it writes cgroup files and reads other users' open files. This is a resource guard, not a sandbox: it adds no isolation against hostile worlds.",
+      "verification": "It opens no network or socket, runs no commands, and writes only below the pool's cgroup plus the parent's subtree_control. No input comes from guests. Without root, unreadable processes are counted and printed. The daemon has not had a separate security review."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Enforcement exists only on Linux with cgroup v2. On other systems the crate builds, the planner works and creating the pool returns an error.",
+      "verification": "macOS arm64: 22 tests. Linux 6.1 ARM64 and x86-64 guests: 6 tests each on a real kernel. No physical Linux host, no cgroup v1, no kernel other than 6.1. Windows not built."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Host-side process control. No WebAssembly compiler is involved.",
+      "verification": "No engine or compiler file changed."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "New crate and binary only. No existing public item changes.",
+      "verification": "The wlk lockfile gains one workspace entry and no third-party dependency. tempfile, already locked, is used in tests."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Nothing runs in a world's hot path. A pool under the governor gets less CPU by design.",
+      "verification": "A plan takes 9.9 us at p50 and 12.5 us at p99. A full tick takes 0.24 ms at p50 on a quiet guest and 5.6 ms with 1,000 more processes, because it scans open files. The pool's throughput was about 20% lower than under nice 19."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Nothing depends on the crate.",
+      "verification": "git revert -m 1 <merge_sha> removes it. Limits already written to a cgroup stay until that cgroup is removed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wlk-cpu-governor",
+      "passed": true,
+      "summary": "22 passed, 0 failed (macOS arm64)"
+    },
+    {
+      "command": "python3.14 benchmarks/wlk/cpu_governor.py test arm64",
+      "passed": true,
+      "summary": "6 passed, 0 failed, in 6 consecutive guest boots. An earlier version of one test failed once: it waited a fixed 100 ms for a freeze that the kernel completes in the background. It now waits for cgroup.events."
+    },
+    {
+      "command": "python3.14 benchmarks/wlk/cpu_governor.py test x86_64",
+      "passed": true,
+      "summary": "6 passed, 0 failed (emulated)"
+    },
+    {
+      "command": "cargo clippy --locked -p wlk-cpu-governor --all-targets [--target aarch64-unknown-linux-gnu | x86_64-unknown-linux-gnu] -- -D warnings",
+      "passed": true,
+      "summary": "no findings on macOS and both Linux targets"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check",
+      "passed": true,
+      "summary": "clean"
+    }
+  ],
+  "not_run": [
+    "Anything with a real GPU, NCCL or InfiniBand card.",
+    "A machine with hyper-threads or more than one NUMA node (fixtures and the planner only).",
+    "Tests of other crates: no other crate changed.",
+    "Windows builds."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

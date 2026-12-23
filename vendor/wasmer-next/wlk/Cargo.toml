@@ -27,6 +27,7 @@ members = [
   "crates/native",
   "crates/world-lifecycle",
   "crates/observation-frames",
+  "crates/cpu-governor",
 ]
 resolver = "2"
 

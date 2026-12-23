@@ -32,6 +32,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-state-store](https://docs.rs/wlk-state-store) | Versioned records with compare-and-swap commits and fenced leases in one crash-consistent store. |
 | [wlk-failure-bank](https://docs.rs/wlk-failure-bank) | Bounded, prioritized archive of hard mid-episode snapshots that later episodes can start from. |
 | [wlk-observation-frames](https://docs.rs/wlk-observation-frames) | Checked image, audio and tensor observation frames in guest memory. |
+| [wlk-cpu-governor](https://docs.rs/wlk-cpu-governor) | Keeps CPU worlds off the cores and memory a GPU training job needs, with cgroup v2 (`wasmer-rolloutd`). |
 
 ## License
 

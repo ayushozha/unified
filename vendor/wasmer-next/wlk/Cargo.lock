@@ -1308,6 +1308,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wlk-cpu-governor"
+version = "0.0.2"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "wlk-failure-bank"
 version = "0.0.2"
 dependencies = [
