@@ -901,6 +901,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-world-lifecycle",
+      "crate": "wasmer-world-lifecycle",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/world-lifecycle",
+      "files": 1,
+      "lines": 303,
+      "fns": 22,
+      "pub_fns": 17,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-swift",
       "crate": "wasmer-swift",
       "tree": "wasmer-next",
@@ -1618,6 +1638,26 @@
         "asyncify": 0,
         "locks": 4,
         "panics": 3
+      }
+    },
+    {
+      "slug": "wasmer-next__wlk-world-lifecycle",
+      "crate": "wlk-world-lifecycle",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/world-lifecycle",
+      "files": 4,
+      "lines": 502,
+      "fns": 27,
+      "pub_fns": 21,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
       }
     }
   ]

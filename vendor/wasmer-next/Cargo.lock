@@ -8229,6 +8229,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmer-world-lifecycle"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wasmer-engine",
+ "wasmer-latency",
+ "wlk-world-lifecycle",
+]
+
+[[package]]
 name = "wasmparser"
 version = "0.262.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8974,6 +8986,15 @@ name = "wlk-wait"
 version = "0.0.2"
 dependencies = [
  "wlk-abi",
+]
+
+[[package]]
+name = "wlk-world-lifecycle"
+version = "0.0.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

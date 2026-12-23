@@ -12,7 +12,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | --- | --- | --- | ---: | ---: | ---: |
 | 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 22 |
 | 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 17 |
-| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 28 |
+| 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 27 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
 | 5 | Durable computing | 2, 7, 17 | 58 | 28 | 21 |
 | 6 | Secure sandboxes | 1, 10 | 47 | 31 | 7 |
@@ -22,7 +22,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | 10 | AAA gaming and cross-platform execution | 16, 25 | 19 | 0 | 16 |
 | 11 | AI browsers | 19 | 6 | 0 | 6 |
 | 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 28 |
-| 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 26 |
+| 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 25 |
 | 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
 | 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 12 |
 
@@ -357,7 +357,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 
 | ID | Capability | Requirement | Priority | Tier | Current Status |
 | --- | --- | --- | --- | --- | --- |
-| `CTL-01` | **Single world resource model** | One object, the world, with one lifecycle (create, run, fork, checkpoint, hibernate, migrate, delete) that every market uses. | `P0` | `P0-Launch` | **Not Implemented** |
+| `CTL-01` | **Single world resource model** | One object, the world, with one lifecycle (create, run, fork, checkpoint, hibernate, migrate, delete) that every market uses. | `P0` | `P0-Launch` | **Partially Implemented** |
 | `CTL-02` | **One control API schema** | One versioned API definition for every operation. REST/gRPC (SDK-16), the CLI and all SDKs are generated from it. | `P0` | `P0-Launch` | **Not Implemented** |
 | `CTL-03` | **One scheduler and placement engine** | One scheduler places every world on cores, machines and GPUs using priority, deadline, locality and cost. | `P0` | `P0-Launch` | **Not Implemented** |
 | `CTL-04` | **One metadata and state store** | One consistent store for world records, checkpoint indexes, leases and ownership. | `P0` | `P0-Launch` | **Not Implemented** |

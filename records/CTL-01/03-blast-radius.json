@@ -1,0 +1,153 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CTL-01",
+  "timestamp_utc": "2026-12-23T07:46:44Z",
+  "touched_crates": [
+    "wlk-world-lifecycle",
+    "wasmer-world-lifecycle"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-world-lifecycle/README.md",
+    "knowledge-base/index/wasmer-next__wlk-world-lifecycle/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-400-world-lifecycle.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/CTL-01/01-research.md",
+    "records/CTL-01/02-experiment-and-benchmark.json",
+    "records/CTL-01/03-blast-radius.json",
+    "records/CTL-01/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world-lifecycle/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/world-lifecycle/examples/lifecycle_bench.rs",
+    "vendor/wasmer-next/lib/sdk/world-lifecycle/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/world-lifecycle/tests/engine.rs",
+    "vendor/wasmer-next/wlk/CRATES.md",
+    "vendor/wasmer-next/wlk/Cargo.lock",
+    "vendor/wasmer-next/wlk/Cargo.toml",
+    "vendor/wasmer-next/wlk/README.md",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/Cargo.toml",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/src/hex.rs",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/src/lib.rs",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/src/record.rs",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/src/state.rs",
+    "vendor/wasmer-next/wlk/crates/world-lifecycle/tests/lifecycle.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wlk_world_lifecycle::WorldId",
+    "wlk_world_lifecycle::WorldState",
+    "wlk_world_lifecycle::Verb",
+    "wlk_world_lifecycle::Transition",
+    "wlk_world_lifecycle::ImageRef",
+    "wlk_world_lifecycle::WorldRecord",
+    "wlk_world_lifecycle::LifecycleError",
+    "wlk_world_lifecycle::RecordError",
+    "wlk_world_lifecycle::RECORD_VERSION",
+    "wlk_world_lifecycle::MAX_RECORD_BYTES",
+    "wlk_world_lifecycle::MAX_REASON_BYTES",
+    "wasmer_world_lifecycle::WorldHost",
+    "wasmer_world_lifecycle::World",
+    "wasmer_world_lifecycle::Run",
+    "wasmer_world_lifecycle::Error",
+    "wasmer_world_lifecycle::lifecycle"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Both crates forbid unsafe code. The binding holds one engine slot per resting world and drops it on hibernate, fail and delete.",
+      "verification": "A fork of a woken world keeps working after its parent and the image file are deleted (tested). No leak test was run."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The state machine has no clock or randomness. Forks share an immutable engine snapshot, and mounting copies on write.",
+      "verification": "Parent and child counters and globals diverge correctly over interleaved runs on one executor (tested)."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Records are parsed from outside, and a failure reason can quote guest output.",
+      "verification": "Size limit, strict fields, state rules checked on every decode, and a cut-off for reasons are tested. Images are checked against the digest in the record. The record itself is not signed: a caller must trust its store, because restore and wake open the path a record names."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The core crate has no platform code. The binding is Unix only because engine hibernation is.",
+      "verification": "Built and tested on macOS arm64 only. Linux and Windows were not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No compiler code changed. The binding leaves the compiler choice to the embedder.",
+      "verification": "Tested with Cranelift only. LLVM and Singlepass were not run."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Only new crates. No existing API, C API or WASIX ABI changed.",
+      "verification": "Existing code changes only in workspace member lists, one workspace dependency line, lockfile entries for the new crates and the WLK crate tables. No third-party package was added to either lockfile."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "No existing path calls the new code.",
+      "verification": "Median p50 of three rounds, direct then lifecycle: run and pause 12.71 µs and 12.75 µs; fork 42 and 83 ns; durable checkpoint 11.64 ms and 11.85 ms; durable hibernate and wake 14.23 ms and 14.25 ms. A transition takes 4.65 ns, a JSON encode 654 ns and a decode 693 ns. The machine was heavily loaded."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Nothing depends on either crate yet.",
+      "verification": "The revert command was not rehearsed. CTL-04 must be reverted first if it starts using the record."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo test --locked -p wlk-world-lifecycle (in vendor/wasmer-next/wlk)",
+      "passed": true,
+      "summary": "7 passed, 0 failed. Covers all 36 state pairs, all 66 state and verb combinations (15 applied, 2 unimplemented, 49 illegal), 500 random walks with a round-trip after each attempted step, the fixed wire format and 12 malformed records."
+    },
+    {
+      "command": "cargo test --locked -p wasmer-world-lifecycle (in vendor/wasmer-next)",
+      "passed": true,
+      "summary": "6 passed, 0 failed, on real engine worlds: create to delete, trap, fork outliving its parent, failed operations, recovery after a lost host, and migrate refused."
+    },
+    {
+      "command": "cargo test --locked -p wasmer-world (in vendor/wasmer-next)",
+      "passed": true,
+      "summary": "59 passed, 0 failed, 6 ignored by their own markers. Existing SDK, unchanged code."
+    },
+    {
+      "command": "cargo clippy --locked --all-targets -- -D warnings, for both new crates",
+      "passed": true,
+      "summary": "No findings."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check on all new Rust files",
+      "passed": true,
+      "summary": "Clean."
+    },
+    {
+      "command": "python3 scripts/check-engine-free.py (in vendor/wasmer-next/wlk)",
+      "passed": true,
+      "summary": "23 workspace packages, no direct Wasmer dependencies."
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds.",
+    "LLVM and Singlepass.",
+    "The WLK workspace's own pinned toolchain (Rust 1.96); nightly was used.",
+    "Worlds with side modules (dlopen).",
+    "Real guests such as CPython; the tests use a small WAT guest.",
+    "A real process kill. Host loss is simulated by dropping the world and reopening its record."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

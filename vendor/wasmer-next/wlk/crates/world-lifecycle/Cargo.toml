@@ -1,0 +1,16 @@
+[package]
+name = "wlk-world-lifecycle"
+version.workspace = true
+description = "One lifecycle, state machine and serialisable record for a world"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = "1"
+thiserror.workspace = true

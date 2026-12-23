@@ -1,0 +1,429 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "CTL-01",
+  "capability_ids": [
+    "CTL-01"
+  ],
+  "timestamp_utc": "2026-12-23T07:46:44Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64 (Darwin 27.2.0)",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "cd vendor/wasmer-next && cargo +nightly build --release --locked -p wasmer-world-lifecycle --example lifecycle_bench, then run the lifecycle_bench binary with the argument 10000",
+  "method": "Three rounds, one process each, under the shared timing lock. baseline_metrics call the engine directly; candidate_metrics do the same work through the lifecycle. The two sides alternate within a round, and swap which goes first. The world has 4 MiB of memory, 1 MiB of it dirty at the start. Record operations are timed in batches of 1,000 because one is shorter than the 42 ns clock tick, so their percentiles describe batches, not single calls. Checkpoint and hibernate include flushing to the drive on both sides.",
+  "machine_state": {
+    "contended": true,
+    "load_1m_per_round": [
+      {
+        "before": 105.01,
+        "after": 101.15
+      },
+      {
+        "before": 101.15,
+        "after": 107.89
+      },
+      {
+        "before": 107.89,
+        "after": 155.81
+      }
+    ],
+    "note": "Other builders were compiling on the 16 cores the whole time. Tail figures (p95 and above) mostly show that load."
+  },
+  "candidate_ref": "f9ef41486c813dba75296b8e3f37321ac5b87113",
+  "baseline_metrics": {
+    "latency": {
+      "run_step_pause": {
+        "p50_ns_median_of_rounds": 12711,
+        "p95_ns_median_of_rounds": 22751,
+        "p99_ns_median_of_rounds": 68095,
+        "rounds": [
+          {
+            "n": 10000,
+            "p50": 11839,
+            "p95": 22463,
+            "p99": 68095,
+            "max": 3902042
+          },
+          {
+            "n": 10000,
+            "p50": 13047,
+            "p95": 138751,
+            "p99": 1279999,
+            "max": 15878583
+          },
+          {
+            "n": 10000,
+            "p50": 12711,
+            "p95": 22751,
+            "p99": 49695,
+            "max": 1183666
+          }
+        ]
+      },
+      "fork": {
+        "p50_ns_median_of_rounds": 42,
+        "p95_ns_median_of_rounds": 83,
+        "p99_ns_median_of_rounds": 84,
+        "rounds": [
+          {
+            "n": 10000,
+            "p50": 42,
+            "p95": 83,
+            "p99": 84,
+            "max": 191625
+          },
+          {
+            "n": 10000,
+            "p50": 42,
+            "p95": 84,
+            "p99": 125,
+            "max": 294625
+          },
+          {
+            "n": 10000,
+            "p50": 42,
+            "p95": 42,
+            "p99": 42,
+            "max": 167
+          }
+        ]
+      },
+      "checkpoint_durable": {
+        "p50_ns_median_of_rounds": 11640831,
+        "p95_ns_median_of_rounds": 15884287,
+        "p99_ns_median_of_rounds": 20774911,
+        "rounds": [
+          {
+            "n": 200,
+            "p50": 11501567,
+            "p95": 15884287,
+            "p99": 20774911,
+            "max": 27582000
+          },
+          {
+            "n": 200,
+            "p50": 11640831,
+            "p95": 19513343,
+            "p99": 25935871,
+            "max": 30090791
+          },
+          {
+            "n": 200,
+            "p50": 11763711,
+            "p95": 14934015,
+            "p99": 19283967,
+            "max": 20806375
+          }
+        ]
+      },
+      "hibernate_durable_and_wake": {
+        "p50_ns_median_of_rounds": 14229503,
+        "p95_ns_median_of_rounds": 17399807,
+        "p99_ns_median_of_rounds": 22675455,
+        "rounds": [
+          {
+            "n": 200,
+            "p50": 14213119,
+            "p95": 21757951,
+            "p99": 31391743,
+            "max": 45620375
+          },
+          {
+            "n": 200,
+            "p50": 14344191,
+            "p95": 17088511,
+            "p99": 22675455,
+            "max": 24702375
+          },
+          {
+            "n": 200,
+            "p50": 14229503,
+            "p95": 17399807,
+            "p99": 20316159,
+            "max": 25386041
+          }
+        ]
+      }
+    },
+    "memory": {
+      "max_rss_bytes_per_round": [
+        25657344,
+        25165824,
+        25788416
+      ],
+      "peak_phys_footprint_bytes_per_round": [
+        16433728,
+        16335400,
+        16417320
+      ],
+      "note": "Whole benchmark process, both sides together, from /usr/bin/time -l. Not split between direct and lifecycle."
+    }
+  },
+  "candidate_metrics": {
+    "latency": {
+      "run_step_pause": {
+        "p50_ns_median_of_rounds": 12751,
+        "p95_ns_median_of_rounds": 23055,
+        "p99_ns_median_of_rounds": 62719,
+        "rounds": [
+          {
+            "n": 10000,
+            "p50": 12087,
+            "p95": 22671,
+            "p99": 62719,
+            "max": 3103209
+          },
+          {
+            "n": 10000,
+            "p50": 13047,
+            "p95": 134399,
+            "p99": 1295359,
+            "max": 34694750
+          },
+          {
+            "n": 10000,
+            "p50": 12751,
+            "p95": 23055,
+            "p99": 54751,
+            "max": 1945417
+          }
+        ]
+      },
+      "fork": {
+        "p50_ns_median_of_rounds": 83,
+        "p95_ns_median_of_rounds": 125,
+        "p99_ns_median_of_rounds": 125,
+        "rounds": [
+          {
+            "n": 10000,
+            "p50": 83,
+            "p95": 125,
+            "p99": 125,
+            "max": 129917
+          },
+          {
+            "n": 10000,
+            "p50": 84,
+            "p95": 125,
+            "p99": 167,
+            "max": 374750
+          },
+          {
+            "n": 10000,
+            "p50": 83,
+            "p95": 84,
+            "p99": 84,
+            "max": 167
+          }
+        ]
+      },
+      "checkpoint_durable": {
+        "p50_ns_median_of_rounds": 11845631,
+        "p95_ns_median_of_rounds": 18759679,
+        "p99_ns_median_of_rounds": 22757375,
+        "rounds": [
+          {
+            "n": 200,
+            "p50": 11681791,
+            "p95": 18759679,
+            "p99": 22757375,
+            "max": 29488875
+          },
+          {
+            "n": 200,
+            "p50": 12001279,
+            "p95": 19316735,
+            "p99": 34897919,
+            "max": 93864166
+          },
+          {
+            "n": 200,
+            "p50": 11845631,
+            "p95": 15179775,
+            "p99": 17432575,
+            "max": 21954375
+          }
+        ]
+      },
+      "hibernate_durable_and_wake": {
+        "p50_ns_median_of_rounds": 14254079,
+        "p95_ns_median_of_rounds": 18055167,
+        "p99_ns_median_of_rounds": 21086207,
+        "rounds": [
+          {
+            "n": 200,
+            "p50": 14458879,
+            "p95": 21266431,
+            "p99": 32522239,
+            "max": 38739167
+          },
+          {
+            "n": 200,
+            "p50": 14254079,
+            "p95": 18055167,
+            "p99": 20971519,
+            "max": 23128084
+          },
+          {
+            "n": 200,
+            "p50": 14155775,
+            "p95": 17268735,
+            "p99": 21086207,
+            "max": 24248750
+          }
+        ]
+      },
+      "record_run_and_pause": {
+        "p50_ns_median_of_rounds": 9295,
+        "p95_ns_median_of_rounds": 12127,
+        "p99_ns_median_of_rounds": 15879,
+        "rounds": [
+          {
+            "n": 10000,
+            "p50": 9295,
+            "p95": 9375,
+            "p99": 12215,
+            "max": 819542
+          },
+          {
+            "n": 10000,
+            "p50": 9335,
+            "p95": 12295,
+            "p99": 47679,
+            "max": 1256667
+          },
+          {
+            "n": 10000,
+            "p50": 9295,
+            "p95": 12127,
+            "p99": 15879,
+            "max": 139209
+          }
+        ],
+        "unit": "ns for a batch of 1,000 run and pause pairs (2,000 transitions)",
+        "p50_ns_per_operation": 4.65
+      },
+      "record_encode": {
+        "p50_ns_median_of_rounds": 653823,
+        "p95_ns_median_of_rounds": 1544191,
+        "p99_ns_median_of_rounds": 3448831,
+        "rounds": [
+          {
+            "n": 1000,
+            "p50": 653823,
+            "p95": 1457151,
+            "p99": 3448831,
+            "max": 11136709
+          },
+          {
+            "n": 1000,
+            "p50": 642047,
+            "p95": 1544191,
+            "p99": 3090431,
+            "max": 5971917
+          },
+          {
+            "n": 1000,
+            "p50": 655359,
+            "p95": 8855551,
+            "p99": 24100863,
+            "max": 63310875
+          }
+        ],
+        "unit": "ns for a batch of 1,000 operations",
+        "p50_ns_per_operation": 653.82
+      },
+      "record_decode": {
+        "p50_ns_median_of_rounds": 693247,
+        "p95_ns_median_of_rounds": 1762303,
+        "p99_ns_median_of_rounds": 3563519,
+        "rounds": [
+          {
+            "n": 1000,
+            "p50": 693247,
+            "p95": 1762303,
+            "p99": 3563519,
+            "max": 11851875
+          },
+          {
+            "n": 1000,
+            "p50": 654335,
+            "p95": 1444863,
+            "p99": 2113535,
+            "max": 3632583
+          },
+          {
+            "n": 1000,
+            "p50": 697855,
+            "p95": 7856127,
+            "p99": 30113791,
+            "max": 75599000
+          }
+        ],
+        "unit": "ns for a batch of 1,000 operations",
+        "p50_ns_per_operation": 693.25
+      }
+    },
+    "memory": {
+      "max_rss_bytes_per_round": [
+        25657344,
+        25165824,
+        25788416
+      ],
+      "peak_phys_footprint_bytes_per_round": [
+        16433728,
+        16335400,
+        16417320
+      ],
+      "note": "Whole benchmark process, both sides together, from /usr/bin/time -l. Not split between direct and lifecycle."
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "name": "containerd, Firecracker and Kubernetes lifecycles",
+      "result": "NOT MEASURED",
+      "reason": "They are not installed here and may not be downloaded. The comparison is with plain engine calls."
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "cargo test --locked -p wlk-world-lifecycle (in vendor/wasmer-next/wlk)",
+      "passed": true,
+      "detail": "7 passed, 0 failed. Covers all 36 state pairs, all 66 state and verb combinations (15 applied, 2 unimplemented, 49 illegal), 500 random walks with a round-trip after each attempted step, the fixed wire format and 12 malformed records."
+    },
+    {
+      "name": "cargo test --locked -p wasmer-world-lifecycle (in vendor/wasmer-next)",
+      "passed": true,
+      "detail": "6 passed, 0 failed, on real engine worlds: create to delete, trap, fork outliving its parent, failed operations, recovery after a lost host, and migrate refused."
+    },
+    {
+      "name": "cargo test --locked -p wasmer-world (in vendor/wasmer-next)",
+      "passed": true,
+      "detail": "59 passed, 0 failed, 6 ignored by their own markers. Existing SDK, unchanged code."
+    },
+    {
+      "name": "cargo clippy --locked --all-targets -- -D warnings, for both new crates",
+      "passed": true,
+      "detail": "No findings."
+    },
+    {
+      "name": "rustfmt --edition 2024 --check on all new Rust files",
+      "passed": true,
+      "detail": "Clean."
+    },
+    {
+      "name": "python3 scripts/check-engine-free.py (in vendor/wasmer-next/wlk)",
+      "passed": true,
+      "detail": "23 workspace packages, no direct Wasmer dependencies."
+    },
+    {
+      "name": "Both benchmark sides reach the same guest state",
+      "passed": true,
+      "detail": "After the timed steps the guest counter is compared; the benchmark stops with an error if it differs."
+    }
+  ],
+  "verdict": "PASS"
+}

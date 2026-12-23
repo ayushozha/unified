@@ -1,0 +1,20 @@
+[package]
+name = "wasmer-world-lifecycle"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Drives a real engine world through the shared world lifecycle"
+
+[dependencies]
+tempfile.workspace = true
+thiserror.workspace = true
+# The embedder picks the compiler.
+wasmer = { workspace = true, features = ["headless"] }
+wlk-world-lifecycle.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
+wasmer-latency = { path = "../latency" }
