@@ -7764,6 +7764,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmer-env-registry"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "libc",
+ "semver 1.0.28",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+ "wasmer-config",
+ "wasmer-package",
+ "wasmer-world",
+ "wat",
+ "webc",
+]
+
+[[package]]
 name = "wasmer-extension"
 version = "8.0.0-alpha.1"
 dependencies = [
