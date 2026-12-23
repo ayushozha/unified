@@ -1,0 +1,663 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ACC-01",
+  "capability_ids": [
+    "ACC-01"
+  ],
+  "timestamp_utc": "2026-12-23T08:30:03Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2 arm64 (Darwin 27.2.0)",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "cd vendor/wasmer-next && cargo +nightly build --release --locked -p wasmer-inference-bridge --example parked_bench && cd ../.. && python3.14 benchmarks/wlk/inference_bridge.py $CARGO_TARGET_DIR/release/examples/parked_bench --rounds 5 --out result.json",
+  "method": "A local stand-in server speaks the OpenAI wire format. It runs 256 prompts at once, starts prompts every 5 ms and takes 20 ms per prompt, so it can answer at most 10,240 prompts per second. NO GPU, NO vLLM AND NO SGLANG WERE USED OR MEASURED. Each client run is a fresh process with a fresh server process. Prompts are 1,024 bytes. All worlds ask at once and latency runs from that moment, so most of it is waiting for a place on the server. bridge uses 256 prompts in flight and up to 32 per call. bounded is one task and one HTTP call per world behind a semaphore of 256. naive is the same without a limit. All use reqwest 0.13.5. The plain clients do not retry. one_request_at_a_time uses a server with no added latency (the first 200 of 2,000 calls are dropped). Memory is the growth of the client process per world while a server with no slots holds every request, and includes the world's task and prompts. Each value is the median of 5 rounds; percentiles are the median of the per-round percentiles.",
+  "machine_state": {
+    "contended": true,
+    "note": "Other builders were compiling during the run. The timing lock kept other timed benchmarks out, not builds.",
+    "load_1m_before": 38.9,
+    "load_1m_after": 14.1
+  },
+  "base_ref": "3716e2d63adcc5c6a0c7cc675191f4f32563bf2b",
+  "candidate_ref": "bb920652ad630c9e49fcf7e029f416fc1c51c4de",
+  "baseline_metrics": {
+    "latency": {
+      "all_worlds_at_once": {
+        "bounded_1000": {
+          "rounds": 5,
+          "answers_per_second_median": 8162.8,
+          "seconds_median": 0.123,
+          "client_cpu_seconds_median": 0.09,
+          "latency_p50_us": 64600.3,
+          "latency_p95_us": 121933.1,
+          "latency_p99_us": 122362.8,
+          "http_calls_median": 1000,
+          "failed_requests_per_round": [
+            12,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            7576,
+            8782,
+            8839,
+            8163,
+            8022
+          ],
+          "load_1m_per_round": [
+            84.0,
+            19.9,
+            11.9,
+            17.5,
+            7.5
+          ],
+          "samples_per_round": [
+            988,
+            1000,
+            1000,
+            1000,
+            1000
+          ],
+          "errors_all_rounds": {
+            "Connection reset by peer (os error 54)": 12
+          }
+        },
+        "bounded_10000": {
+          "rounds": 5,
+          "answers_per_second_median": 9392.0,
+          "seconds_median": 1.065,
+          "client_cpu_seconds_median": 0.636,
+          "latency_p50_us": 537979.9,
+          "latency_p95_us": 1005838.5,
+          "latency_p99_us": 1064096.1,
+          "http_calls_median": 10000,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            9785,
+            9808,
+            9392,
+            8582,
+            8749
+          ],
+          "load_1m_per_round": [
+            78.1,
+            18.5,
+            11.7,
+            16.5,
+            7.5
+          ],
+          "samples_per_round": [
+            10000,
+            10000,
+            10000,
+            10000,
+            10000
+          ],
+          "errors_all_rounds": {}
+        },
+        "bounded_30000": {
+          "rounds": 5,
+          "answers_per_second_median": 9208.4,
+          "seconds_median": 3.258,
+          "client_cpu_seconds_median": 1.86,
+          "latency_p50_us": 1567535.3,
+          "latency_p95_us": 3081353.3,
+          "latency_p99_us": 3228828.2,
+          "http_calls_median": 30000,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            10092,
+            10057,
+            9208,
+            8662,
+            8628
+          ],
+          "load_1m_per_round": [
+            45.2,
+            17.6,
+            11.4,
+            15.4,
+            7.2
+          ],
+          "samples_per_round": [
+            30000,
+            30000,
+            30000,
+            30000,
+            30000
+          ],
+          "errors_all_rounds": {}
+        },
+        "naive_1000": {
+          "rounds": 5,
+          "answers_per_second_median": 8070.8,
+          "seconds_median": 0.124,
+          "client_cpu_seconds_median": 0.223,
+          "latency_p50_us": 72204.0,
+          "latency_p95_us": 123457.0,
+          "latency_p99_us": 123783.0,
+          "http_calls_median": 1000,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            8380,
+            8071,
+            8281,
+            7972,
+            7895
+          ],
+          "load_1m_per_round": [
+            39.0,
+            17.5,
+            11.5,
+            14.3,
+            7.0
+          ],
+          "samples_per_round": [
+            1000,
+            1000,
+            1000,
+            1000,
+            1000
+          ],
+          "errors_all_rounds": {}
+        },
+        "naive_10000": {
+          "rounds": 5,
+          "answers_per_second_median": 9237.0,
+          "seconds_median": 1.027,
+          "client_cpu_seconds_median": 1.856,
+          "latency_p50_us": 602965.5,
+          "latency_p95_us": 966206.4,
+          "latency_p99_us": 1011382.2,
+          "http_calls_median": 9432,
+          "failed_requests_per_round": [
+            568,
+            695,
+            437,
+            268,
+            715
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            9555,
+            9060,
+            8181,
+            9237,
+            9306
+          ],
+          "load_1m_per_round": [
+            18.5,
+            13.7,
+            40.6,
+            7.4,
+            8.0
+          ],
+          "samples_per_round": [
+            9432,
+            9305,
+            9563,
+            9732,
+            9285
+          ],
+          "errors_all_rounds": {
+            "Connection reset by peer (os error 54)": 2683
+          }
+        },
+        "naive_30000": {
+          "rounds": 5,
+          "answers_per_second_median": 875.5,
+          "seconds_median": 18.667,
+          "client_cpu_seconds_median": 12.617,
+          "latency_p50_us": 7123928.4,
+          "latency_p95_us": 9674383.1,
+          "latency_p99_us": 11125622.9,
+          "http_calls_median": 16115,
+          "failed_requests_per_round": [
+            14377,
+            13986,
+            15133,
+            13886,
+            13657
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            1359,
+            1383,
+            436,
+            848,
+            876
+          ],
+          "load_1m_per_round": [
+            55.7,
+            16.4,
+            110.7,
+            14.2,
+            5.2
+          ],
+          "samples_per_round": [
+            15623,
+            16014,
+            14867,
+            16114,
+            16343
+          ],
+          "errors_all_rounds": {
+            "Can't assign requested address (os error 49)": 65751,
+            "Connection reset by peer (os error 54)": 5075,
+            "Broken pipe (os error 32)": 1,
+            "Operation timed out (os error 60)": 212
+          }
+        }
+      },
+      "one_request_at_a_time": {
+        "naive": {
+          "p50_us": 1364.1,
+          "p95_us": 1851.3,
+          "p99_us": 3766.3,
+          "calls_per_round": 1800,
+          "rounds": 5
+        }
+      }
+    },
+    "memory": {
+      "bounded_1000": {
+        "ri_phys_footprint_bytes_per_world": 14090,
+        "rss_bytes_per_world": 14860,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          266,
+          266,
+          266,
+          266,
+          266
+        ]
+      },
+      "bounded_10000": {
+        "ri_phys_footprint_bytes_per_world": 3080,
+        "rss_bytes_per_world": 3154,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          266,
+          266,
+          266,
+          266,
+          266
+        ]
+      },
+      "bounded_30000": {
+        "ri_phys_footprint_bytes_per_world": 2262,
+        "rss_bytes_per_world": 2286,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          266,
+          266,
+          266,
+          266,
+          266
+        ]
+      },
+      "naive_1000": {
+        "ri_phys_footprint_bytes_per_world": 46776,
+        "rss_bytes_per_world": 47514,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          418,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          1010,
+          1010,
+          592,
+          1010,
+          1010
+        ]
+      },
+      "naive_10000": {
+        "ri_phys_footprint_bytes_per_world": 40993,
+        "rss_bytes_per_world": 41951,
+        "failed_while_parking_per_round": [
+          203,
+          917,
+          942,
+          1279,
+          1396
+        ],
+        "open_files_per_round": [
+          9807,
+          9093,
+          9068,
+          8731,
+          8614
+        ]
+      },
+      "naive_30000": {
+        "ri_phys_footprint_bytes_per_world": 14203,
+        "rss_bytes_per_world": 14222,
+        "failed_while_parking_per_round": [
+          10800,
+          10516,
+          8867,
+          10151,
+          9413
+        ],
+        "open_files_per_round": [
+          16363,
+          16212,
+          16360,
+          16254,
+          16243
+        ]
+      }
+    }
+  },
+  "candidate_metrics": {
+    "latency": {
+      "all_worlds_at_once": {
+        "bridge_1000": {
+          "rounds": 5,
+          "answers_per_second_median": 8320.4,
+          "seconds_median": 0.12,
+          "client_cpu_seconds_median": 0.06,
+          "latency_p50_us": 60322.2,
+          "latency_p95_us": 119850.3,
+          "latency_p99_us": 120040.6,
+          "http_calls_median": 36,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            7863,
+            8609,
+            8480,
+            8310,
+            8320
+          ],
+          "load_1m_per_round": [
+            29.6,
+            24.8,
+            11.8,
+            23.1,
+            7.2
+          ],
+          "samples_per_round": [
+            1000,
+            1000,
+            1000,
+            1000,
+            1000
+          ],
+          "errors_all_rounds": {}
+        },
+        "bridge_10000": {
+          "rounds": 5,
+          "answers_per_second_median": 9089.4,
+          "seconds_median": 1.1,
+          "client_cpu_seconds_median": 0.355,
+          "latency_p50_us": 568862.2,
+          "latency_p95_us": 1043519.5,
+          "latency_p99_us": 1098552.9,
+          "http_calls_median": 749,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            9089,
+            9948,
+            9832,
+            8345,
+            8541
+          ],
+          "load_1m_per_round": [
+            97.7,
+            23.2,
+            12.0,
+            21.6,
+            8.2
+          ],
+          "samples_per_round": [
+            10000,
+            10000,
+            10000,
+            10000,
+            10000
+          ],
+          "errors_all_rounds": {}
+        },
+        "bridge_30000": {
+          "rounds": 5,
+          "answers_per_second_median": 8872.6,
+          "seconds_median": 3.381,
+          "client_cpu_seconds_median": 1.178,
+          "latency_p50_us": 1739943.5,
+          "latency_p95_us": 3231388.1,
+          "latency_p99_us": 3355672.9,
+          "http_calls_median": 1964,
+          "failed_requests_per_round": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "wrong_answers": 0,
+          "answers_per_second_per_round": [
+            8873,
+            9975,
+            10052,
+            8451,
+            8621
+          ],
+          "load_1m_per_round": [
+            96.6,
+            21.8,
+            11.2,
+            20.2,
+            8.0
+          ],
+          "samples_per_round": [
+            30000,
+            30000,
+            30000,
+            30000,
+            30000
+          ],
+          "errors_all_rounds": {}
+        }
+      },
+      "one_request_at_a_time": {
+        "bridge": {
+          "p50_us": 1387.5,
+          "p95_us": 1967.5,
+          "p99_us": 3994.0,
+          "calls_per_round": 1800,
+          "rounds": 5
+        }
+      }
+    },
+    "memory": {
+      "bridge_1000": {
+        "ri_phys_footprint_bytes_per_world": 4751,
+        "rss_bytes_per_world": 5390,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          18,
+          18,
+          18,
+          18,
+          18
+        ]
+      },
+      "bridge_10000": {
+        "ri_phys_footprint_bytes_per_world": 3578,
+        "rss_bytes_per_world": 3639,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          18,
+          19,
+          18,
+          18,
+          18
+        ]
+      },
+      "bridge_30000": {
+        "ri_phys_footprint_bytes_per_world": 3482,
+        "rss_bytes_per_world": 3501,
+        "failed_while_parking_per_round": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "open_files_per_round": [
+          18,
+          18,
+          18,
+          18,
+          18
+        ]
+      }
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "competitor": "naive reqwest client, one connection per world",
+      "result": "At 30,000 worlds the median round lost 13,986 requests, mostly because macOS ran out of ports, and answered 876/s. The bridge lost none and answered 8,873/s. At 10,000 worlds it lost 268 to 715 per round; the bridge lost none."
+    },
+    {
+      "competitor": "reqwest client behind a semaphore of 256",
+      "result": "The bridge does not beat it on throughput or memory. At 30,000 worlds it answered 9,208/s against 8,873/s for the bridge (bridge 3.6% lower), and used 2,262 bytes per world against 3,482. The bridge made 1,964 HTTP calls instead of 30,000 and used 1.178 s of client CPU instead of 1.860 s. In one round at 1,000 worlds the semaphore client lost 12 requests to connection resets."
+    },
+    {
+      "competitor": "vLLM",
+      "status": "NOT MEASURED",
+      "reason": "Not installed. Downloading servers or models is not allowed in this pass, and there is no NVIDIA GPU."
+    },
+    {
+      "competitor": "SGLang",
+      "status": "NOT MEASURED",
+      "reason": "Same as vLLM."
+    },
+    {
+      "competitor": "OpenAI Python SDK, LiteLLM and other gateways",
+      "status": "NOT MEASURED",
+      "reason": "Only the SDK is installed, in another project's Python environment. It was read for its retry rules, not run."
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "mapping_12000_parked",
+      "passed": true,
+      "detail": "12,000 worlds were parked at once on a held server. Each got its own answer, each prompt ran once, and at most 64 were open at the server."
+    },
+    {
+      "name": "mapping_in_benchmark",
+      "passed": true,
+      "detail": "205,000 bridge requests over 5 rounds: no wrong answers and no failures."
+    },
+    {
+      "name": "real_wasm_worlds",
+      "passed": true,
+      "detail": "1,000 wasmer-world guests asked, parked and resumed for 3 turns. Every final state matched the expected value."
+    },
+    {
+      "name": "stream_order",
+      "passed": true,
+      "detail": "Text arrived in order, before the end, and complete for a late reader."
+    },
+    {
+      "name": "cancellation",
+      "passed": true,
+      "detail": "A queued request was never sent, running calls were closed, and 4,000 worlds with random cancels left no room in use."
+    },
+    {
+      "name": "timeout",
+      "passed": true,
+      "detail": "The world got Timeout, the server saw the call close, and nothing was resent."
+    },
+    {
+      "name": "retry_after",
+      "passed": true,
+      "detail": "429 and 503 were obeyed; 100 requests each ran once. A one-hour delay returned the error at once."
+    },
+    {
+      "name": "no_duplicate_sends",
+      "passed": true,
+      "detail": "The server counted one run per prompt after refusals, a cut connection, a cut stream, a 500 and a late server start."
+    },
+    {
+      "name": "bounded_memory",
+      "passed": true,
+      "detail": "submit waits at max_parked, and an answer above max_response_bytes ends only its own world."
+    }
+  ],
+  "verdict": "PASS"
+}

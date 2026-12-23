@@ -521,6 +521,8 @@ dependencies = [
  "http",
  "http-body",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "itoa",
  "matchit",
  "memchr",
@@ -529,6 +531,7 @@ dependencies = [
  "pin-project-lite",
  "serde_core",
  "sync_wrapper",
+ "tokio",
  "tower",
  "tower-layer",
  "tower-service",
@@ -8051,6 +8054,22 @@ version = "0.800.0-alpha.1"
 dependencies = [
  "cc",
  "raw-window-handle",
+]
+
+[[package]]
+name = "wasmer-inference-bridge"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "axum",
+ "futures",
+ "httpdate",
+ "libc",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "wasmer-world",
 ]
 
 [[package]]

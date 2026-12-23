@@ -641,6 +641,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-inference-bridge",
+      "crate": "wasmer-inference-bridge",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/inference-bridge",
+      "files": 5,
+      "lines": 1161,
+      "fns": 53,
+      "pub_fns": 25,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 3,
+        "panics": 2
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-media",
       "crate": "wasmer-media",
       "tree": "wasmer-next",

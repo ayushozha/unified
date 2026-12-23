@@ -1,0 +1,28 @@
+[package]
+name = "wasmer-inference-bridge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Parks many worlds on one OpenAI-compatible inference server (vLLM, SGLang)"
+
+[dependencies]
+httpdate = "1.0.3"
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[target.'cfg(not(any(target_arch = "riscv64", target_arch = "loongarch64")))'.dependencies]
+reqwest = { workspace = true, features = ["rustls"] }
+
+[target.'cfg(any(target_arch = "riscv64", target_arch = "loongarch64"))'.dependencies]
+reqwest = { workspace = true, features = ["native-tls"] }
+
+[dev-dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+futures.workspace = true
+libc.workspace = true
+tokio = { workspace = true, features = ["net", "process", "rt-multi-thread"] }
+wasmer-world = { path = "../sdk/world" }
