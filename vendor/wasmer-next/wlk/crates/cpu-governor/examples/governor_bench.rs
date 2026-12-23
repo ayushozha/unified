@@ -141,9 +141,11 @@ fn case(round: usize, guard: &str, work: &str, governor: &mut Governor) -> Resul
     let this = std::env::current_exe()?;
     let this = this.to_str().ok_or("path is not UTF-8")?;
     let burn = [this, "burn", group, POOL_THREADS];
+    // The guest has `renice` but no `nice`. Threads inherit the shell's value.
+    let nice = ["sh", "-c", "renice -n 19 -p $$ >&2 && exec \"$@\"", "sh"];
     let pool = match guard {
         "alone" => None,
-        "nice19" => Some(start(&[&["nice", "-n", "19"], &burn[..]].concat())?),
+        "nice19" => Some(start(&[&nice[..], &burn[..]].concat())?),
         _ => Some(start(&burn)?),
     };
     settle(SETTLE, guard, governor)?;
