@@ -821,14 +821,34 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-multi-agent",
+      "crate": "wasmer-multi-agent",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/multi-agent",
+      "files": 5,
+      "lines": 1186,
+      "fns": 47,
+      "pub_fns": 19,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-sdk",
       "crate": "wasmer-sdk",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/native",
       "files": 46,
-      "lines": 27290,
-      "fns": 1559,
-      "pub_fns": 343,
+      "lines": 27329,
+      "fns": 1561,
+      "pub_fns": 344,
       "flag_file_counts": {
         "unsafe": 0,
         "mmap-cow": 0,
@@ -845,9 +865,9 @@
       "crate": "wasmer-rl-python",
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/rl-python",
-      "files": 4,
-      "lines": 1196,
-      "fns": 71,
+      "files": 5,
+      "lines": 1351,
+      "fns": 80,
       "pub_fns": 4,
       "flag_file_counts": {
         "unsafe": 1,
@@ -1566,9 +1586,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/wlk/crates/vnet-switch",
       "files": 4,
-      "lines": 985,
-      "fns": 63,
-      "pub_fns": 14,
+      "lines": 996,
+      "fns": 64,
+      "pub_fns": 15,
       "flag_file_counts": {
         "unsafe": 0,
         "mmap-cow": 0,

@@ -1,0 +1,193 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-16",
+  "timestamp_utc": "2026-12-23T08:12:20Z",
+  "touched_crates": [
+    "wasmer-multi-agent",
+    "wasmer-rl-python",
+    "wasmer-sdk",
+    "wlk-vnet-switch"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/wlk/multi_agent.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-multi-agent/README.md",
+    "knowledge-base/index/wasmer-next__wasmer-rl-python/README.md",
+    "knowledge-base/index/wasmer-next__wasmer-sdk/README.md",
+    "knowledge-base/index/wasmer-next__wlk-vnet-switch/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-480-multi-agent-switch.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/RL-16/01-research.md",
+    "records/RL-16/02-experiment-and-benchmark.json",
+    "records/RL-16/03-blast-radius.json",
+    "records/RL-16/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/multi-agent/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/multi-agent/README.md",
+    "vendor/wasmer-next/lib/sdk/multi-agent/examples/messages.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/examples/worlds/gather.py",
+    "vendor/wasmer-next/lib/sdk/multi-agent/examples/worlds/messages.py",
+    "vendor/wasmer-next/lib/sdk/multi-agent/examples/worlds/nim.py",
+    "vendor/wasmer-next/lib/sdk/multi-agent/examples/worlds/scramble.py",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/environment.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/grants.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/grants/tests.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/seat.rs",
+    "vendor/wasmer-next/lib/sdk/multi-agent/src/unified_agents.py",
+    "vendor/wasmer-next/lib/sdk/multi-agent/tests/worlds.rs",
+    "vendor/wasmer-next/lib/sdk/native/src/net.rs",
+    "vendor/wasmer-next/lib/sdk/native/src/sandbox.rs",
+    "vendor/wasmer-next/lib/sdk/native/src/wasix/machine.rs",
+    "vendor/wasmer-next/lib/sdk/native/src/wasix/mod.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/rl-python/README.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/multi_agent.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/src/multi_agent.rs",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_multi_agent.py",
+    "vendor/wasmer-next/wlk/crates/vnet-switch/src/lib.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_multi_agent::Environment",
+    "wasmer_multi_agent::Config",
+    "wasmer_multi_agent::World",
+    "wasmer_multi_agent::Grant",
+    "wasmer_multi_agent::Transport",
+    "wasmer_multi_agent::Step",
+    "wasmer_multi_agent::AgentStep",
+    "wasmer_multi_agent::Message",
+    "wasmer_multi_agent::Denial",
+    "wasmer_multi_agent::DenialReason",
+    "wasmer_multi_agent::Fault",
+    "wasmer_multi_agent::Error",
+    "wasmer_multi_agent::MAX_AGENTS",
+    "wasmer_multi_agent::SERVICE_PORT",
+    "wasmer_multi_agent::REFEREE",
+    "wlk_vnet_switch::Switch::network_with_policy",
+    "wasmer_sdk::net::Network::namespace",
+    "wasmer_rl.multi_agent.ParallelWorlds",
+    "wasmer_rl.multi_agent.CycleWorlds",
+    "wasmer_rl.multi_agent.Grant",
+    "wasmer_rl.multi_agent.full_mesh"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Memory held for guests",
+      "verification": "The new crate forbids unsafe code. Host memory a guest can grow is bounded: 65,536 messages and as many refusals per step (tested), and 1 MiB per reply (tested). 64 agents and a referee took 2,738 MiB of footprint."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Replay of a seeded episode",
+      "verification": "A 5-agent episode gave equal orders, messages, outcomes and digests in 4 runs on one environment and on a second environment; another seed differed. A datagram outside a turn is refused (tested with guests and with bare sockets). Not covered: writes on an open TCP connection, guest clocks and guest threads (EC-481, EC-487)."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Isolation between agents and from the host",
+      "verification": "A guest with two grants was refused other ports, other transports, an ungranted peer, broadcast, the host alias, metadata, the internet, DNS, netlink, packet and raw sockets, and binding a peer's address; a host listener saw no connection. Bare-socket tests cover IP_FREEBIND, IP_PKTINFO and IPv4-mapped addresses. A malformed or deeply nested message cannot stop the receiver (tested). A TCP grant also admits the server to the client's ephemeral ports (EC-482). Taking an address through netlink is refused by the hook SEC-17a tested in the kernel; it was not tried from a guest here."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Platforms",
+      "verification": "Built and tested on macOS arm64 only. The crate makes no OS calls of its own; the loopback baseline needs the SDK's host network, which is Unix only."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compiler",
+      "verification": "No compiler or engine file changed. Guests ran on the SDK's default Cranelift tier only."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Compatibility",
+      "verification": "Additive only. Switch::network keeps its signature and behaviour; its 22 tests and 303 wasmer-sdk tests passed."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Existing hot paths",
+      "verification": "No existing send, receive or step path changed. New path at 64 agents: 9.1 us per message at p50 against 24.5 us over loopback, and 240 seeded steps/s against 176. A seeded step is 3.4 times slower than an unseeded one at 64 agents, because sends are sequential."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Revert",
+      "verification": "git revert -m 1 <merge_sha> removes the crate, the Python module and the two additive functions. Nothing else uses them."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --release --locked -p wasmer-multi-agent -- --include-ignored",
+      "passed": true,
+      "summary": "5 policy tests and 10 Python guest tests passed; 0 failed."
+    },
+    {
+      "command": "pytest lib/sdk/rl-python/tests/test_multi_agent.py",
+      "passed": true,
+      "summary": "4 passed against a wheel of this branch."
+    },
+    {
+      "command": "pytest lib/sdk/rl-python/tests/test_{gymnasium,world,commands,parity,cancel,compiled}.py",
+      "passed": true,
+      "summary": "70 passed."
+    },
+    {
+      "command": "cargo +nightly test --release --locked -p wlk-vnet",
+      "passed": true,
+      "summary": "255 passed; 0 failed."
+    },
+    {
+      "command": "cargo +nightly test --release --locked -p wlk-vnet-switch",
+      "passed": true,
+      "summary": "22 passed; 0 failed."
+    },
+    {
+      "command": "cargo +nightly test --release --locked -p wasmer-sdk",
+      "passed": true,
+      "summary": "303 passed; 0 failed."
+    },
+    {
+      "command": "cargo +nightly test --release --locked -p wlk-policy -p wlk-checkpoint (in wlk/, run one by one)",
+      "passed": true,
+      "summary": "21 and 6 passed; 0 failed."
+    },
+    {
+      "command": "cargo +nightly test --release --locked -p wlk-kernel --lib (in wlk/)",
+      "passed": true,
+      "summary": "1304 passed; 0 failed; 9 ignored."
+    },
+    {
+      "command": "cargo clippy --locked -p wasmer-multi-agent -p wasmer-rl-python -p wasmer-sdk -p wlk-vnet-switch --all-targets",
+      "passed": true,
+      "summary": "No finding in new files. Findings remain in existing files of wasmer-sdk and others, some in functions this change adds lines to: they were over the length limit before."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check on every Rust file changed",
+      "passed": true,
+      "summary": "Formatted."
+    }
+  ],
+  "not_run": [
+    "Conformance with the real PettingZoo package (not installed, no downloads allowed).",
+    "Linux and Windows.",
+    "The remaining rl-python tests, which cover modules this change does not touch.",
+    "wlk-kernel's 9 ignored tests.",
+    "A guest that tries to change its own address."
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": true
+}

@@ -13,7 +13,7 @@
     "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
   },
   "reproduce_command": "python3 benchmarks/wlk/multi_agent.py",
-  "method": "Python guests, one sandbox per agent plus a referee, one host process per run, three rounds with the arms side by side in alternating order. Candidate: worlds on the switch with grants enforced. Baseline: the same guests and coordinator with every world on the host network and its UDP port published on 127.0.0.1, so messages cross the host's loopback sockets, with no grants. A step is one act, send and resolve round with two messages per agent. Seeded steps send in turn; unseeded steps send at once. message_ns is the time of one token lap around all agents, timed in the first guest, divided by the number of agents: guest send, delivery, wake-up and guest receive. The first 20 steps or laps of each run are not counted. The machine was shared with other builders: one, five and fifteen minute load averages were (48.849609375, 49.8544921875, 84.5908203125) before and (46.97265625, 49.1513671875, 82.158203125) after.",
+  "method": "Python guests, one sandbox per agent plus a referee, one host process per run, three rounds with the arms side by side in alternating order. Candidate: worlds on the switch with grants enforced. Baseline: the same guests and coordinator with every world on the host network and its UDP port published on 127.0.0.1, so messages cross the host's loopback sockets, with no grants. A step is one act, send and resolve round with two messages per agent. Seeded steps send in turn; unseeded steps send at once. message_ns is the time of one token lap around all agents, timed in the first guest, divided by the number of agents: guest send, delivery, wake-up and guest receive. The first 20 steps or laps of each run are not counted. The machine was shared with other builders: one, five and fifteen minute load averages were (48.849609375, 49.8544921875, 84.5908203125) before and (46.97265625, 49.1513671875, 82.158203125) after. After this run the guest library's Net.receive gained a check on message nesting. The benchmark's guests read their sockets directly and do not call it, so it was not repeated.",
   "baseline_metrics": {
     "2_agents": {
       "seeded": {
@@ -362,5 +362,8 @@
       "detail": "The first agent compared the token's bytes after every lap."
     }
   ],
-  "verdict": "PASS"
+  "verdict": "PASS",
+  "competitors": {
+    "PettingZoo": "NOT MEASURED: not installed locally, and this pass may not download it."
+  }
 }

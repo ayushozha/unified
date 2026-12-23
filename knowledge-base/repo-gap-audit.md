@@ -7,9 +7,9 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Partially Implemented** | `34` | `9.7%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
 | **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 1 | 0 | 2 | 5 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 3 | 0 | 4 | 13 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -189,7 +189,7 @@
 | `RL-13` | Tree-GRPO support | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `benchmarks/omniworld/incident_rollout.py`, `benchmarks/omniworld/incident_grpo.py` |  |
 | `RL-14` | MCTS support | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Stage 3B Depth 8 beam-MCTS caught Turn-7 bankruptcy trap (+1.63 lift)` | Add PUCT value/prior MCTS helper in Python SDK. |
 | `RL-15` | Long-horizon episodes | `P0-Launch` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `1,000 live turns with the guest horizon checked at each step (INF-09a)` | Stress-test 5,000-turn episodes for zero heap drift. |
-| `RL-16` | Multi-agent environments | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `4-entity market economy inside single sandbox` | Connect separate agent sandboxes over wlk-vnet-switch. |
+| `RL-16` | Multi-agent environments | `P1` | **Implemented** | `vendor/wasmer-next/lib/sdk/multi-agent/src/environment.rs`, `vendor/wasmer-next/lib/sdk/multi-agent/src/grants.rs`, `vendor/wasmer-next/lib/sdk/multi-agent/src/seat.rs` | Conformance with the real PettingZoo package was not run (not installed locally). Writes on an open TCP connection are not held to a turn. Guest clocks are real time. Agents are limited to 253 on one host and one switch, and an environment cannot be checkpointed or forked. Tested on macOS arm64 only. |
 | `RL-17` | Branch pruning | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)` | Add configurable memory-budget & value-threshold pruners. |
 | `RL-18` | Reward parity testing | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/`, `Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)` | Package into automated customer parity CLI (INF-17). |
 | `RL-19` | Replay datasets | `P1` | **Not Implemented** | — | Export Arrow/Parquet trajectory & branch-tree archives. |

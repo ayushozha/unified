@@ -82,7 +82,7 @@
         "OmniWorld Stage 2B (0.6-7.9 KB/world on macOS)",
         "records/CHK-12b/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 µs on physical Linux hosts."
+      "gaps": "The hardware-backed Linux path uses sealed memfd views. It does not require userfaultfd. CHK-12 still needs a full Python rewind under 30 \u00b5s on physical Linux hosts."
     },
     {
       "id": "ENG-05",
@@ -285,7 +285,7 @@
         "vendor/wasmer-engine/lib/engine/tests/world_slot_multiplexer.rs"
       ],
       "evidence": [
-        "PR #7 (ENG-15): records/ENG-15/02-experiment-and-benchmark.json (16,384 CPython 3.13 + SQLite 3.53 WorldSlots on 16 warm WorldExecutors at 1.75 KB/world standby ri_phys_footprint = 3,030x denser & 43.0x faster fork at 79,218.7 worlds/s than 5,314.39 KB/world eager Instance::new; 4,096 8-instance CPython + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WorldSlots = 32,768 virtual Wasm instances at 2.77 KB/world standby; 44.12 µs 1-mod and 76.08 µs 8-mod mount_slot p50; 100% SHA-256 parity)",
+        "PR #7 (ENG-15): records/ENG-15/02-experiment-and-benchmark.json (16,384 CPython 3.13 + SQLite 3.53 WorldSlots on 16 warm WorldExecutors at 1.75 KB/world standby ri_phys_footprint = 3,030x denser & 43.0x faster fork at 79,218.7 worlds/s than 5,314.39 KB/world eager Instance::new; 4,096 8-instance CPython + NumPy 2.5.1 + scikit-learn 1.8.0 + SQLite WorldSlots = 32,768 virtual Wasm instances at 2.77 KB/world standby; 44.12 \u00b5s 1-mod and 76.08 \u00b5s 8-mod mount_slot p50; 100% SHA-256 parity)",
         "5/5 world_slot_multiplexer integration tests passed on both Cranelift and Singlepass"
       ],
       "gaps": ""
@@ -648,7 +648,7 @@
         "Linux sealed memfd Base implemented",
         "records/CHK-12a/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 µs on physical x86-64 and ARM64 Linux hosts."
+      "gaps": "Verify full Python instance creation and turn-boundary rewind under 30 \u00b5s on physical x86-64 and ARM64 Linux hosts."
     },
     {
       "id": "CHK-13",
@@ -2145,14 +2145,26 @@
       "description": "Support cooperating and competing agents.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Partially Implemented",
+      "status": "Implemented",
       "code_locations": [
+        "vendor/wasmer-next/lib/sdk/multi-agent/src/environment.rs",
+        "vendor/wasmer-next/lib/sdk/multi-agent/src/grants.rs",
+        "vendor/wasmer-next/lib/sdk/multi-agent/src/seat.rs",
+        "vendor/wasmer-next/lib/sdk/multi-agent/src/unified_agents.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/multi_agent.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/src/multi_agent.rs",
+        "vendor/wasmer-next/wlk/crates/vnet-switch/src/lib.rs",
         "benchmarks/omniworld/omniworld_core.py"
       ],
       "evidence": [
-        "4-entity market economy inside single sandbox"
+        "Each agent and a referee run as Python guests in separate sandboxes on one virtual switch; 10 guest tests and 5 socket-level policy tests passed",
+        "Cooperative, competitive and turn-based examples; a seeded 5-agent episode gave the same message order, outcomes and digests in 4 runs on one environment and on a second one",
+        "Ungranted peers and ports, the host, metadata, the internet, DNS, netlink and packet sockets were refused; crashed, hung and spinning agents were truncated while the others went on",
+        "64 agents, seeded: 240 steps/s on the switch and 176 over host loopback; message latency 9.1 us and 24.5 us at p50 (contended Apple M3 Max)",
+        "PettingZoo-style ParallelWorlds and CycleWorlds in wasmer_rl.multi_agent; 4 Python tests passed",
+        "Earlier: 4-entity market economy inside a single sandbox"
       ],
-      "gaps": "Connect separate agent sandboxes over wlk-vnet-switch."
+      "gaps": "Conformance with the real PettingZoo package was not run (not installed locally). Writes on an open TCP connection are not held to a turn. Guest clocks are real time. Agents are limited to 253 on one host and one switch, and an environment cannot be checkpointed or forked. Tested on macOS arm64 only."
     },
     {
       "id": "RL-17",
