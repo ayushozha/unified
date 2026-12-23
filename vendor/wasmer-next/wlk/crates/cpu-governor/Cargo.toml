@@ -1,0 +1,18 @@
+[package]
+name = "wlk-cpu-governor"
+version.workspace = true
+description = "Keeps CPU worlds off the cores and memory a GPU training job needs"
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "wasmer-rolloutd"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile.workspace = true

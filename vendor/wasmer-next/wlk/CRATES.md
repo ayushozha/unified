@@ -27,6 +27,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-record](https://docs.rs/wlk-record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](https://docs.rs/wlk-policy) | Offline package identities, command admission, stdin, private workspace and sandbox loopback permissions. |
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
+| [wlk-cpu-governor](https://docs.rs/wlk-cpu-governor) | Keeps CPU worlds off the cores and memory a GPU training job needs, with cgroup v2 (`wasmer-rolloutd`). |
 
 ## License
 

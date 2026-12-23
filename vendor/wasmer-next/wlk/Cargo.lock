@@ -1195,6 +1195,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wlk-cpu-governor"
+version = "0.0.2"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "wlk-host"
 version = "0.0.2"
 dependencies = [
