@@ -21,7 +21,7 @@ No client for an inference server exists.
 
 ## Reference followed
 
-The official OpenAI Python SDK, version 3.71.0, which is installed on this Mac. I read `types/completion.py`, `types/completion_choice.py`, `types/chat/chat_completion_chunk.py`, `_constants.py` and the retry code in `_base_client.py`. From it come the base URL that ends in `/v1`, the response shapes, `retry-after-ms` before `retry-after` (seconds or an HTTP date), the first delay of 0.5 s, the longest computed delay of 8 s, and ignoring a server delay above 120 s.
+The official OpenAI Python SDK, version 3.71.0, which is installed on this Mac. I read `types/completion.py`, `types/completion_choice.py`, `types/chat/chat_completion_chunk.py`, `_constants.py` and the retry code in `_base_client.py`. From it come the base URL that ends in `/v1`, the response shapes, `retry-after-ms` before `retry-after` (seconds or an HTTP date), the first delay of 0.5 s, the longest computed delay of 8 s, and giving up when the server asks for a delay above 120 s.
 
 One rule differs on purpose. The SDK also resends after a timeout, a dropped connection or a 500. The server may already have run that request, so a resend can run it twice. The bridge does not resend in those cases.
 
@@ -41,7 +41,7 @@ A new crate, `vendor/wasmer-next/lib/inference-bridge`, package `wasmer-inferenc
 
 | What happened | Did the server run it? | Action |
 | --- | --- | --- |
-| 429 or 503 | No, it refused | Pause all sending for the server's delay, then resend in the original order |
+| 429 or 503 | No, it refused | Pause all sending for the server's delay, then resend in the original order. After `max_retries` refusals, or a delay above 120 s, return the error |
 | Could not connect | No | Same, with the computed delay |
 | 400, 413 or 422 on a shared call | No, it was invalid | Send each prompt alone, so one bad prompt fails only its own world |
 | Other status, dropped connection, broken stream | Unknown | Error to the world, no resend |
