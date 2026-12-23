@@ -21,6 +21,7 @@ members = [
   "crates/record",
   "crates/policy",
   "crates/checkpoint",
+  "crates/failure-bank",
   "crates/native",
 ]
 resolver = "2"

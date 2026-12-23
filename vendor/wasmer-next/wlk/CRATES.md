@@ -27,6 +27,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-record](https://docs.rs/wlk-record) | Opt-in, bounded binary syscall and application trajectory recording. |
 | [wlk-policy](https://docs.rs/wlk-policy) | Offline package identities, command admission, stdin, private workspace and sandbox loopback permissions. |
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
+| [wlk-failure-bank](https://docs.rs/wlk-failure-bank) | Bounded, prioritized archive of hard mid-episode snapshots that later episodes can start from. |
 
 ## License
 
