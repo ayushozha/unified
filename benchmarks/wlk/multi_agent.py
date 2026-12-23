@@ -57,7 +57,7 @@ def summary(runs, agents):
                      "steps_per_second": round(len(steps) * 1e9 / sum(steps), 2),
                      "steps_per_second_by_round": [round(len(r) * 1e9 / sum(r), 2) for r in rounds]}
     # A lap is one message per agent.
-    out["message_ns"] = distribution(lap / agents for m, r in runs if m == "ring" for lap in r["laps_ns"])
+    out["message_ns"] = distribution(lap // agents for m, r in runs if m == "ring" for lap in r["laps_ns"])
     out["memory_bytes_max"] = {name: max(r["memory"][i] for _, r in runs)
                                for i, name in enumerate(("ri_phys_footprint", "rss"))}
     return out

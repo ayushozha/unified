@@ -1,0 +1,366 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-16",
+  "capability_ids": [
+    "RL-16"
+  ],
+  "timestamp_utc": "2026-12-23T08:08:28Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/multi_agent.py",
+  "method": "Python guests, one sandbox per agent plus a referee, one host process per run, three rounds with the arms side by side in alternating order. Candidate: worlds on the switch with grants enforced. Baseline: the same guests and coordinator with every world on the host network and its UDP port published on 127.0.0.1, so messages cross the host's loopback sockets, with no grants. A step is one act, send and resolve round with two messages per agent. Seeded steps send in turn; unseeded steps send at once. message_ns is the time of one token lap around all agents, timed in the first guest, divided by the number of agents: guest send, delivery, wake-up and guest receive. The first 20 steps or laps of each run are not counted. The machine was shared with other builders: one, five and fifteen minute load averages were (48.849609375, 49.8544921875, 84.5908203125) before and (46.97265625, 49.1513671875, 82.158203125) after.",
+  "baseline_metrics": {
+    "2_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 900,
+          "mean": 197104.03,
+          "p50": 192459,
+          "p95": 225667,
+          "p99": 355125,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 5073.46,
+        "steps_per_second_by_round": [
+          4929.83,
+          5061.25,
+          5238.73
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 900,
+          "mean": 156402.46,
+          "p50": 150708,
+          "p95": 203584,
+          "p99": 244917,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 6393.76,
+        "steps_per_second_by_round": [
+          6602.93,
+          6216.89,
+          6373.19
+        ]
+      },
+      "message_ns": {
+        "n": 6000,
+        "mean": 27611.78,
+        "p50": 24791,
+        "p95": 43250,
+        "p99": 57958,
+        "p99.9": 68415,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 165446520,
+        "rss": 250085376
+      }
+    },
+    "8_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 600,
+          "mean": 726422.55,
+          "p50": 715417,
+          "p95": 842292,
+          "p99": 986625,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 1376.61,
+        "steps_per_second_by_round": [
+          1365.22,
+          1379.61,
+          1385.15
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 600,
+          "mean": 295316.53,
+          "p50": 291792,
+          "p95": 328709,
+          "p99": 358583,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 3386.2,
+        "steps_per_second_by_round": [
+          3377.7,
+          3372.79,
+          3408.32
+        ]
+      },
+      "message_ns": {
+        "n": 1500,
+        "mean": 27082.68,
+        "p50": 24474,
+        "p95": 42041,
+        "p99": 45020,
+        "p99.9": 55679,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 429720872,
+        "rss": 535543808
+      }
+    },
+    "64_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 180,
+          "mean": 5673968.05,
+          "p50": 5745084,
+          "p95": 6274125,
+          "p99": 6714083,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 176.24,
+        "steps_per_second_by_round": [
+          176.61,
+          181.07,
+          171.32
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 180,
+          "mean": 1381961.31,
+          "p50": 1372917,
+          "p95": 1522292,
+          "p99": 1636833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 723.61,
+        "steps_per_second_by_round": [
+          708.75,
+          741.89,
+          720.96
+        ]
+      },
+      "message_ns": {
+        "n": 300,
+        "mean": 24886.1,
+        "p50": 24537,
+        "p95": 27623,
+        "p99": 31246,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 2876839504,
+        "rss": 3027189760
+      }
+    },
+    "load_average_before": [
+      48.849609375,
+      49.8544921875,
+      84.5908203125
+    ],
+    "load_average_after": [
+      46.97265625,
+      49.1513671875,
+      82.158203125
+    ]
+  },
+  "candidate_metrics": {
+    "2_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 900,
+          "mean": 168547.49,
+          "p50": 165000,
+          "p95": 191542,
+          "p99": 271333,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 5933.05,
+        "steps_per_second_by_round": [
+          5898.37,
+          5849.98,
+          6054.62
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 900,
+          "mean": 133026.05,
+          "p50": 130875,
+          "p95": 150416,
+          "p99": 232625,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 7517.32,
+        "steps_per_second_by_round": [
+          7919.92,
+          7403.55,
+          7259.84
+        ]
+      },
+      "message_ns": {
+        "n": 6000,
+        "mean": 8429.61,
+        "p50": 8083,
+        "p95": 10396,
+        "p99": 13250,
+        "p99.9": 21887,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 166118264,
+        "rss": 250675200
+      }
+    },
+    "8_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 600,
+          "mean": 598317.76,
+          "p50": 592417,
+          "p95": 709958,
+          "p99": 790833,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 1671.35,
+        "steps_per_second_by_round": [
+          1673.46,
+          1733.56,
+          1611.5
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 600,
+          "mean": 276561.3,
+          "p50": 274416,
+          "p95": 306500,
+          "p99": 334541,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 3615.83,
+        "steps_per_second_by_round": [
+          3608.27,
+          3656.06,
+          3583.92
+        ]
+      },
+      "message_ns": {
+        "n": 1500,
+        "mean": 8632.59,
+        "p50": 8557,
+        "p95": 10239,
+        "p99": 16291,
+        "p99.9": 24079,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 434210136,
+        "rss": 537657344
+      }
+    },
+    "64_agents": {
+      "seeded": {
+        "step_ns": {
+          "n": 180,
+          "mean": 4174993.25,
+          "p50": 4081458,
+          "p95": 4800458,
+          "p99": 5250542,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 239.52,
+        "steps_per_second_by_round": [
+          235.54,
+          239.65,
+          243.51
+        ]
+      },
+      "unseeded": {
+        "step_ns": {
+          "n": 180,
+          "mean": 1237540.73,
+          "p50": 1214208,
+          "p95": 1422542,
+          "p99": 1509042,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "steps_per_second": 808.05,
+        "steps_per_second_by_round": [
+          800.2,
+          799.33,
+          825.15
+        ]
+      },
+      "message_ns": {
+        "n": 300,
+        "mean": 9494.29,
+        "p50": 9148,
+        "p95": 11689,
+        "p99": 16154,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "memory_bytes_max": {
+        "ri_phys_footprint": 2870826408,
+        "rss": 3033546752
+      }
+    },
+    "load_average_before": [
+      48.849609375,
+      49.8544921875,
+      84.5908203125
+    ],
+    "load_average_after": [
+      46.97265625,
+      49.1513671875,
+      82.158203125
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Every message arrived",
+      "passed": true,
+      "detail": "In both arms, on each of 3360 counted steps, the referee summed one message from every agent and each agent received its neighbour's. The program exits at the first one missing."
+    },
+    {
+      "name": "No token lost",
+      "passed": true,
+      "detail": "The first agent compared the token's bytes after every lap."
+    }
+  ],
+  "verdict": "PASS"
+}
