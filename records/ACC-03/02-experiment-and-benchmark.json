@@ -1,0 +1,360 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ACC-03",
+  "capability_ids": [
+    "ACC-03"
+  ],
+  "timestamp_utc": "2026-12-23T08:10:09Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2 arm64; guest Linux 6.1.0-50-arm64 aarch64, 4 virtual CPUs, 2 GiB, Apple hypervisor",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "lockf -k ~/.local/share/unified-ci/timing.lock /opt/homebrew/bin/python3.14 benchmarks/wlk/cpu_governor.py bench OUT.json",
+  "method": "In one Linux guest a 'training' workload shares four CPUs with a pool of 8 busy threads. Training is 2 busy threads pinned to CPUs 0-1 (pinned), the same threads unpinned (floating), or one thread that sleeps 1 ms at a time and records how late it wakes (wake). Five rounds, 1.5 s per case, case order rotated each round; medians over rounds, train_vs_alone is paired within a round. 'none' and 'nice19' run both sides in the root cgroup. 'weight1' and 'governor' put them in sibling cgroups. The pool also runs for 0.5 s before training starts, so its rate covers 2 s. The governor ticks every 250 ms. The planner runs natively on macOS for a synthetic 224-thread, 8-GPU topology.",
+  "contention_of_host": {
+    "load_1m_before": 18.08544921875,
+    "load_1m_after": 14.33837890625,
+    "note": "Other builders were compiling on the same machine, so it was contended. The run held the shared timing lock."
+  },
+  "base_ref": "3716e2d6",
+  "candidate_ref": "ba4354e6ff39f0e32739fd60d0efb8a6f22520f5",
+  "baseline_metrics": {
+    "no_pool": {
+      "pinned": {
+        "pool_rounds_per_s": 0,
+        "train_rounds_per_s": 78628.3,
+        "train_per_round": [
+          78996.8,
+          78622.1,
+          78628.3,
+          79155.4,
+          69115.7
+        ],
+        "train_vs_alone": 1.0
+      },
+      "floating": {
+        "pool_rounds_per_s": 0,
+        "train_rounds_per_s": 79286.5,
+        "train_per_round": [
+          72534.1,
+          78949.0,
+          79760.6,
+          79286.5,
+          79592.7
+        ],
+        "train_vs_alone": 1.0
+      },
+      "wake": {
+        "pool_rounds_per_s": 0,
+        "lateness": {
+          "n": 5646,
+          "p50_ns": 330041,
+          "p95_ns": 369917,
+          "p99_ns": 658459,
+          "max_ns": 3544834
+        },
+        "p99_ns_per_round": [
+          366125,
+          391958,
+          1660834,
+          381833,
+          452500
+        ]
+      }
+    },
+    "unprotected_pool": {
+      "pinned": {
+        "pool_rounds_per_s": 133096.0,
+        "train_rounds_per_s": 32983.2,
+        "train_per_round": [
+          31654.4,
+          32983.2,
+          33035.0,
+          32853.4,
+          33029.1
+        ],
+        "train_vs_alone": 0.41951563237308587
+      },
+      "floating": {
+        "pool_rounds_per_s": 133054.5,
+        "train_rounds_per_s": 31182.5,
+        "train_per_round": [
+          26235.0,
+          31803.3,
+          30496.5,
+          31663.5,
+          31182.5
+        ],
+        "train_vs_alone": 0.391775878943672
+      },
+      "wake": {
+        "pool_rounds_per_s": 157619.8,
+        "lateness": {
+          "n": 7110,
+          "p50_ns": 51291,
+          "p95_ns": 62958,
+          "p99_ns": 94000,
+          "max_ns": 391125
+        },
+        "p99_ns_per_round": [
+          71875,
+          304916,
+          82333,
+          139458,
+          78750
+        ]
+      }
+    }
+  },
+  "candidate_metrics": {
+    "governor": {
+      "pinned": {
+        "pool_rounds_per_s": 78306.9,
+        "train_rounds_per_s": 78128.7,
+        "train_per_round": [
+          79931.3,
+          74476.9,
+          77970.7,
+          78542.5,
+          78128.7
+        ],
+        "train_vs_alone": 0.9922570033124715
+      },
+      "floating": {
+        "pool_rounds_per_s": 79216.9,
+        "train_rounds_per_s": 79347.2,
+        "train_per_round": [
+          79877.3,
+          74739.6,
+          79543.6,
+          78700.8,
+          79347.2
+        ],
+        "train_vs_alone": 0.9969155462749725
+      },
+      "wake": {
+        "pool_rounds_per_s": 79016.6,
+        "lateness": {
+          "n": 5612,
+          "p50_ns": 323166,
+          "p95_ns": 345958,
+          "p99_ns": 1108333,
+          "max_ns": 10310458
+        },
+        "p99_ns_per_round": [
+          485167,
+          358875,
+          344792,
+          409917,
+          3561167
+        ]
+      }
+    },
+    "planner_latency": {
+      "p50_ns": 9916,
+      "p95_ns": 10209,
+      "p99_ns": 12459,
+      "mean_ns": 10154.8,
+      "n_per_round": 20000,
+      "rounds": 5,
+      "per_round": [
+        {
+          "n": 20000,
+          "p50_ns": 9917,
+          "p95_ns": 10209,
+          "p99_ns": 12625,
+          "mean_ns": 10168.1
+        },
+        {
+          "n": 20000,
+          "p50_ns": 9875,
+          "p95_ns": 10209,
+          "p99_ns": 12459,
+          "mean_ns": 10154.8
+        },
+        {
+          "n": 20000,
+          "p50_ns": 9834,
+          "p95_ns": 10166,
+          "p99_ns": 12375,
+          "mean_ns": 9974.3
+        },
+        {
+          "n": 20000,
+          "p50_ns": 9916,
+          "p95_ns": 10209,
+          "p99_ns": 12459,
+          "mean_ns": 10018.1
+        },
+        {
+          "n": 20000,
+          "p50_ns": 10000,
+          "p95_ns": 10417,
+          "p99_ns": 20458,
+          "mean_ns": 10422.3
+        }
+      ]
+    },
+    "tick_latency": {
+      "quiet": {
+        "n": 300,
+        "p50_ns": 244417,
+        "p95_ns": 320084,
+        "p99_ns": 389292,
+        "mean_ns": 251440.9
+      },
+      "1000_more_processes": {
+        "n": 300,
+        "p50_ns": 5573875,
+        "p95_ns": 6284541,
+        "p99_ns": 6945958,
+        "mean_ns": 5635683.4
+      }
+    },
+    "memory": {
+      "planner_process_macos": {
+        "max_rss_bytes": 2654208,
+        "ri_phys_footprint_peak_bytes": 1720728
+      },
+      "governor_process_linux_peak_rss": "1372 kB",
+      "note": "ri_phys_footprint is a Darwin counter and does not exist in the Linux guest. The figure on macOS is the peak from /usr/bin/time -l."
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "name": "nice 19 on the pool, no cgroups",
+      "metrics": {
+        "pinned": {
+          "pool_rounds_per_s": 99067.0,
+          "train_rounds_per_s": 78050.8,
+          "train_per_round": [
+            77852.2,
+            79671.3,
+            78050.8,
+            77779.5,
+            79083.4
+          ],
+          "train_vs_alone": 0.9926553162156628
+        },
+        "floating": {
+          "pool_rounds_per_s": 99773.4,
+          "train_rounds_per_s": 79139.0,
+          "train_per_round": [
+            79590.1,
+            79418.9,
+            79139.0,
+            77557.9,
+            78659.0
+          ],
+          "train_vs_alone": 0.9922066784853674
+        },
+        "wake": {
+          "pool_rounds_per_s": 158609.7,
+          "lateness": {
+            "n": 7106,
+            "p50_ns": 51291,
+            "p95_ns": 62792,
+            "p99_ns": 74917,
+            "max_ns": 1882958
+          },
+          "p99_ns_per_round": [
+            69958,
+            72916,
+            72083,
+            75084,
+            326750
+          ]
+        }
+      },
+      "result": "Ties the governor on training throughput (0.99 of alone, both workloads) and gives the pool about 26% more throughput."
+    },
+    {
+      "name": "cpu.weight=1 on the pool, no cpuset",
+      "metrics": {
+        "pinned": {
+          "pool_rounds_per_s": 98271.2,
+          "train_rounds_per_s": 78549.4,
+          "train_per_round": [
+            79490.4,
+            78907.7,
+            77185.9,
+            75582.8,
+            78549.4
+          ],
+          "train_vs_alone": 1.0036325664158041
+        },
+        "floating": {
+          "pool_rounds_per_s": 98511.7,
+          "train_rounds_per_s": 78506.9,
+          "train_per_round": [
+            79741.9,
+            79141.6,
+            78506.9,
+            75489.2,
+            78462.8
+          ],
+          "train_vs_alone": 0.9858039744850974
+        },
+        "wake": {
+          "pool_rounds_per_s": 156927.0,
+          "lateness": {
+            "n": 7109,
+            "p50_ns": 51417,
+            "p95_ns": 66708,
+            "p99_ns": 80042,
+            "max_ns": 1454250
+          },
+          "p99_ns_per_round": [
+            66208,
+            82417,
+            78541,
+            84917,
+            104875
+          ]
+        }
+      },
+      "result": "Ties the governor on training throughput (1.00 pinned, 0.99 floating) and gives the pool about 25% more throughput."
+    },
+    {
+      "name": "Kubernetes static CPU Manager, Slurm core specialisation",
+      "metrics": null,
+      "result": "NOT MEASURED: not installed here and downloads are not allowed."
+    }
+  ],
+  "findings": [
+    "Without protection the pinned training threads fell to 42% of their speed alone and the floating ones to 39%. With the governor both stayed at 99% or more.",
+    "On CPU throughput alone the governor is not better than nice 19 or cpu.weight=1, and it costs the pool throughput because it never uses the reserved cores. The guest has no hyper-threads, no GPU interrupts and no memory contention in this test, which is where whole-core and memory reservation should matter. That advantage is a hypothesis, not a measurement.",
+    "Wake-up lateness is confounded: an idle virtual CPU takes about 0.3 ms to leave idle under Apple's hypervisor, so CPUs kept busy by a pool wake faster. With the governor the reserved CPUs are idle and look like the 'alone' case at p50 (323 us against 330 us). Its pooled p99 was worse (1,108 us against 658 us), driven by one round of five. This test neither proves nor rules out a latency benefit."
+  ],
+  "not_measured": [
+    "Real NCCL, GPU driver or data-loader starvation: there is no GPU here.",
+    "Hyper-thread interference, NUMA effects and shared-cache contention.",
+    "A physical Linux host."
+  ],
+  "correctness_checks": [
+    {
+      "name": "cargo test --locked -p wlk-cpu-governor (macOS)",
+      "passed": true,
+      "detail": "22 passed: 8 planner (including 20,000 random machines), 6 fixture discovery, 8 control loop"
+    },
+    {
+      "name": "cpu_governor.py test arm64",
+      "passed": true,
+      "detail": "6 passed on Linux 6.1 with real cgroup v2, in 6 consecutive guest boots; daemon confined to CPUs 2-3"
+    },
+    {
+      "name": "cpu_governor.py test x86_64",
+      "passed": true,
+      "detail": "6 passed on an emulated Linux 6.1; daemon confined to CPUs 2-3"
+    },
+    {
+      "name": "mutation check",
+      "passed": true,
+      "detail": "8 deliberate breaks of the planner, cgroup writer, discovery and loop were each caught by a macOS test"
+    }
+  ],
+  "verdict": "PASS"
+}
