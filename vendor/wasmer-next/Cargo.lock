@@ -8130,6 +8130,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasmer-multi-agent"
+version = "8.0.0-alpha.1"
+dependencies = [
+ "futures",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "wasmer-sdk",
+ "wlk-abi",
+ "wlk-vnet",
+ "wlk-vnet-switch",
+]
+
+[[package]]
 name = "wasmer-napi"
 version = "0.800.0-alpha.1"
 dependencies = [
@@ -8250,8 +8266,10 @@ version = "8.0.0-alpha.1"
 dependencies = [
  "pyo3",
  "semver 1.0.28",
+ "serde_json",
  "tempfile",
  "tokio",
+ "wasmer-multi-agent",
  "wasmer-sdk",
  "wasmer-world",
  "wlk-observation-frames",

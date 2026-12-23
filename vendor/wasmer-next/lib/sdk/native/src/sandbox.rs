@@ -420,7 +420,10 @@ impl SandboxBuilder {
         let provider = match exit {
             crate::net::Exit::Provider(provider) => Some(provider),
             // The kernel's own network, with no provider.
-            crate::net::Exit::Disabled | crate::net::Exit::Host | crate::net::Exit::Offline => None,
+            crate::net::Exit::Disabled
+            | crate::net::Exit::Host
+            | crate::net::Exit::Offline
+            | crate::net::Exit::Namespace(_) => None,
         };
         // The sandbox's network is made here, and its published ports are bound.
         #[cfg(feature = "wasix")]

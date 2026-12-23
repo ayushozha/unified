@@ -170,7 +170,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `RL-13` | **Tree-GRPO support** | Enable branching-based training algorithms. | `P1` | `P0-Launch` | **Validated** |
 | `RL-14` | **MCTS support** | Explore alternative decisions through tree search. | `P1` | `P1` | **Validated** |
 | `RL-15` | **Long-horizon episodes** | Support thousands of sequential actions. | `P0` | `P0-Launch` | **Validated** |
-| `RL-16` | **Multi-agent environments** | Support cooperating and competing agents. | `P1` | `P1` | **Partially Implemented** |
+| `RL-16` | **Multi-agent environments** | Support cooperating and competing agents. | `P1` | `P1` | **Implemented** |
 | `RL-17` | **Branch pruning** | Limit computational growth when exploring alternatives. | `P1` | `P1` | **Validated** |
 | `RL-18` | **Reward parity testing** | Verify equivalent rewards across execution backends. | `P0` | `P0-Launch` | **Validated** |
 | `RL-19` | **Replay datasets** | Export recorded trajectories for debugging and training. | `P1` | `P1` | **Implemented** |

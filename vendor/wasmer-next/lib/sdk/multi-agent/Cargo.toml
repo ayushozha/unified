@@ -1,0 +1,34 @@
+[package]
+name = "wasmer-multi-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Multi-agent environments: one sandbox per agent, joined by a virtual switch"
+
+[dependencies]
+futures.workspace = true
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "time"] }
+wasmer-sdk = { path = "../native" }
+wlk-vnet.workspace = true
+wlk-vnet-switch.workspace = true
+
+[features]
+# The benchmark's baseline without the switch. Not isolated.
+host-baseline = []
+
+[dev-dependencies]
+wlk-abi.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[[example]]
+name = "messages"
+required-features = ["host-baseline"]
+
+[lints.rust]
+unsafe_code = "forbid"

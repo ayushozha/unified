@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-rl-python` (`vendor/wasmer-next/lib/sdk/rl-python`)
 
-- **Source tree:** `wasmer-next` · **Files:** `5` · **Lines:** `1283` · **Functions:** `73` (`6` public)
+- **Source tree:** `wasmer-next` · **Files:** `6` · **Lines:** `1438` · **Functions:** `82` (`6` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -8,4 +8,5 @@
 | `src/commands/rpc.rs` | 321 | 9 (1) | — | One offline Python process, with a bounded request / reply pipe. |
 | `src/commands.rs` | 290 | 12 (1) | — | — |
 | `src/frames.rs` | 84 | 2 (2) | — | Checked descriptions of observation frames inside a snapshot. |
-| `src/lib.rs` | 415 | 38 (0) | `unsafe` | Python bindings for Wasmer World. Guest execution runs without the GIL. |
+| `src/lib.rs` | 417 | 38 (0) | `unsafe` | Python bindings for Wasmer World. Guest execution runs without the GIL. |
+| `src/multi_agent.rs` | 153 | 9 (0) | — | The native half of `wasmer_rl.multi_agent`. Observations and actions cross as JSON. |

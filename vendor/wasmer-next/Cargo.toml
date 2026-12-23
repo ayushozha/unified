@@ -54,6 +54,7 @@ members = [
   "lib/sdk/native",
   "lib/sdk/world",
   "lib/sdk/world-lifecycle",
+  "lib/sdk/multi-agent",
   "lib/sdk/latency",
   "lib/sdk/replay-dataset",
   "lib/sdk/rl-python",

@@ -19,7 +19,7 @@ use stream::Stream;
 use wlk_abi::Errno;
 use wlk_vnet::{
     AutoPublish, Backend, BackendDatagram, BackendStream, Domain, HostAddr, InboundSink, Net,
-    NetConfig, Publication, PublishedDatagram, Room, Uplink, WaitQueue,
+    NetConfig, NetworkPolicy, Publication, PublishedDatagram, Room, Uplink, WaitQueue,
 };
 
 /// Bounds for explicit Backend endpoints. Machine peer sockets use vnet's existing
@@ -151,6 +151,16 @@ impl Switch {
     /// Non-loopback listeners and explicitly bound UDP sockets publish through the existing
     /// vnet lifecycle. Prefix routing reaches peers, with no gateway alias or external DNS.
     pub fn network(self: &Arc<Self>, address: IpAddr, prefix: u8) -> io::Result<Arc<Net>> {
+        self.network_with_policy(address, prefix, None)
+    }
+
+    /// [`Self::network`] with an admission policy asked before anything reaches a peer.
+    pub fn network_with_policy(
+        self: &Arc<Self>,
+        address: IpAddr,
+        prefix: u8,
+        policy: Option<Arc<dyn NetworkPolicy>>,
+    ) -> io::Result<Arc<Net>> {
         if prefix > if address.is_ipv4() { 32 } else { 128 } {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -166,6 +176,7 @@ impl Switch {
         }
         let network = Net::new(
             NetConfig {
+                policy,
                 uplink: Some(uplink),
                 auto_publish: AutoPublish {
                     other: Some(HostAddr::Ip(address)),

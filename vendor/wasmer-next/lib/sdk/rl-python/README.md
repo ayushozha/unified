@@ -73,6 +73,26 @@ non-binary flag or trap leaves the current episode unchanged.
 Plain modules without a reset export still support `world.reset()`.
 Use `call` for low-level exports. It does not update the episode position.
 
+## Several agents
+
+`wasmer_rl.multi_agent` runs each agent as Python in a sandbox of its own, joined to its
+peers and a referee by a virtual switch. `ParallelWorlds` follows PettingZoo's parallel API
+and `CycleWorlds` its agent-environment-cycle API; PettingZoo is not required.
+
+```python
+from wasmer_rl.multi_agent import ParallelWorlds, full_mesh
+
+agents = {"a": source + "\nmain(Agent)\n", "b": source + "\nmain(Agent)\n"}
+with ParallelWorlds(python_webc, source + "\nmain(Referee)\n", agents, grants=full_mesh(agents)) as env:
+    observations, infos = env.reset(seed=7)
+    while env.agents:
+        observations, rewards, terminations, truncations, infos = env.step(policy(observations))
+```
+
+A seed fixes the order in which messages arrive. `env.last_step` has that order, the messages,
+the refused sends and a digest of the episode. See [the guide](../multi-agent/README.md) for
+guest programs, grants, limits and faults.
+
 ## Parallel steps
 
 `pool = Pool(world, 4, workers=2)` forks four independent copies of the

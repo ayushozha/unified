@@ -363,9 +363,13 @@ fn sandbox_network(config: &MachineConfig, provider: bool) -> Arc<wlk_vnet::Net>
     plain_network(config, provider)
 }
 
-/// A namespace with no backend of its own: a provider's, loopback only, or none at all.
+/// The embedder's namespace, or one with no backend of its own: a provider's, loopback only,
+/// or none at all.
 fn plain_network(config: &MachineConfig, provider: bool) -> Arc<wlk_vnet::Net> {
     use wlk_vnet::{Net, NetConfig};
+    if let Some(namespace) = &config.namespace {
+        return namespace.0.clone();
+    }
     let net = if provider {
         let mut net = NetConfig::host_default();
         net.auto_publish = wlk_vnet::AutoPublish {
