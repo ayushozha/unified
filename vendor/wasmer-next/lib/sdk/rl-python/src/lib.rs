@@ -1,6 +1,7 @@
 //! Python bindings for Wasmer World. Guest execution runs without the GIL.
 
 mod commands;
+mod multi_agent;
 use commands::{CommandWorld, DEFAULT_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use pyo3::{
     IntoPyObjectExt,
@@ -339,6 +340,7 @@ impl World {
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<CommandWorld>()?;
+    module.add_class::<multi_agent::AgentWorlds>()?;
     module.add_class::<commands::RpcCancellation>()?;
     #[cfg(unix)]
     module.add_class::<commands::EffectLedger>()?;
