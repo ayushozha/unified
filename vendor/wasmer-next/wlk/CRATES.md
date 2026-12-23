@@ -30,6 +30,7 @@ The crates are developed together in [wasmerio/wasmer](https://github.com/wasmer
 | [wlk-checkpoint](https://docs.rs/wlk-checkpoint) | Host-side barrier for coordinated snapshots of paused environments and their switch. |
 | [wlk-world-lifecycle](https://docs.rs/wlk-world-lifecycle) | One lifecycle, state machine and serialisable record for a world. |
 | [wlk-state-store](https://docs.rs/wlk-state-store) | Versioned records with compare-and-swap commits and fenced leases in one crash-consistent store. |
+| [wlk-failure-bank](https://docs.rs/wlk-failure-bank) | Bounded, prioritized archive of hard mid-episode snapshots that later episodes can start from. |
 
 ## License
 

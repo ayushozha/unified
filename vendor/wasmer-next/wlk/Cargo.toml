@@ -23,6 +23,7 @@ members = [
   "crates/state-store",
   "crates/rollout-receipt",
   "crates/checkpoint",
+  "crates/failure-bank",
   "crates/native",
   "crates/world-lifecycle",
 ]

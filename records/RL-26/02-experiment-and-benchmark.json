@@ -1,0 +1,770 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-26",
+  "capability_ids": [
+    "RL-26"
+  ],
+  "timestamp_utc": "2026-12-23T07:53:58Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/failure_bank.py",
+  "method": "Every process ran alone under the repository timing lock, but the machine was shared with other builds. Sampler rows: one process per sampler and size, a full store, 20,000 timed calls per operation or as many as fit in 5 s, timer resolution about 42 ns. Insert replaces the oldest entry. The scan is given its running total for free. Snapshots are empty there, so only bookkeeping is timed. Restore rows: 32 banked states from bankrupt OmniWorld episodes in CPython 3.13 with SQLite, visited in the same order in each mode, one process per mode. The first sample is reported apart. The -step rows include the next guest turn, because copy-on-write restores move cost into the first page faults.",
+  "baseline_metrics": {
+    "uniform_sampler": {
+      "1000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 35.4,
+          "p50": 42,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 166,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 47.37,
+          "p50": 42,
+          "p95": 83,
+          "p99": 84,
+          "p99.9": 125,
+          "p99.99": 334,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 228.96,
+          "p50": 209,
+          "p95": 250,
+          "p99": 292,
+          "p99.9": 334,
+          "p99.99": 2917,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 28.81,
+          "p50": 41,
+          "p95": 42,
+          "p99": 83,
+          "p99.9": 84,
+          "p99.99": 292,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 3538944,
+          "ri_phys_footprint_peak": 2785712
+        }
+      },
+      "100000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 32.16,
+          "p50": 42,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 167,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 121.03,
+          "p50": 84,
+          "p95": 250,
+          "p99": 292,
+          "p99.9": 417,
+          "p99.99": 13751,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 369.9,
+          "p50": 334,
+          "p95": 541,
+          "p99": 1042,
+          "p99.9": 1333,
+          "p99.99": 2875,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 26.33,
+          "p50": 41,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 125,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 10010624,
+          "ri_phys_footprint_peak": 9257392
+        }
+      },
+      "1000000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 31.83,
+          "p50": 42,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 167,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 229.21,
+          "p50": 250,
+          "p95": 333,
+          "p99": 375,
+          "p99.9": 459,
+          "p99.99": 3251,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 1237.45,
+          "p50": 1208,
+          "p95": 1459,
+          "p99": 1750,
+          "p99.9": 2209,
+          "p99.99": 13503,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 80.41,
+          "p50": 83,
+          "p95": 125,
+          "p99": 208,
+          "p99.9": 250,
+          "p99.99": 667,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 67731456,
+          "ri_phys_footprint_peak": 66994656
+        }
+      }
+    },
+    "linear_scan_sampler": {
+      "1000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 31.01,
+          "p50": 41,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 167,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 339.26,
+          "p50": 333,
+          "p95": 625,
+          "p99": 667,
+          "p99.9": 791,
+          "p99.99": 1833,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 21263.94,
+          "p50": 21125,
+          "p95": 24166,
+          "p99": 25791,
+          "p99.9": 43679,
+          "p99.99": 81151,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 28.93,
+          "p50": 41,
+          "p95": 42,
+          "p99": 83,
+          "p99.9": 125,
+          "p99.99": 209,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 3522560,
+          "ri_phys_footprint_peak": 2769328
+        }
+      },
+      "100000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 36.37,
+          "p50": 42,
+          "p95": 42,
+          "p99": 42,
+          "p99.9": 125,
+          "p99.99": 917,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 56501.31,
+          "p50": 39041,
+          "p95": 77750,
+          "p99": 116041,
+          "p99.9": 3696639,
+          "p99.99": 25378815,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 1263,
+          "mean": 3959517.62,
+          "p50": 2525625,
+          "p95": 9733042,
+          "p99": 27433500,
+          "p99.9": 111280127,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 41.37,
+          "p50": 42,
+          "p95": 83,
+          "p99": 125,
+          "p99.9": 208,
+          "p99.99": 250,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 9666560,
+          "ri_phys_footprint_peak": 8913328
+        }
+      },
+      "1000000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 43.86,
+          "p50": 42,
+          "p95": 42,
+          "p99": 84,
+          "p99.9": 125,
+          "p99.99": 167,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 8913,
+          "mean": 560943.16,
+          "p50": 402209,
+          "p95": 833083,
+          "p99": 3988292,
+          "p99.9": 31473663,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 151,
+          "mean": 33147943.5,
+          "p50": 24342834,
+          "p95": 78533750,
+          "p99": 122709666,
+          "p99.9": null,
+          "p99.99": null,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 54.92,
+          "p50": 42,
+          "p95": 84,
+          "p99": 166,
+          "p99.9": 209,
+          "p99.99": 375,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 67223552,
+          "ri_phys_footprint_peak": 66503160
+        }
+      }
+    },
+    "fresh_reset": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 1372639291,
+        "p50": 1372639291,
+        "p95": 1372639291,
+        "p99": 1372639291,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 1716875,
+        "p50": 1716875,
+        "p95": 1716875,
+        "p99": 1716875,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 1152383.71,
+        "p50": 1095667,
+        "p95": 1517709,
+        "p99": 1843750,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 867.77,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 124109472,
+          "rss": 145915904
+        }
+      },
+      "sha256": "8bf4a92e8ce424e5f08f70f623ed9ba3f0c0986f30e8b8bfbfbda99957d7abe7"
+    },
+    "fresh_reset_and_first_turn": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 1424462250,
+        "p50": 1424462250,
+        "p95": 1424462250,
+        "p99": 1424462250,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 2120875,
+        "p50": 2120875,
+        "p95": 2120875,
+        "p99": 2120875,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 2151861.28,
+        "p50": 1615250,
+        "p95": 2878292,
+        "p99": 14042167,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 464.71,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 125354632,
+          "rss": 147177472
+        }
+      },
+      "sha256": "8bf4a92e8ce424e5f08f70f623ed9ba3f0c0986f30e8b8bfbfbda99957d7abe7"
+    },
+    "reset_and_replay_to_the_same_state": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 1315673042,
+        "p50": 1315673042,
+        "p95": 1315673042,
+        "p99": 1315673042,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 3954084,
+        "p50": 3954084,
+        "p95": 3954084,
+        "p99": 3954084,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 2974929.48,
+        "p50": 2795041,
+        "p95": 4485459,
+        "p99": 5861791,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 336.14,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 123060896,
+          "rss": 144867328
+        }
+      },
+      "sha256": "47b5601993bce49996529ed53995d0db86c457fdc56d34cbf2346e8db288b78b"
+    },
+    "reset_replay_and_first_turn": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 1462167083,
+        "p50": 1462167083,
+        "p95": 1462167083,
+        "p99": 1462167083,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 4520083,
+        "p50": 4520083,
+        "p95": 4520083,
+        "p99": 4520083,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 2948704.97,
+        "p50": 2807542,
+        "p95": 4224958,
+        "p99": 4735750,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 339.13,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 124666480,
+          "rss": 146505728
+        }
+      },
+      "sha256": "47b5601993bce49996529ed53995d0db86c457fdc56d34cbf2346e8db288b78b"
+    }
+  },
+  "candidate_metrics": {
+    "failure_bank": {
+      "1000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 397.4,
+          "p50": 375,
+          "p95": 459,
+          "p99": 500,
+          "p99.9": 584,
+          "p99.99": 1708,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 141.6,
+          "p50": 125,
+          "p95": 250,
+          "p99": 292,
+          "p99.9": 500,
+          "p99.99": 834,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 5001.06,
+          "p50": 4166,
+          "p95": 5542,
+          "p99": 8084,
+          "p99.9": 31839,
+          "p99.99": 2018303,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 148.71,
+          "p50": 166,
+          "p95": 167,
+          "p99": 208,
+          "p99.9": 292,
+          "p99.99": 417,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 4358144,
+          "ri_phys_footprint_peak": 3604936
+        }
+      },
+      "100000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 563.17,
+          "p50": 542,
+          "p95": 708,
+          "p99": 792,
+          "p99.9": 1500,
+          "p99.99": 2917,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 270.83,
+          "p50": 250,
+          "p95": 458,
+          "p99": 875,
+          "p99.9": 1333,
+          "p99.99": 3125,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 9651.84,
+          "p50": 9542,
+          "p95": 11291,
+          "p99": 12666,
+          "p99.9": 30463,
+          "p99.99": 42847,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 380.26,
+          "p50": 375,
+          "p95": 583,
+          "p99": 666,
+          "p99.9": 834,
+          "p99.99": 2333,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 35602432,
+          "ri_phys_footprint_peak": 34849224
+        }
+      },
+      "1000000": {
+        "insert_ns": {
+          "n": 20000,
+          "mean": 865.33,
+          "p50": 833,
+          "p95": 1041,
+          "p99": 1208,
+          "p99.9": 4001,
+          "p99.99": 22127,
+          "hdr_significant_digits": 3
+        },
+        "sample_1_ns": {
+          "n": 20000,
+          "mean": 876.71,
+          "p50": 541,
+          "p95": 1458,
+          "p99": 1791,
+          "p99.9": 2709,
+          "p99.99": 127231,
+          "hdr_significant_digits": 3
+        },
+        "sample_64_ns": {
+          "n": 20000,
+          "mean": 25122.5,
+          "p50": 19750,
+          "p95": 22250,
+          "p99": 24958,
+          "p99.9": 44511,
+          "p99.99": 57439,
+          "hdr_significant_digits": 3
+        },
+        "update_ns": {
+          "n": 20000,
+          "mean": 5192.03,
+          "p50": 708,
+          "p95": 917,
+          "p99": 1333,
+          "p99.9": 2000,
+          "p99.99": 24751,
+          "hdr_significant_digits": 3
+        },
+        "peak_memory_bytes": {
+          "rss_peak": 365428736,
+          "ri_phys_footprint_peak": 364921600
+        }
+      }
+    },
+    "restore_from_bank": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 2013328792,
+        "p50": 2013328792,
+        "p95": 2013328792,
+        "p99": 2013328792,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 377750,
+        "p50": 377750,
+        "p95": 377750,
+        "p99": 377750,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 103145.93,
+        "p50": 98875,
+        "p95": 136750,
+        "p99": 185708,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 9695.0,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 119636640,
+          "rss": 141443072
+        }
+      },
+      "sha256": "47b5601993bce49996529ed53995d0db86c457fdc56d34cbf2346e8db288b78b"
+    },
+    "restore_from_bank_and_first_turn": {
+      "setup_ns": {
+        "n": 1,
+        "mean": 1702656542,
+        "p50": 1702656542,
+        "p95": 1702656542,
+        "p99": 1702656542,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "first_step_ns": {
+        "n": 1,
+        "mean": 1425583,
+        "p50": 1425583,
+        "p95": 1425583,
+        "p99": 1425583,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "warm_step_ns": {
+        "n": 999,
+        "mean": 855591.57,
+        "p50": 816583,
+        "p95": 1131042,
+        "p99": 1564167,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "verified_steps_per_second": 1168.78,
+      "median_memory_bytes": {
+        "start": {
+          "ri_phys_footprint": 1819056,
+          "rss": 3047424
+        },
+        "live": {
+          "ri_phys_footprint": 120324744,
+          "rss": 142147584
+        }
+      },
+      "sha256": "47b5601993bce49996529ed53995d0db86c457fdc56d34cbf2346e8db288b78b"
+    },
+    "retained_memory": {
+      "hashed": {
+        "after_drop": [
+          160154296,
+          181993472
+        ],
+        "banked_bytes": 1571315371,
+        "changed_bytes": 140328960,
+        "empty": [
+          130024096,
+          151846912
+        ],
+        "entries": 64,
+        "full": [
+          1696122680,
+          1717141504
+        ]
+      },
+      "forked": {
+        "after_drop": [
+          156156552,
+          178028544
+        ],
+        "banked_bytes": 1571315371,
+        "changed_bytes": 140328960,
+        "empty": [
+          129548936,
+          151388160
+        ],
+        "entries": 64,
+        "full": [
+          131777160,
+          153616384
+        ]
+      }
+    },
+    "conditions": {
+      "load_1m_before": 72.37,
+      "load_1m_after": 47.75,
+      "system_page_events": {
+        "Decompressions": 27848,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      },
+      "note": "Contended machine: other builds were running on it during these measurements."
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Failing episodes become start states",
+      "passed": true,
+      "detail": "Six bankrupt CPython and SQLite episodes were banked. Twelve samples were restored on another thread and store. Each restored digest equalled the banked one, the recorded actions gave the recorded ending, and other actions were able to continue."
+    },
+    {
+      "name": "Restoring equals replaying",
+      "passed": true,
+      "detail": "The next turn after a restore and after a full replay gave the same replies in 1000 draws per mode."
+    },
+    {
+      "name": "Budget covers the retained memory",
+      "passed": true,
+      "detail": "Physical footprint growth of a full bank, in bytes, was {'hashed': 1566098584, 'forked': 2228224}, never above the bytes charged to it. The counters are not physical memory here: see changed_bytes for the pages that differ from the clean state."
+    }
+  ],
+  "verdict": "PASS"
+}

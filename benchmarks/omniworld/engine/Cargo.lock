@@ -2501,6 +2501,7 @@ version = "0.1.0"
 dependencies = [
  "benchmark-latency",
  "crossbeam-deque",
+ "fastrand",
  "libc",
  "serde_json",
  "sha2 0.10.9",
@@ -2516,6 +2517,7 @@ dependencies = [
  "wasmer-vm",
  "wlk-abi",
  "wlk-checkpoint",
+ "wlk-failure-bank",
  "wlk-vnet",
  "wlk-vnet-switch",
 ]
@@ -2715,6 +2717,14 @@ version = "0.0.2"
 dependencies = [
  "wlk-abi",
  "wlk-vnet-switch",
+]
+
+[[package]]
+name = "wlk-failure-bank"
+version = "0.0.2"
+dependencies = [
+ "fastrand",
+ "thiserror",
 ]
 
 [[package]]

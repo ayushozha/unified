@@ -2319,10 +2319,18 @@
       "description": "Archive high-uncertainty mid-episode snapshots as future start states.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Implement prioritized snapshot replay sampler."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/failure-bank/src/lib.rs",
+        "vendor/wasmer-next/wlk/crates/failure-bank/src/tree.rs",
+        "benchmarks/omniworld/engine/src/failure_bank.rs",
+        "benchmarks/wlk/failure_bank.py"
+      ],
+      "evidence": [
+        "records/RL-26/02-experiment-and-benchmark.json",
+        "A CPython and SQLite episode restarted from a banked state in 0.82 ms at p50 including the next turn, against 1.62 ms for a fresh reset (contended machine)"
+      ],
+      "gaps": "No training run yet shows better learning from banked states. The bank is in memory only and has no Python binding, so the Python trainers cannot use it yet. Tested on macOS arm64 only. No external replay buffer was measured."
     },
     {
       "id": "RL-27",

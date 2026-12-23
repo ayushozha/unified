@@ -1299,6 +1299,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wlk-failure-bank"
+version = "0.0.2"
+dependencies = [
+ "fastrand",
+ "thiserror",
+]
+
+[[package]]
 name = "wlk-host"
 version = "0.0.2"
 dependencies = [
