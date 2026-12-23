@@ -1,0 +1,611 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "SEC-21",
+  "capability_ids": [
+    "SEC-21"
+  ],
+  "timestamp_utc": "2026-12-23T07:54:41Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS (Darwin 27.2.0, arm64)",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "machine_contention": "Machine contended: nine other builders were compiling. 1-minute load before and after each round: 155.17, 136.08, 115.25, 100.77, 88.69, 76.23. The timing lock serialises benchmarks only, not that load.",
+  "reproduce_command": "cd vendor/wasmer-next && cargo +nightly build --release --locked -p wasmer-world --features receipts --example receipt_bench && cd ../.. && lockf -k ~/.local/share/unified-ci/timing.lock python3.14 benchmarks/security/rollout_receipts.py --bin <target>/release/examples/receipt_bench --out results.json",
+  "method": "5 fresh processes, 3000 episodes and 198808 steps each, random walks in tests/fixtures/gridworld.wat (seeds 100 and up; the first 100 are warm-up). Each episode runs once per arm in rotating order. *_step is episode time divided by its steps, so percentiles are across episodes. steps_per_second is all steps over all time. Values are the median across processes of each process's percentile.",
+  "base_ref": "3716e2d63adcc5c6a0c7cc675191f4f32563bf2b",
+  "candidate_ref": "b81819984e026e8bdcd013f29ed3d2c2156c2b89",
+  "baseline_metrics": {
+    "description": "The same episodes on World with no receipt (plain), and with only the fuel meter (metered).",
+    "steps_per_second": {
+      "plain": 93464.0,
+      "metered": 93281.0
+    },
+    "latency": {
+      "plain_step": {
+        "mean_ns": 10965,
+        "n": 3000,
+        "p50_ns": 8824,
+        "p95_ns": 14809,
+        "p99_ns": 35988
+      },
+      "metered_step": {
+        "mean_ns": 10988,
+        "n": 3000,
+        "p50_ns": 8833,
+        "p95_ns": 14375,
+        "p99_ns": 30792
+      }
+    },
+    "memory": {
+      "note": "Whole process before the timed episodes. All arms share one process, so memory per arm was not isolated.",
+      "per_round": [
+        {
+          "ri_phys_footprint": 13124112,
+          "rss": 23019520
+        },
+        {
+          "ri_phys_footprint": 13058576,
+          "rss": 22888448
+        },
+        {
+          "ri_phys_footprint": 13222464,
+          "rss": 23035904
+        },
+        {
+          "ri_phys_footprint": 13058624,
+          "rss": 22839296
+        },
+        {
+          "ri_phys_footprint": 13156928,
+          "rss": 23003136
+        }
+      ]
+    }
+  },
+  "candidate_metrics": {
+    "description": "The same episodes with a receipt built (recorded) and also signed (signed). verify_* times cover one whole episode.",
+    "steps_per_second": {
+      "recorded": 91073.0,
+      "signed": 82173.0
+    },
+    "latency": {
+      "recorded_step": {
+        "mean_ns": 12175,
+        "n": 3000,
+        "p50_ns": 9392,
+        "p95_ns": 18886,
+        "p99_ns": 35375
+      },
+      "signed_step": {
+        "mean_ns": 14055,
+        "n": 3000,
+        "p50_ns": 9886,
+        "p95_ns": 25166,
+        "p99_ns": 59208
+      },
+      "chain_1000_links": {
+        "mean_ns": 105282,
+        "n": 3000,
+        "p50_ns": 97250,
+        "p95_ns": 109125,
+        "p99_ns": 141458
+      },
+      "sign_episode": {
+        "mean_ns": 19906,
+        "n": 3000,
+        "p50_ns": 19375,
+        "p95_ns": 22458,
+        "p99_ns": 37417
+      },
+      "verify_signature": {
+        "mean_ns": 47854,
+        "n": 3000,
+        "p50_ns": 45750,
+        "p95_ns": 52000,
+        "p99_ns": 93958
+      },
+      "verify_transcript": {
+        "mean_ns": 57595,
+        "n": 3000,
+        "p50_ns": 52416,
+        "p95_ns": 63167,
+        "p99_ns": 100042
+      },
+      "verify_by_rerun": {
+        "mean_ns": 705703,
+        "n": 3000,
+        "p50_ns": 580917,
+        "p95_ns": 1249417,
+        "p99_ns": 1833750
+      }
+    },
+    "throughput_change_vs_plain_percent": {
+      "metered": -0.2,
+      "recorded": -2.56,
+      "signed": -12.08
+    },
+    "chain_link_p50_ns": 97.2,
+    "envelope_bytes": 1113,
+    "memory": {
+      "note": "Same process after the timed episodes, holding every envelope.",
+      "per_round": [
+        {
+          "ri_phys_footprint": 19939880,
+          "rss": 29835264
+        },
+        {
+          "ri_phys_footprint": 19890752,
+          "rss": 29704192
+        },
+        {
+          "ri_phys_footprint": 20054592,
+          "rss": 29884416
+        },
+        {
+          "ri_phys_footprint": 19841600,
+          "rss": 29638656
+        },
+        {
+          "ri_phys_footprint": 20021824,
+          "rss": 29884416
+        }
+      ]
+    }
+  },
+  "per_round": [
+    {
+      "steps_per_second": {
+        "metered": 86896.0,
+        "plain": 89856.0,
+        "recorded": 91461.0,
+        "signed": 73080.0
+      },
+      "latency": {
+        "chain_1000_links": {
+          "mean_ns": 107189,
+          "n": 3000,
+          "p50_ns": 102167,
+          "p95_ns": 122417,
+          "p99_ns": 209667
+        },
+        "metered_step": {
+          "mean_ns": 15182,
+          "n": 3000,
+          "p50_ns": 8653,
+          "p95_ns": 13946,
+          "p99_ns": 31727
+        },
+        "plain_step": {
+          "mean_ns": 10965,
+          "n": 3000,
+          "p50_ns": 8652,
+          "p95_ns": 14346,
+          "p99_ns": 39588
+        },
+        "recorded_step": {
+          "mean_ns": 11454,
+          "n": 3000,
+          "p50_ns": 9163,
+          "p95_ns": 17326,
+          "p99_ns": 34667
+        },
+        "sign_episode": {
+          "mean_ns": 21552,
+          "n": 3000,
+          "p50_ns": 20542,
+          "p95_ns": 23750,
+          "p99_ns": 46625
+        },
+        "signed_step": {
+          "mean_ns": 14055,
+          "n": 3000,
+          "p50_ns": 9634,
+          "p95_ns": 24194,
+          "p99_ns": 63250
+        },
+        "verify_by_rerun": {
+          "mean_ns": 729109,
+          "n": 3000,
+          "p50_ns": 626625,
+          "p95_ns": 1408833,
+          "p99_ns": 2177875
+        },
+        "verify_signature": {
+          "mean_ns": 50896,
+          "n": 3000,
+          "p50_ns": 48167,
+          "p95_ns": 56209,
+          "p99_ns": 113459
+        },
+        "verify_transcript": {
+          "mean_ns": 58307,
+          "n": 3000,
+          "p50_ns": 54875,
+          "p95_ns": 68458,
+          "p99_ns": 139833
+        }
+      }
+    },
+    {
+      "steps_per_second": {
+        "metered": 93668.0,
+        "plain": 93464.0,
+        "recorded": 91073.0,
+        "signed": 87648.0
+      },
+      "latency": {
+        "chain_1000_links": {
+          "mean_ns": 105282,
+          "n": 3000,
+          "p50_ns": 104208,
+          "p95_ns": 109125,
+          "p99_ns": 160750
+        },
+        "metered_step": {
+          "mean_ns": 10988,
+          "n": 3000,
+          "p50_ns": 9454,
+          "p95_ns": 17916,
+          "p99_ns": 30792
+        },
+        "plain_step": {
+          "mean_ns": 11119,
+          "n": 3000,
+          "p50_ns": 9508,
+          "p95_ns": 19118,
+          "p99_ns": 35988
+        },
+        "recorded_step": {
+          "mean_ns": 12175,
+          "n": 3000,
+          "p50_ns": 10133,
+          "p95_ns": 21457,
+          "p99_ns": 35375
+        },
+        "sign_episode": {
+          "mean_ns": 21361,
+          "n": 3000,
+          "p50_ns": 20667,
+          "p95_ns": 22959,
+          "p99_ns": 40625
+        },
+        "signed_step": {
+          "mean_ns": 13834,
+          "n": 3000,
+          "p50_ns": 10764,
+          "p95_ns": 27557,
+          "p99_ns": 59208
+        },
+        "verify_by_rerun": {
+          "mean_ns": 717198,
+          "n": 3000,
+          "p50_ns": 630792,
+          "p95_ns": 1369250,
+          "p99_ns": 1833750
+        },
+        "verify_signature": {
+          "mean_ns": 51356,
+          "n": 3000,
+          "p50_ns": 49042,
+          "p95_ns": 52000,
+          "p99_ns": 102167
+        },
+        "verify_transcript": {
+          "mean_ns": 57841,
+          "n": 3000,
+          "p50_ns": 55500,
+          "p95_ns": 65166,
+          "p99_ns": 113875
+        }
+      }
+    },
+    {
+      "steps_per_second": {
+        "metered": 93281.0,
+        "plain": 94434.0,
+        "recorded": 80481.0,
+        "signed": 82173.0
+      },
+      "latency": {
+        "chain_1000_links": {
+          "mean_ns": 96240,
+          "n": 3000,
+          "p50_ns": 92167,
+          "p95_ns": 105458,
+          "p99_ns": 113375
+        },
+        "metered_step": {
+          "mean_ns": 10717,
+          "n": 3000,
+          "p50_ns": 8823,
+          "p95_ns": 14375,
+          "p99_ns": 21409
+        },
+        "plain_step": {
+          "mean_ns": 10940,
+          "n": 3000,
+          "p50_ns": 8824,
+          "p95_ns": 15041,
+          "p99_ns": 30122
+        },
+        "recorded_step": {
+          "mean_ns": 15125,
+          "n": 3000,
+          "p50_ns": 9392,
+          "p95_ns": 18886,
+          "p99_ns": 37972
+        },
+        "sign_episode": {
+          "mean_ns": 19544,
+          "n": 3000,
+          "p50_ns": 18750,
+          "p95_ns": 21333,
+          "p99_ns": 24125
+        },
+        "signed_step": {
+          "mean_ns": 14374,
+          "n": 3000,
+          "p50_ns": 9886,
+          "p95_ns": 25166,
+          "p99_ns": 57750
+        },
+        "verify_by_rerun": {
+          "mean_ns": 652185,
+          "n": 3000,
+          "p50_ns": 574541,
+          "p95_ns": 1243208,
+          "p99_ns": 1413167
+        },
+        "verify_signature": {
+          "mean_ns": 46294,
+          "n": 3000,
+          "p50_ns": 43500,
+          "p95_ns": 49709,
+          "p99_ns": 69041
+        },
+        "verify_transcript": {
+          "mean_ns": 52432,
+          "n": 3000,
+          "p50_ns": 51500,
+          "p95_ns": 63167,
+          "p99_ns": 77667
+        }
+      }
+    },
+    {
+      "steps_per_second": {
+        "metered": 106699.0,
+        "plain": 106531.0,
+        "recorded": 101833.0,
+        "signed": 96800.0
+      },
+      "latency": {
+        "chain_1000_links": {
+          "mean_ns": 98549,
+          "n": 3000,
+          "p50_ns": 97250,
+          "p95_ns": 105083,
+          "p99_ns": 134625
+        },
+        "metered_step": {
+          "mean_ns": 9989,
+          "n": 3000,
+          "p50_ns": 9049,
+          "p95_ns": 14398,
+          "p99_ns": 21680
+        },
+        "plain_step": {
+          "mean_ns": 10012,
+          "n": 3000,
+          "p50_ns": 9025,
+          "p95_ns": 14791,
+          "p99_ns": 23164
+        },
+        "recorded_step": {
+          "mean_ns": 10890,
+          "n": 3000,
+          "p50_ns": 9613,
+          "p95_ns": 18208,
+          "p99_ns": 32417
+        },
+        "sign_episode": {
+          "mean_ns": 19906,
+          "n": 3000,
+          "p50_ns": 19375,
+          "p95_ns": 21417,
+          "p99_ns": 26958
+        },
+        "signed_step": {
+          "mean_ns": 12840,
+          "n": 3000,
+          "p50_ns": 10100,
+          "p95_ns": 23902,
+          "p99_ns": 55125
+        },
+        "verify_by_rerun": {
+          "mean_ns": 663139,
+          "n": 3000,
+          "p50_ns": 580917,
+          "p95_ns": 1249417,
+          "p99_ns": 1398916
+        },
+        "verify_signature": {
+          "mean_ns": 46710,
+          "n": 3000,
+          "p50_ns": 45750,
+          "p95_ns": 49542,
+          "p99_ns": 80125
+        },
+        "verify_transcript": {
+          "mean_ns": 56939,
+          "n": 3000,
+          "p50_ns": 52416,
+          "p95_ns": 62292,
+          "p99_ns": 87375
+        }
+      }
+    },
+    {
+      "steps_per_second": {
+        "metered": 86661.0,
+        "plain": 86602.0,
+        "recorded": 74605.0,
+        "signed": 79408.0
+      },
+      "latency": {
+        "chain_1000_links": {
+          "mean_ns": 136684,
+          "n": 3000,
+          "p50_ns": 83833,
+          "p95_ns": 112167,
+          "p99_ns": 141458
+        },
+        "metered_step": {
+          "mean_ns": 11091,
+          "n": 3000,
+          "p50_ns": 8833,
+          "p95_ns": 14180,
+          "p99_ns": 42958
+        },
+        "plain_step": {
+          "mean_ns": 11634,
+          "n": 3000,
+          "p50_ns": 8812,
+          "p95_ns": 14809,
+          "p99_ns": 44152
+        },
+        "recorded_step": {
+          "mean_ns": 16082,
+          "n": 3000,
+          "p50_ns": 9372,
+          "p95_ns": 19270,
+          "p99_ns": 126082
+        },
+        "sign_episode": {
+          "mean_ns": 18809,
+          "n": 3000,
+          "p50_ns": 17167,
+          "p95_ns": 22458,
+          "p99_ns": 37417
+        },
+        "signed_step": {
+          "mean_ns": 15026,
+          "n": 3000,
+          "p50_ns": 9842,
+          "p95_ns": 25875,
+          "p99_ns": 70083
+        },
+        "verify_by_rerun": {
+          "mean_ns": 705703,
+          "n": 3000,
+          "p50_ns": 525459,
+          "p95_ns": 1200833,
+          "p99_ns": 2227416
+        },
+        "verify_signature": {
+          "mean_ns": 47854,
+          "n": 3000,
+          "p50_ns": 39583,
+          "p95_ns": 52917,
+          "p99_ns": 93958
+        },
+        "verify_transcript": {
+          "mean_ns": 57595,
+          "n": 3000,
+          "p50_ns": 47583,
+          "p95_ns": 63042,
+          "p99_ns": 100042
+        }
+      }
+    }
+  ],
+  "competitor_comparisons": [
+    {
+      "name": "OpenSSL 4.1.0 Ed25519 (openssl speed, same machine, one 2 s run)",
+      "sign_per_second": 29927.7,
+      "verify_per_second": 10490.6,
+      "note": "Raw primitive on a short message. Ours signs or verifies a whole receipt including JSON, base64 and the canonical check, so this is a reference point, not a like-for-like race."
+    },
+    {
+      "name": "Other verifiable-inference or decentralised RL receipt systems, zero-knowledge VMs",
+      "status": "NOT MEASURED",
+      "reason": "None is installed here and the brief forbids downloading tools."
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "openssl_accepts_signature",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "openssl_refuses_altered_payload",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "python_chain_matches",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "python_reward_matches",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "module_digest_matches",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "step_count_matches",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "same_envelope_in_every_process",
+      "passed": true,
+      "detail": "Independent Python and OpenSSL check of the longest benchmark episode; shares no code with the Rust crates."
+    },
+    {
+      "name": "cargo +nightly test --locked -p wlk-rollout-receipt",
+      "passed": true,
+      "detail": "9 passed, 0 failed, 0 ignored"
+    },
+    {
+      "name": "cargo +nightly test --locked -p wasmer-world --features receipts",
+      "passed": true,
+      "detail": "69 passed, 0 failed, 6 ignored"
+    },
+    {
+      "name": "cargo clippy --locked -p wlk-rollout-receipt --all-targets -- -D warnings",
+      "passed": true,
+      "detail": "no findings"
+    },
+    {
+      "name": "cargo clippy --locked -p wasmer-world --all-targets --features receipts -- -D warnings",
+      "passed": true,
+      "detail": "no findings"
+    },
+    {
+      "name": "cargo clippy --locked -p wasmer-world --all-targets -- -D warnings",
+      "passed": true,
+      "detail": "no findings"
+    },
+    {
+      "name": "rustfmt --edition 2024 --check wlk/crates/rollout-receipt/src/lib.rs lib/sdk/world/src/receipt.rs lib/sdk/world/tests/receipt.rs lib/sdk/world/examples/receipt_bench.rs",
+      "passed": true,
+      "detail": "no findings"
+    },
+    {
+      "name": "python3 scripts/check-engine-free.py",
+      "passed": true,
+      "detail": "checked 23 workspace packages: no direct Wasmer dependencies"
+    }
+  ],
+  "verdict": "PASS"
+}

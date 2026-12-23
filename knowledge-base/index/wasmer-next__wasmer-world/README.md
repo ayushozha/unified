@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-world` (`vendor/wasmer-next/lib/sdk/world`)
 
-- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `2673` · **Functions:** `127` (`62` public)
+- **Source tree:** `wasmer-next` · **Files:** `15` · **Lines:** `2858` · **Functions:** `134` (`67` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -14,7 +14,8 @@
 | `src/batch.rs` | 180 | 10 (8) | — | Maximum number of independent environments in one pool. |
 | `src/budget.rs` | 73 | 6 (5) | `locks` | Host-owned spending shared by all attached worlds and their descendants. |
 | `src/deadline.rs` | 170 | 9 (4) | `locks` | One sleeping timer per timed executor. Never transfer the Store to a peer. |
-| `src/lib.rs` | 615 | 30 (24) | — | Native Wasmer environments with isolated branches and transactional calls. |
+| `src/lib.rs` | 617 | 30 (24) | — | Native Wasmer environments with isolated branches and transactional calls. |
 | `src/parity.rs` | 124 | 3 (2) | — | Maximum size of a single recorded episode, including its line ending. |
 | `src/persistence.rs` | 144 | 5 (3) | — | Save a compressed WCHK archive to a trusted local directory. |
 | `src/reactor.rs` | 370 | 10 (3) | `locks` | An isolated request/response guest with one warm executor and lazy saves. |
+| `src/receipt.rs` | 183 | 7 (5) | — | Record a rollout as it runs, and check a receipt by running it again. |
