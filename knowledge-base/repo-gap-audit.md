@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 1 | 0 | 3 | 4 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 3 | 0 | 4 | 13 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -200,7 +200,7 @@
 | `RL-24` | Async off-policy rollout buffer | `P0-Scale` | **Not Implemented** | — | Build policy-versioned async rollout queue for vLLM + veRL. |
 | `RL-25` | Anti-reward-hacking canary & monkey-patch traps | `P0-Launch` | **Partially Implemented** | `benchmarks/rl-bench/bench3_stability_and_cheating.py`, `benchmarks/omniworld/chronolab_tools.py`, `benchmarks/omniworld/chronolab_inspect.py` | The 40 cases are controlled defensive fixtures. Independent model-driven validation of the private grading boundary is still outstanding. |
 | `RL-26` | Hard-state snapshot mining (Failure Bank) | `P1` | **Not Implemented** | — | Implement prioritized snapshot replay sampler. |
-| `RL-27` | Multi-modal binary observation framing | `P2` | **Not Implemented** | — | Add binary frame channel for visual/audio gyms. |
+| `RL-27` | Multi-modal binary observation framing | `P2` | **Implemented** | `vendor/wasmer-next/wlk/crates/observation-frames/src/lib.rs`, `vendor/wasmer-next/wlk/crates/observation-frames/src/header.rs`, `vendor/wasmer-next/lib/sdk/world/src/batch.rs` | Not Validated. An eight-lane Python pool step on 84x84x4 screens took 148 us at p50, slower than Gymnasium SyncVectorEnv (29 us, no isolation) and shared-memory AsyncVectorEnv (124 us). At p99, a fully read 84x84x4 view (3.8 us) was slower than a copy (3.3 us), and a 64-frame batch (344 us) was slower than copying and concatenating (315 us). WorldEnv, WorldVectorEnv and OpenEnv still describe integer observations only. The host does not decode PNG. No DLPack capsule or GPU transfer, no WASIX or C guest helper, single-threaded batch copy. Built and measured on macOS arm64 only; Linux checkpoint copying was not measured. |
 | `RL-28` | Turnkey public leaderboard adapters | `P0-Launch` | **Partially Implemented** | `benchmarks/leaderboards/pinned.py`, `benchmarks/leaderboards/math500.py`, `benchmarks/leaderboards/guest_math500.py` | Remaining adapter work includes Vending-Bench. Verify official coverage before reporting any ranking. Vending-Bench needs access to the official evaluator. |
 
 ### 7. Long-Horizon Agent Infrastructure
