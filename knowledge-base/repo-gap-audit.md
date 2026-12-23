@@ -9,8 +9,8 @@
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
 | **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
-| **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Partially Implemented** | `36` | `10.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -30,7 +30,7 @@
 | 11. Developer SDKs & APIs | **18** | 14 | 0 | 0 | 1 | 3 |
 | 12. Ecosystem Integrations | **18** | 8 | 0 | 0 | 0 | 10 |
 | 13. Production Infrastructure & Commercialization | **18** | 4 | 0 | 0 | 2 | 12 |
-| 14. Unified Control Plane | **8** | 0 | 0 | 0 | 0 | 8 |
+| 14. Unified Control Plane | **8** | 0 | 0 | 0 | 1 | 7 |
 | 15. Plugin & Host Interface Layer | **5** | 0 | 0 | 0 | 2 | 3 |
 | 16. GPU, Graphics & Device Interface | **11** | 0 | 0 | 0 | 3 | 8 |
 | 17. Durable Events, Queues & Streams | **7** | 0 | 0 | 0 | 0 | 7 |
@@ -376,7 +376,7 @@
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
-| `CTL-01` | Single world resource model | `P0-Launch` | **Not Implemented** | — | The engine has worlds and slots, but each benchmark and SDK drives them its own way. Define one lifecycle and state machine and move the SDKs onto it. |
+| `CTL-01` | Single world resource model | `P0-Launch` | **Partially Implemented** | `vendor/wasmer-next/wlk/crates/world-lifecycle/src/state.rs`, `vendor/wasmer-next/wlk/crates/world-lifecycle/src/record.rs`, `vendor/wasmer-next/lib/sdk/world-lifecycle/src/lib.rs` | One engine-free state machine and versioned record, plus a binding that takes real engine worlds from create to delete. Missing: migrate is defined but returns Unimplemented, because nothing moves a world between hosts; no SDK, benchmark or service uses the lifecycle yet; the binding does not load missing side modules; tested only on macOS arm64 with Cranelift and a small guest. |
 | `CTL-02` | One control API schema | `P0-Launch` | **Not Implemented** | — | No shared schema exists. SDK-16 becomes a transport for this schema instead of a separate API. |
 | `CTL-03` | One scheduler and placement engine | `P0-Launch` | **Not Implemented** | — | PAR-06, PAR-08, RT-06 and PAR-11 are separate schedulers or unbuilt. Merge them behind one placement decision. |
 | `CTL-04` | One metadata and state store | `P0-Launch` | **Not Implemented** | — | State lives in per-process memory and ad hoc files. Needed before distributed pools, migration and billing can be correct. |

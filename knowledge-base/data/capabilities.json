@@ -4627,10 +4627,16 @@
       "description": "One object, the world, with one lifecycle (create, run, fork, checkpoint, hibernate, migrate, delete) that every market uses.",
       "priority": "P0",
       "tier": "P0-Launch",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "The engine has worlds and slots, but each benchmark and SDK drives them its own way. Define one lifecycle and state machine and move the SDKs onto it."
+      "status": "Partially Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/wlk/crates/world-lifecycle/src/state.rs",
+        "vendor/wasmer-next/wlk/crates/world-lifecycle/src/record.rs",
+        "vendor/wasmer-next/lib/sdk/world-lifecycle/src/lib.rs"
+      ],
+      "evidence": [
+        "records/CTL-01/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "One engine-free state machine and versioned record, plus a binding that takes real engine worlds from create to delete. Missing: migrate is defined but returns Unimplemented, because nothing moves a world between hosts; no SDK, benchmark or service uses the lifecycle yet; the binding does not load missing side modules; tested only on macOS arm64 with Cranelift and a small guest."
     },
     {
       "id": "CTL-02",
