@@ -487,3 +487,6 @@ impl StateStore for DurableStore {
         .map(drop)
     }
 }
+
+#[cfg(test)]
+mod tests;
