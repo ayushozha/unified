@@ -17,7 +17,7 @@ usage: wasmer-rolloutd plan [options]
        wasmer-rolloutd run --pool CGROUP [--guard CGROUP] [--interval-ms N] [options]
 
 plan prints what the pool would get. run enforces it until stopped and prints a
-line of JSON whenever the plan changes. Limits stay in force after it exits.
+line of JSON when the CPUs or the number of worlds change. Limits stay in force after it exits.
 
   --pool CGROUP            cgroup v2 directory for the worlds; made if missing
   --guard CGROUP           the training job's cgroup; back off when it stalls
@@ -102,9 +102,11 @@ fn run() -> Result<(), Box<dyn Error>> {
             loop {
                 match governor.tick(Instant::now()) {
                     Ok(plan) => {
-                        if last.as_ref() != Some(&plan) {
+                        // The memory budget moves a little on every tick.
+                        let now = Some((plan.cpus.clone(), plan.worlds));
+                        if last != now {
                             println!("{}", json(&plan));
-                            last = Some(plan);
+                            last = now;
                         }
                     }
                     Err(error) => eprintln!("wasmer-rolloutd: {error}"),
