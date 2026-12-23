@@ -1,7 +1,7 @@
 //! CTL-04 benchmark: `DurableStore` against SQLite in WAL mode with the same
 //! semantics, and against a bare append and flush.
 //!
-//! `state-store-bench <store|sqlite|floor> <full|os|none> <work dir>` prints one
+//! `state-store-bench <store|sqlite|floor|compaction> <full|os|none> <work dir>` prints one
 //! JSON object. `run.py` starts one process per system, policy and round.
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
@@ -56,11 +56,12 @@ fn quantiles(mut ns: Vec<u64>) -> String {
     ns.sort_unstable();
     let at = |q: f64| ns[((ns.len() - 1) as f64 * q).round() as usize];
     format!(
-        r#"{{"n":{},"p50_ns":{},"p95_ns":{},"p99_ns":{},"mean_ns":{}}}"#,
+        r#"{{"n":{},"p50_ns":{},"p95_ns":{},"p99_ns":{},"max_ns":{},"mean_ns":{}}}"#,
         ns.len(),
         at(0.50),
         at(0.95),
         at(0.99),
+        at(1.0),
         ns.iter().sum::<u64>() / ns.len() as u64
     )
 }
@@ -294,10 +295,42 @@ fn floor(policy: SyncPolicy, dir: &Path, out: &mut Out) {
     out.insert("write", quantiles(time(writes(policy), write)));
 }
 
+/// How long a commit waits when it has to compact 100,000 records.
+fn compaction(policy: SyncPolicy, dir: &Path, out: &mut Out) {
+    let store = DurableStore::open(dir, policy).unwrap().0;
+    let ids: Vec<usize> = (0..100_000).collect();
+    let mut versions = vec![None; ids.len()];
+    let mut ns = Vec::new();
+    // Rewrite everything until the log has been compacted several times.
+    for _ in 0..6 {
+        for chunk in ids.chunks(1000) {
+            let write = |i: &usize| Write {
+                key: Key::new("world", name(*i)),
+                expect: versions[*i],
+                value: Some(vec![*i as u8; VALUE].into()),
+            };
+            let batch: Vec<_> = chunk.iter().map(write).collect();
+            let start = Instant::now();
+            let version = store.commit(&batch, None).unwrap();
+            ns.push(start.elapsed().as_nanos() as u64);
+            versions[chunk[0]..chunk[0] + chunk.len()].fill(Some(version));
+        }
+    }
+    out.insert("commit_of_1000_records", quantiles(ns));
+    let log = std::fs::metadata(dir.join("state.log")).unwrap().len();
+    out.insert("log_bytes", log.to_string());
+    drop(store);
+    let start = Instant::now();
+    let _store = DurableStore::open(dir, policy).unwrap();
+    out.insert("reopen_ns", start.elapsed().as_nanos().to_string());
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let [_, system, policy, dir] = &args[..] else {
-        panic!("usage: state-store-bench <store|sqlite|floor> <full|os|none> <work dir>");
+        panic!(
+            "usage: state-store-bench <store|sqlite|floor|compaction> <full|os|none> <work dir>"
+        );
     };
     let policy = match policy.as_str() {
         "full" => SyncPolicy::Full,
@@ -309,6 +342,7 @@ fn main() {
     match system.as_str() {
         "store" => store(policy, Path::new(dir), &mut out),
         "sqlite" => sqlite(policy, Path::new(dir), &mut out),
+        "compaction" => compaction(policy, Path::new(dir), &mut out),
         "floor" => floor(policy, Path::new(dir), &mut out),
         other => panic!("unknown system {other}"),
     }

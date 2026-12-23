@@ -31,7 +31,7 @@ POLICIES = {
     "os": "plain fsync: survives a process crash, not always power loss",
     "none": "write only: survives a process crash, not an OS crash",
 }
-SYSTEMS = ("store", "sqlite", "floor")
+SYSTEMS = ("store", "sqlite", "floor", "compaction")
 
 
 def output(*cmd, **kw):
@@ -111,7 +111,8 @@ def main():
         "method": (
             f"{ROUNDS} rounds, one process per system, policy and round, in alternating order. 10,000 records of "
             "256 bytes. write: one thread replaces a record at its expected version. write_8_threads: eight "
-            "threads each replace their own record. Per number, the table holds the median of the rounds. The "
+            "threads each replace their own record. durable_store_100k_records rewrites 100,000 records six times, "
+            "1,000 per commit; its max_ns is a commit that also had to compact the log. Per number, the table holds the median of the rounds. The "
             "clock ticks every 42 ns on this machine, so reads and renewals are only known to that step. "
             "SQLite is upstream's, built by the rusqlite crate, in WAL mode with cached statements and one connection "
             "per thread. macOS's own copy is not used: with fullfsync on it issues F_BARRIERFSYNC, a weaker flush."
@@ -122,7 +123,10 @@ def main():
         },
         "policies": POLICIES,
         "baseline_metrics": {"sqlite_wal": results["sqlite"], "bare_append_and_flush": results["floor"]},
-        "candidate_metrics": {"durable_store": results["store"]},
+        "candidate_metrics": {
+            "durable_store": results["store"],
+            "durable_store_100k_records": results["compaction"],
+        },
         "competitor_comparisons": [
             {"name": "etcd", "result": "NOT MEASURED", "reason": "Not installed, and downloads were not allowed."},
             {"name": "FoundationDB", "result": "NOT MEASURED", "reason": "Not installed, and downloads were not allowed."},
