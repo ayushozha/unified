@@ -861,6 +861,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wasmer-replay-dataset",
+      "crate": "wasmer-replay-dataset",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/lib/sdk/replay-dataset",
+      "files": 7,
+      "lines": 1128,
+      "fns": 52,
+      "pub_fns": 22,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 0
+      }
+    },
+    {
       "slug": "wasmer-next__wasmer-rl-python",
       "crate": "wasmer-rl-python",
       "tree": "wasmer-next",

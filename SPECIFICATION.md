@@ -10,8 +10,8 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 
 | # | Market | Built from sections | Capabilities | Validated | Not started |
 | --- | --- | --- | ---: | ---: | ---: |
-| 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 20 |
-| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 15 |
+| 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 19 |
+| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 14 |
 | 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 26 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
 | 5 | Durable computing | 2, 7, 17 | 58 | 28 | 21 |
@@ -24,7 +24,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | 12 | Workflow execution infrastructure | 7, 17, 21 | 40 | 5 | 28 |
 | 13 | Programmable infrastructure for SaaS | 11, 13, 14, 15 | 49 | 18 | 24 |
 | 14 | Real-time data processing | 5, 8, 17, 22 | 43 | 15 | 26 |
-| 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 10 |
+| 15 | Synthetic data generation and verification | 4, 6, 23 | 47 | 30 | 9 |
 
 ## 1. Core Execution Engine
 
@@ -173,7 +173,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | `RL-16` | **Multi-agent environments** | Support cooperating and competing agents. | `P1` | `P1` | **Partially Implemented** |
 | `RL-17` | **Branch pruning** | Limit computational growth when exploring alternatives. | `P1` | `P1` | **Validated** |
 | `RL-18` | **Reward parity testing** | Verify equivalent rewards across execution backends. | `P0` | `P0-Launch` | **Validated** |
-| `RL-19` | **Replay datasets** | Export recorded trajectories for debugging and training. | `P1` | `P1` | **Not Implemented** |
+| `RL-19` | **Replay datasets** | Export recorded trajectories for debugging and training. | `P1` | `P1` | **Implemented** |
 | `RL-20` | **Environment registry** | Distribute reusable RL environments and verifiers. | `P1` | `P1` | **Implemented** |
 | `RL-21` | **Dead-group hindsight rewind rescue** | Rewind all-zero failed GRPO groups 1-2 turns to salvage gradients. | `P1` | `P1` | **Validated** |
 | `RL-22` | **Step-level counterfactual credit (Vine-GRPO)** | Turn-local group advantages via live branching without separate PRM. | `P1` | `P1` | **Validated** |

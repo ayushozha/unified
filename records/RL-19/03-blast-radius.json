@@ -1,0 +1,153 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-19",
+  "timestamp_utc": "2026-12-23T08:02:17Z",
+  "touched_crates": [
+    "wasmer-replay-dataset"
+  ],
+  "touched_files": [
+    "SPECIFICATION.md",
+    "benchmarks/wlk/replay_dataset.py",
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-replay-dataset/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-440-replay-datasets.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/RL-19/01-research.md",
+    "records/RL-19/02-experiment-and-benchmark.json",
+    "records/RL-19/03-blast-radius.json",
+    "records/RL-19/03-blast-radius.md",
+    "vendor/wasmer-next/Cargo.lock",
+    "vendor/wasmer-next/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/Cargo.toml",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/README.md",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/examples/replay_bench.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/import.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/lib.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/main.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/read.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/table.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/trajectory.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/src/tree.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/tests/format.rs",
+    "vendor/wasmer-next/lib/sdk/replay-dataset/tests/world.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasmer_replay_dataset::TrajectoryWriter",
+    "wasmer_replay_dataset::TreeWriter",
+    "wasmer_replay_dataset::NewNode",
+    "wasmer_replay_dataset::Reader",
+    "wasmer_replay_dataset::Row",
+    "wasmer_replay_dataset::Node",
+    "wasmer_replay_dataset::Value",
+    "wasmer_replay_dataset::Episode",
+    "wasmer_replay_dataset::Step",
+    "wasmer_replay_dataset::State",
+    "wasmer_replay_dataset::Bytes",
+    "wasmer_replay_dataset::Kind",
+    "wasmer_replay_dataset::Kinds",
+    "wasmer_replay_dataset::Format",
+    "wasmer_replay_dataset::GroupLimits",
+    "wasmer_replay_dataset::Table",
+    "wasmer_replay_dataset::EpisodeRecord",
+    "wasmer_replay_dataset::StepRecord",
+    "wasmer_replay_dataset::import_episodes",
+    "wasmer_replay_dataset::import_tape",
+    "wasmer_replay_dataset::Digest",
+    "wasmer_replay_dataset::Error",
+    "wasmer_replay_dataset::SCHEMA_VERSION",
+    "wasmer_replay_dataset::MAX_EPISODE_BYTES",
+    "wasmer_replay_dataset::MAX_VALUE_BYTES",
+    "wasmer_replay_dataset::MAX_GROUP_BYTES"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "One row group is buffered. The tree writer also keeps 16 bytes per node. Tape import decodes the whole tape, within the recorder's own limits.",
+      "verification": "No unsafe code in the library. Peak footprint was 295 MB for 400,000 rows of 1 KiB and 308 MB for 1,600,000. Row, group and value caps keep 32-bit offsets in range. A test checks that groups close by bytes."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The export only reads recordings. It does not touch a running world.",
+      "verification": "A real run was rebuilt from its Arrow and Parquet files, compared field by field, and replayed on the guest by verify_parity with 12 of 12 episodes matching. In a forked world, every tree link was followed from parent digest to child digest."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Exports can hold private observations. The reader parses files with the Apache crates.",
+      "verification": "Input lines are capped at 1 MiB and unknown fields are refused. Unknown versions, other columns and files without a footer are refused. The command never replaces a file. Crafted malicious Parquet files were not tested, and page checksums are not enabled."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Portable Rust with no OS calls in the library. zstd builds C code, as it already does in this workspace.",
+      "verification": "Built and tested on macOS arm64 only. Linux and Windows were not run."
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "No compiler or engine code is involved.",
+      "verification": "No engine file changed. The tests run the guest with Cranelift."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "A new crate with its own versioned file schema. No existing API changed.",
+      "verification": "Schema version 1 is checked on open. wasmer-world and wlk-record tests still pass. cargo metadata --locked accepts the lockfile and no existing package changed version."
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Nothing on a step path calls this crate.",
+      "verification": "Median scalar writes were 11.7 million rows/s for Arrow and 5.5 million for Parquet, against 4.7 million for JSON Lines and 18.8 million for the tape. Row-by-row reads are slower than JSON Lines: 3.0 and 2.8 million rows/s against 5.3 million."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "One new folder, one member line and lockfile entries.",
+      "verification": "Nothing depends on the crate, so git revert -m 1 <merge_sha> removes it. The revert was not rehearsed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked -p wasmer-replay-dataset",
+      "passed": true,
+      "summary": "14 passed, 0 failed"
+    },
+    {
+      "command": "cargo +nightly test --locked -p wasmer-world",
+      "passed": true,
+      "summary": "59 passed, 0 failed, 6 ignored"
+    },
+    {
+      "command": "cargo +nightly test --locked -p wlk-record",
+      "passed": true,
+      "summary": "11 passed, 0 failed (default features)"
+    },
+    {
+      "command": "cargo clippy --locked -p wasmer-replay-dataset --all-targets -- -D warnings",
+      "passed": true,
+      "summary": "no findings"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check on every new Rust file",
+      "passed": true,
+      "summary": "no differences"
+    }
+  ],
+  "not_run": [
+    "Linux and Windows builds",
+    "cargo deny",
+    "LeRobot and Minari loaders",
+    "PyArrow on Homebrew python3.14, which does not have it"
+  ],
+  "revert_strategy": "git revert -m 1 <merge_sha>",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}

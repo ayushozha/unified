@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `16` | `4.6%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `17` | `4.9%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `36` | `10.3%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `150` | `42.9%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `149` | `42.6%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 2 | 0 | 3 | 3 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 3 | 0 | 3 | 2 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 3 | 0 | 4 | 13 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -192,7 +192,7 @@
 | `RL-16` | Multi-agent environments | `P1` | **Partially Implemented** | `benchmarks/omniworld/omniworld_core.py`, `4-entity market economy inside single sandbox` | Connect separate agent sandboxes over wlk-vnet-switch. |
 | `RL-17` | Branch pruning | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)` | Add configurable memory-budget & value-threshold pruners. |
 | `RL-18` | Reward parity testing | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/`, `Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)` | Package into automated customer parity CLI (INF-17). |
-| `RL-19` | Replay datasets | `P1` | **Not Implemented** | — | Export Arrow/Parquet trajectory & branch-tree archives. |
+| `RL-19` | Replay datasets | `P1` | **Implemented** | `vendor/wasmer-next/lib/sdk/replay-dataset/src/trajectory.rs`, `vendor/wasmer-next/lib/sdk/replay-dataset/src/tree.rs`, `vendor/wasmer-next/lib/sdk/replay-dataset/src/import.rs` | No recorder saves branch trees, so callers of World::fork must add the nodes; the Qwen tree trainer (RL-13a) is not wired to it. The command reads JSON Lines only; tapes and trees need the Rust API. No Python binding. Observations and actions are int32 or bytes, not float vectors. Column names follow LeRobot but its loader was not run. No competing RL recorder was measured, only PyArrow. Built on macOS arm64 only. |
 | `RL-20` | Environment registry | `P1` | **Implemented** | `vendor/wasmer-next/lib/sdk/env-registry/src/manifest.rs`, `vendor/wasmer-next/lib/sdk/env-registry/src/package.rs`, `vendor/wasmer-next/lib/sdk/env-registry/src/registry.rs` | Rust API over a local directory. No CLI or Python binding, HTTP client or server, signatures (SEC-21) or host cap on a package's limits. Only import-free worlds with discrete integer spaces can be loaded. No hosted environment registry was compared. |
 | `RL-21` | Dead-group hindsight rewind rescue | `P1` | **Validated** | `benchmarks/omniworld/engine/src/incident.rs`, `benchmarks/omniworld/incident_rollout.py`, `benchmarks/omniworld/test_incident_recovery.py` |  |
 | `RL-22` | Step-level counterfactual credit (Vine-GRPO) | `P1` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `benchmarks/omniworld/incident_grpo.py`, `benchmarks/omniworld/test_turn_credit.py` |  |

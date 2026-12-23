@@ -1,0 +1,375 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RL-19",
+  "capability_ids": [
+    "RL-19"
+  ],
+  "timestamp_utc": "2026-12-23T08:00:53Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)"
+  },
+  "reproduce_command": "python3 benchmarks/wlk/replay_dataset.py",
+  "method": "One process per case. Scalar: 200 recorded episodes of 1,000 steps on the real episode.wat guest. Binary: 20 such episodes with synthetic, incompressible 1 KiB observations, the worst case for compression. Each round writes the in-memory run to a new file, then decodes every row. One warm-up and 20 timed rounds, so p99 is the slowest round. No fsync. JSON Lines is the existing episode format for scalars and one base64 line per step for binary. The tape is wlk-record's Recorder with export; it has no episode, seed or time. Stream cases write generated rows and hold no source run. This check first failed (218 MB for 100,000 rows, 618 MB for 400,000) and led to the buffer fix in EC-444. After the fix it failed again when it compared 100,000 with 1,600,000 rows (210 and 326 MB), because 100,000 rows do not fill two row groups. It now compares 400,000 with 1,600,000 rows under the same 25% limit. The unfixed code would still fail it (634 and 1,879 MB). The PyArrow case does the same JSON Lines to Parquet conversion with 5 timed rounds after imports. Nine other builds shared the machine: see load_average_1m, taken before, after the Rust cases and at the end.",
+  "baseline_metrics": {
+    "scalar_jsonl": {
+      "rows": 200000,
+      "bytes_per_step": 83.08,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 43758206.15,
+        "p50": 42770166,
+        "p95": 56579667,
+        "p99": 64495083,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 4676157,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 37566818.8,
+        "p50": 37462875,
+        "p95": 41731084,
+        "p99": 43900667,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 5338619,
+      "memory_bytes": {
+        "ri_phys_footprint": 10224192,
+        "rss": 23429120,
+        "peak_ri_phys_footprint": 10224192
+      }
+    },
+    "scalar_tape": {
+      "rows": 200000,
+      "bytes_per_step": 23.0,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 10881452.05,
+        "p50": 10665125,
+        "p95": 11812458,
+        "p99": 12259167,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 18752710,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 9758299.95,
+        "p50": 9518500,
+        "p95": 10772125,
+        "p99": 13822000,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 21011714,
+      "memory_bytes": {
+        "ri_phys_footprint": 290866040,
+        "rss": 303857664,
+        "peak_ri_phys_footprint": 290866040
+      }
+    },
+    "binary_jsonl": {
+      "rows": 20000,
+      "bytes_per_step": 1489.55,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 61041681.2,
+        "p50": 52772250,
+        "p95": 88487833,
+        "p99": 97612583,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 378987,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 31992473,
+        "p50": 32294625,
+        "p95": 37393958,
+        "p99": 38087083,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 619298,
+      "memory_bytes": {
+        "ri_phys_footprint": 25756200,
+        "rss": 39026688,
+        "peak_ri_phys_footprint": 25756200
+      }
+    },
+    "binary_tape": {
+      "rows": 20000,
+      "bytes_per_step": 1049.0,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 18586466.6,
+        "p50": 18250833,
+        "p95": 19352584,
+        "p99": 21808208,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 1095840,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 16149479.2,
+        "p50": 16105791,
+        "p95": 16888834,
+        "p99": 17126291,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 1241789,
+      "memory_bytes": {
+        "ri_phys_footprint": 490488984,
+        "rss": 503201792,
+        "peak_ri_phys_footprint": 490488984
+      }
+    },
+    "convert_jsonl_to_parquet_pyarrow": {
+      "rows": 200000,
+      "bytes_per_step": 5.36,
+      "write_round_ns": {
+        "n": 5,
+        "mean": 289079167,
+        "p50": 295859375,
+        "p95": 304489834,
+        "p99": 304489834,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 675997,
+      "python": "3.12.13",
+      "pyarrow": "26.0.1"
+    }
+  },
+  "candidate_metrics": {
+    "scalar_arrow": {
+      "rows": 200000,
+      "bytes_per_step": 73.03,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 17612868.8,
+        "p50": 17056458,
+        "p95": 21365708,
+        "p99": 29341500,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 11725764,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 67175716.7,
+        "p50": 66912959,
+        "p95": 72754542,
+        "p99": 74223833,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 2988958,
+      "memory_bytes": {
+        "ri_phys_footprint": 55820864,
+        "rss": 69844992,
+        "peak_ri_phys_footprint": 55820864
+      }
+    },
+    "scalar_parquet": {
+      "rows": 200000,
+      "bytes_per_step": 5.36,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 37295381.3,
+        "p50": 36453000,
+        "p95": 42822542,
+        "p99": 45230125,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 5486517,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 74740639.7,
+        "p50": 71914750,
+        "p95": 86176959,
+        "p99": 92982625,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 2781071,
+      "memory_bytes": {
+        "ri_phys_footprint": 46006896,
+        "rss": 61702144,
+        "peak_ri_phys_footprint": 46006896
+      }
+    },
+    "binary_arrow": {
+      "rows": 20000,
+      "bytes_per_step": 1097.2,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 7676391.7,
+        "p50": 7424750,
+        "p95": 8143958,
+        "p99": 11477083,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 2693693,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 15204345.95,
+        "p50": 14921834,
+        "p95": 16642292,
+        "p99": 17439667,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 1340318,
+      "memory_bytes": {
+        "ri_phys_footprint": 479216744,
+        "rss": 511950848,
+        "peak_ri_phys_footprint": 479216744
+      }
+    },
+    "binary_parquet": {
+      "rows": 20000,
+      "bytes_per_step": 1031.56,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 16448170.95,
+        "p50": 15951958,
+        "p95": 18635334,
+        "p99": 19187459,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 1253765,
+      "read_round_ns": {
+        "n": 20,
+        "mean": 15045516.6,
+        "p50": 14679375,
+        "p95": 15718750,
+        "p99": 22390000,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "read_rows_per_second_p50": 1362456,
+      "memory_bytes": {
+        "ri_phys_footprint": 534250624,
+        "rss": 549601280,
+        "peak_ri_phys_footprint": 534250624
+      }
+    },
+    "convert_jsonl_to_parquet": {
+      "rows": 200000,
+      "bytes_per_step": 5.36,
+      "write_round_ns": {
+        "n": 20,
+        "mean": 55500275.05,
+        "p50": 55540041,
+        "p95": 57874459,
+        "p99": 65007250,
+        "p99.9": null,
+        "p99.99": null,
+        "hdr_significant_digits": 3
+      },
+      "write_rows_per_second_p50": 3601006,
+      "memory_bytes": {
+        "ri_phys_footprint": 32555536,
+        "rss": 39518208,
+        "peak_ri_phys_footprint": 32555536
+      }
+    },
+    "stream_1kib_observations": [
+      {
+        "rows": 100000,
+        "bytes_per_step": 1038.54,
+        "memory_bytes": {
+          "ri_phys_footprint": 207389368,
+          "rss": 213630976,
+          "peak_ri_phys_footprint": 207389368
+        },
+        "before_writing": {
+          "ri_phys_footprint": 2310624,
+          "rss": 6307840
+        }
+      },
+      {
+        "rows": 400000,
+        "bytes_per_step": 1038.66,
+        "memory_bytes": {
+          "ri_phys_footprint": 294519504,
+          "rss": 300744704,
+          "peak_ri_phys_footprint": 294519504
+        },
+        "before_writing": {
+          "ri_phys_footprint": 2310624,
+          "rss": 6307840
+        }
+      },
+      {
+        "rows": 1600000,
+        "bytes_per_step": 1038.71,
+        "memory_bytes": {
+          "ri_phys_footprint": 308216528,
+          "rss": 314441728,
+          "peak_ri_phys_footprint": 308216528
+        },
+        "before_writing": {
+          "ri_phys_footprint": 2310624,
+          "rss": 6307840
+        }
+      }
+    ],
+    "load_average_1m": [
+      39.72,
+      32.57,
+      31.09
+    ]
+  },
+  "correctness_checks": [
+    {
+      "name": "Decoded rows",
+      "passed": true,
+      "detail": "Every round decodes the file and compares the row count and the exact reward sum with the run. Field-by-field equality is covered by the crate's tests."
+    },
+    {
+      "name": "Bounded memory",
+      "passed": true,
+      "detail": "Peak physical footprint was 294519504 bytes for 400000 rows and 308216528 bytes for 1600000 rows of 1 KiB observations."
+    },
+    {
+      "name": "PyArrow opens the files",
+      "passed": true,
+      "detail": "PyArrow 26.0.1 rebuilt all columns from the JSON Lines and found equal values. The Arrow and Parquet files of the binary run were equal."
+    },
+    {
+      "name": "Hugging Face datasets loads Parquet",
+      "passed": true,
+      "detail": "datasets 5.2.0 loaded 200000 rows offline with no glue code."
+    }
+  ],
+  "verdict": "PASS"
+}
