@@ -1221,6 +1221,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wlk-cpu-governor",
+      "crate": "wlk-cpu-governor",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/cpu-governor",
+      "files": 7,
+      "lines": 956,
+      "fns": 43,
+      "pub_fns": 14,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 0,
+        "panics": 1
+      }
+    },
+    {
       "slug": "wasmer-next__wlk-host",
       "crate": "wlk-host",
       "tree": "wasmer-next",

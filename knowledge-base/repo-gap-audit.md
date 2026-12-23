@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -36,7 +36,7 @@
 | 17. Durable Events, Queues & Streams | **7** | 0 | 0 | 0 | 0 | 7 |
 | 18. AI App Generator & Preview-to-Edge Infrastructure (Track B) | **7** | 1 | 0 | 0 | 1 | 5 |
 | 19. AI Browsers, Crawlers & Web-Agent Infrastructure (Track C) | **6** | 0 | 0 | 0 | 0 | 6 |
-| 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 0 | 0 | 1 | 4 |
+| 20. GPU Inference Bridge & Hardware Acceleration | **5** | 0 | 1 | 0 | 1 | 3 |
 | 21. Workflow Execution (layer over sections 7, 14 and 17) | **8** | 0 | 0 | 0 | 0 | 8 |
 | 22. Real-Time Data Processing (layer over sections 5, 8 and 17) | **6** | 0 | 0 | 0 | 0 | 6 |
 | 23. Synthetic Data Generation & Verification (layer over sections 4, 5 and 6) | **7** | 0 | 0 | 0 | 0 | 7 |
@@ -452,7 +452,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `ACC-01` | High-throughput vLLM / SGLang continuous-batching bridge | `P0-Scale` | **Not Implemented** | — | Build async batched token/tool RPC client for vLLM/SGLang. |
 | `ACC-02` | Host-accelerated tensor/ONNX/embedding callouts | `P1` | **Not Implemented** | — | Add gated host tensor/embedding inference import. |
-| `ACC-03` | Co-located GPU-node CPU governor (wasmer-rolloutd) | `P0-Scale` | **Not Implemented** | — | Add cgroup/cpuset reserve guard leaving GPU driver cores untouched. |
+| `ACC-03` | Co-located GPU-node CPU governor (wasmer-rolloutd) | `P0-Scale` | **Implemented** | `benchmarks/wlk/cpu_governor.py`, `vendor/wasmer-next/wlk/crates/cpu-governor/Cargo.toml`, `vendor/wasmer-next/wlk/crates/cpu-governor/examples/governor_bench.rs` | Real NCCL and GPU driver starvation is not measured: there is no GPU here, and GPU discovery is tested on fixtures only. In a 4-CPU guest the reserved workload kept 99% of its speed beside a busy pool (42% unprotected), but nice 19 and cpu.weight=1 did the same and cost the pool less. Not measured: hyper-thread and cache interference, NUMA, a physical Linux host. Not built: PoolAdmission's limit is fixed at construction, so a running pool cannot follow the changing world count by itself; per-node memory (cpuset.mems), a parent's memory.max, and cache-domain (L3) grouping are not considered. Default reserves are starting points, not tuned. |
 | `ACC-04` | ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through | `P1` | **Partially Implemented** | `vendor/wasmer-engine/lib/compiler-cranelift/`, `ARM64 NEON 128-bit SIMD validated in Forge-1M` | Benchmark x86_64 AVX2/AVX-512 codegen on Linux. |
 | `ACC-05` | RDMA / NVMe-oF fast remote checkpoint streaming | `P2` | **Not Implemented** | — | Evaluate zero-copy network transfer for CHK-16. |
 

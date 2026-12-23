@@ -11,12 +11,12 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | # | Market | Built from sections | Capabilities | Validated | Not started |
 | --- | --- | --- | ---: | ---: | ---: |
 | 1 | RL environments and AI evals | 2, 4, 5, 6, 12 | 99 | 69 | 22 |
-| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 17 |
+| 2 | AI training and SFT | 6, 16, 20 | 44 | 20 | 16 |
 | 3 | Always-on agents and AI infrastructure | 7, 14, 17 | 40 | 5 | 28 |
 | 4 | Real-time systems and finance | 8, 9 | 30 | 11 | 13 |
 | 5 | Durable computing | 2, 7, 17 | 58 | 28 | 21 |
 | 6 | Secure sandboxes | 1, 10 | 47 | 31 | 7 |
-| 7 | WebGPU and distributed inference | 16, 20 | 16 | 0 | 12 |
+| 7 | WebGPU and distributed inference | 16, 20 | 16 | 0 | 11 |
 | 8 | AI app generators | 3, 18 | 32 | 14 | 11 |
 | 9 | Embedded systems and local AI | 16, 24 | 21 | 0 | 17 |
 | 10 | AAA gaming and cross-platform execution | 16, 25 | 19 | 0 | 16 |
@@ -433,7 +433,7 @@ Sections 1, 2, 4, 5, 10, 14, 15, 16, 17 are the shared core: one engine, one con
 | --- | --- | --- | --- | --- | --- |
 | `ACC-01` | **High-throughput vLLM / SGLang continuous-batching bridge** | Multiplex 30k+ paused CPU worlds into GPU inference servers. | `P0` | `P0-Scale` | **Not Implemented** |
 | `ACC-02` | **Host-accelerated tensor/ONNX/embedding callouts** | Allow environments/verifiers to invoke host AMX/GPU embedding or judge models. | `P1` | `P1` | **Not Implemented** |
-| `ACC-03` | **Co-located GPU-node CPU governor (wasmer-rolloutd)** | Isolate spare CPU cores/RAM on 8xH100 nodes without starving NCCL/GPU drivers. | `P0` | `P0-Scale` | **Not Implemented** |
+| `ACC-03` | **Co-located GPU-node CPU governor (wasmer-rolloutd)** | Isolate spare CPU cores/RAM on 8xH100 nodes without starving NCCL/GPU drivers. | `P0` | `P0-Scale` | **Implemented** |
 | `ACC-04` | **ARM64 NEON / Apple AMX & x86 AVX-512 SIMD pass-through** | Maximize vector throughput for NumPy, DuckDB, and physics engines. | `P1` | `P1` | **Partially Implemented** |
 | `ACC-05` | **RDMA / NVMe-oF fast remote checkpoint streaming** | Stream compressed checkpoints across multi-rack training clusters. | `P2` | `P2` | **Not Implemented** |
 
