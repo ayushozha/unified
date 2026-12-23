@@ -1221,6 +1221,26 @@
       }
     },
     {
+      "slug": "wasmer-next__wlk-failure-bank",
+      "crate": "wlk-failure-bank",
+      "tree": "wasmer-next",
+      "path": "vendor/wasmer-next/wlk/crates/failure-bank",
+      "files": 2,
+      "lines": 522,
+      "fns": 20,
+      "pub_fns": 12,
+      "flag_file_counts": {
+        "unsafe": 0,
+        "mmap-cow": 0,
+        "globals": 0,
+        "tables": 0,
+        "dlopen": 0,
+        "asyncify": 0,
+        "locks": 1,
+        "panics": 1
+      }
+    },
+    {
       "slug": "wasmer-next__wlk-host",
       "crate": "wlk-host",
       "tree": "wasmer-next",
