@@ -2205,12 +2205,19 @@
       "description": "Distribute reusable RL environments and verifiers.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
+      "status": "Implemented",
       "code_locations": [
-        "vendor/wasmer-next/lib/package/"
+        "vendor/wasmer-next/lib/sdk/env-registry/src/manifest.rs",
+        "vendor/wasmer-next/lib/sdk/env-registry/src/package.rs",
+        "vendor/wasmer-next/lib/sdk/env-registry/src/registry.rs",
+        "vendor/wasmer-next/lib/sdk/env-registry/README.md",
+        "vendor/wasmer-next/lib/sdk/env-registry/tests/registry.rs",
+        "benchmarks/wlk/environment_registry.py"
       ],
-      "evidence": [],
-      "gaps": "Publish versioned .webc RL environment templates."
+      "evidence": [
+        "records/RL-20/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "Rust API over a local directory. No CLI or Python binding, HTTP client or server, signatures (SEC-21) or host cap on a package's limits. Only import-free worlds with discrete integer spaces can be loaded. No hosted environment registry was compared."
     },
     {
       "id": "RL-21",

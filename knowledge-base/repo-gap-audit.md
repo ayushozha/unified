@@ -7,10 +7,10 @@
 | Status | Count | Share | Meaning |
 | --- | ---: | ---: | --- |
 | **Validated** | `148` | `42.3%` | Implemented AND verified with reproducible measured benchmarks/parity tests in `benchmarks/` or `records/`. |
-| **Implemented** | `12` | `3.4%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
+| **Implemented** | `13` | `3.7%` | Present in `vendor/wasmer-engine` or `vendor/wasmer-next`, needs integration/benchmark validation. |
 | **Needs Fixing** | `0` | `0.0%` | Exists but hits a confirmed performance, scaling, or correctness bug documented in `blast-radius-and-edge-cases.md`. |
 | **Partially Implemented** | `35` | `10.0%` | Foundation exists (e.g., macOS-only or prototype-only), missing production cross-platform or dynamic-linking pieces. |
-| **Not Implemented** | `155` | `44.3%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
+| **Not Implemented** | `154` | `44.0%` | Clean-sheet engineering required via upcoming atomic sub-feature PRs. |
 | **TOTAL** | **`350`** | `100.0%` | Complete unified roadmap (zero features cut). |
 
 ## 2. Breakdown by Subsystem Section
@@ -22,7 +22,7 @@
 | 3. Language & Library Compatibility | **25** | 13 | 0 | 0 | 6 | 6 |
 | 4. Deterministic Execution & Virtual Environment | **12** | 10 | 0 | 0 | 2 | 0 |
 | 5. Parallel & Distributed Execution | **15** | 8 | 1 | 0 | 0 | 6 |
-| 6. Reinforcement Learning Infrastructure | **28** | 20 | 0 | 0 | 3 | 5 |
+| 6. Reinforcement Learning Infrastructure | **28** | 20 | 1 | 0 | 3 | 4 |
 | 7. Long-Horizon Agent Infrastructure | **25** | 5 | 3 | 0 | 4 | 13 |
 | 8. Real-Time Execution Infrastructure | **15** | 7 | 1 | 0 | 0 | 7 |
 | 9. Financial, Trading & HFT Infrastructure | **15** | 4 | 2 | 0 | 3 | 6 |
@@ -193,7 +193,7 @@
 | `RL-17` | Branch pruning | `P1` | **Validated** | `benchmarks/omniworld/engine/src/main.rs`, `Beam-width=8 pruning & bankrupt-branch pruning (160/256 pruned)` | Add configurable memory-budget & value-threshold pruners. |
 | `RL-18` | Reward parity testing | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/`, `Cell A (Native Python) == Cell B (Wasmer 8) to 3 decimal places (18.791)` | Package into automated customer parity CLI (INF-17). |
 | `RL-19` | Replay datasets | `P1` | **Not Implemented** | — | Export Arrow/Parquet trajectory & branch-tree archives. |
-| `RL-20` | Environment registry | `P1` | **Not Implemented** | `vendor/wasmer-next/lib/package/` | Publish versioned .webc RL environment templates. |
+| `RL-20` | Environment registry | `P1` | **Implemented** | `vendor/wasmer-next/lib/sdk/env-registry/src/manifest.rs`, `vendor/wasmer-next/lib/sdk/env-registry/src/package.rs`, `vendor/wasmer-next/lib/sdk/env-registry/src/registry.rs` | Rust API over a local directory. No CLI or Python binding, HTTP client or server, signatures (SEC-21) or host cap on a package's limits. Only import-free worlds with discrete integer spaces can be loaded. No hosted environment registry was compared. |
 | `RL-21` | Dead-group hindsight rewind rescue | `P1` | **Validated** | `benchmarks/omniworld/engine/src/incident.rs`, `benchmarks/omniworld/incident_rollout.py`, `benchmarks/omniworld/test_incident_recovery.py` |  |
 | `RL-22` | Step-level counterfactual credit (Vine-GRPO) | `P1` | **Validated** | `benchmarks/omniworld/engine/src/rl.rs`, `benchmarks/omniworld/incident_grpo.py`, `benchmarks/omniworld/test_turn_credit.py` |  |
 | `RL-23` | Sandboxed host tool & sub-LLM RPC | `P0-Launch` | **Validated** | `vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/guest_rpc.py`, `vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs` | Named byte callbacks and replay are verified on WASIX Python. The provider must supply its own deadline and protect its results. The Monty API is tracked under INT-02. |
