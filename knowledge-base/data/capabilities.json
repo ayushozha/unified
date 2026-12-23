@@ -2193,10 +2193,20 @@
       "description": "Export recorded trajectories for debugging and training.",
       "priority": "P1",
       "tier": "P1",
-      "status": "Not Implemented",
-      "code_locations": [],
-      "evidence": [],
-      "gaps": "Export Arrow/Parquet trajectory & branch-tree archives."
+      "status": "Implemented",
+      "code_locations": [
+        "vendor/wasmer-next/lib/sdk/replay-dataset/src/trajectory.rs",
+        "vendor/wasmer-next/lib/sdk/replay-dataset/src/tree.rs",
+        "vendor/wasmer-next/lib/sdk/replay-dataset/src/import.rs",
+        "vendor/wasmer-next/lib/sdk/replay-dataset/src/read.rs",
+        "vendor/wasmer-next/lib/sdk/replay-dataset/README.md",
+        "vendor/wasmer-next/lib/sdk/replay-dataset/tests/world.rs",
+        "benchmarks/wlk/replay_dataset.py"
+      ],
+      "evidence": [
+        "records/RL-19/02-experiment-and-benchmark.json"
+      ],
+      "gaps": "No recorder saves branch trees, so callers of World::fork must add the nodes; the Qwen tree trainer (RL-13a) is not wired to it. The command reads JSON Lines only; tapes and trees need the Rust API. No Python binding. Observations and actions are int32 or bytes, not float vectors. Column names follow LeRobot but its loader was not run. No competing RL recorder was measured, only PyArrow. Built on macOS arm64 only."
     },
     {
       "id": "RL-20",
