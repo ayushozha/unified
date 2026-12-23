@@ -41,7 +41,7 @@ A null means that the recorder did not capture the value. The table name and ver
 
 ## Limits
 
-- Rows are written in groups of 65,536 rows or 64 MiB of observations and actions, whichever comes first. Change this with `GroupLimits`. The writer holds one group in memory. `TreeWriter` also keeps 16 bytes per node.
+- Rows are written in groups of 65,536 rows or 64 MiB of observations and actions, whichever comes first. Change this with `GroupLimits`. The writer holds one group in memory. With the defaults, a long run of 1 KiB observations peaked near 0.3 GiB on macOS. Use smaller groups to lower that. `TreeWriter` also keeps 16 bytes per node.
 - One observation or action can be up to 256 MiB.
 - A file without its footer is refused, so an interrupted export cannot pass for a complete one. Changed bytes inside a complete file are not always detected. Hash the file if you need that.
 - Files can contain private observations. Treat them like the recording they came from.

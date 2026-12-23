@@ -4,7 +4,7 @@ use super::{
     table::{Sink, trajectory_schema},
 };
 use arrow_array::{
-    ArrayRef, RecordBatch,
+    Array, ArrayRef, RecordBatch,
     builder::{
         BinaryBuilder, BooleanBuilder, Float64Builder, Int32Builder, Int64Builder, StringBuilder,
         UInt64Builder,
@@ -104,7 +104,13 @@ impl Column {
     fn finish(&mut self) -> ArrayRef {
         match self {
             Self::Int32(column) => Arc::new(column.finish()),
-            Self::Binary(column) => Arc::new(column.finish()),
+            Self::Binary(column) => {
+                // Size the next buffer like this one. Growing it again for every group
+                // left macOS caching over 1 GiB of freed blocks on a long run.
+                let array = column.finish();
+                *column = BinaryBuilder::with_capacity(array.len(), array.value_data().len());
+                Arc::new(array)
+            }
         }
     }
 }
