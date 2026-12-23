@@ -3,7 +3,7 @@
 ## What changed
 
 - New crate `wasmer-replay-dataset` in `vendor/wasmer-next/lib/sdk/replay-dataset`, with a small command and a reader.
-- One line in the `vendor/wasmer-next/Cargo.toml` member list. `Cargo.lock` gains the Apache `arrow-*` and `parquet` crates and what they need. No existing package changes version. `ahash` gains one more dependency, `const-random`, because Arrow turns on its `compile-time-rng` feature.
+- One line in the `vendor/wasmer-next/Cargo.toml` member list. `Cargo.lock` gains the Apache `arrow-*` and `parquet` crates and what they need. No existing package changes version. In the lockfile, `ahash` now lists `const-random`, because of a feature that Arrow and Parquet turn on, and no longer lists `getrandom` 0.3.
 - No existing source file changed.
 
 ## Who is affected
