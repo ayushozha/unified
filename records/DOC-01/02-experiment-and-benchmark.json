@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DOC-01",
+  "timestamp_utc": "2026-12-29T07:47:47.698334+00:00",
+  "capability_ids": [
+    "ACC-01",
+    "CHK-02",
+    "DET-05"
+  ],
+  "hardware": {
+    "cpu": "AMD64",
+    "cores": 24,
+    "ram_gb": 95,
+    "os": "Windows"
+  },
+  "reproduce_command": "Check README.md relative links from the repo root and compare table values with records/ACC-01/03-blast-radius.md.",
+  "baseline_metrics": {
+    "words": 285,
+    "links": 5,
+    "missing": []
+  },
+  "candidate_metrics": {
+    "words": 439,
+    "links": 13,
+    "missing": []
+  },
+  "correctness_checks": [
+    {
+      "name": "Documentation checks",
+      "passed": true,
+      "detail": "All relative targets exist. Six values match the report and the rounded reduction is 93%. No runtime benchmark was rerun."
+    }
+  ],
+  "verdict": "PASS"
+}
