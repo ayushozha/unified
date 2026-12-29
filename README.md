@@ -1,27 +1,45 @@
-# Unified Execution Infrastructure Lab (`ayushozha/unified`)
+# Unified
 
-Standalone research, runtime engineering, blast-radius evaluation, and benchmarking monorepo for **Wasmer 8 Unified Execution Infrastructure** (**273 capabilities** across 20 subsystems + **18 flagship benchmark suites**).
+**A high-performance WebAssembly runtime for AI workloads · Work in progress**
 
-> **Isolation Notice:** This repository is strictly isolated under `ayushozha/unified`. Nothing in this repository pushes to or opens PRs against `wasmerio/*`.
+Unified explores how to run thousands of isolated simulations, pause them, and resume from saved state. The goal is to let a single machine explore many possible outcomes without starting a fresh process for every decision.
 
-## Start Here (Agents & Contributors)
+## One checkpoint, many possible futures
 
-1. Read **[AGENTS.md](AGENTS.md)** (`CLAUDE.md`) for the mandatory **Read-Before-Acting** sequence and **5-Gate Sub-Feature PR Lifecycle**.
-2. Read **[knowledge-base/README.md](knowledge-base/README.md)** for the 3-layer agent memory system, domain chapters, and generated crate/function index.
-3. Read **[SPECIFICATION.md](SPECIFICATION.md)** and **[knowledge-base/repo-gap-audit.md](knowledge-base/repo-gap-audit.md)** for all **273 capability requirements** and their live 5-status audit (`Not Implemented`, `Partially Implemented`, `Needs Fixing`, `Implemented`, `Validated`).
-4. Read **[knowledge-base/blast-radius-and-edge-cases.md](knowledge-base/blast-radius-and-edge-cases.md)** before modifying `vendor/wasmer-engine` or `vendor/wasmer-next`.
+Imagine a robot learning to pick up a part. Just before it closes its gripper, save the simulation. Try a different grip in each copy, compare the rewards, then replay the attempt that failed.
 
-## Repository Layout
+That loop connects three parts of the project.
 
-| Path | Purpose |
+1. **Save and restore state.** A checkpoint preserves execution state, including [mutable WebAssembly globals](records/CHK-02/03-blast-radius.md) that the program does not expose.
+2. **Run independent trials.** The [reinforcement learning benchmarks](benchmarks/rl-bench/) explore the cost of running many environments. [Forge-1M](benchmarks/forge-1m/) uses a simulated robot arm.
+3. **Inspect a run.** [Event recording](records/DET-05/) captures a bounded trace. Applications still need to capture any guest memory the trace references.
+
+## Sharing a model server
+
+When many simulations ask a large language model (LLM) for a decision at once, the inference bridge can group compatible requests into batches.
+
+In a [five-round experiment](records/ACC-01/03-blast-radius.md), 30,000 simulated environments sent requests at the same time. A local stand-in answered the requests. The test measured client overhead and excluded GPU inference.
+
+| Client | HTTP calls accepted | Answers per second | Client CPU time |
+| --- | ---: | ---: | ---: |
+| Client limited to 256 concurrent calls | 30,000 | 9,208 | 1.86 s |
+| Unified inference bridge | 1,964 | 8,873 | 1.18 s |
+
+Batching cut HTTP calls by **93%** and used less client CPU time. The concurrency-limited client answered slightly more requests per second. A failed batch can also affect several environments at once.
+
+[Inspect the benchmark script](benchmarks/wlk/inference_bridge.py) · [Read the measurements](records/ACC-01/02-experiment-and-benchmark.json)
+
+## Research directions
+
+| Area | Goal |
 | --- | --- |
-| `AGENTS.md` / `CLAUDE.md` | Mandatory agent rules, upstream isolation guardrails, worktree + atomic PR workflow |
-| `SPECIFICATION.md` | Master 273-capability & 18-benchmark specification |
-| `knowledge-base/` | 3-layer agent memory (`memory/`, `domains/`, `index/`, `data/capabilities.json`, `repo-gap-audit.md`, `blast-radius-and-edge-cases.md`, `conventions.md`, `data-contracts.md`, `CHANGELOG.md`) |
-| `schemas/` | Strict JSON schemas for capability tracking, benchmark experiments, and 8-dimension blast-radius evaluations |
-| `records/<SUBFEATURE_ID>/` | Per-PR research notes (`01-research.md`), measured benchmark data (`02-experiment-and-benchmark.json`), and blast-radius reports (`03-blast-radius.json` + `.md`) |
-| `tools/` | `gen_index.py` (crate/file/function static analyzer) and `verify_pr_gates.py` (5-gate PR validator) |
-| `scripts/` | `install_git_guards.sh` (`pre-push` safety hook) and `setup_fixtures.sh` (unmodified WASIX CPython 3.13.15 + stdlib fixture builder) |
-| `vendor/wasmer-engine/` | Vendored `wasmer-engine` baseline (`17118add9a` — PR `#196` Mach-O file-backed loader) |
-| `vendor/wasmer-next/` | Vendored `wasmer-next` baseline (`c460f4a6c5` — WASIX exec + WLK `0.0.2`), patched locally to build against `../wasmer-engine` |
-| `benchmarks/` | Reproducible benchmark suites (`forge-1m/`, `rl-bench/`, `omniworld/`, and per-capability experiments) |
+| AI and machine learning | Run parallel reinforcement learning (RL) trials and evaluate agents against repeatable scenarios. |
+| Real-time simulation | Measure rare delays in control loops and reduce missed deadlines. Hard real-time guarantees remain an open problem. |
+| High-performance computing (HPC) | Scale independent simulations across cores and measure memory use as the number of trials grows. |
+| Durable execution | Recover long-running jobs from checkpoints and recorded events after an interruption. End-to-end recovery is still in development. |
+
+## Explore the project
+
+Start with the [robot simulation guide](benchmarks/forge-1m/README.md) or [latency measurement guide](benchmarks/latency/README.md). The [implementation tracker](knowledge-base/repo-gap-audit.md) separates validated work from prototypes and planned capabilities.
+
+For a deeper look, read the [specification](SPECIFICATION.md), [experiment records](records/), and [contributor guide](AGENTS.md).

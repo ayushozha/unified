@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "DOC-01",
+  "timestamp_utc": "2026-12-29T07:47:47.698334+00:00",
+  "touched_crates": [],
+  "touched_files": [
+    "README.md",
+    "knowledge-base/CHANGELOG.md",
+    "records/DOC-01/01-research.md",
+    "records/DOC-01/02-experiment-and-benchmark.json",
+    "records/DOC-01/03-blast-radius.md",
+    "records/DOC-01/03-blast-radius.json"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "determinism_and_branch_isolation": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "security_and_escape_surface": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "cross_platform_parity": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "compiler_tier_compatibility": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "hot_path_latency_impact": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "Only documentation and review records change. No runtime code is touched.",
+      "verification": "git diff --name-only 448431a"
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "Check README.md relative links from the repo root and compare table values with records/ACC-01/03-blast-radius.md.",
+      "passed": true,
+      "summary": "Links and reported measurements checked."
+    }
+  ],
+  "revert_strategy": "Revert the documentation merge.",
+  "overall_risk_level": "LOW",
+  "approved_for_merge": true
+}
