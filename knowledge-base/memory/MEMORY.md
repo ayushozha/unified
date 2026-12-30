@@ -128,6 +128,7 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-149-list-reductions.md](mem-149-list-reductions.md) | **INT-02m** · Store each row before counting it. Comprehension targets are private and the outer scope supplies range bounds. |
 | [mem-151-session-lists.md](mem-151-session-lists.md) | **INT-02o** · Transfer complete list values to each new Wasm page. A caller can mutate its returned copy without changing the checkout. |
 | [mem-152-checked-strings.md](mem-152-checked-strings.md) | **INT-02p** · Repetition and indexing use a private array of Unicode code points. Recheck the entire transfer size before committing state. |
+| [mem-156-dictionary-reductions.md](mem-156-dictionary-reductions.md) | **INT-02t** · Counting distinct integer keys requires every value computation. The guest replaces duplicates and checks collisions inside a bounded table. |
 | [mem-131-transport-admission.md](mem-131-transport-admission.md) | **SEC-17a** · The network policy sees TCP versus UDP and can refuse netlink and packet sockets at creation; defaults keep existing policies unchanged. |
 | [mem-132-scope-policy.md](mem-132-scope-policy.md) | **SEC-17b** · A digest-bound scope policy: pinned host rules, deny precedence, hard blocks for metadata and IPv6 bypasses, technique-gated UDP/listen/netlink/packet, structured denials. |
 | [mem-133-dns-firewall.md](mem-133-dns-firewall.md) | **SEC-20a** · Refuse other resolvers, DoH and DoT names and resolution ports; never pin private or blocked answers for public names (rebinding). |
