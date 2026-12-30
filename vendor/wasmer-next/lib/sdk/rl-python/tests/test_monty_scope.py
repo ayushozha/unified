@@ -105,3 +105,36 @@ def test_cancel_after_switching_to_a_bound_feed():
         assert s.feed_run("sum(range(9))") == 36
         with pytest.raises(MontyRuntimeError, match="cancelled"):
             s.feed_run("stop()\n42", external_lookup={"stop": stop.cancel})
+
+
+def test_refused_code_inspection_does_not_break_the_next_feed():
+    code = """
+import sys
+def deny_code(event, args):
+    if event == 'object.__getattr__' and args[1] == '__code__':
+        raise PermissionError('inspection blocked')
+sys.addaudithook(deny_code)
+"""
+    with Monty() as pool, pool.checkout() as s:
+        s.feed_run(code, external_lookup={"unused": 9})
+        assert s.feed_run("sum(range(5))") == 10
+        assert s.feed_run("answer", external_lookup={"answer": 42}) == 42
+        with pytest.raises(MontyRuntimeError, match="PermissionError: inspection blocked"):
+            s.feed_run("deny_code.__code__")
+
+
+def test_change_during_code_inspection_is_preserved():
+    code = """
+import sys
+cls = type(globals())
+def changed(self, key):
+    return 37
+def change(event, args):
+    if event == 'object.__getattr__' and args[1] == '__code__':
+        cls.__missing__ = changed
+sys.addaudithook(change)
+"""
+    with Monty() as pool, pool.checkout() as s:
+        s.feed_run(code, external_lookup={"unused": 9})
+        assert s.feed_run("missing") == 37
+        assert s.feed_run("missing", external_lookup={"missing": 29}) == 37
