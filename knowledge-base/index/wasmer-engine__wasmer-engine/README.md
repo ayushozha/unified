@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47754` · **Functions:** `2521` (`1498` public)
+- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47821` · **Functions:** `2528` (`1498` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -113,7 +113,7 @@
 | `src/entities/function/mod.rs` | 691 | 25 (24) | `unsafe`, `panics` | Defines the [`Function`] and [`HostFunction`] types and useful traits and data types to |
 | `src/entities/global/inner.rs` | 168 | 7 (7) | `globals`, `panics` | Create a global with the initial [`Value`] and the provided [`Mutability`]. |
 | `src/entities/global/mod.rs` | 194 | 9 (8) | `globals`, `panics` | A WebAssembly `global` instance. |
-| `src/entities/imports.rs` | 475 | 21 (10) | `globals`, `panics` | The import module contains the implementation data structures and helper functions used to |
+| `src/entities/imports.rs` | 542 | 28 (10) | `globals`, `panics` | The import module contains the implementation data structures and helper functions used to |
 | `src/entities/instance.rs` | 493 | 21 (20) | `globals` | Portable snapshot of all mutable value-typed globals (imported and non-exported internal |
 | `src/entities/memory/buffer/inner.rs` | 78 | 6 (6) | `panics` | — |
 | `src/entities/memory/buffer/mod.rs` | 48 | 6 (6) | — | Underlying buffer for a memory. |
