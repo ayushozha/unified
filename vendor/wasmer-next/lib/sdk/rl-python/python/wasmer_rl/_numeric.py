@@ -16,6 +16,8 @@ MAX_NODES = 192
 MAX_VARS = 32
 MAX_EXCHANGES = 4096
 PAGE = 65536
+LIST_PAGES = 32
+MAX_FIELDS = 4
 FUEL = 8_000_000
 I64_MIN = -(1 << 63)
 I64_MAX = (1 << 63) - 1
@@ -75,6 +77,18 @@ for _op, _kind, _value in (
             (then {_adjusted}) (else {_value})))"""
 
 _PLAIN = {ast.BitAnd: "i64.and", ast.BitOr: "i64.or", ast.BitXor: "i64.xor"}
+_COMPARE = {
+    ast.Eq: "eq",
+    ast.NotEq: "ne",
+    ast.Lt: "lt_s",
+    ast.LtE: "le_s",
+    ast.Gt: "gt_s",
+    ast.GtE: "ge_s",
+}
+
+
+def list_call(node):
+    return isinstance(node, ast.Call) and len(node.args) == 1 and isinstance(node.args[0], ast.ListComp)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,9 +102,12 @@ class Plan:
     target: str | None
     returns: bool
     row: struct.Struct | None = None
+    reducers: tuple[str, ...] = ()
 
     def run(self, scope, bindings):
         if self.uses_range and ("range" in scope or "range" in bindings):
+            raise Unsupported
+        if self.reducers and any(key in scope or key in bindings for key in self.reducers):
             raise Unsupported
         if self.tool and (self.tool in scope or not callable(bindings.get(self.tool))):
             raise Unsupported
@@ -124,6 +141,8 @@ class Lower:
         self.writes = {}
         self.helpers = {}
         self.loops = 0
+        self.reducers = set()
+        self.private = {}
         self.stream = None
         self.body = []
 
@@ -135,6 +154,8 @@ class Lower:
         return self.slots[key]
 
     def read(self, key):
+        if key in self.private:
+            return self.private[key]
         if key not in self.writes:
             self.reads[key] = self.slot(key)
         return f"(local.get {self.slot(key)})"
@@ -164,10 +185,19 @@ class Lower:
 
     def statement(self, node):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            self.write(name(node.targets[0]), self.expr(node.value))
+            self.write(name(node.targets[0]), self.value(node.value))
         elif isinstance(node, ast.AugAssign):
             key = name(node.target)
-            self.write(key, self.binary(type(node.op), self.read(key), self.expr(node.value)))
+            self.write(key, self.binary(type(node.op), self.read(key), self.value(node.value)))
+        elif isinstance(node, ast.Assert) and node.msg is None and isinstance(node.test, ast.Compare):
+            test = node.test
+            if len(test.ops) != 1 or type(test.ops[0]) not in _COMPARE:
+                raise Unsupported
+            left, right = self.value(test.left), self.value(test.comparators[0])
+            if not self.reducers:
+                raise Unsupported
+            check = f"(i64.{_COMPARE[type(test.ops[0])]} {left} {right})"
+            self.body.append(f"(if (i32.eqz {check}) (then unreachable))")
         elif isinstance(node, ast.Expr) and self.stream is not None:
             self.record(node.value)
         elif isinstance(node, ast.For) and not node.orelse:
@@ -175,8 +205,7 @@ class Lower:
         else:
             raise Unsupported
 
-    def for_range(self, node):
-        call = node.iter
+    def range_setup(self, call):
         if (
             not isinstance(call, ast.Call)
             or name(call.func) != "range"
@@ -185,8 +214,7 @@ class Lower:
             or "range" in self.writes
         ):
             raise Unsupported
-        # Separate iterator locals keep a write to the loop variable from
-        # changing the traversal. A zero-trip loop could leave names unbound.
+        # A write to the loop variable cannot change the traversal.
         self.loops += 1
         i, end, step = [self.slot((self.loops, k)) for k in range(3)]
         args = [self.expr(a) for a in call.args]
@@ -199,14 +227,82 @@ class Lower:
         test = f"""(select (i64.lt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {step}) (i64.const 0)))"""
+        return i, step, test
+
+    def advance(self, i, step, test):
+        advance = self.binary(ast.Add, f"(local.get {i})", f"(local.get {step})")
+        self.body.append(f"(local.set {i} {advance}) (br_if 0 {test}))")
+
+    def for_range(self, node):
+        i, step, test = self.range_setup(node.iter)
+        # A zero-trip statement loop could leave names unbound.
         self.body.append(
             f"(if (i32.or (i64.eqz (local.get {step})) (i32.eqz {test})) (then unreachable)) (loop"
         )
         self.write(name(node.target), f"(local.get {i})")
         for sub in node.body:
             self.statement(sub)
-        advance = self.binary(ast.Add, f"(local.get {i})", f"(local.get {step})")
-        self.body.append(f"(local.set {i} {advance}) (br_if 0 {test}))")
+        self.advance(i, step, test)
+
+    def value(self, node):
+        """Consume a temporary list before another expression can reuse its storage."""
+        if not list_call(node):
+            return self.expr(node)
+        reducer, comp = name(node.func), node.args[0]
+        if reducer not in ("len", "sum") or node.keywords or len(comp.generators) != 1:
+            raise Unsupported
+        gen = comp.generators[0]
+        if gen.is_async or gen.ifs:
+            raise Unsupported
+        fields = [comp.elt]
+        if isinstance(comp.elt, ast.Tuple):
+            if reducer != "len" or len(comp.elt.elts) > MAX_FIELDS:
+                raise Unsupported
+            fields = comp.elt.elts
+
+        # Evaluate range arguments in the enclosing scope. Only the element
+        # sees the private induction variable, even if it shadows a global.
+        self.reducers.add(reducer)
+        i, step, test = self.range_setup(gen.iter)
+        self.private[name(gen.target)] = f"(local.get {i})"
+        values = [self.expr(field) for field in fields]
+        self.private.clear()
+
+        # Private, fixed-width layout: length followed by packed i64 rows.
+        # Empty tuples use one shared zero-arity value and one pointer per row.
+        base = 8
+        if not values:
+            self.body.append("(i64.store (i32.const 8) (i64.const 0))")
+            values = ["(i64.const 8)"]
+            base = 16
+        stride = 8 * len(values)
+        capacity = (LIST_PAGES * PAGE - base) // stride
+        count = self.slot((self.loops, "count"))
+        size = f"(local.get {count})"
+        self.body.append(f"""(local.set {count} (i64.const 0))
+            (if (i64.eqz (local.get {step})) (then unreachable))
+            (block (br_if 0 (i32.eqz {test})) (loop
+            (if (i64.ge_u {size} (i64.const {capacity})) (then unreachable))""")
+        address = f"(i32.mul (i32.wrap_i64 {size}) (i32.const {stride}))"
+        for col, value in enumerate(values):
+            self.body.append(f"(i64.store offset={base + 8 * col} {address} {value})")
+        self.body.append(f"(local.set {count} (i64.add {size} (i64.const 1)))")
+        self.advance(i, step, test)
+        self.body.append(f") (i64.store (i32.const 0) {size})")
+        if reducer == "len":
+            return size
+
+        # Sum in a second pass, after every list element evaluated successfully.
+        total = self.slot((self.loops, "total"))
+        pos = f"(local.get {i})"
+        element = f"(i64.load offset={base} (i32.mul (i32.wrap_i64 {pos}) (i32.const {stride})))"
+        add = self.binary(ast.Add, f"(local.get {total})", element)
+        self.body.append(f"""(local.set {total} (i64.const 0)) (local.set {i} (i64.const 0))
+            (block (br_if 0 (i64.eqz {size})) (loop
+            (local.set {total} {add})
+            (local.set {i} (i64.add {pos} (i64.const 1)))
+            (br_if 0 (i64.lt_u {pos} {size}))))""")
+        return f"(local.get {total})"
 
     def call_args(self, call):
         tool = name(call.func)
@@ -257,6 +353,7 @@ class Lower:
             body
             and isinstance(body[-1], ast.Assign)
             and isinstance(body[-1].value, ast.Call)
+            and not list_call(body[-1].value)
             and len(body[-1].targets) == 1
         ):
             target = name(body[-1].targets[0])
@@ -268,18 +365,23 @@ class Lower:
         if self.stream is not None:
             tool, keys = self.call
             extra = ["(i64.extend_i32_u (local.get $count))"]
-        elif isinstance(last, ast.Call):
+        elif isinstance(last, ast.Call) and not list_call(last):
             tool, keys, extra = self.call_args(last)
         elif last is not None:
-            extra = [self.expr(last)]
+            extra = [self.value(last)]
         else:
             extra = []
         params = " ".join(f"(param {v} i64)" for v in self.reads.values())
         local = " ".join(f"(local {v} i64)" for k, v in self.slots.items() if k not in self.reads)
         out = [f"(local.get {v})" for v in self.writes.values()] + extra
-        if (self.loops and "range" in self.writes) or len(out) > MAX_VARS or not (out or tool):
+        if (self.loops and "range" in self.writes) or len(out) > MAX_VARS:
             raise Unsupported
-        pages = 0
+        if self.reducers:
+            if tool or self.reducers.intersection(self.writes):
+                raise Unsupported
+        elif not (out or tool):
+            raise Unsupported
+        pages = LIST_PAGES if self.reducers else 0
         if self.stream is not None:
             pages = (MAX_EXCHANGES * self.row.size + PAGE - 1) // PAGE
             local += " (local $count i32) (local $offset i32)"
@@ -297,6 +399,7 @@ class Lower:
             target,
             returns,
             self.row if self.stream else None,
+            tuple(sorted(self.reducers)),
         )
 
 
