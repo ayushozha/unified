@@ -1789,6 +1789,51 @@ pub mod import {
 mod tests {
     use super::*;
 
+    const ASYNCIFY_MODULE: &str = r#"(module
+        (memory (export "memory") 1)
+        (func (export "asyncify_stop_rewind"))
+        (global (export "__stack_pointer") (mut i32) (i32.const 1024))
+        (func (export "asyncify_start_unwind") (param i32))
+        (func (export "asyncify_stop_unwind"))
+        (func (export "asyncify_start_rewind") (param i32)))"#;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn instrumented_requires_every_exact_export_name() {
+        let store = wasmer::Store::default();
+        let module = Module::new(&store, wat::parse_str(ASYNCIFY_MODULE).unwrap()).unwrap();
+        assert!(instrumented(&module));
+        for missing in [
+            START_UNWIND,
+            STOP_UNWIND,
+            START_REWIND,
+            STOP_REWIND,
+            STACK_POINTER,
+        ] {
+            let source = ASYNCIFY_MODULE.replace(missing, &format!("{missing}_other"));
+            let module = Module::new(&store, wat::parse_str(source).unwrap()).unwrap();
+            assert!(!instrumented(&module), "missing {missing}");
+        }
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn instrumented_leaves_type_checks_to_instance_binding() {
+        let mut store = wasmer::Store::default();
+        let source = ASYNCIFY_MODULE.replace(
+            r#"(func (export "asyncify_stop_unwind"))"#,
+            r#"(global (export "asyncify_stop_unwind") i32 (i32.const 0))"#,
+        );
+        let module = Module::new(&store, wat::parse_str(source).unwrap()).unwrap();
+        assert!(instrumented(&module));
+        let instance = Instance::new(&mut store, &module, &wasmer::Imports::new()).unwrap();
+        let memory = instance.exports.get_memory("memory").unwrap().clone();
+        assert!(matches!(
+            Asyncify::new(&instance, &mut store, memory),
+            Err(wasmer::ExportError::IncompatibleType)
+        ));
+    }
+
     #[cfg(feature = "native-invocation")]
     fn entry_fixture() -> (
         wasmer::Store,
