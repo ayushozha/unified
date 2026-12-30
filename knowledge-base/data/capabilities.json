@@ -4145,7 +4145,7 @@
         "records/INT-02d/02-experiment-and-benchmark.json",
         "records/INT-02i/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter."
     },
     {
       "id": "INT-03",

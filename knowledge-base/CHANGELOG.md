@@ -148,4 +148,6 @@ Replaced the project introduction with a simulation example, scoped inference me
 
 ## INT-02i · Share an offline Python client within a pool
 
+2026-12-29 · Local branch `feat/int-02i-python-pool`
+
 A fresh WASIX sandbox can reuse modules compiled by an earlier checkout. In [30 warm checkouts per build](../records/INT-02i/02-experiment-and-benchmark.json), a session with six feeds took 182 ms at the median, down from 1,229 ms. Cold startup remained around 1.2 seconds. Separate workspaces, grants and callback recordings remain per checkout. The INT-02 capability status is unchanged.
