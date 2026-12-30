@@ -201,10 +201,17 @@ impl StagedExports {
             return Err(error("staged module already applied"));
         }
         self.applied = true;
+        // Both placed.keys() and slots are sorted and unique. Scan only the original
+        // prefix. A slot appended by this loop cannot occur again in the same pass.
+        let placed = self.filled.len();
+        let mut next = 0;
         for (index, function) in &self.slots {
             self.table
                 .set(store, *index, Value::FuncRef(Some(function.clone())))?;
-            if !self.filled.contains(index) {
+            while next < placed && self.filled[next] < *index {
+                next += 1;
+            }
+            if next == placed || self.filled[next] != *index {
                 self.filled.push(*index);
             }
         }
@@ -281,5 +288,57 @@ fn check_imports(
         (1, 0 | 1) => Ok(()),
         (1, _) => Err(error("side module imports multiple function tables")),
         _ => Err(error("side module must import the address-space memory")),
+    }
+}
+
+#[cfg(all(test, feature = "engine-tests"))]
+#[test]
+fn mixed_alias_slots_rollback_in_order_after_partial_apply() {
+    use crate::tests::library::Thread;
+
+    let engine = wasmer::Engine::default();
+    let mut thread = Thread::new(&engine, None);
+    let source = wat::parse_str(
+        r#"(module
+          (import "env" "memory" (memory 1 4 shared))
+          (import "env" "__indirect_function_table" (table 3 funcref))
+          (func $a)
+          (func (export "b"))
+          (elem (i32.const 4) func $a)
+          (elem (i32.const 6) func $a))"#,
+    )
+    .unwrap();
+    let module = Module::new(&engine, source).unwrap();
+    let reservation = 3..8;
+    let fresh = std::slice::from_ref(&reservation);
+    let store = &mut thread.store;
+    let mut staged = StagedExports::instantiate(
+        store,
+        &module,
+        &mut thread.imports,
+        thread.memory.clone(),
+        thread.table.clone(),
+        &[],
+        fresh,
+        &BTreeMap::from([(4, 0), (6, 0)]),
+        None,
+    )
+    .unwrap();
+    let b = staged.instance().exports.get_function("b").unwrap().clone();
+    for slot in [7, 5, 3] {
+        staged.bind_slot(store, slot, 1, b.clone(), fresh).unwrap();
+    }
+    staged.resolve_aliases(&BTreeMap::from([(0, b.clone())]));
+    // Inject a write beyond the table to fail after the mixed successful writes.
+    staged.slots.insert(8, b);
+    assert!(staged.apply(store).is_err());
+    assert_eq!(staged.filled, [4, 6, 3, 5, 7]);
+    assert!(staged.apply(store).is_err());
+    staged.rollback(store).unwrap();
+    for slot in 3..8 {
+        assert!(matches!(
+            thread.table.get(store, slot),
+            Some(Value::FuncRef(None))
+        ));
     }
 }
