@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02l · Reuse compiled forwarding modules
+
+2026-12-29 · Local branch `feat/int-02l-forwarders`
+
+With library reuse on both sides, median time to open a warm Python sandbox fell from 71.86 to 47.95 ms. A complete checkout fell from 79.18 to 54.72 ms. Median physical footprint after 16 sessions rose by 14.35 MiB. The first open remained around 1.2 seconds. [Release evidence](../records/INT-02l/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.

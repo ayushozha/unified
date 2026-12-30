@@ -4133,16 +4133,20 @@
         "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
         "vendor/wasmer-next/lib/sdk/world/reactor.md",
         "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
-        "benchmarks/wlk/reactor_sessions.py"
+        "benchmarks/wlk/reactor_sessions.py",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/forward.rs",
+        "vendor/wasmer-next/lib/sdk/native/src/wasix/compiler.rs"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
         "records/INT-02a/02-experiment-and-benchmark.json",
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
-        "records/INT-02d/02-experiment-and-benchmark.json"
+        "records/INT-02d/02-experiment-and-benchmark.json",
+        "records/INT-02l/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles."
     },
     {
       "id": "INT-03",
