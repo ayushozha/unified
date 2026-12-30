@@ -177,3 +177,10 @@ With the same Python pool and executable analysis, median warm opening time fell
 2026-12-29 · Local branch `feat/int-02l-forwarders`
 
 With library reuse on both sides, median time to open a warm Python sandbox fell from 71.86 to 47.95 ms. A complete checkout fell from 79.18 to 54.72 ms. Median physical footprint after 16 sessions rose by 14.35 MiB. The first open remained around 1.2 seconds. [Release evidence](../records/INT-02l/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.
+## INT-02r · Reuse a checked table layout on matching library copies
+
+2026-12-30 · Local branch `feat/int-02r-slot-layout`
+
+Warm open p50 fell from 40.92 to 37.93 ms and complete checkout from 47.81 to 44.35 ms. Warm open and complete checkout medians decreased in all six passes. The changes cleared the comparison rule for both phases. No later-feed speedup was established. Median footprint after 16 sessions moved from 479.16 to 473.84 MiB and RSS from 690.71 to 678.66 MiB. These are process observations. See the [measurement record](../records/INT-02r/02-experiment-and-benchmark.json).
+
+The ten-pass follow-up used the same binaries. R alone lowered warm open from 42.20 to 39.07 ms, a 7.41% reduction. The open result repeated. Full checkout moved from 49.26 to 46.07 ms. Its earlier clear win did not repeat. Q and R together lowered warm open from 42.20 to 37.87 ms and full checkout from 49.26 to 44.86 ms. Against R alone, adding Q reduced open by 3.07% and full time by 2.64%. All ten medians improved for both phases against either control. Cold open was lower in only five of ten combined runs against either control.

@@ -1,0 +1,58 @@
+--- a/vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs
++++ b/vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs
+@@ -277,3 +277,10 @@
+     ) -> Result<Arc<Payload>> {
+-        match self.begin(&key) {
++        let kind = match &key {
++            Key::Main(..) => "main",
++            Key::Side(..) => "side",
++            Key::Forward(..) => "forward",
++        };
++        let lookup = self.begin(&key);
++        let resident_hit = lookup.is_ok();
++        let result = match lookup {
+             Ok(value) => Ok(value),
+@@ -282,3 +289,14 @@
+                 .clone(),
+-        }
++        };
++        let stats = self.stats();
++        eprintln!(
++            "SLOTTRACE cache={kind} resident_hit={resident_hit} ok={} hits={} misses={} evictions={} bytes={} entries={}",
++            result.is_ok(),
++            stats.hits,
++            stats.misses,
++            stats.evictions,
++            stats.bytes,
++            stats.entries
++        );
++        result
+     }
+--- a/vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs
++++ b/vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs
+@@ -85,2 +85,3 @@
+         if extra > budget.saturating_sub(bytes) {
++            eprintln!("SLOTTRACE reservation=no_capacity");
+             return bytes;
+@@ -506,2 +507,3 @@
+             self.cursor = layout.outgoing;
++            eprintln!("SLOTTRACE layout=hit");
+             return Ok(());
+@@ -553,2 +555,17 @@
+         lib.placed = Arc::new(occupied);
++        match cache {
++            None if lib.slot_cache.is_none() => {
++                eprintln!("SLOTTRACE layout=computed reason=no_cell")
++            }
++            None => eprintln!("SLOTTRACE layout=computed reason=metadata"),
++            Some(cache) => match cache.ready.get() {
++                None => eprintln!("SLOTTRACE layout=computed reason=cold"),
++                Some(layout) => eprintln!(
++                    "SLOTTRACE layout=computed reason=already_ready base_changed={} table_changed={} cursor_changed={}",
++                    layout.base != lib.base,
++                    layout.table != lib.table,
++                    layout.incoming != incoming
++                ),
++            },
++        }
+         if let Some(cache) = cache {
