@@ -1,6 +1,6 @@
 # Crate Index: `wasix-dylink` (`vendor/wasmer-next/lib/wasix/dylink`)
 
-- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12374` · **Functions:** `434` (`98` public)
+- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12522` · **Functions:** `436` (`98` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -16,5 +16,5 @@
 | `src/runtime/mod.rs` | 4052 | 162 (4) | `globals`, `tables`, `dlopen`, `locks`, `panics` | Per-image EH/PIC loader. Shared state contains plans/source, never store-local functions. |
 | `src/runtime/policy.rs` | 328 | 38 (4) | — | Guest ABI conventions, separate from graph publication and store ownership. |
 | `src/runtime/startup.rs` | 1129 | 25 (2) | `locks`, `panics` | EH/PIC startup uses the existing graph, allocator and transaction before guest entry. |
-| `src/store.rs` | 286 | 11 (9) | — | One store's instance of a side module, staged until every store has its own. |
+| `src/store.rs` | 434 | 13 (9) | `panics` | One store's instance of a side module, staged until every store has its own. |
 | `src/tests.rs` | 1050 | 37 (7) | `unsafe`, `globals`, `tables`, `dlopen`, `asyncify`, `panics` | — |
