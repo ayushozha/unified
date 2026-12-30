@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47754` · **Functions:** `2521` (`1498` public)
+- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47791` · **Functions:** `2523` (`1498` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -47,7 +47,7 @@
 | `src/backend/sys/entities/engine.rs` | 299 | 30 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Engine` implementation. |
 | `src/backend/sys/entities/exception.rs` | 108 | 7 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Exception` implementation. |
 | `src/backend/sys/entities/external.rs` | 76 | 6 (6) | `unsafe` | Data types, functions and traits for `sys` runtime's `ExternRef` implementation. |
-| `src/backend/sys/entities/function/env.rs` | 196 | 22 (13) | `unsafe`, `panics` | An opaque reference to a function environment. |
+| `src/backend/sys/entities/function/env.rs` | 233 | 24 (13) | `unsafe`, `panics` | An opaque reference to a function environment. |
 | `src/backend/sys/entities/function/mod.rs` | 1805 | 53 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 114 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
