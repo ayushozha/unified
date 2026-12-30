@@ -365,3 +365,69 @@ fn mixed_alias_slots_rollback_in_order_after_partial_apply() {
         ));
     }
 }
+
+#[cfg(all(test, feature = "engine-tests"))]
+#[test]
+fn duplicate_claims_keep_the_first_function_until_an_alias_rebinds_both_slots() {
+    use crate::tests::library::{self, BASE, SLOT, Thread};
+
+    let engine = wasmer::Engine::default();
+    let module = Module::new(&engine, library::source()).unwrap();
+    for rewrite in [false, true] {
+        let mut thread = Thread::new(&engine, None);
+        let store = &mut thread.store;
+        let reservation = u64::from(SLOT)..u64::from(SLOT) + 2;
+        let fresh = std::slice::from_ref(&reservation);
+        let data = u64::from(BASE)..u64::from(BASE) + 16;
+        let mut staged = StagedExports::instantiate(
+            store,
+            &module,
+            &mut thread.imports,
+            thread.memory.clone(),
+            thread.table.clone(),
+            std::slice::from_ref(&data),
+            fresh,
+            &BTreeMap::from([(SLOT, 0)]),
+            None,
+        )
+        .unwrap();
+        let original = staged.instance().exports.get_function("f").unwrap().clone();
+        let other = Function::new_typed(store, || 77_i32);
+        staged
+            .bind_slot(store, SLOT + 1, 0, original, fresh)
+            .unwrap();
+        for slot in [SLOT, SLOT + 1] {
+            staged
+                .bind_slot(store, slot, 0, other.clone(), fresh)
+                .unwrap();
+            assert!(
+                staged
+                    .bind_slot(store, slot, 1, other.clone(), fresh)
+                    .is_err()
+            );
+        }
+        if rewrite {
+            staged.resolve_aliases(&BTreeMap::from([(0, other)]));
+        }
+        assert!(matches!(
+            thread.table.get(store, SLOT + 1),
+            Some(Value::FuncRef(None))
+        ));
+        staged.apply(store).unwrap();
+        assert_eq!(staged.filled, [SLOT, SLOT + 1]);
+        for slot in [SLOT, SLOT + 1] {
+            let Some(Value::FuncRef(Some(function))) = thread.table.get(store, slot) else {
+                panic!("expected a bound slot");
+            };
+            let value = function.call(store, &[]).unwrap()[0].unwrap_i32();
+            assert_eq!(value, if rewrite { 77 } else { 42 });
+        }
+        staged.rollback(store).unwrap();
+        for slot in [SLOT, SLOT + 1] {
+            assert!(matches!(
+                thread.table.get(store, slot),
+                Some(Value::FuncRef(None))
+            ));
+        }
+    }
+}
