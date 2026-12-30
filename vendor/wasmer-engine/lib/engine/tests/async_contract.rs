@@ -125,6 +125,71 @@ fn a_pending_import_traps_on_a_sync_entry() {
 }
 
 #[test]
+fn a_synchronous_first_poll_can_reenter_its_own_registration() {
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let saved = Rc::new(RefCell::new(None::<Function>));
+    let active = saved.clone();
+    let call = Function::new_typed_async(&mut store, &env, async move |cx: &mut AsyncEnv<i32>| {
+        let nested = active.borrow_mut().take();
+        cx.with(|mut env| {
+            let Some(nested) = nested else { return 41_i32 };
+            let result = nested.call(&mut env, &[]).unwrap()[0].unwrap_i32();
+            drop(nested);
+            assert_eq!(env.as_store_mut().reclaim(), 0);
+            result + 1
+        })
+    });
+    *saved.borrow_mut() = Some(call.clone());
+    assert_eq!(call.call(&mut store, &[]).unwrap()[0].unwrap_i32(), 42);
+    drop(call);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
+
+/// Both a completed body and a cancelled first poll must drop their
+/// locals while their own store is still reachable.
+#[test]
+fn a_sync_first_poll_keeps_its_store_in_reach_during_drop() {
+    struct RecordDrop(AsyncEnv<i32>);
+    impl Drop for RecordDrop {
+        fn drop(&mut self) {
+            let _ = self.0.with_if_in_reach(|mut env| *env.data_mut() += 1);
+        }
+    }
+
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let run = Function::new_typed_async(
+        &mut store,
+        &env,
+        async |cx: &mut AsyncEnv<i32>, mode: i32| -> Result<i32, RuntimeError> {
+            let _record = RecordDrop(cx.clone());
+            match mode {
+                0 => Ok(7),
+                1 => std::future::pending().await,
+                2 => Err(RuntimeError::new("host error")),
+                _ => panic!("host panic"),
+            }
+        },
+    );
+    let result = run.call(&mut store, &[Value::I32(0)]).unwrap();
+    assert_eq!(result[0].unwrap_i32(), 7);
+    assert_eq!(*env.as_ref(&store), 1);
+    let error = run.call(&mut store, &[Value::I32(1)]).unwrap_err();
+    assert_eq!(error.to_trap(), Some(TrapCode::YieldOutsideAsyncContext));
+    assert_eq!(*env.as_ref(&store), 2);
+    let error = run.call(&mut store, &[Value::I32(2)]).unwrap_err();
+    assert_eq!(error.message(), "host error");
+    assert_eq!(*env.as_ref(&store), 3);
+    let panic = catch_unwind(AssertUnwindSafe(|| run.call(&mut store, &[Value::I32(3)])));
+    assert!(panic.is_err());
+    assert_eq!(*env.as_ref(&store), 4);
+    assert!(run.call(&mut store, &[Value::I32(0)]).is_ok());
+    assert_eq!(*env.as_ref(&store), 5);
+}
+
+#[test]
 fn a_call_borrows_the_store_and_suspends() {
     let (mut store, run, gate, env) = guest();
     let params = [Value::I32(4)];
