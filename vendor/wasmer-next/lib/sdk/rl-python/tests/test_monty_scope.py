@@ -140,3 +140,33 @@ sys.addaudithook(change)
         s.feed_run(code, external_lookup={"unused": 9})
         assert s.feed_run("changed.__code__\nmissing") == 37
         assert s.feed_run("missing", external_lookup={"missing": 29}) == 37
+
+
+def test_grant_transitions_do_not_inspect_hook_code():
+    source = """
+import sys
+inspected = []
+def observe(event, args):
+    if event == 'object.__getattr__' and args[1] == '__code__':
+        if getattr(args[0], '__name__', None) == '__missing__':
+            inspected.append(event)
+sys.addaudithook(observe)
+def size(items):
+    return len(items)
+"""
+    with Monty() as pool, pool.checkout() as s:
+        s.feed_run(source)
+        for value in (17, 23):
+            assert s.feed_run("size([0])", external_lookup={"len": lambda items, v=value: v}) == value
+            assert s.feed_run("size([0])") == 1
+        assert s.feed_run("inspected") == []
+
+
+def test_removal_of_guest_override_before_a_first_grant_is_respected():
+    with Monty() as pool, pool.checkout() as s:
+        s.feed_run("cls = type(globals())\ncls.__missing__ = lambda self, name: 31")
+        assert s.feed_run("absent") == 31
+        s.feed_run("del cls.__missing__")
+        with pytest.raises(MontyRuntimeError, match="NameError"):
+            s.feed_run("absent", external_lookup={"absent": 11})
+        assert s.feed_run("len([1])") == 1
