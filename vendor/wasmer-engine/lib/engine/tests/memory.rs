@@ -106,9 +106,15 @@ fn test_shared_memory_disable_atomics() {
     assert_eq!(err, AtomicsError::AtomicsDisabled);
 }
 
+// Both tests below reach the same warning callsites. A callsite first used on
+// another thread can cache "disabled" while the capturing subscriber installs.
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+static BOUNDS_WARNINGS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(all(feature = "sys", not(feature = "v8-default")))]
 #[test]
 fn test_memory_view_checks_ranges_before_copying() {
+    let _warnings = BOUNDS_WARNINGS.lock().unwrap_or_else(|e| e.into_inner());
     use std::mem::MaybeUninit;
     use wasmer_engine::MemoryAccessError::{HeapOutOfBounds, Overflow};
 
@@ -181,6 +187,7 @@ fn test_memory_view_bounds_warnings() {
         fn exit(&self, _: &span::Id) {}
     }
 
+    let _warnings = BOUNDS_WARNINGS.lock().unwrap_or_else(|e| e.into_inner());
     let mut store = Store::default();
     let memory = Memory::new(&mut store, memory_type(1, 1, false)).unwrap();
     let view = memory.view(&store);
