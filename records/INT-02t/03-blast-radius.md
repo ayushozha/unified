@@ -64,6 +64,37 @@ During the density study, macOS reported 0 new compressions, 97 decompressions, 
 
 The local replay script checks source and manifest hashes and creates a new output directory alongside the archive. The JSON record retains source digests, individual cumulative medians, upper percentiles, throughput and exact input identities.
 
+## Original matched programs
+
+The original suite scores 51 matched cases per version across seven session tests, 41 programs and three mounted-file cases. The table below uses unchanged source from the program comparison. Two processes reversed the source order. After an assertion precheck in an open pool, each source ran once and then five more times. Each timed call includes a checkout, feed and close. The scored median includes all 12 observations. Both upper percentiles are the largest observation at this sample size. First-use and accumulated medians use only two processes. They describe these runs, excluding process launch and pool creation.
+
+| SDK build | Monty 1.7.0 wins / losses / unclear | Monty 1.8.0b.4 wins / losses / unclear |
+|---|---:|---:|
+| formatted | 10 / 40 / 1 | 10 / 41 / 0 |
+| maps | 10 / 39 / 2 | 10 / 40 / 1 |
+| language | 12 / 38 / 1 | 12 / 39 / 0 |
+
+Here formatted is the earlier SDK and maps is the isolated change at ddcd463c. The combined run is labeled language.
+
+The isolated dictionary build won dict_comp. Its total wins stayed at ten because add_two moved from a win to unclear. The add_two median was 11.041 µs. A 78.625 µs follow-up widened the interval used by the scorer to 7.125–78.625 µs. That overlapped the 64.916–92.292 µs and 74.417–115.084 µs intervals for the two Monty versions. The combined build won add_two again. The samples do not establish a cause for the slower follow-up.
+
+| Program | Build | First µs | Later µs | Scored µs | p95 and p99 µs | Six checkouts ms |
+|---|---|---:|---:|---:|---:|---:|
+| dict_comp | formatted | 52,097.67 | 51,777.96 | 51,943.52 | 54,439.38 | 312.293 |
+| dict_comp | maps | 2,394.02 | 32.60 | 33.33 | 2,572.21 | 2.563 |
+| dict_comp | language | 2,182.23 | 28.58 | 30.58 | 2,291.04 | 2.341 |
+| dict_comp | monty17 | 133.29 | 113.08 | 114.52 | 136.62 | 0.710 |
+| dict_comp | monty18 | 157.56 | 128.88 | 133.10 | 166.71 | 0.833 |
+
+The table shows the earliest checkout count at which the cumulative median became lower and stayed lower through checkout six. An em dash means no sustained lead was observed. The separate held-out workloads use different sources and inputs.
+
+| Program | SDK | vs 1.7.0 | vs 1.8.0b.4 |
+|---|---|---:|---:|
+| dict_comp | maps | — | — |
+| dict_comp | language | — | — |
+
+This supplement is derived from archived runs. The replay script covers the separate controls and density study. Archived raw samples, manifest differences and comparison report hashes are included in the experiment record.
+
 ## Reversal
 
 From the isolated worktree the following command stages the reverse diff.
