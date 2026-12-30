@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02k · Share library preparation within a native SDK client
+
+2026-12-29 · Local branch `feat/int-02k-sdk-dylink`
+
+With the same Python pool and executable analysis, median warm opening time fell from 146.03 to 71.86 ms. Complete checkout time fell from 155.46 to 79.18 ms. The baseline ran about 85 minutes earlier. Later feeds showed no clear change and the first open remained around 1.2 seconds. [Release evidence](../records/INT-02k/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.
