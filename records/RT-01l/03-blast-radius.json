@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01l",
+  "timestamp_utc": "2026-12-30T06:35:22+00:00",
+  "touched_crates": [
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs",
+    "vendor/wasmer-engine/lib/engine/tests/dynamic_function_results.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Each invocation owns the decoded values on its stack. The zero-argument path reads no slots. One input uses a local array. Multiple inputs keep the previous SmallVec, including its spill behavior.",
+      "verification": "The driver reached sampled peaks of 20.84 MiB physical and 30.59 MiB RSS. Combined parent reached 20.84 and 30.86 MiB. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Recursive calls use distinct argument slices. The native decoder, callback environment, result checks and trap path remain in place. This change does not touch suspension or cancellation.",
+      "verification": "One test checks invalid inputs followed by 0, 1, 2 and 9 valid arguments. Another rejects a foreign reference, re-enters the same host with a different reference and verifies that both values survive. Store reclamation frees all the handles."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The patch adds no unsafe operations or permissions. Existing access checks stay in force.",
+      "verification": "Wrong-store access, pending cancellation and late environment reclamation passed in the release suite."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Correctness was checked on macOS arm64 and both Linux guests.",
+      "verification": "Linux arm64 and x86_64 each passed 197 engine checks under QEMU. Only macOS has native timings."
+    },
+    "compiler_tier_compatibility": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "The changed path is a native host callback.",
+      "verification": "Cranelift passed. LLVM and Singlepass remain unverified."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The existing callback still receives a borrowed slice of Value. Host data, public types, caller ABI and lifetime rules remain unchanged.",
+      "verification": "The Rust release checks passed. Separate C API and WASIX checks remain outstanding."
+    },
+    "hot_path_latency_impact": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "One dynamic import took 28.684 ns, compared with 30.535 ns for the combined parent (6.06% less time). Alpha 5 took 28.225 ns. With an environment the times were 30.005 ns for the trial, 31.105 ns for the parent and 29.282 ns for alpha 5. The typed addition control moved from 13.76 to 13.89 ns, a 0.95% loss across all four passes on a path outside the change. Check it again before promotion. The separate sweep found three wins, no losses and eleven inconclusive cases against the parent.",
+      "verification": "The primary case had p50, p95 and p99 batch averages of 28.636, 29.481, 30.608 ns, respectively. Combined parent measured 30.463, 31.655, 32.626 ns. Individual call tails remain unmeasured."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This isolated branch depends on RT-01e. There is no persistent state to migrate.",
+      "verification": "The complete source and test diff applied in reverse using git apply --reverse --check. No rollback was executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine --lib --test function_env --test async_allocations --test import_function --test instance --test call_wrapper --test dynamic_function_results --test typed_functions --test host_call_stack",
+      "passed": true,
+      "summary": "100 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --release --locked -p wasmer-engine --test async_contract --test async_owning_thread --test async_activation --test interrupt_async --test async_regressions --test async_allocations",
+      "passed": true,
+      "summary": "96 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine -p wasmer-vm --lib --tests --no-fail-fast",
+      "passed": true,
+      "summary": "Full native release suites for the engine and VM passed 460 checks with 0 ignored. These checks overlap the targeted suites."
+    },
+    {
+      "command": "git diff 01731d1cbeaf4f8bc1278130274544fd7f1f83a3...25934d6aef69b662fd82daad03edd3e5658ad30f | git apply --reverse --check",
+      "passed": true,
+      "summary": "The complete isolated code and test diff applied in reverse without writing files."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh aarch64 engine dynamic",
+      "passed": true,
+      "summary": "Linux aarch64 passed 197 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh x86_64 engine dynamic",
+      "passed": true,
+      "summary": "Linux x86_64 passed 197 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    }
+  ],
+  "revert_strategy": "With a clean isolated branch, stage a rollback using git revert --no-commit 01731d1cbeaf4f8bc1278130274544fd7f1f83a3..HEAD. After an eventual merge revert the merge commit against its first parent.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}

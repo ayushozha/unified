@@ -145,3 +145,6 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-519-bounded-first-poll.md](mem-519-bounded-first-poll.md) | **RT-01i** · A small async wrapper can borrow its callback for a single synchronous poll. A pending result must trap and drop the future inside the poll scope. |
 | [mem-521-typed-future.md](mem-521-typed-future.md) | **RT-01k** · On the native heap path, one future can hold both owners, invoke the typed callback and convert its result. |
 | [mem-520-deferred-drop.md](mem-520-deferred-drop.md) | **RT-01j** · A deferred callback may exchange its registered handle for a direct one. Drop the actual owner left by the callback after preparing the outcome. |
+| [mem-515-sync-host.md](mem-515-sync-host.md) | **RT-01e** · A synchronous native callback borrows the environment while its registration stays live. A handle escaping through as_ref still needs a tracked lease. |
+| [mem-522-dynamic-arguments.md](mem-522-dynamic-arguments.md) | **RT-01l** · Empty and single-argument callbacks can use local slices while wider signatures keep their inline buffer. |
+| [mem-527-call-buffer.md](mem-527-call-buffer.md) | **RT-01n** · The synchronous native trampoline can borrow a prefix of an eight-slot stack array or a vector for wider calls. |

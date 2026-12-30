@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01e",
+  "timestamp_utc": "2026-12-30T01:15:13+00:00",
+  "touched_crates": [
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/env.rs",
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs",
+    "vendor/wasmer-engine/lib/engine/src/entities/function/env/inner.rs",
+    "vendor/wasmer-engine/lib/engine/tests/function_env.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "An owned environment remains owned on async handoff and consuming conversion. The dynamic registration is shared during nested entry.",
+      "verification": "The primary driver peaked at sampled values of 20.78 MiB physical and 30.61 MiB RSS. Main reached 21.00 and 30.83 MiB. Memory samples cover a driver process. They do not quantify retained memory per operation."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A registration is shared read-only. Store access still requires the active store context. An escaped handle takes its own tracked lease.",
+      "verification": "All 14 guest output lines matched the same SHA-256. See the named lifetime or import checks in the experiment record. No cross-process snapshot claim is made."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A nested callback must see the same live registration. Reborrows end before returning, and handles escaping a callback must retain a lease.",
+      "verification": "The focused checks covered a_handle_taken_from_a_callback_keeps_the_environment_alive, backend::sys::entities::function::env::tests::synchronous_views_and_reborrows_borrow_the_owner, recursive_callbacks_keep_their_environment_through_an_error_and_retry."
+    },
+    "cross_platform_parity": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Only macOS arm64 has been checked.",
+      "verification": "Linux arm64 and x86_64 remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The change affects native code shared by compiler backends.",
+      "verification": "Cranelift and the LLVM host_guest workload ran. Singlepass remains untested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The native function environment view uses private copy-on-write storage. Trampoline arguments remain pointers. No guest signature or exported Rust API changed.",
+      "verification": "Reviewed the native path and checked the Rust release tests. A separate C API and WASIX run remains outstanding."
+    },
+    "hot_path_latency_impact": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "A typed callback reading host state fell from 9.731 to 7.270 ns on the native stack and from 7.571 to 5.171 ns on the Wasm stack. Three other call paths regressed in both orders against main. Function add took 1.17% longer, typed calls without arguments took 1.13% longer and the basic static function took 2.10% longer. The native callback with host state still took 24.39% longer than alpha 5.",
+      "verification": "The primary case had p50, p95 and p99 batch averages of 7.294, 7.406 and 7.555 ns. Main measured 9.706, 9.997 and 10.294 ns."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This branch starts directly on main. It has no runtime migration or external state.",
+      "verification": "The complete code and test diff applied in reverse with git apply --reverse --check. No rollback was executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine --lib --test function_env --test async_allocations --test import_function --test instance --test call_wrapper --test dynamic_function_results --test typed_functions --test host_call_stack",
+      "passed": true,
+      "summary": "87 passed, none failed or ignored. Main passed 84. The isolated candidate adds a_handle_taken_from_a_callback_keeps_the_environment_alive, backend::sys::entities::function::env::tests::synchronous_views_and_reborrows_borrow_the_owner, recursive_callbacks_keep_their_environment_through_an_error_and_retry."
+    },
+    {
+      "command": "git diff 2cff8de29af3993493ab646fd029f4b62b29ae37...7518b2b424d22c92980e7e1217012b6d6a3bc2a5 | git apply --reverse --check",
+      "passed": true,
+      "summary": "The code and tests could be removed cleanly at the measured revision."
+    }
+  ],
+  "revert_strategy": "On this isolated branch with a clean working tree, stage a rollback using git revert --no-commit 2cff8de29af3993493ab646fd029f4b62b29ae37..HEAD. After an eventual merge revert its first-parent merge commit instead.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}

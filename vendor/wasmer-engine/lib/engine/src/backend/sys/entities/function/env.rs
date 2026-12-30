@@ -1,4 +1,4 @@
-use std::{any::Any, fmt::Debug, marker::PhantomData};
+use std::{any::Any, borrow::Cow, fmt::Debug, marker::PhantomData};
 
 use crate::{
     StoreMut,
@@ -40,7 +40,7 @@ impl<T: Any + Send + 'static + Sized> FunctionEnv<T> {
     pub fn into_mut(self, store: &mut impl AsStoreMut) -> FunctionEnvMut<'_, T> {
         FunctionEnvMut {
             store_mut: store.as_store_mut(),
-            func_env: self,
+            func_env: Cow::Owned(self),
         }
     }
 }
@@ -119,7 +119,9 @@ impl<T> Clone for FunctionEnv<T> {
 /// A temporary handle to a [`FunctionEnv`].
 pub struct FunctionEnvMut<'a, T: 'a> {
     pub(crate) store_mut: StoreMut<'a>,
-    pub(crate) func_env: FunctionEnv<T>,
+    // The caller owns the environment for a synchronous host call.
+    // Consuming a handle or handing it off asynchronously needs a real lease.
+    pub(crate) func_env: Cow<'a, FunctionEnv<T>>,
 }
 
 impl<T> Debug for FunctionEnvMut<'_, T>
@@ -127,37 +129,37 @@ where
     T: Send + Debug + 'static,
 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.func_env.as_ref(&self.store_mut).fmt(f)
+        FunctionEnv::as_ref(&self.func_env, &self.store_mut).fmt(f)
     }
 }
 
 impl<T: Send + 'static> FunctionEnvMut<'_, T> {
     /// Returns a reference to the host state in this function environment.
     pub fn data(&self) -> &T {
-        self.func_env.as_ref(&self.store_mut)
+        FunctionEnv::as_ref(&self.func_env, &self.store_mut)
     }
 
     /// Returns a mutable- reference to the host state in this function environment.
     pub fn data_mut(&mut self) -> &mut T {
-        self.func_env.as_mut(&mut self.store_mut)
+        FunctionEnv::as_mut(&self.func_env, &mut self.store_mut)
     }
 
-    /// Borrows a new immmutable reference
+    /// A handle returned to the host can outlive this view.
     pub fn as_ref(&self) -> FunctionEnv<T> {
-        self.func_env.clone()
+        FunctionEnv::clone(&self.func_env)
     }
 
     /// Borrows a new mutable reference
     pub fn as_mut(&mut self) -> FunctionEnvMut<'_, T> {
         FunctionEnvMut {
             store_mut: self.store_mut.as_store_mut(),
-            func_env: self.func_env.clone(),
+            func_env: Cow::Borrowed(&self.func_env),
         }
     }
 
     /// Borrows the host state mutably and the rest of the store immutably.
     pub fn data_and_store(&mut self) -> (&mut T, StoreRef<'_>) {
-        let data = self.func_env.as_mut(&mut self.store_mut) as *mut T;
+        let data = FunctionEnv::as_mut(&self.func_env, &mut self.store_mut) as *mut T;
         // SAFETY: the host state lives in its own heap allocation in the
         // store. A `StoreRef` cannot reach it, because `FunctionEnv::as_ref`
         // requires a mutable store view.
@@ -191,5 +193,40 @@ impl<'a, T> From<FunctionEnvMut<'a, T>> for crate::FunctionEnvMut<'a, T> {
 impl<T> From<FunctionEnv<T>> for crate::FunctionEnv<T> {
     fn from(value: FunctionEnv<T>) -> Self {
         Self(crate::BackendFunctionEnv::Sys(value))
+    }
+}
+
+#[cfg(all(test, feature = "cranelift", not(feature = "v8-default")))]
+mod tests {
+    use crate::{BackendFunctionEnvMut, Function, FunctionEnv, FunctionEnvMut, Store, Type, Value};
+    use std::borrow::Cow;
+
+    fn borrowed(ctx: &FunctionEnvMut<'_, i32>) -> bool {
+        match &ctx.0 {
+            BackendFunctionEnvMut::Sys(view) => matches!(view.func_env, Cow::Borrowed(_)),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn synchronous_views_and_reborrows_borrow_the_owner() {
+        let mut store = Store::default();
+        let state = FunctionEnv::new(&mut store, 3i32);
+        let typed =
+            Function::new_typed_with_env(&mut store, &state, |mut env: FunctionEnvMut<'_, i32>| {
+                i32::from(borrowed(&env) && borrowed(&env.as_mut()))
+            });
+        let dynamic =
+            Function::new_with_env(&mut store, &state, ([], [Type::I32]), |mut env, _| {
+                Ok(vec![Value::I32(i32::from(
+                    borrowed(&env) && borrowed(&env.as_mut()),
+                ))])
+            });
+        for callback in [typed, dynamic] {
+            assert_eq!(callback.call(&mut store, &[]).unwrap()[0].unwrap_i32(), 1);
+        }
+        let mut taken = state.into_mut(&mut store);
+        assert!(!borrowed(&taken));
+        assert!(borrowed(&taken.as_mut()));
     }
 }

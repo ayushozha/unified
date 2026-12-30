@@ -23,7 +23,7 @@ use crate::{
     utils::{FromToNativeWasmType, IntoResult, NativeWasmTypeInto, WasmTypeList},
     vm::{VMExtern, VMExternFunction},
 };
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 use std::panic::{self, AssertUnwindSafe};
 use std::{
     any::Any,
@@ -44,10 +44,9 @@ use wasmer_vm::{
 };
 use wasmer_vm::{Trap, TrapCode, interrupt_registry, raise_lib_trap};
 
-/// The values of a synchronous call (its arguments and results, raw or not,
-/// and the types of its results), inline for as many as most signatures
-/// have, so that a call does not allocate for them.
-type InlineValues<T> = SmallVec<[T; 8]>;
+/// Keep the values and result types of common synchronous calls on the stack.
+const INLINE_VALUE_CAPACITY: usize = 8;
+type InlineValues<T> = SmallVec<[T; INLINE_VALUE_CAPACITY]>;
 
 /// The results of an async import as its trampoline takes them, inline for
 /// the usual few, so that a call does not allocate for them.
@@ -99,20 +98,32 @@ impl Function {
             unsafe {
                 let mut store_wrapper = StoreContext::get_current(store_id);
                 let mut store_mut = store_wrapper.as_mut();
-                let mut args = InlineValues::<Value>::new();
-                for (i, ty) in func_ty.params().iter().enumerate() {
-                    args.push(Value::from_raw(
-                        &mut store_mut,
-                        *ty,
-                        values_vec.add(i).read_unaligned(),
-                    ));
-                }
+                let mut read =
+                    |i, ty| Value::from_raw(&mut store_mut, ty, values_vec.add(i).read_unaligned());
+                // Keep each call's arguments local across re-entry. Empty and
+                // single-argument calls need no SmallVec.
+                let single;
+                let mut many;
+                let args: &[Value] = match func_ty.params() {
+                    [] => &[],
+                    [ty] => {
+                        single = [read(0, *ty)];
+                        &single
+                    }
+                    params => {
+                        many = InlineValues::<Value>::new();
+                        for (i, ty) in params.iter().enumerate() {
+                            many.push(read(i, *ty));
+                        }
+                        &many
+                    }
+                };
                 let env = env::FunctionEnvMut {
                     store_mut,
-                    func_env: func_env.clone(),
+                    func_env: std::borrow::Cow::Borrowed(&func_env),
                 }
                 .into();
-                let result = func(env, &args);
+                let result = func(env, args);
                 HostCallOutcome::Ready(result, store_wrapper)
             }
         };
@@ -436,12 +447,22 @@ impl Function {
             )));
         }
 
-        let mut values_vec: InlineValues<RawValue> =
-            smallvec![RawValue::from(0i32); max(params.len(), signature.results().len())];
+        // The trampoline overwrites the arguments with the results. Borrow
+        // the final buffer directly so a short call need not move a SmallVec.
+        let slots = max(params.len(), signature.results().len());
+        let zero = RawValue::from(0i32);
+        let mut inline;
+        let mut spilled;
+        let values: &mut [RawValue] = if slots <= INLINE_VALUE_CAPACITY {
+            inline = [zero; INLINE_VALUE_CAPACITY];
+            &mut inline[..slots]
+        } else {
+            spilled = vec![zero; slots];
+            &mut spilled
+        };
 
-        // Store the argument values into `values_vec`.
         let param_tys = signature.params().iter();
-        for ((arg, slot), ty) in params.iter().zip(&mut values_vec).zip(param_tys) {
+        for ((arg, slot), ty) in params.iter().zip(values.iter_mut()).zip(param_tys) {
             if arg.ty() != *ty {
                 let param_types = format_types_for_error_message(params);
                 return Err(RuntimeError::new(format!(
@@ -463,8 +484,8 @@ impl Function {
         let result_types: InlineValues<Type> = signature.results().iter().copied().collect();
 
         // Invoke the call
-        self.call_wasm_raw(store, wrapper, trampoline, &mut values_vec)?;
-        Ok(unsafe { results_from_raw(store, &result_types, &values_vec) })
+        self.call_wasm_raw(store, wrapper, trampoline, values)?;
+        Ok(unsafe { results_from_raw(store, &result_types, values) })
     }
 
     /// Calls the function with its arguments in `params`, which must also have
@@ -1250,10 +1271,10 @@ impl<F> DynamicFunction<F>
 where
     F: Fn(*mut RawValue) -> HostCallOutcome + 'static,
 {
-    // This function wraps our func, to make it compatible with the
-    // reverse trampoline signature
+    // A host call can re-enter this same callback. The registration is
+    // shared, while each call gets its own store borrow and values.
     unsafe extern "C-unwind" fn func_wrapper(
-        this: &mut VMDynamicFunctionContext<Self>,
+        this: &VMDynamicFunctionContext<Self>,
         values_vec: *mut RawValue,
     ) {
         // Asked here, on the Wasm stack: whether this is the stack of a
@@ -1354,10 +1375,10 @@ where
         _body: VMFunctionCallback,
         args: *mut RawValue,
     ) {
-        // The VMFunctionCallback is null here: it is only filled in later
-        // by the engine linker.
+        // SAFETY: the registered function owns the boxed dynamic context
+        // throughout the call. Nested calls can share this read-only view.
         unsafe {
-            let dynamic_function = &mut *(vmctx as *mut VMDynamicFunctionContext<Self>);
+            let dynamic_function = &*vmctx.cast::<VMDynamicFunctionContext<Self>>();
             Self::func_wrapper(dynamic_function, args);
         }
     }
@@ -1622,7 +1643,7 @@ macro_rules! impl_host_function {
                         )*
                         let f_env = crate::backend::sys::function::env::FunctionEnvMut {
                             store_mut: store,
-                            func_env: env.env.as_sys().clone(),
+                            func_env: std::borrow::Cow::Borrowed(env.env.as_sys()),
                         }.into();
                         let result = (env.func)(f_env, $($x),* ).into_result();
                         // The host function was given the store with its

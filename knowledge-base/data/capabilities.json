@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-30T03:07:08Z",
+  "updated_at_utc": "2026-12-30T07:37:09Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -2836,9 +2836,12 @@
         "records/RT-01h/02-experiment-and-benchmark.json",
         "records/RT-01i/02-experiment-and-benchmark.json",
         "records/RT-01k/02-experiment-and-benchmark.json",
-        "records/RT-01j/02-experiment-and-benchmark.json"
+        "records/RT-01j/02-experiment-and-benchmark.json",
+        "records/RT-01e/02-experiment-and-benchmark.json",
+        "records/RT-01l/02-experiment-and-benchmark.json",
+        "records/RT-01n/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01f is a local experiment. Check Linux and other compiler tiers before promoting borrowed name lookup. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Investigate the slower suspendable and synchronous control rows before promotion. RT-01k is a local experiment. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5. RT-01j is a local experiment. Deferred calls still trailed alpha 5 and one control regressed against main."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01f is a local experiment. Check Linux and other compiler tiers before promoting borrowed name lookup. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Investigate the slower suspendable and synchronous control rows before promotion. RT-01k is a local experiment. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5. RT-01j is a local experiment. Deferred calls still trailed alpha 5 and one control regressed against main. RT-01e is a local experiment. Investigate three call regressions and the remaining gap to alpha 5 on callbacks reading host state. RT-01l is a local experiment. Check compiler tiers and native Linux performance before promotion. Recheck the 0.95% regression in the typed addition control. The environment path still took 2.47% longer than alpha 5. RT-01n is a local experiment. Check 20-argument performance before promotion. It was 3.03% slower than main. The new stack frame uses 16 extra bytes on this macOS build. Verify LLVM and Singlepass."
     },
     {
       "id": "RT-02",

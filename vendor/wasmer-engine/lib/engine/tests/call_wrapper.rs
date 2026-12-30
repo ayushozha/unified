@@ -136,6 +136,90 @@ fn call_wrapped_reenters_with_the_original_arguments() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(all(
+    feature = "sys",
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn native_call_slots_fit_both_arguments_and_results() -> anyhow::Result<()> {
+    fn inputs(n: usize) -> Vec<Value> {
+        (0..n).map(|i| Value::I64(1 + i as i64)).collect()
+    }
+    fn outputs(n: usize) -> Vec<Value> {
+        (0..n)
+            .map(|i| Value::V128((1 << 120) | i as u128))
+            .collect()
+    }
+
+    let mut store = Store::default();
+    // Exercise both sides of the eight-slot boundary in each direction.
+    for (n, m) in [(0, 0), (1, 1), (0, 8), (1, 9), (8, 3), (9, 0), (9, 9)] {
+        let ty = FunctionType::new(vec![Type::I64; n], vec![Type::V128; m]);
+        let f = Function::new(&mut store, ty, move |args| {
+            if args != inputs(n).as_slice() {
+                return Err(RuntimeError::new("argument values changed"));
+            }
+            Ok(outputs(m))
+        });
+        let args = inputs(n);
+        let expected = outputs(m);
+        assert_eq!(&*f.call(&mut store, &args)?, expected.as_slice());
+        let mut twice = |call: &mut WasmCall<'_>| -> Result<(), RuntimeError> {
+            call.invoke()?;
+            call.invoke()
+        };
+        let returned = f.call_wrapped(&mut store, &mut twice, &args)?;
+        assert_eq!(&*returned, expected.as_slice());
+    }
+    Ok(())
+}
+
+#[cfg(all(
+    feature = "sys",
+    feature = "wat",
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn wide_call_retries_after_a_trap_and_nested_entry() -> anyhow::Result<()> {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+            (global $first (mut i32) (i32.const 1))
+            (func (export "run") (param i64 i64 i64 i64 i64 i64 i64 i64 i64) (result i64)
+                global.get $first
+                if
+                    i32.const 0 global.set $first
+                    unreachable
+                end
+                local.get 0 local.get 8 i64.add))"#,
+    )?;
+    let instance = Instance::new(&mut store, &module, &imports! {})?;
+    let run = instance.exports.get_function("run")?;
+    let mut args = vec![Value::I64(40); 9];
+    args[8] = Value::I32(2);
+    assert!(run.call(&mut store, &args).is_err());
+    args[8] = Value::I64(2);
+
+    let mut retry = |call: &mut WasmCall<'_>| -> Result<(), RuntimeError> {
+        let error = call.invoke().expect_err("first valid call traps");
+        assert_eq!(
+            error.to_trap(),
+            Some(wasmer_types::TrapCode::UnreachableCodeReached)
+        );
+        let nested_args = vec![Value::I64(1); 9];
+        let nested = run.call(call, &nested_args)?;
+        assert_eq!(&*nested, &[Value::I64(2)]);
+        call.invoke()?;
+        call.invoke()
+    };
+    let result = run.call_wrapped(&mut store, &mut retry, &args)?;
+    assert_eq!(&*result, &[Value::I64(42)]);
+    Ok(())
+}
+
 /// The wrapper holds the store between entries, so nothing may take it from
 /// the store context then.
 #[engine_test]

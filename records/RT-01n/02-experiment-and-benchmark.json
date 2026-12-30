@@ -1,0 +1,348 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01n",
+  "capability_ids": [
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-30T07:37:09+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/RT-01n/reproduce.sh",
+  "objective": "Reduce the cost of ordinary synchronous calls by passing a slice of the final buffer to the trampoline. Check both empty and returning calls.",
+  "protocol": [
+    "Requires the local frozen macOS benchmark bundle. Set UNIFIED_PERF_ROOT to relocate it. The runner verifies inputs and creates a new output directory beside the bundle.",
+    "Criterion used a 0.5 second warmup, 2 seconds of measurement and 40 samples per process. The point estimate is the median of the estimates from four passes in alternating process orders.",
+    "A win or loss requires disjoint confidence intervals in the same direction in all four passes. PASS applies only to the primary case versus the direct baseline. Control regressions and release blockers are tracked separately.",
+    "The into_guest cases time one host-to-guest call. The from_guest cases include the guest loop cost. Each async_import iteration measures 10,000 calls. Batch statistics pool 160 per-iteration averages. The median is p50. The p95 and p99 are nearest ranks. Individual import tails are unmeasured.",
+    "Process memory uses the maximum observed every 250 ms with proc_pid_rusage across the driver. Physical footprint and RSS are separate. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs.",
+    "The comparison ran the frozen dynamic and scratchcall binaries. The parent SHA in the table is the binary digest prefix. The candidate ref identifies the local source and tests over RT-01l. Applying its changes to the RT-01l parent reproduced the two measured files exactly."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "25934d6aef69b662fd82daad03edd3e5658ad30f"
+    ],
+    "driver": "call_paths",
+    "case": "call_paths/into_guest/function_call_add",
+    "criterion_point_ns": 41.09390400974134,
+    "batches": 160,
+    "p50_ns": 40.90533582782275,
+    "p95_ns": 41.94165732460285,
+    "p99_ns": 42.168190181007446,
+    "mean_ns": 40.61612712199027,
+    "median_iterations_per_second": 24446688.427376896,
+    "max_sampled_ri_phys_footprint_mib": 20.92235565185547,
+    "max_sampled_rss_mib": 30.65625,
+    "binary_sha256": "038874fddf537f417015c4199af299bc685684e7610fa9a7dc8b68064b09af95",
+    "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+  },
+  "candidate_metrics": {
+    "ref": [
+      "88a07721bb6aab8ff9851d92bd2bc8ab9c009bc2"
+    ],
+    "driver": "call_paths",
+    "case": "call_paths/into_guest/function_call_add",
+    "criterion_point_ns": 36.719987623591784,
+    "batches": 160,
+    "p50_ns": 36.81304645953647,
+    "p95_ns": 38.856506465000564,
+    "p99_ns": 39.073101607791344,
+    "mean_ns": 37.188747804266754,
+    "median_iterations_per_second": 27164282.670796145,
+    "max_sampled_ri_phys_footprint_mib": 20.92235565185547,
+    "max_sampled_rss_mib": 30.71875,
+    "binary_sha256": "2b0879c985f98fee779a6160088cd3758213bca75fe7fd87ec5452f18e39f282",
+    "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70",
+    "frozen_inputs": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "25934d6aef69b662fd82daad03edd3e5658ad30f",
+      "88a07721bb6aab8ff9851d92bd2bc8ab9c009bc2"
+    ],
+    "patch_sha256": "6bb29de9a719df3c3b2243e66c33cf44066e26ff6872824fd3eae35f0a074f60"
+  },
+  "competitor_comparisons": [
+    {
+      "name": "RT-01l parent",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+          "25934d6aef69b662fd82daad03edd3e5658ad30f"
+        ],
+        "driver": "call_paths",
+        "case": "call_paths/into_guest/function_call_add",
+        "criterion_point_ns": 41.09390400974134,
+        "batches": 160,
+        "p50_ns": 40.90533582782275,
+        "p95_ns": 41.94165732460285,
+        "p99_ns": 42.168190181007446,
+        "mean_ns": 40.61612712199027,
+        "median_iterations_per_second": 24446688.427376896,
+        "max_sampled_ri_phys_footprint_mib": 20.92235565185547,
+        "max_sampled_rss_mib": 30.65625,
+        "binary_sha256": "038874fddf537f417015c4199af299bc685684e7610fa9a7dc8b68064b09af95",
+        "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+      },
+      "results": {
+        "win": 2,
+        "loss": 0,
+        "unclear": 20
+      }
+    },
+    {
+      "name": "Wasmer Engine 8.0.0-alpha.5",
+      "metrics": {
+        "ref": [
+          "073cda172436825f980e22821117ce7f2299ee22"
+        ],
+        "driver": "call_paths",
+        "case": "call_paths/into_guest/function_call_add",
+        "criterion_point_ns": 38.67719401137265,
+        "batches": 160,
+        "p50_ns": 38.72480498948258,
+        "p95_ns": 39.8302303140808,
+        "p99_ns": 40.08737975594844,
+        "mean_ns": 38.837708196799625,
+        "median_iterations_per_second": 25823241.72508019,
+        "max_sampled_ri_phys_footprint_mib": 20.89110565185547,
+        "max_sampled_rss_mib": 30.53125,
+        "binary_sha256": "7e8af2ab6a2e0e8882c9985294f0bbaf27b70e4bed36b89f9e6016bd7073dfd0",
+        "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+      },
+      "results": {
+        "win": 6,
+        "loss": 8,
+        "unclear": 8
+      }
+    },
+    {
+      "name": "Earlier combined parent",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+        ],
+        "driver": "call_paths",
+        "case": "call_paths/into_guest/function_call_add",
+        "criterion_point_ns": 41.30421623241165,
+        "batches": 160,
+        "p50_ns": 41.13899485362931,
+        "p95_ns": 42.226242340720326,
+        "p99_ns": 42.51213889702058,
+        "mean_ns": 41.05958783491869,
+        "median_iterations_per_second": 24307837.45587258,
+        "max_sampled_ri_phys_footprint_mib": 20.93798065185547,
+        "max_sampled_rss_mib": 30.796875,
+        "binary_sha256": "24501d1c5776cdfffeb941433f4a87075d56e968014cc11cecd2d15f6f087e8f",
+        "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+      },
+      "results": {
+        "win": 5,
+        "loss": 0,
+        "unclear": 17
+      }
+    },
+    {
+      "name": "Unified main",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37"
+        ],
+        "driver": "call_paths",
+        "case": "call_paths/into_guest/function_call_add",
+        "criterion_point_ns": 40.552872448684234,
+        "batches": 160,
+        "p50_ns": 40.64559018197675,
+        "p95_ns": 41.761190988379305,
+        "p99_ns": 42.63718679625016,
+        "mean_ns": 40.727536347978536,
+        "median_iterations_per_second": 24602914.990847506,
+        "max_sampled_ri_phys_footprint_mib": 20.95360565185547,
+        "max_sampled_rss_mib": 30.765625,
+        "binary_sha256": "0f04745fa9a64c242effe92e7db4e3f21efa11efaef0424486dbe7e1c46f306f",
+        "driver_sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+      },
+      "results": {
+        "win": 17,
+        "loss": 2,
+        "unclear": 3
+      }
+    }
+  ],
+  "findings": [
+    "A two-input addition through Function::call took 36.720 ns, compared with 41.094 ns for the RT-01l parent (10.64% less time). Alpha 5 took 38.677 ns.",
+    "For the no-op the times were 17.815 ns for the trial, 17.970 ns for the parent and 16.818 ns for alpha 5. The 20-argument case took 2.35% longer than RT-01l, with three losses and one inconclusive pass. Against main it lost all four passes (+3.03%). The basic static call also lost 0.72% against main. Keep both controls under review. Against alpha 5, addition used 5.06% less time with only three clear passes. The empty call was 5.93% slower."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Release tests",
+      "passed": true,
+      "detail": "102 engine and 96 async checks passed. Seven checks run in both suites. No failures or ignored cases.",
+      "distinct_release_tests": 191,
+      "additional_tests": [
+        "native_call_slots_fit_both_arguments_and_results",
+        "wide_call_retries_after_a_trap_and_nested_entry"
+      ]
+    },
+    {
+      "name": "Guest output parity",
+      "passed": true,
+      "detail": "Seven guest modules ran twice for each frozen variant. All 14 output lines matched byte for byte.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Benchmark source parity",
+      "passed": true,
+      "detail": "The three Cranelift benchmark sources matched across every comparison.",
+      "sha256": "1644edb8ed5d6048035f984d53a08b83549798e2d8639dd5d800c7582353fb70"
+    },
+    {
+      "name": "Measured source parity",
+      "passed": true,
+      "detail": "Applying only the branch Rust and test changes to the measured parent produced the two frozen candidate files byte for byte.",
+      "files_sha256": {
+        "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs": "a52c90946943b21bc552aeb7857b79353cb643d355d0350aa4aa2d30926fbb41",
+        "vendor/wasmer-engine/lib/engine/tests/call_wrapper.rs": "d6f575e8ae1d232cca99b0212987ab6164af4397001765516ae89e07d94abcbd"
+      }
+    },
+    {
+      "name": "Engine and VM release suites",
+      "passed": true,
+      "detail": "Full native release suites for the engine and VM passed 462 checks with 0 ignored. These checks overlap the targeted suites."
+    },
+    {
+      "name": "Isolated file formatting",
+      "passed": true,
+      "detail": "The initial nightly formatter was unavailable. Stable rustfmt 1.11.0 passed on all 2 Rust files in this change. Three other files in the combined build failed the aggregate Rust formatting check."
+    },
+    {
+      "name": "Linux aarch64 guest",
+      "passed": true,
+      "detail": "Linux aarch64 passed 199 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "name": "Linux x86_64 guest",
+      "passed": true,
+      "detail": "Linux x86_64 passed 199 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    }
+  ],
+  "test_logs_sha256": {
+    "logs/test-engine-scratchcall.log": "b97df90f29435f56f829fe28af3d0ccccd548a0020ed9b3ffa605c3c6eca0ef2",
+    "logs/async-tests-scratchcall.log": "90d4a089843570a1430b0c7d49774778adfd0b0d21bc90f549ced5453cd3671a",
+    "logs/full-engine-scratchcall.log": "b6588517ea57e7833862768bd98d0231154b3cdd121ac572b4395d0bbcd179b8",
+    "reports/cross-aarch64-scratchcall-engine.json": "78de5981a7e5be76688159281395f1e17ba021f7375cb772e16b6d008b154fab",
+    "logs/cross-aarch64-scratchcall-engine-guest.log": "31d8721ec93c3ec101f0d7188e207c534058f0fe82c901f08f15c9153b165ace",
+    "reports/cross-x86_64-scratchcall-engine.json": "22ef470599eef58be7db379b71550257397242fe174c79019a465b7edc220f2e",
+    "logs/cross-x86_64-scratchcall-engine-guest.log": "944d68535f295a5f66a2fd50c32d35b0cb9ef500369da9a3a359aa7fe48fa728"
+  },
+  "inputs_sha256": {
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/unified/manifest.json": "fe575c51f6184b046bc8bf9e0be0b3b40f2072cc6903331c92a958ab01871c8a",
+    "bin/unified/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/unified.sha": "674d16bb0402027b67061e70b855cd452ae551e71d7629515faba500a66bd317",
+    "bin/jointfinal/manifest.json": "2851af7db353cda3a8e1f7da5595b17782e425a4ccd1f8f3311ed23f1800903a",
+    "bin/jointfinal/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/jointfinal.sha": "f3b3069cc85675cba522434af595213f13a4a9242c0ce713398accd59ecf064e",
+    "bin/dynamic/manifest.json": "4025cd1977b1990c26690fb2bc0a06d5c01a2e3f17db9a8a8cedfc21be0abfef",
+    "bin/dynamic/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/dynamic.sha": "cef592ffe1c369bf622e24679eb03f9867979e90044ca52e4c0fb8631e7c986a",
+    "bin/scratchcall/manifest.json": "ae4eb000280b2d321ec6d962ebc12ea3b28ea9ee8ff4ea178fa670e81e3c3408",
+    "bin/scratchcall/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/scratchcall.sha": "fa4f0786d3d074f6cfabfdd7ed449a2b112bee4ceff70e824e46315f7c6e0b2c",
+    "tools/check-scratch.sh": "e52ed03c9e1af62696a254316a28720f88f14bf3667360d78e8b2da7af2f06ef",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/scratchcall.json": "b6e46937bba148abc492e6df130a421d98f38bb1a2e1221a4692bb5b84797993",
+    "sources/scratchcall-extra1.patch": "6bb29de9a719df3c3b2243e66c33cf44066e26ff6872824fd3eae35f0a074f60",
+    "sources/dynamic.json": "59304edb25f542cb04cdba01eecb1945ba3c5b8b2d360f3da9b955b3330893bf",
+    "sources/dynamic-extra1.patch": "c94f204f46d57a86eb395b7b030845e68bcbbc928bdd21013d8a5ad2496ff2a4",
+    "reports/lint-follow.csv": "604620c22c40ffae263018c9232bd41a1fba7bb0a30444be0d03138f69ca5b68",
+    "reports/callconfirm-dynamic-vs-jointfinal.csv": "de945c8b7054ad3afda0aa7d1f97ecb77ca324c7f687152ec37a491e07160ff8"
+  },
+  "records_sha256": {
+    "comparisons.csv": "e77718a7246d6fd217bfb49d45fc39f192b3269bd61da23338a0b2f62d63be79",
+    "parent-controls.csv": "25c5f3171d3591c4cf58f76e14455d34f42a304ca7aac007fe2509afa0d5be3c",
+    "process-memory.csv": "5da88f324b3e749ddd9b5a58331d419703847274f53d836c9fc46c2280dfc4d9",
+    "batches.csv": "106ab10e0cac80d61b5733a42a4574146b3c2298b7a21178f9c12190b92bbb86",
+    "reproduce.sh": "2e13c754ee7f0cd715beec7035a8d3fd20bd974e5646d8a849e2da79440e6789"
+  },
+  "verdict": "PASS",
+  "system_vm_counters": {
+    "before": {
+      "page_size": 16384,
+      "sha256": "599dfa2f569c239860867c441db534e67342861bb912c38c06dba51a85dedfe3",
+      "counts": {
+        "Pages stored in compressor": 1196737,
+        "Pages occupied by compressor": 620639,
+        "Decompressions": 7302684,
+        "Compressions": 14097744,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "after": {
+      "page_size": 16384,
+      "sha256": "b6ecba8599d815e931e5dd785b9e65cda50b6ee40f89d2fcf1633e9f3e371a2d",
+      "counts": {
+        "Pages stored in compressor": 1127130,
+        "Pages occupied by compressor": 597143,
+        "Decompressions": 7364648,
+        "Compressions": 14097744,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "delta": {
+      "Pages stored in compressor": -69607,
+      "Pages occupied by compressor": -23496,
+      "Decompressions": 61964,
+      "Compressions": 0,
+      "Swapins": 0,
+      "Swapouts": 0
+    }
+  }
+}
