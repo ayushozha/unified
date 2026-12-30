@@ -6,7 +6,9 @@ source in WASIX until the first external call, never after invoking a tool.
 """
 
 import ast
+import io
 import struct
+import tokenize
 from dataclasses import dataclass
 
 from ._native import Program
@@ -19,6 +21,9 @@ MAX_ARGS = 64
 MAX_ITEMS = MAX_ARGS - MAX_VARS - 1
 MAX_EXCHANGES = 4096
 PAGE = 65536
+TEXT_CODEC = "utf-32-le"
+CHAR_BYTES = 4
+MAX_CHARS = PAGE // CHAR_BYTES
 LIST_PAGES = 32
 MAX_FIELDS = 4
 FUEL = 8_000_000
@@ -90,13 +95,50 @@ _COMPARE = {
 }
 
 
-def list_call(node):
+# A UTF-32 literal occupies the start of the page. The guest copies each
+# additional code point. The pinned WASIX interpreter has a 32-bit ssize_t.
+_TEXT = f"""(func $repeat (param $unit i64) (param $times i64) (result i64)
+    (local $size i64) (local $pos i64)
+    (if (i32.or (i64.lt_s (local.get $times) (i64.const -2147483648))
+                (i64.gt_s (local.get $times) (i64.const 2147483647))) (then unreachable))
+    (if (i64.le_s (local.get $times) (i64.const 0)) (then (return (i64.const 0))))
+    (local.set $size (i64.mul (local.get $unit) (local.get $times)))
+    (if (i64.gt_u (local.get $size) (i64.const {MAX_CHARS})) (then unreachable))
+    (local.set $pos (local.get $unit))
+    (block (loop
+        (br_if 1 (i64.ge_u (local.get $pos) (local.get $size)))
+        (i32.store (i32.mul (i32.wrap_i64 (local.get $pos)) (i32.const {CHAR_BYTES}))
+            (i32.load (i32.mul (i32.wrap_i64 (i64.rem_u (local.get $pos) (local.get $unit)))
+                               (i32.const {CHAR_BYTES}))))
+        (local.set $pos (i64.add (local.get $pos) (i64.const 1)))
+        (br 0)))
+    (local.get $size))
+(func $codepoint (param $size i64) (param $index i64) (result i64)
+    (if (i64.lt_s (local.get $index) (i64.const 0))
+        (then (local.set $index (i64.add (local.get $index) (local.get $size)))))
+    (if (i64.ge_u (local.get $index) (local.get $size)) (then unreachable))
+    (i64.load32_u (i32.mul (i32.wrap_i64 (local.get $index)) (i32.const {CHAR_BYTES}))))"""
+
+
+def text_literal(node):
+    if isinstance(node, ast.Constant) and type(node.value) is str:
+        return node.value, None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+        for text, times in ((node.left, node.right), (node.right, node.left)):
+            if isinstance(text, ast.Constant) and type(text.value) is str:
+                return text.value, times
+    return None
+
+
+def reducer_call(node):
     if not isinstance(node, ast.Call) or len(node.args) != 1:
         return False
     return isinstance(node.args[0], ast.ListComp) or (
         isinstance(node.func, ast.Name)
-        and node.func.id in ("sum", "len")
-        and isinstance(node.args[0], ast.Name)
+        and (
+            (node.func.id in ("sum", "len") and isinstance(node.args[0], ast.Name))
+            or (node.func.id == "ord" and isinstance(node.args[0], ast.Subscript))
+        )
     )
 
 
@@ -115,6 +157,8 @@ class Plan:
     array: str | None = None
     initialize: bool = False
     returns_array: bool = False
+    text: bool = False
+    returns_char: bool = False
 
     def run(self, scope, bindings):
         if self.uses_range and ("range" in scope or "range" in bindings):
@@ -154,13 +198,18 @@ class Plan:
         updates = dict(zip(self.writes, values[:n], strict=True))
         if self.array:
             size = updates[self.array]
-            if not 0 <= size <= MAX_ITEMS:
+            if not 0 <= size <= (MAX_CHARS if self.text else MAX_ITEMS):
                 raise Unsupported
             with memoryview(world.snapshot()) as view:
-                items = list(struct.unpack_from(f"<{size}q", view, 8))
+                if self.text:
+                    items = view[: size * CHAR_BYTES].tobytes().decode(TEXT_CODEC)
+                else:
+                    items = list(struct.unpack_from(f"<{size}q", view, 8))
             updates[self.array] = items
             if self.returns_array:
-                return updates, (items.copy(),)
+                return updates, (items if self.text else items.copy(),)
+            if self.returns_char:
+                return updates, (struct.pack("<I", values[n]).decode(TEXT_CODEC),)
         return updates, values[n:]
 
 
@@ -174,6 +223,7 @@ class Lower:
         self.reducers = set()
         self.private = {}
         self.array = None
+        self.text_data = None
         self.initialize = False
         self.stream = None
         self.body = []
@@ -209,12 +259,19 @@ class Lower:
         return f"(call {helper.split()[1]} {x} {y})"
 
     def expr(self, node):
-        if list_call(node) and isinstance(node.args[0], ast.Name):
+        if reducer_call(node) and not isinstance(node.args[0], ast.ListComp):
             if node.keywords:
                 raise Unsupported
             reducer = name(node.func)
             self.reducers.add(reducer)
-            count = self.sequence(name(node.args[0]))
+            if reducer == "ord":
+                return self.codepoint(node.args[0])
+            key = name(node.args[0])
+            if self.text_data is not None:
+                if reducer != "len" or key != self.array:
+                    raise Unsupported
+                return f"(local.get {self.slot(key)})"
+            count = self.sequence(key)
             size = f"(local.get {count})"
             return size if reducer == "len" else self.sum_rows(size, self.slot(object()))
         if isinstance(node, ast.Name):
@@ -230,7 +287,10 @@ class Lower:
     def statement(self, node):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = name(node.targets[0])
-            if isinstance(node.value, ast.List):
+            literal = text_literal(node.value)
+            if literal is not None:
+                self.text(target, *literal)
+            elif isinstance(node.value, ast.List):
                 if len(node.value.elts) > MAX_ITEMS:
                     raise Unsupported
                 values = [self.expr(item) for item in node.value.elts]
@@ -302,8 +362,10 @@ class Lower:
 
     def value(self, node):
         """Consume a temporary list before another expression can reuse its storage."""
-        if not list_call(node) or not isinstance(node.args[0], ast.ListComp):
+        if not reducer_call(node) or not isinstance(node.args[0], ast.ListComp):
             return self.expr(node)
+        if self.text_data is not None:
+            raise Unsupported
         reducer, comp = name(node.func), node.args[0]
         if reducer not in ("len", "sum") or node.keywords or len(comp.generators) != 1:
             raise Unsupported
@@ -363,10 +425,26 @@ class Lower:
             (br_if 0 (i64.lt_u {pos} {size}))))""")
         return f"(local.get {total})"
 
+    def text(self, key, literal, times):
+        repeats = "(i64.const 1)" if times is None else self.expr(times)
+        if self.array or self.loops or self.stream is not None or key in self.slots:
+            raise Unsupported
+        data = "".join(f"\\{byte:02x}" for byte in literal.encode(TEXT_CODEC))
+        self.text_data = f'(data (i32.const 0) "{data}")'
+        self.helpers["text"] = _TEXT
+        self.write(key, f"(call $repeat (i64.const {len(literal)}) {repeats})")
+        self.array = key
+        self.initialize = True
+
+    def codepoint(self, node):
+        if self.text_data is None or name(node.value) != self.array:
+            raise Unsupported
+        return f"(call $codepoint (local.get {self.slot(self.array)}) {self.expr(node.slice)})"
+
     def sequence(self, key, *, initialize=False):
         # The list owns its local (a live count) and the whole memory page.
         # Never let a scalar read or assignment use that local as an integer.
-        if self.loops or self.stream is not None:
+        if self.text_data is not None or self.loops or self.stream is not None:
             raise Unsupported
         if self.array is None:
             if key in self.slots:
@@ -458,7 +536,7 @@ class Lower:
             body
             and isinstance(body[-1], ast.Assign)
             and isinstance(body[-1].value, ast.Call)
-            and not list_call(body[-1].value)
+            and not reducer_call(body[-1].value)
             and len(body[-1].targets) == 1
         ):
             target = name(body[-1].targets[0])
@@ -468,6 +546,7 @@ class Lower:
         for node in body:
             self.statement(node)
         returns_array = isinstance(last, ast.Name) and last.id == self.array
+        returns_char = isinstance(last, ast.Subscript)
         if self.stream is not None:
             tool, keys = self.call
             extra = ["(i64.extend_i32_u (local.get $count))"]
@@ -480,7 +559,9 @@ class Lower:
             extra = []
         elif returns_array:
             extra = []
-        elif isinstance(last, ast.Call) and not list_call(last):
+        elif returns_char:
+            extra = [self.codepoint(last)]
+        elif isinstance(last, ast.Call) and not reducer_call(last):
             tool, keys, extra = self.call_args(last)
         elif last is not None:
             extra = [self.value(last)]
@@ -497,7 +578,11 @@ class Lower:
         elif not (out or tool):
             raise Unsupported
         pages = LIST_PAGES if self.reducers else 0
-        if self.array:
+        if self.text_data is not None:
+            if tool or self.stream is not None:
+                raise Unsupported
+            pages = 1
+        elif self.array:
             if tool or self.loops or self.stream is not None:
                 raise Unsupported
             pages = 1
@@ -509,6 +594,7 @@ class Lower:
             pages = (MAX_EXCHANGES * self.row.size + PAGE - 1) // PAGE
             local += " (local $count i32) (local $offset i32)"
         wat = f"""(module (memory (export "memory") {pages} {pages})
+            {self.text_data or ""}
             {" ".join(self.helpers.values())}
             (func (export "run") {params} {"(result i64)" * len(out)}
             {local} {" ".join(self.body)} {" ".join(out)}))"""
@@ -526,6 +612,8 @@ class Lower:
             self.array,
             self.initialize,
             returns_array,
+            self.text_data is not None,
+            returns_char,
         )
 
 
@@ -534,11 +622,18 @@ def lower(source, alternate=None):
     # work before parsing, including deep unary, bracket and operator chains.
     if (
         len(source) > MAX_SOURCE
-        or not source.isascii()
         or sum(not c.isalnum() and not c.isspace() for c in source) > MAX_NODES
     ):
         return None
     try:
+        # Keep the same byte limit. Unicode identifiers and comments still
+        # defer to WASIX. Named escapes depend on the host Unicode version.
+        if "\\N{" in source or len(source.encode()) > MAX_SOURCE:
+            return None
+        if not source.isascii():
+            tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+            if any(t.type != tokenize.STRING and not t.string.isascii() for t in tokens):
+                return None
         tree = ast.parse(source, feature_version=(3, 11))
         if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
             return None
@@ -546,5 +641,5 @@ def lower(source, alternate=None):
             return Lower().emit(tree.body.copy())
         except Unsupported:
             return alternate(tree.body) if alternate is not None else None
-    except (Unsupported, ValueError, OverflowError, RecursionError, SyntaxError):
+    except (Unsupported, ValueError, OverflowError, RecursionError, SyntaxError, tokenize.TokenError):
         return None
