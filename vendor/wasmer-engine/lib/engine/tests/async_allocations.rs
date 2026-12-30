@@ -194,20 +194,28 @@ fn resolving_a_matching_function_allocates_only_the_import_array() {
             host_data: Box::new(()),
         },
     );
-    let (count, result) = allocations(|| {
+    let mut resolve = |info: &wasmer_types::ModuleInfo| {
         wasmer_compiler::resolve_imports(
-            module.info(),
+            info,
             &[VMExtern::Function(handle)],
             &mut objects,
             &PrimaryMap::new().into_boxed_slice(),
             &PrimaryMap::new(),
             &PrimaryMap::new(),
         )
-    });
+    };
+    let (count, result) = allocations(|| resolve(module.info()));
     let imports = result.unwrap();
     assert_eq!(imports.functions.len(), 1);
     assert_eq!(imports.functions.values().next().unwrap().handle, handle);
     assert_eq!(count, 1, "matching signatures should stay borrowed");
+
+    let mut incomplete = module.info().clone();
+    incomplete.signatures.clear();
+    assert!(matches!(
+        resolve(&incomplete),
+        Err(wasmer_compiler::LinkError::Resource(_))
+    ));
 }
 
 /// Nor does a typed call that a host function makes of a guest of its own
