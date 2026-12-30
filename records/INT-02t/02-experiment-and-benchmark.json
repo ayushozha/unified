@@ -1,0 +1,471 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02t",
+  "capability_ids": ["INT-02"],
+  "timestamp_utc": "2026-12-30T05:47:57+00:00",
+  "hardware": {"cpu": "Apple M3 Max", "cores": 16, "ram_gb": 64, "os": "macOS 27.2.1 arm64", "host_python": "3.14"},
+  "reproduce_command": "bash records/INT-02t/reproduce.sh",
+  "scope": "These four held-out controls for dictionary counts form one family of an eight-source run. The other four controls target the sibling experiment. This run excludes the scored Monty programs. The measured SDK contains both INT-02s and INT-02t. Changes cannot be attributed solely to this isolated branch.",
+  "method": "Eight processes per implementation alternate runtime and case order. For each distinct source use a first checkout in an already-open pool, then twelve further checkouts with changing inputs. The timer includes checkout, one feed and close. Results must match in type and value. Upper percentiles use nearest rank. Throughput divides completed operations by measured seconds. First-use tails reflect only eight observations. The first observation for a source may include one-time worker costs, depending on case order. The repeated phase includes the first input again and eleven others.",
+  "provenance": {
+    "base": "d97a240c17fc2c8a335c507b4ad664a53043191b",
+    "standalone_test_pin": "ddcd463c14e92b6ebdb4c3acb0cf349d9b688759",
+    "measured_stack": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "426473609329e3f21a0d64281de65de0ffb2d7aa",
+      "9203942854d5498effd2b5b6a2072e5a477b7f1c",
+      "d97a240c17fc2c8a335c507b4ad664a53043191b",
+      "37d69848532e1fe6764af598dc8793e1efcd4dd3",
+      "ddcd463c14e92b6ebdb4c3acb0cf349d9b688759"
+    ],
+    "native_sha256": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+    "python_manifest_difference": {
+      "_numeric.py": {
+        "before": "02f34ff3309ec6bb92259bbe23cd26562989c87e680b99509f6269414ab4f092",
+        "after": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb"
+      }
+    },
+    "input_sha256": {
+      "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+      "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+      "tools/language-control.py": "69a12ffc7310ce098646dc52c9d38a9cde2c8c1720229c4e2ddfda2a5a9118ae",
+      "tools/language-compare.py": "9046d875dee23f9204cfc4620b6dc1fe86967ce3b9da5e5e55ebd8dc0045c42f",
+      "sources/language-control.json": "59d434da4c5f6ff315d51696b5a1775a27b764488207f8b1101db3a32664186a",
+      "raw/python/binary-formatted.json": "3ada0b8fc041ea45bde779f3e9ba8218592b56fcf45d652524b3a7d28ecba3eb",
+      "raw/python/binary-language.json": "aecd415805c5250c087a7262ead37173187e629425aaa543473c5824a52dc855",
+      "tools/text-density.py": "1826948eb14da772ff1aab7a1eb51795b28fd22af99cc9e0ae59feb69306539a",
+      "tools/text-memory.py": "8c6a46791bdc4e6b9e4d60f0138a48976f51f6236e1f868807cf9e99b93a221d",
+      "raw/python/monty17-matrix1-monty.jsonl": "939deb2a0cac615ec632471f5844143f51d49200c755dda2b23e92698d8ecc5e",
+      "raw/python/monty/crates/monty-bench/benches/python/dict_comp.py": "2e99f33f51e031e81c7fcb984a50d2e36ce5d36f90d34d4d36e5aea66aeade68",
+      "raw/python/monty/crates/monty-bench/benches/python/loop_mod_13.py": "7a22b47a3d858a8450ac4737eeeddaf2be6b43a9dbe758149b316c110cb37190"
+    },
+    "held_out_inputs": "9ca56226cbb408bfc121e2da13eb4652068ae769fdf6d05f81d4fca8a005f359",
+    "held_out_source_and_result_sha256": {
+      "d_signed_buckets": {
+        "digest": "dbdee83c2176d72c368a1f72d5f4ed4a3b09e7d0b5c2ff7139e5ae33bca69ba1",
+        "source": "0e6325e5548f1eb82665ea8f70585b756f60bb393a4ba196dcb2028aac35bfcf"
+      },
+      "d_duplicates": {
+        "digest": "b7689329cea0d694accc8a014b1fd8d18d6d5e10c13bf914c7c4ff8bf32cce2a",
+        "source": "20c554f2669995fe07d1291a1a4ada6537a3f7736f51d793523780fe218bfd9b"
+      },
+      "d_wrap": {
+        "digest": "c9cd06fff14ccb1221829edc19baf5d4f0d18f19f14634953476838126fb8b9c",
+        "source": "33dfd5da5d222cf4c0cd9f6637816b0a4b19765cca5748f03633738565b76100"
+      },
+      "d_reverse": {
+        "digest": "bb107fe3c207d9957a4dfa4eb8f849c9af1ab4c23dfdf294f31fe1903b058ecc",
+        "source": "24ae573ee72d526308a971781ffa84e47899e337b55cab6f038269cafb0bb0fa"
+      }
+    },
+    "report_sha256": {
+      "formatted": "3eed375df3a411a2c41c4f566119cc60a898c22b129383c4821858a0e771a725",
+      "monty17": "e3c0bcf94df6806e24e70e683a4a564ecf9e44f46dbe278f51b2ff430fd916ca",
+      "monty18": "f0c42fdc9fe1ca30ddd7da7ec21a9cb80e392c1aaf9aa4cb7fc66d5438f93eba",
+      "language-memory-language": "1b744c5472b37b775e7d489b382d74c1a600ae36d0a3055b2724ffa2a78d49a8",
+      "density_vm_stat": "3d305fd2345a2f297303f4753927237decd3a90f8bfad19d3f4591152d3e3690"
+    },
+    "raw_sha256": {
+      "language-control-monty17-1.json": "2f5fd1f241377cf39d7a9a71e81ac25cefa9c6e28775fd8ff6cd5502b1a5253c",
+      "language-control-monty17-2.json": "0a9bd93ea2c2c07d5afcdf6643b2d9939a351e7be3352bb01138219098972244",
+      "language-control-monty17-3.json": "495c62d7f77116ee3d9129493dc549a84bb2f3a095496643a9a0b19bb5df8b22",
+      "language-control-monty17-4.json": "3f14ff5f27c73cbe7c1fdbeea9402473da79105fd0b0372ac69afad5595c8738",
+      "language-control-monty17-5.json": "a30ac3b5e5717b17581e29fd5b9fb1389efc9a0377dd35668497e525ae97de70",
+      "language-control-monty17-6.json": "559c0111b7d429d768d7ab481e1d95ca139056bbc61a06e6091bf36b20ed3620",
+      "language-control-monty17-7.json": "45f5a112012144bea630e351f4b8bffb03686eede593efca972350dd9ae2fb6f",
+      "language-control-monty17-8.json": "c9b4bfb46be3bf6e661696d4ceca6e16711aafb882425431c45ddc162b4afadf",
+      "language-control-formatted-1.json": "a0b12cd728a2506d8d163eae2f636766def26b8761943837e6db81e6b54a6ae9",
+      "language-control-formatted-2.json": "409726afdc5452cd255b7a236db3e058c01a09577e471a1cf159077cbf0b1d9a",
+      "language-control-formatted-3.json": "6068b5f47056284809903b9e60f7e89b3b3f6d36a6f3a2166de0296796803c39",
+      "language-control-formatted-4.json": "3cd8308867fc4da29084ff11af84a301308f28c9448da5582df40bdc8679cf01",
+      "language-control-formatted-5.json": "c3ba0b05ad6aca09d48330ec83906fdab09402cd65943a8e4324c7db13de9eb1",
+      "language-control-formatted-6.json": "d7d3bf2d376b39ad004ee72e72e25911fc7c9fc1116e6f163d1f9ae5b6801607",
+      "language-control-formatted-7.json": "bcefd57d5d9b5d7a4253c960de21f3ec3cda86c24bb3fd99704ff9bf261df6e1",
+      "language-control-formatted-8.json": "434e768cc3da7202a6b2ba99115421dac79bdc4cc7ff51497bf603b656737b55",
+      "language-control-language-1.json": "7123a631a1959ed1f9396638419e5e159582e92a4b3bb48dc4c790f63dcdd0c8",
+      "language-control-language-2.json": "80c86daf5d7ba651ec4e4f22ebd9e2d6aa5a5e0bb4939d71ce34981385d63efe",
+      "language-control-language-3.json": "bec2a3328390e747a4843fc22e18e305e7e785768d348f4f08a13830cf6c12b3",
+      "language-control-language-4.json": "65d96e09ca3b8b805e45837447c5acc2d9bce79d98ac7f07bcb2fc8648daf707",
+      "language-control-language-5.json": "3464e53f9f46a0ac5aa3a8c3bcb39260d466752b2a7f8ac4e1da3e4d69d09497",
+      "language-control-language-6.json": "c02308bb4e6d31f3a5e5990a6e78040f9ed0edae74d85717973976c5ad9025f5",
+      "language-control-language-7.json": "95fc778b211ab7a4bb0a77642799db4cda8029a0f59c51d0e4f6102c03aad410",
+      "language-control-language-8.json": "69a9ce0176856e6d21f1cbae887cc7516f965fd1ac1e6d5dd3a466ceac826331",
+      "language-control-monty18-1.json": "8072573c3a9141a8704d27e020d938ae5484e95e5e624fd497c5ca66100dcdc1",
+      "language-control-monty18-2.json": "21dcec0bd451fd422df79575122e01625d0b9b5b1548a34b253c35e874d8be9e",
+      "language-control-monty18-3.json": "e4c03b4e57faaa9fc820a278359d5b5b9ae1841251bceba76460e3ff1246f848",
+      "language-control-monty18-4.json": "a29d14b48c7837996301915807582f34ae8bab13609c1a9d4228055de1c422a2",
+      "language-control-monty18-5.json": "6fda1a574bafb991c092be156990de464ccb18b74ccce65d1d00ce9cc1977d8b",
+      "language-control-monty18-6.json": "46127ff14f4bf6121b205f96963815e5de1cc5ddc0f262619baa2ea1e8377453",
+      "language-control-monty18-7.json": "f3280fa7f477db95e4685c1f63ffac3e00c2afe20f7713ec695546ffc7c8623f",
+      "language-control-monty18-8.json": "2448a9081cbdc7af66981cabe4639a121486fb6cdc48bee583926233db33a8b5",
+      "raw/language-memory-language/language-memory-monty17-1-dict_comp.json": "0caef41a9d4c1d506a3d4314db79827e5c2f310569248c194e406dec9e50c130",
+      "raw/language-memory-language/language-memory-monty17-2-dict_comp.json": "bca9642bc9080d524161e1c11facb28084e7758d6f51c9ddd3827d785d5b6130",
+      "raw/language-memory-language/language-memory-monty17-3-dict_comp.json": "779b76e7be423a109ee6e9994de64a524bdddd974005b8a882be7fdfc34fa47e",
+      "raw/language-memory-language/language-memory-monty17-4-dict_comp.json": "37bc9e3b00d9180a34af90a8733bf5f20e45591d27130a832a3cf334ae1ff5db",
+      "raw/language-memory-language/language-memory-formatted-1-dict_comp.json": "71cd4253d8b74333c8e178064b451d252ad3ac85e05d971330738af6ab179e05",
+      "raw/language-memory-language/language-memory-formatted-2-dict_comp.json": "2d76a9b17c5ca5fc6cc8345d0d4cfe9e806b64332c946d8ae1b06f2c98fed577",
+      "raw/language-memory-language/language-memory-formatted-3-dict_comp.json": "f63af38fab5f176705e7479e2f52c03fe701daaf2309c268fcd3bc3980b12040",
+      "raw/language-memory-language/language-memory-formatted-4-dict_comp.json": "d49c023aecb83541834ac4a7872590c687483b5718aee52fceedb943b8dcf89d",
+      "raw/language-memory-language/language-memory-language-1-dict_comp.json": "b919bdbbcc46e528638eac08bd2a08957d58c544d226680b8eb61b39b5b4bddd",
+      "raw/language-memory-language/language-memory-language-2-dict_comp.json": "24bed34e69a486c9c8d6f6bf9bc9e13afbae8641848055a618750017cd10bf21",
+      "raw/language-memory-language/language-memory-language-3-dict_comp.json": "00b6e07882c6e5a6a6b68ae6c2047c9c5418c1e9dd0033250807082f867dcd83",
+      "raw/language-memory-language/language-memory-language-4-dict_comp.json": "106403ec97a0e8dd0f39d7c0de7cb8ecb4652bdeca93e154d42984b4d4633d94",
+      "raw/language-memory-language/language-memory-monty18-1-dict_comp.json": "ebc6e36d0cf1148469280b1aca9040f22307c1e6c57f744e368d49526d882a4c",
+      "raw/language-memory-language/language-memory-monty18-2-dict_comp.json": "fb24f755873ea925bfa1d217b142e0e33fc5b95d68748e0b408bb980f36a391a",
+      "raw/language-memory-language/language-memory-monty18-3-dict_comp.json": "10f4011908bfa80602f38f32289a9210180fd201728825467208c9e49a7d8d45",
+      "raw/language-memory-language/language-memory-monty18-4-dict_comp.json": "ad37f2168aa4466ffea0c290d63b72fdd618dbf3bbd1cdac60334faa30dbb8bc",
+      "raw/language-memory-language/language-memory-monty17-1-loop_mod_13.json": "1751c05685658f178cd1ec9288cddd1cc8594a2cf756fc234e9f8a0c5b75a8bc",
+      "raw/language-memory-language/language-memory-monty17-2-loop_mod_13.json": "1c92deb5496538d0ba8583dd71f0f9940cf1bb815b8699e86b910b9303fd2481",
+      "raw/language-memory-language/language-memory-monty17-3-loop_mod_13.json": "bdfb88662bc5bc21f197a5f64eaafbe36e4e5e5c742f90f5e0ac2659f4163560",
+      "raw/language-memory-language/language-memory-monty17-4-loop_mod_13.json": "c7a254b8b94384cc4a363337a763fc83ccaee53f3e496705a2debdcfaefd8da4",
+      "raw/language-memory-language/language-memory-formatted-1-loop_mod_13.json": "87387090c99c5ad601e9bef2b0ae835a340f5b74c3bd95a5bb1f1fc64bdd288d",
+      "raw/language-memory-language/language-memory-formatted-2-loop_mod_13.json": "dc0470482931e37dfb83dbd91c9969406a2fd6e2792e37c5a91434b5e735cedf",
+      "raw/language-memory-language/language-memory-formatted-3-loop_mod_13.json": "8585ce00887008ba90f757813225c8e8faba74ab99d6638eab80db9aa29a35d7",
+      "raw/language-memory-language/language-memory-formatted-4-loop_mod_13.json": "cd99a1ec8a72d2e30ca963e55ec104ac8f86a12a1754bf17e0c46e843db2a91f",
+      "raw/language-memory-language/language-memory-language-1-loop_mod_13.json": "abadaf26a71a45e03dc9a82b08b328a54a3272d4f4fd45e97135e0da1554bd60",
+      "raw/language-memory-language/language-memory-language-2-loop_mod_13.json": "a5c5de0f372b977e8629885d746c79f01c7526f90c2763e46934869108c43e9a",
+      "raw/language-memory-language/language-memory-language-3-loop_mod_13.json": "9b9124416b40e89d3c80b0c3d0c883a494a84b0e938556cc0158b71b7db47668",
+      "raw/language-memory-language/language-memory-language-4-loop_mod_13.json": "0e7d89e063923c4859bb00d970cbef57b22525d7c02f3fe0e1371599d2f6d9a8",
+      "raw/language-memory-language/language-memory-monty18-1-loop_mod_13.json": "f3e16dfa1ab33d8b81b63c9f16bad00488673d5c3de35c322a51fdfa4e9bde93",
+      "raw/language-memory-language/language-memory-monty18-2-loop_mod_13.json": "86a5ebde41f7a6b64da0cb9a4adadf9e0693f55e5a5ec111a097eb700f0520c4",
+      "raw/language-memory-language/language-memory-monty18-3-loop_mod_13.json": "4fe10198716f86742c5170c0ddee0ed405b4acff38c755fabcbe225b9073e144",
+      "raw/language-memory-language/language-memory-monty18-4-loop_mod_13.json": "90e40b04c17b79d291ff273edc1eab583a49b4139a913942357e28293ebfa89c"
+    },
+    "oracle_files": {
+      "tools/language-oracles.py": "9821ffea6f350edf666791476e6d287dbcf1a729c4f10ff3d36c18249891293a",
+      "reports/language-checks-maps.json": "97e472614c7db08fcfec5c26967d587a9b3cba6b8ec0583eb7c371d1f3bc0a33",
+      "reports/language-checks-language.json": "a6943034ece6b56e52ffe3507e3504721396df29179934f1111f84692838a162"
+    },
+    "driver_and_sdk_validation": {
+      "tools/test-compiler.sh": "7c68982c760174417d6133b072cf002b14255d620b0d761766b2a05cbff13f0d",
+      "tools/sdk-tests.sh": "c7ece8b2853b6425b846e8f42314a7600ff5f1041c83e6fd53bfd51269c130db",
+      "logs/test-compiler-maps.log": "875310226299b8af8d017262a06958775ff67c2c139701e91171aacb148bbbd9",
+      "logs/test-compiler-language.log": "d4a054a664c2d9285fdbcfd704f6280c715a69296094bf657d8645db1003b4c8"
+    }
+  },
+  "baseline_metrics": {
+    "label": "formatted",
+    "cases": {
+      "d_signed_buckets": {
+        "backend": "wasix",
+        "first": {"n": 8, "p50_us": 47702.396, "p95_us": 49854.458, "p99_us": 49854.458, "operations_per_measured_second": 20.9726},
+        "repeat": {"n": 96, "p50_us": 47397.25, "p95_us": 51470.291, "p99_us": 53959.25, "operations_per_measured_second": 20.9285}
+      },
+      "d_duplicates": {
+        "backend": "wasix",
+        "first": {"n": 8, "p50_us": 47261.75, "p95_us": 52623.625, "p99_us": 52623.625, "operations_per_measured_second": 20.8903},
+        "repeat": {"n": 96, "p50_us": 46267.2085, "p95_us": 51009.625, "p99_us": 51487.125, "operations_per_measured_second": 21.2976}
+      },
+      "d_wrap": {
+        "backend": "wasix",
+        "first": {"n": 8, "p50_us": 46815.8335, "p95_us": 52062.792, "p99_us": 52062.792, "operations_per_measured_second": 21.0691},
+        "repeat": {"n": 96, "p50_us": 46864.7915, "p95_us": 50026.917, "p99_us": 50643.125, "operations_per_measured_second": 21.2194}
+      },
+      "d_reverse": {
+        "backend": "wasix",
+        "first": {"n": 8, "p50_us": 638299.0, "p95_us": 1254799.0, "p99_us": 1254799.0, "operations_per_measured_second": 1.551},
+        "repeat": {"n": 96, "p50_us": 47664.229, "p95_us": 52088.542, "p99_us": 53857.959, "operations_per_measured_second": 20.8593}
+      }
+    }
+  },
+  "candidate_metrics": {
+    "label": "language",
+    "cases": {
+      "d_signed_buckets": {
+        "backend": "wasm",
+        "first": {"n": 8, "p50_us": 2087.875, "p95_us": 2355.375, "p99_us": 2355.375, "operations_per_measured_second": 474.3107},
+        "repeat": {"n": 96, "p50_us": 25.6665, "p95_us": 38.833, "p99_us": 43.0, "operations_per_measured_second": 37621.2551}
+      },
+      "d_duplicates": {
+        "backend": "wasm",
+        "first": {"n": 8, "p50_us": 1865.6455, "p95_us": 2423.459, "p99_us": 2423.459, "operations_per_measured_second": 500.3153},
+        "repeat": {"n": 96, "p50_us": 25.7915, "p95_us": 40.583, "p99_us": 59.125, "operations_per_measured_second": 36661.1051}
+      },
+      "d_wrap": {
+        "backend": "wasm",
+        "first": {"n": 8, "p50_us": 2120.8335, "p95_us": 2304.375, "p99_us": 2304.375, "operations_per_measured_second": 480.5261},
+        "repeat": {"n": 96, "p50_us": 28.2505, "p95_us": 44.292, "p99_us": 57.0, "operations_per_measured_second": 33991.3612}
+      },
+      "d_reverse": {
+        "backend": "wasm",
+        "first": {"n": 8, "p50_us": 2951.375, "p95_us": 4214.417, "p99_us": 4214.417, "operations_per_measured_second": 345.3641},
+        "repeat": {"n": 96, "p50_us": 24.896, "p95_us": 47.417, "p99_us": 62.209, "operations_per_measured_second": 37255.0336}
+      }
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "version": "1.7.0",
+      "label": "monty17",
+      "cases": {
+        "d_signed_buckets": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 107.4165, "p95_us": 1015.541, "p99_us": 1015.541, "operations_per_measured_second": 4507.893},
+          "repeat": {"n": 96, "p50_us": 102.9795, "p95_us": 137.083, "p99_us": 173.75, "operations_per_measured_second": 9422.9707}
+        },
+        "d_duplicates": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 92.1455, "p95_us": 141.958, "p99_us": 141.958, "operations_per_measured_second": 10232.3642},
+          "repeat": {"n": 96, "p50_us": 119.5, "p95_us": 173.083, "p99_us": 221.292, "operations_per_measured_second": 8275.8029}
+        },
+        "d_wrap": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 99.125, "p95_us": 135.791, "p99_us": 135.791, "operations_per_measured_second": 9731.3775},
+          "repeat": {"n": 96, "p50_us": 105.0835, "p95_us": 148.0, "p99_us": 183.541, "operations_per_measured_second": 9417.6489}
+        },
+        "d_reverse": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 1545.0205, "p95_us": 3380.75, "p99_us": 3380.75, "operations_per_measured_second": 610.9494},
+          "repeat": {"n": 96, "p50_us": 95.4375, "p95_us": 158.584, "p99_us": 335.792, "operations_per_measured_second": 9662.7314}
+        }
+      }
+    },
+    {
+      "version": "1.8.0b.4",
+      "label": "monty18",
+      "cases": {
+        "d_signed_buckets": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 101.7915, "p95_us": 884.041, "p99_us": 884.041, "operations_per_measured_second": 4993.7609},
+          "repeat": {"n": 96, "p50_us": 105.2705, "p95_us": 139.333, "p99_us": 226.958, "operations_per_measured_second": 9188.6244}
+        },
+        "d_duplicates": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 96.458, "p95_us": 107.667, "p99_us": 107.667, "operations_per_measured_second": 10140.4966},
+          "repeat": {"n": 96, "p50_us": 113.125, "p95_us": 161.208, "p99_us": 187.083, "operations_per_measured_second": 8662.4031}
+        },
+        "d_wrap": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 97.896, "p95_us": 120.75, "p99_us": 120.75, "operations_per_measured_second": 9929.6608},
+          "repeat": {"n": 96, "p50_us": 107.5835, "p95_us": 151.625, "p99_us": 170.334, "operations_per_measured_second": 9196.0277}
+        },
+        "d_reverse": {
+          "backend": "monty",
+          "first": {"n": 8, "p50_us": 1521.229, "p95_us": 3615.667, "p99_us": 3615.667, "operations_per_measured_second": 613.746},
+          "repeat": {"n": 96, "p50_us": 93.771, "p95_us": 158.625, "p99_us": 268.125, "operations_per_measured_second": 9576.8193}
+        }
+      }
+    }
+  ],
+  "comparison_outcomes": {
+    "formatted": {
+      "d_signed_buckets": {"first": "win", "repeat": "win"},
+      "d_duplicates": {"first": "win", "repeat": "win"},
+      "d_wrap": {"first": "win", "repeat": "win"},
+      "d_reverse": {"first": "win", "repeat": "win"}
+    },
+    "monty17": {
+      "d_signed_buckets": {"first": "loss", "repeat": "win"},
+      "d_duplicates": {"first": "loss", "repeat": "win"},
+      "d_wrap": {"first": "loss", "repeat": "win"},
+      "d_reverse": {"first": "unclear", "repeat": "win"}
+    },
+    "monty18": {
+      "d_signed_buckets": {"first": "loss", "repeat": "win"},
+      "d_duplicates": {"first": "loss", "repeat": "win"},
+      "d_wrap": {"first": "loss", "repeat": "win"},
+      "d_reverse": {"first": "unclear", "repeat": "win"}
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Source and expected result parity",
+      "passed": true,
+      "detail": "Each source and result digest matched across every included process. The two installed SDK manifests differ only in _numeric.py."
+    },
+    {
+      "name": "Independent compiler checks",
+      "passed": true,
+      "detail": "The isolated branch passed 113 compiler tests plus 600 earlier numeric, 3,073 list and 792 Unicode comparisons."
+    },
+    {
+      "name": "Independent new cases",
+      "passed": true,
+      "detail": "The standalone and combined results overlap. The combined rerun repeats these cases and includes the sibling family.",
+      "isolated": {
+        "tag": "maps",
+        "checks": {"dictionaries": 512, "dict-outer-name": 512, "dict-transfer": 8, "all-key-value-pairs": 64},
+        "total": 1096,
+        "sha256": "f2465113440f521bb859569a47fff0889d14bdc97d77deda9f8fbc29661a51dc"
+      },
+      "combined": {
+        "tag": "language",
+        "checks": {
+          "strings": 512,
+          "branch-state": 512,
+          "branch-transfer": 8,
+          "dictionaries": 512,
+          "dict-outer-name": 512,
+          "dict-transfer": 8,
+          "all-key-value-pairs": 64
+        },
+        "total": 2128,
+        "sha256": "451bcee0380108ab510e12e36aee156ce469e36b5aed2e46e8d87751b60862f1"
+      }
+    },
+    {
+      "name": "Process-tree workloads",
+      "passed": true,
+      "detail": "All 32 independent runs used matching raw source digests and agreed on the full feed transcript for the respective workload."
+    },
+    {
+      "name": "Reconstructed digest",
+      "passed": true,
+      "detail": "Re-encoded all fixed sources and input/result pairs from the pinned data. Their digests match every process. Each 13-checkout total was rechecked from its raw samples."
+    }
+  ],
+  "verdict": "PASS",
+  "checkout_totals": {
+    "scope": "Inside the already-open pool, accumulate the first timed checkout for this specific source in each process and the subsequent checkouts in their measured order. Compare the eight-process medians at each count. The lead begins at the earliest count after which every measured prefix through the last is faster, including that count. Missing means the final prefix was not faster. This descriptive comparison depends on the input order and does not imply a crossover for other jobs.",
+    "programs": {
+      "d_signed_buckets": {
+        "median_cumulative_microseconds": {
+          "monty17": [107.4165, 201.104, 321.0205, 423.9165, 505.646, 617.084, 730.7925, 830.876, 968.0635, 1070.0015, 1183.959, 1267.6255, 1405.916],
+          "formatted": [47702.396, 95572.896, 142014.333, 188409.771, 237432.3125, 285665.041, 332647.021, 381246.4365, 431804.4575, 479010.1865, 525472.103, 573329.5205, 623257.9575],
+          "language": [2087.875, 2122.8335, 2148.854, 2171.25, 2192.4375, 2217.9585, 2243.6045, 2265.896, 2293.2295, 2317.084, 2340.063, 2361.3965, 2387.667],
+          "monty18": [101.7915, 197.8955, 313.375, 414.5835, 494.6045, 613.6465, 721.834, 825.334, 953.667, 1056.4585, 1160.6665, 1243.479, 1378.083]
+        },
+        "measured_lead_from_checkout": {"formatted": 1, "monty17": null, "monty18": null}
+      },
+      "d_duplicates": {
+        "median_cumulative_microseconds": {
+          "monty17": [92.1455, 182.021, 308.2285, 421.3545, 505.0215, 635.4995, 761.167, 869.874, 1033.9795, 1142.3755, 1263.063, 1354.438, 1518.4585],
+          "formatted": [47261.75, 94236.3745, 141251.541, 189004.521, 234905.0835, 280617.396, 326262.6455, 371822.0215, 421296.728, 468483.292, 516185.5415, 561439.3325, 608060.853],
+          "language": [1865.6455, 1904.416, 1937.249, 1961.936, 1981.873, 2010.894, 2036.2065, 2059.6025, 2093.061, 2117.707, 2143.207, 2163.4355, 2197.102],
+          "monty18": [96.458, 186.2085, 315.2295, 426.063, 501.521, 628.1875, 748.2705, 855.333, 1016.6665, 1126.3745, 1246.6675, 1328.98, 1488.604]
+        },
+        "measured_lead_from_checkout": {"formatted": 1, "monty17": null, "monty18": null}
+      },
+      "d_wrap": {
+        "median_cumulative_microseconds": {
+          "monty17": [99.125, 186.292, 298.896, 407.771, 485.2715, 597.209, 703.5215, 798.459, 952.6255, 1067.2715, 1173.9805, 1255.2505, 1381.063],
+          "formatted": [46815.8335, 94430.6245, 141372.333, 188963.2705, 237064.458, 283743.645, 330101.2285, 377509.603, 424319.186, 470557.3945, 518284.7285, 565994.3525, 614647.4355],
+          "language": [2120.8335, 2171.8335, 2205.6665, 2235.3125, 2258.5625, 2286.3535, 2319.125, 2341.7285, 2386.895, 2411.853, 2434.3945, 2454.457, 2487.374],
+          "monty18": [97.896, 191.5415, 303.0, 414.271, 494.229, 606.9995, 723.6665, 821.458, 969.833, 1075.3745, 1182.6675, 1266.0215, 1401.4795]
+        },
+        "measured_lead_from_checkout": {"formatted": 1, "monty17": null, "monty18": null}
+      },
+      "d_reverse": {
+        "median_cumulative_microseconds": {
+          "monty17": [1545.0205, 1653.2915, 1766.979, 1857.1245, 1937.5835, 2042.0835, 2149.708, 2242.166, 2353.2495, 2438.9365, 2539.1655, 2624.8115, 2722.02],
+          "formatted": [638299.0, 686147.854, 735864.145, 785584.3535, 834442.1865, 881676.7075, 930164.5825, 977055.6445, 1025073.7065, 1073807.3105, 1121854.748, 1169864.56, 1216528.3315],
+          "language": [2951.375, 3001.459, 3033.1045, 3058.3335, 3081.2085, 3104.4795, 3127.1875, 3146.854, 3174.917, 3199.0, 3221.8545, 3239.7295, 3274.0],
+          "monty18": [1521.229, 1631.104, 1737.875, 1862.0, 1971.6665, 2093.917, 2185.625, 2268.4375, 2383.833, 2483.4575, 2576.166, 2650.646, 2758.125]
+        },
+        "measured_lead_from_checkout": {"formatted": 1, "monty17": null, "monty18": null}
+      }
+    }
+  },
+  "original_program_density": {
+    "relevant_program": "dict_comp",
+    "scope": "The combined build measured both unchanged programs in the same series. This record reports the relevant one with the default Monty settings. No extra limits variant was timed.",
+    "method": "Four alternating-order runs retain 16 checkouts. Sample the parent and all descendant processes after allocation, the unchanged program, a scalar read or second dictionary, and an operation that requires ordinary WASIX. Report the median of the four phase totals in MiB. Each phase is a snapshot, not a peak. Shared pages can be counted in more than one process. Timings pool individual checkout observations.",
+    "programs": {
+      "dict_comp": {
+        "source_sha256": "2e99f33f51e031e81c7fcb984a50d2e36ce5d36f90d34d4d36e5aea66aeade68",
+        "results_sha256": "b3081ceecef52b179f104819877e8a33eb961ebb419f816aeabb4b0cb720992d",
+        "implementations": {
+          "monty17": {
+            "first_tier": "monty",
+            "stages": {
+              "baseline": {"physical_footprint_mib": 25.234878540039062, "rss_mib": 37.03125, "process_counts": [1, 1, 1, 1]},
+              "allocated": {"physical_footprint_mib": 57.97544479370117, "rss_mib": 104.6484375, "process_counts": [17, 17, 17, 17]},
+              "program": {"physical_footprint_mib": 60.76450729370117, "rss_mib": 138.703125, "process_counts": [17, 17, 17, 17]},
+              "second": {"physical_footprint_mib": 61.02231979370117, "rss_mib": 139.4609375, "process_counts": [17, 17, 17, 17]},
+              "transfer": {"physical_footprint_mib": 61.23325729370117, "rss_mib": 141.453125, "process_counts": [17, 17, 17, 17]},
+              "closed": {"physical_footprint_mib": 26.047401428222656, "rss_mib": 39.125, "process_counts": [1, 1, 1, 1]}
+            },
+            "latency": {
+              "acquire": {"n": 64, "p50_us": 139.396, "p95_us": 240.666, "p99_us": 1218.542, "operations_per_measured_second": 6205.2826},
+              "first": {"n": 64, "p50_us": 285.5625, "p95_us": 444.167, "p99_us": 528.541, "operations_per_measured_second": 3413.8652},
+              "second": {"n": 64, "p50_us": 84.938, "p95_us": 97.042, "p99_us": 98.5, "operations_per_measured_second": 11751.4811},
+              "transfer": {"n": 64, "p50_us": 81.9585, "p95_us": 100.542, "p99_us": 1268.209, "operations_per_measured_second": 9852.1591}
+            }
+          },
+          "formatted": {
+            "first_tier": "wasix",
+            "stages": {
+              "baseline": {"physical_footprint_mib": 23.320873260498047, "rss_mib": 34.53125, "process_counts": [1, 1, 1, 1]},
+              "allocated": {"physical_footprint_mib": 23.672435760498047, "rss_mib": 34.8828125, "process_counts": [1, 1, 1, 1]},
+              "program": {"physical_footprint_mib": 652.041088104248, "rss_mib": 857.359375, "process_counts": [1, 1, 1, 1]},
+              "second": {"physical_footprint_mib": 652.041088104248, "rss_mib": 857.359375, "process_counts": [1, 1, 1, 1]},
+              "transfer": {"physical_footprint_mib": 652.048900604248, "rss_mib": 857.3671875, "process_counts": [1, 1, 1, 1]},
+              "closed": {"physical_footprint_mib": 282.63403701782227, "rss_mib": 574.8359375, "process_counts": [1, 1, 1, 1]}
+            },
+            "latency": {
+              "acquire": {"n": 64, "p50_us": 0.875, "p95_us": 11.375, "p99_us": 16.917, "operations_per_measured_second": 486551.4148},
+              "first": {
+                "n": 64,
+                "p50_us": 41894.0625,
+                "p95_us": 1232137.333,
+                "p99_us": 1241407.125,
+                "operations_per_measured_second": 8.5379
+              },
+              "second": {"n": 64, "p50_us": 272.8125, "p95_us": 372.791, "p99_us": 425.667, "operations_per_measured_second": 3630.2786},
+              "transfer": {"n": 64, "p50_us": 118.958, "p95_us": 150.5, "p99_us": 195.75, "operations_per_measured_second": 8136.3282}
+            }
+          },
+          "language": {
+            "first_tier": "wasm",
+            "stages": {
+              "baseline": {"physical_footprint_mib": 23.31304931640625, "rss_mib": 34.53125, "process_counts": [1, 1, 1, 1]},
+              "allocated": {"physical_footprint_mib": 23.36773681640625, "rss_mib": 34.5859375, "process_counts": [1, 1, 1, 1]},
+              "program": {"physical_footprint_mib": 25.195953369140625, "rss_mib": 47.8046875, "process_counts": [1, 1, 1, 1]},
+              "second": {"physical_footprint_mib": 25.578754425048828, "rss_mib": 48.2109375, "process_counts": [1, 1, 1, 1]},
+              "transfer": {"physical_footprint_mib": 658.2910766601562, "rss_mib": 859.375, "process_counts": [1, 1, 1, 1]},
+              "closed": {"physical_footprint_mib": 284.07936096191406, "rss_mib": 577.875, "process_counts": [1, 1, 1, 1]}
+            },
+            "latency": {
+              "acquire": {"n": 64, "p50_us": 0.875, "p95_us": 10.5, "p99_us": 15.958, "operations_per_measured_second": 512336.0925},
+              "first": {"n": 64, "p50_us": 22.2085, "p95_us": 3589.542, "p99_us": 4223.5, "operations_per_measured_second": 3822.9209},
+              "second": {"n": 64, "p50_us": 17.0205, "p95_us": 2040.25, "p99_us": 2604.417, "operations_per_measured_second": 5963.8677},
+              "transfer": {
+                "n": 64,
+                "p50_us": 41868.792,
+                "p95_us": 1220379.209,
+                "p99_us": 1263066.333,
+                "operations_per_measured_second": 8.5533
+              }
+            }
+          },
+          "monty18": {
+            "first_tier": "monty",
+            "stages": {
+              "baseline": {"physical_footprint_mib": 25.438003540039062, "rss_mib": 37.25, "process_counts": [1, 1, 1, 1]},
+              "allocated": {"physical_footprint_mib": 59.66291046142578, "rss_mib": 105.65625, "process_counts": [17, 17, 17, 17]},
+              "program": {"physical_footprint_mib": 62.73322296142578, "rss_mib": 144.2265625, "process_counts": [17, 17, 17, 17]},
+              "second": {"physical_footprint_mib": 63.29572296142578, "rss_mib": 145.7890625, "process_counts": [17, 17, 17, 17]},
+              "transfer": {"physical_footprint_mib": 63.70978546142578, "rss_mib": 148.46875, "process_counts": [17, 17, 17, 17]},
+              "closed": {"physical_footprint_mib": 26.83645248413086, "rss_mib": 39.90625, "process_counts": [1, 1, 1, 1]}
+            },
+            "latency": {
+              "acquire": {"n": 64, "p50_us": 135.9375, "p95_us": 254.083, "p99_us": 1423.0, "operations_per_measured_second": 5847.1523},
+              "first": {"n": 64, "p50_us": 311.5, "p95_us": 499.375, "p99_us": 601.875, "operations_per_measured_second": 3133.9576},
+              "second": {"n": 64, "p50_us": 94.6245, "p95_us": 116.125, "p99_us": 199.0, "operations_per_measured_second": 10067.8399},
+              "transfer": {"n": 64, "p50_us": 97.458, "p95_us": 183.041, "p99_us": 1568.75, "operations_per_measured_second": 7902.2921}
+            }
+          }
+        }
+      }
+    },
+    "system_delta": {
+      "Pages stored in compressor": -96,
+      "Pages occupied by compressor": -63,
+      "Compressions": 0,
+      "Decompressions": 97,
+      "Swapins": 0,
+      "Swapouts": 0
+    },
+    "system_scope": "Page counts are system-wide changes over the density run on 16,384-byte pages. Processes can share pages. These counters cannot attribute activity to an individual program."
+  },
+  "verdict_scope": "PASS covers matched inputs, correctness and faster repeated use on this family. First use, total time at each count and memory after fallback are reported separately. Merge approval remains false."
+}

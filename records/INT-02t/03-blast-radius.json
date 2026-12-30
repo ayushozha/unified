@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02t",
+  "timestamp_utc": "2026-12-30T05:47:57+00:00",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_dictionaries.py"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A private fixed 2 MiB region holds 65,536 occupied flags, keys and values. Probes stop after a complete cycle or fuel exhaustion. Heavy collisions can cause earlier fallback.",
+      "verification": "Read all active and unused cells from fresh snapshots. Check last-write replacement, collisions, exact capacity, a missing key in a full table and a match in a full table."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Bounds read the enclosing names. Only the key and value see the private target. A fresh table belongs to each feed. The dictionary cannot escape into later operations.",
+      "verification": "Verify signed keys, the outer variable, first and later results, failed assertions, zero trips, callback order and ordinary WASIX transfer."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only checked signed integers enter the generated table. Every key and value runs inside the import-free guest, including on a duplicate. The table never calls user methods.",
+      "verification": "Exercise errors in repeated values, overflow, division by zero, invalid inputs, shadowed builtins and exhausted fuel."
+    },
+    "cross_platform_parity": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "The Python adapter experiment was run on macOS arm64.",
+      "verification": "The same Python checkout and transfer cases remain unverified on Linux x86_64 and Linux arm64."
+    },
+    "compiler_tier_compatibility": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Measurements use the archived native extension on macOS.",
+      "verification": "Separate LLVM and Singlepass execution of this adapter change remains unverified."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This isolated branch changes the opt-in Python adapter. The default WASIX path and the public checkout, engine and wire contracts are unchanged.",
+      "verification": "The two measured Python manifests differ only in _numeric.py. Their native extension hashes match. The combined candidate includes both the conditional text and temporary dictionary changes."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The combined build won all four repeat comparisons. No dictionary control recovered the initial cost by checkout 13. A later unsupported operation starts the interpreter.",
+      "verification": "Compare first and repeated checkouts in an open pool. Inspect memory before and after the additional unsupported operation."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "A reversal removes this local capability and restores delegation to WASIX without persistent data changes.",
+      "verification": "The binary diff from d97a240c through 31a864bd passed git apply --reverse --check."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "tools/test-compiler.sh maps",
+      "passed": true,
+      "summary": "The isolated SDK passed 113 compiler tests plus 600 numeric checks, 3,073 list checks and 792 Unicode checks."
+    },
+    {
+      "command": "python3.14 -B tools/language-oracles.py maps",
+      "passed": true,
+      "summary": "The standalone candidate passed 1,096 checks, including 512 counts, 512 outer-name comparisons, eight transfers and 64 full table snapshots."
+    },
+    {
+      "command": "tools/test-compiler.sh language",
+      "passed": true,
+      "summary": "The combined SDK passed 123 compiler tests and the same earlier numeric, list and Unicode checks."
+    },
+    {
+      "command": "python3.14 -B tools/language-oracles.py language",
+      "passed": true,
+      "summary": "The combined rerun passed 2,128 checks across both families. These overlap the independent checks."
+    },
+    {
+      "command": "tools/sdk-core-tests.sh language",
+      "passed": true,
+      "summary": "The separate SDK run passed 131 tests, including overlapping compiler coverage. All nine FastMCP compatibility checks passed."
+    },
+    {
+      "command": "ruff check --line-length 110 and ruff format --line-length 110",
+      "passed": true,
+      "summary": "The changed Python source and new test passed Ruff 0.17.8 at width 110."
+    }
+  ],
+  "revert_strategy": "git diff --binary d97a240c HEAD | git apply --reverse --index",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}
