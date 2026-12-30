@@ -4141,7 +4141,8 @@
         "records/INT-02a/02-experiment-and-benchmark.json",
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
-        "records/INT-02d/02-experiment-and-benchmark.json"
+        "records/INT-02d/02-experiment-and-benchmark.json",
+        "records/INT-02n/02-experiment-and-benchmark.json"
       ],
       "gaps": "The local lookup experiment skips the Python callback only before the first external grant. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },

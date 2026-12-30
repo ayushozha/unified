@@ -149,3 +149,5 @@ Replaced the project introduction with a simulation example, scoped inference me
 ## 2026-12-30 · INT-02n · Local lookup experiment
 
 `feat/int-02n-scope-lookups` delays the guest's missing-name hook until the first feed that grants an external name. The jointfinal native build with this change passed 52 checks. The same 10 new controls also passed on unmodified main. INT-02 keeps its existing status.
+
+[Nine isolated controls](../records/INT-02n/03-blast-radius.md) showed 34.4–36.6% lower median times on four loops that call builtins before any grant. The five other comparisons were inconclusive. The native binary was identical on both sides.
