@@ -349,6 +349,68 @@ fn a_deferred_function_that_is_ready_never_waits() {
     assert_eq!(env.as_ref(&store).value, 3);
 }
 
+/// The last escaped clone must keep its slot live after the registered
+/// function is gone, even if its suspended call was cancelled.
+#[test]
+fn an_escaped_async_handle_outlives_its_registration() {
+    fn read(store: &mut Store, handle: &AsyncEnv<i32>) -> i32 {
+        let env = FunctionEnv::new(store, ());
+        let handle = RefCell::new(handle.clone());
+        let reader = Function::new_typed_async(store, &env, move |_: &mut AsyncEnv<()>| {
+            let value = handle.borrow_mut().with_if_in_reach(|env| *env.data());
+            Deferred::ready(value.unwrap_or(-1))
+        });
+        reader.call(store, &[]).unwrap()[0].unwrap_i32()
+    }
+
+    for deferred in [false, true] {
+        for resume in [false, true] {
+            let mut store = Store::default();
+            let env = FunctionEnv::new(&mut store, 7_i32);
+            let escaped = Rc::new(RefCell::new(None));
+            let saved = escaped.clone();
+            let gate = Rc::new(Cell::new(false));
+            let ready = gate.clone();
+            let wait = if deferred {
+                Function::new_typed_async(&mut store, &env, move |cx: &mut AsyncEnv<i32>| {
+                    assert!(saved.replace(Some(cx.clone())).is_none());
+                    let mut pending = cx.clone();
+                    let gate = Gate(ready.clone());
+                    Deferred::pending(async move {
+                        gate.await;
+                        pending.with(|mut env| *env.data_mut() += 1);
+                    })
+                })
+            } else {
+                Function::new_typed_async(&mut store, &env, async move |cx: &mut AsyncEnv<i32>| {
+                    assert!(saved.replace(Some(cx.clone())).is_none());
+                    Gate(ready.clone()).await;
+                    cx.with(|mut env| *env.data_mut() += 1);
+                })
+            };
+            drop(env);
+            let mut call = Box::pin(wait.call_async(&mut store, &[]));
+            assert!(poll(&mut call).is_pending());
+            let mut retained = escaped.take().unwrap();
+            if resume {
+                gate.set(true);
+                assert!(matches!(poll(&mut call), Poll::Ready(Ok(_))));
+            }
+            drop(call);
+            drop(wait);
+            store.reclaim();
+            assert_eq!(store.object_stats().live_functions, 0);
+            assert_eq!(store.object_stats().live_function_environments, 1);
+            assert_eq!(retained.with_if_in_reach(|_| ()), None);
+            assert_eq!(read(&mut Store::default(), &retained), -1);
+            assert_eq!(read(&mut store, &retained), if resume { 8 } else { 7 });
+            drop(retained);
+            store.reclaim();
+            assert_eq!(store.object_stats().live_function_environments, 0);
+        }
+    }
+}
+
 /// A guest waits for the future of a function that returns
 /// `Deferred::pending`. The future reaches the store through a clone of the
 /// `AsyncEnv` the function was called with.

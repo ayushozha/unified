@@ -49,6 +49,13 @@ use crate::{
 /// outlives the borrow its function was given: the one of
 /// [`Deferred::pending`]. No two handles have the store at once: `with`
 /// panics inside another `with`.
+///
+/// Even a clone stays on the owning thread.
+///
+/// ```compile_fail,E0277
+/// fn require_send<T: Send>() {}
+/// require_send::<wasmer_engine::AsyncEnv<()>>();
+/// ```
 pub struct AsyncEnv<T> {
     env: AsyncOwner<T>,
     store_id: StoreId,
