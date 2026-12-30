@@ -14,6 +14,9 @@ from ._native import Program
 MAX_SOURCE = 2048
 MAX_NODES = 192
 MAX_VARS = 32
+MAX_ARGS = 64
+# One count and a full set of scalar inputs must fit beside the saved rows.
+MAX_ITEMS = MAX_ARGS - MAX_VARS - 1
 MAX_EXCHANGES = 4096
 PAGE = 65536
 LIST_PAGES = 32
@@ -88,7 +91,13 @@ _COMPARE = {
 
 
 def list_call(node):
-    return isinstance(node, ast.Call) and len(node.args) == 1 and isinstance(node.args[0], ast.ListComp)
+    if not isinstance(node, ast.Call) or len(node.args) != 1:
+        return False
+    return isinstance(node.args[0], ast.ListComp) or (
+        isinstance(node.func, ast.Name)
+        and node.func.id in ("sum", "len")
+        and isinstance(node.args[0], ast.Name)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +112,9 @@ class Plan:
     returns: bool
     row: struct.Struct | None = None
     reducers: tuple[str, ...] = ()
+    array: str | None = None
+    initialize: bool = False
+    returns_array: bool = False
 
     def run(self, scope, bindings):
         if self.uses_range and ("range" in scope or "range" in bindings):
@@ -114,6 +126,14 @@ class Plan:
         args = [scope.get(key) for key in self.reads]
         if not all(map(integer, args)):
             raise Unsupported
+        if self.array and not self.initialize:
+            prior = scope.get(self.array)
+            if type(prior) is not list or len(prior) > MAX_ITEMS or not all(map(integer, prior)):
+                raise Unsupported
+            if any(value is prior and key != self.array for key, value in scope.items()):
+                raise Unsupported
+            args.extend((len(prior), *prior))
+            args.extend([0] * (MAX_ITEMS - len(prior)))
         try:
             world = self.program.create()
             result = world.call("run", *args)
@@ -131,7 +151,17 @@ class Plan:
                 raise TooManyCalls
             return {}, view
         n = len(self.writes)
-        return dict(zip(self.writes, values[:n], strict=True)), values[n:]
+        updates = dict(zip(self.writes, values[:n], strict=True))
+        if self.array:
+            size = updates[self.array]
+            if not 0 <= size <= MAX_ITEMS:
+                raise Unsupported
+            with memoryview(world.snapshot()) as view:
+                items = list(struct.unpack_from(f"<{size}q", view, 8))
+            updates[self.array] = items
+            if self.returns_array:
+                return updates, (items.copy(),)
+        return updates, values[n:]
 
 
 class Lower:
@@ -143,6 +173,8 @@ class Lower:
         self.loops = 0
         self.reducers = set()
         self.private = {}
+        self.array = None
+        self.initialize = False
         self.stream = None
         self.body = []
 
@@ -154,6 +186,8 @@ class Lower:
         return self.slots[key]
 
     def read(self, key):
+        if key == self.array:
+            raise Unsupported
         if key in self.private:
             return self.private[key]
         if key not in self.writes:
@@ -161,6 +195,8 @@ class Lower:
         return f"(local.get {self.slot(key)})"
 
     def write(self, key, value):
+        if key == self.array:
+            raise Unsupported
         self.writes[key] = self.slot(key)
         self.body.append(f"(local.set {self.slot(key)} {value})")
 
@@ -173,6 +209,14 @@ class Lower:
         return f"(call {helper.split()[1]} {x} {y})"
 
     def expr(self, node):
+        if list_call(node) and isinstance(node.args[0], ast.Name):
+            if node.keywords:
+                raise Unsupported
+            reducer = name(node.func)
+            self.reducers.add(reducer)
+            count = self.sequence(name(node.args[0]))
+            size = f"(local.get {count})"
+            return size if reducer == "len" else self.sum_rows(size, self.slot(object()))
         if isinstance(node, ast.Name):
             return self.read(name(node))
         if isinstance(node, ast.Constant) and integer(node.value):
@@ -185,7 +229,17 @@ class Lower:
 
     def statement(self, node):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            self.write(name(node.targets[0]), self.value(node.value))
+            target = name(node.targets[0])
+            if isinstance(node.value, ast.List):
+                if len(node.value.elts) > MAX_ITEMS:
+                    raise Unsupported
+                values = [self.expr(item) for item in node.value.elts]
+                count = self.sequence(target, initialize=True)
+                self.body.append(f"(local.set {count} (i64.const 0))")
+                for value in values:
+                    self.push(count, value)
+            else:
+                self.write(target, self.value(node.value))
         elif isinstance(node, ast.AugAssign):
             key = name(node.target)
             self.write(key, self.binary(type(node.op), self.read(key), self.value(node.value)))
@@ -200,6 +254,8 @@ class Lower:
             self.body.append(f"(if (i32.eqz {check}) (then unreachable))")
         elif isinstance(node, ast.Expr) and self.stream is not None:
             self.record(node.value)
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            self.append(node.value)
         elif isinstance(node, ast.For) and not node.orelse:
             self.for_range(node)
         else:
@@ -246,7 +302,7 @@ class Lower:
 
     def value(self, node):
         """Consume a temporary list before another expression can reuse its storage."""
-        if not list_call(node):
+        if not list_call(node) or not isinstance(node.args[0], ast.ListComp):
             return self.expr(node)
         reducer, comp = name(node.func), node.args[0]
         if reducer not in ("len", "sum") or node.keywords or len(comp.generators) != 1:
@@ -292,10 +348,13 @@ class Lower:
         if reducer == "len":
             return size
 
-        # Sum in a second pass, after every list element evaluated successfully.
-        total = self.slot((self.loops, "total"))
+        return self.sum_rows(size, i)
+
+    def sum_rows(self, size, i):
+        # Both kinds of integer lists have a length followed by packed i64s.
+        total = self.slot(object())
         pos = f"(local.get {i})"
-        element = f"(i64.load offset={base} (i32.mul (i32.wrap_i64 {pos}) (i32.const {stride})))"
+        element = f"(i64.load offset=8 (i32.mul (i32.wrap_i64 {pos}) (i32.const 8)))"
         add = self.binary(ast.Add, f"(local.get {total})", element)
         self.body.append(f"""(local.set {total} (i64.const 0)) (local.set {i} (i64.const 0))
             (block (br_if 0 (i64.eqz {size})) (loop
@@ -303,6 +362,52 @@ class Lower:
             (local.set {i} (i64.add {pos} (i64.const 1)))
             (br_if 0 (i64.lt_u {pos} {size}))))""")
         return f"(local.get {total})"
+
+    def sequence(self, key, *, initialize=False):
+        # The list owns its local (a live count) and the whole memory page.
+        # Never let a scalar read or assignment use that local as an integer.
+        if self.loops or self.stream is not None:
+            raise Unsupported
+        if self.array is None:
+            if key in self.slots:
+                raise Unsupported
+            self.array = key
+            self.initialize = initialize
+            self.writes[key] = self.slot(key)
+        elif self.array != key or initialize:
+            raise Unsupported
+        return self.writes[key]
+
+    def push(self, count, value):
+        size = f"(local.get {count})"
+        self.body.append(f"""(if (i64.ge_u {size} (i64.const {MAX_ITEMS})) (then unreachable))
+            (i64.store offset=8 (i32.mul (i32.wrap_i64 {size}) (i32.const 8)) {value})
+            (local.set {count} (i64.add {size} (i64.const 1)))""")
+
+    def append(self, call):
+        if (
+            not isinstance(call.func, ast.Attribute)
+            or call.func.attr != "append"
+            or len(call.args) != 1
+            or call.keywords
+        ):
+            raise Unsupported
+        self.push(self.sequence(name(call.func.value)), self.expr(call.args[0]))
+
+    def restore_rows(self, count):
+        # Restore the complete active prefix. Never evaluate user expressions
+        # on padding, or let the count select an address outside this region.
+        rows = [
+            f"""(br_if 0 (i64.eq (local.get $n) (i64.const {i})))
+            (i64.store (i32.const {8 * (i + 1)}) (local.get $x{i}))"""
+            for i in range(MAX_ITEMS)
+        ]
+        self.body.insert(
+            0,
+            f"""(if (i64.gt_u (local.get $n) (i64.const {MAX_ITEMS})) (then unreachable))
+            (local.set {count} (local.get $n)) (block {" ".join(rows)})""",
+        )
+        return " (param $n i64)" + "".join(f" (param $x{i} i64)" for i in range(MAX_ITEMS))
 
     def call_args(self, call):
         tool = name(call.func)
@@ -362,9 +467,19 @@ class Lower:
             last = body.pop().value
         for node in body:
             self.statement(node)
+        returns_array = isinstance(last, ast.Name) and last.id == self.array
         if self.stream is not None:
             tool, keys = self.call
             extra = ["(i64.extend_i32_u (local.get $count))"]
+        elif isinstance(last, ast.Call) and isinstance(last.func, ast.Attribute):
+            if target is not None:
+                # Assigning the result of append must bind Python None.
+                raise Unsupported
+            self.append(last)
+            returns = False
+            extra = []
+        elif returns_array:
+            extra = []
         elif isinstance(last, ast.Call) and not list_call(last):
             tool, keys, extra = self.call_args(last)
         elif last is not None:
@@ -382,6 +497,14 @@ class Lower:
         elif not (out or tool):
             raise Unsupported
         pages = LIST_PAGES if self.reducers else 0
+        if self.array:
+            if tool or self.loops or self.stream is not None:
+                raise Unsupported
+            pages = 1
+            count = self.writes[self.array]
+            if not self.initialize:
+                params += self.restore_rows(count)
+            self.body.append(f"(i64.store (i32.const 0) (local.get {count}))")
         if self.stream is not None:
             pages = (MAX_EXCHANGES * self.row.size + PAGE - 1) // PAGE
             local += " (local $count i32) (local $offset i32)"
@@ -400,6 +523,9 @@ class Lower:
             returns,
             self.row if self.stream else None,
             tuple(sorted(self.reducers)),
+            self.array,
+            self.initialize,
+            returns_array,
         )
 
 

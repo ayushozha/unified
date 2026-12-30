@@ -1,0 +1,715 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02o",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "timestamp_utc": "2026-12-30T03:14:59+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64",
+    "host_python": "3.14"
+  },
+  "reproduce_command": "bash records/INT-02o/reproduce.sh",
+  "scope": "One 32-client mutable-list density scenario and six separate held-out interactions. Do not include these controls in the original program suite score.",
+  "method": "Six density rounds reverse the four-runtime ordering on alternate rounds. Warm both operations once, open 32 independent checkouts and perform eight serial rounds of appends and full sums. Each round checks all 256 replies. Report the median across rounds of each round statistic. Throughput divides all operations by measured update time. Upper percentiles use nearest rank.",
+  "held_out_method": "Four separate processes per implementation reverse runtime and case order on alternate rounds. Every held-out case starts 12 sessions per process and performs 12 updates per session. Checkout includes entering a session through the first reply. The 48 checkout and 576 update samples include first-use compilation. First use per case has four samples and is descriptive only. Throughput excludes teardown and pool creation.",
+  "memory": "Process-tree proc_pid_rusage physical footprint and RSS in MiB. Dirty means all 32 sessions live after the eighth sweep. These are snapshots, not peaks. Shared pages can count multiple times in RSS. Compression changes are system-wide with 16,384-byte pages.",
+  "system_delta": {
+    "Pages stored in compressor": -521,
+    "Pages occupied by compressor": -183,
+    "Compressions": 0,
+    "Decompressions": 523,
+    "Swapins": 0,
+    "Swapouts": 0
+  },
+  "provenance": {
+    "base": "7dcb2fcf3f3c7b66c8599704ebaf7a12f481b8e1",
+    "source": "af63d0a51443a231e821f46674a42760c804b49f",
+    "stack": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "426473609329e3f21a0d64281de65de0ffb2d7aa"
+    ],
+    "patches": {
+      "jointfix-7518b2b42.patch": "25531bab0513ec767ffd0e105481fe3bde9ac32e84b9ca87a8e82c9cea42e93d",
+      "jointfix-27bc66fa6.patch": "348be5ca9e97680ef8de9fc3610c16304956e8d2eb0d2de45067f05dd934cc13",
+      "jointfix-601f61e4f.patch": "a6aeaa66e205032c4eacdaa2b74acfa340704f732a62f128f18b495d3c9c9207",
+      "jointfix-3a8b404db.patch": "c0fe8d707504667b6cadd35d934ff0940f4ed5b3a89ae3def410d7d3a5a09253",
+      "engine-host-inline.patch": "7af91ed3dd86b5aa92dfa36f01eff21350660a138fb66ca722a09f9d89fb9dad",
+      "engine-interrupt-inline.patch": "498158fbd9c62ab05273163a1b89ab67179ce3a7d24bbd1da1830e07011cde30",
+      "engine-async-combined.patch": "e377a19fc6906787bd8bdc39a0377b5b7d457492eb16c82ff1a78982fd46a188",
+      "engine-bounded-borrow.patch": "f2a5e949f1bbea88e3c3c8726d6b3a4ce43d606be74e7e271f9ff87e58a460f7",
+      "engine-ownership.patch": "7db15b2d5aecae0838339735e69471a1a090585e1a7a7e282e914d982c53b2fe",
+      "final64-4a53cb9b8.patch": "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "final64-127a5eb59.patch": "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "final64-23055ce06.patch": "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7",
+      "engine-export-lookup.patch": "12d7ff6bfb4057ac54a3a60a7e6d33d00196377750a37f83a6a3bd3065a98782",
+      "sdk-slot-apply.patch": "0fee75fa05fac5fe8c9ac7910ce0c490bf57326e845cc9261c8510bf94972e81",
+      "sdk-slot-graph.patch": "1cb6dad803b0d34c1a8798d03b3dc7d3ef847abafcb75e87b07a3d8bb56e2410",
+      "sdk-dylink-test-compat.patch": "693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d",
+      "listfast-list.patch": "18a6f2f5c92056e6f94500afe63629e55ee3217f5e4a9b8576b7f18ab561fa03",
+      "state-state.patch": "c48f68ff4d8dcfe8f3462895e9a3de4e37a2f77093bdf593b323c415909e4c4d"
+    },
+    "native_sha256": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+    "python_manifest_difference": {
+      "_numeric.py": {
+        "before": "6107ce941652ff95b261759eac46b66fbe50f994faab7c3c73b935b65ce49881",
+        "after": "4c851a22575ca98635f4f04b410d83605878d767563c6d81c03ce0866e498aa4"
+      },
+      "_records.py": {
+        "before": "ebf86aa93a09cd91d8e965af6ea26daefc0aa06804e7fc43061e54cc6ce848de",
+        "after": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62"
+      },
+      "compiled.py": {
+        "before": "88763d4f60917f6be2eec71e27f13c187a3753a598bf24f866bfc5f2fa503d51",
+        "after": "61826485688e73b3087f5f453558006029daf09134560b9a4f88ccc203e0ccaf"
+      }
+    },
+    "input_sha256": {
+      "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+      "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+      "tools/list-density.py": "a87cfb47af732eafb87283566bdfd3a61c47722cd5be1c51a3d46eaaa11a4e42",
+      "tools/list-session-driver.py": "ced55c506cc250bbe841ad64bb5eaaf083adc443eb6c597c52588f88f559ce8a",
+      "tools/list-session-score.py": "eabbb8f68cc1d4dde27313d709c907c4f2fc41ce526b85e16f1f21ecd39658f0",
+      "raw/python/measure-density.py": "1d7c545cf0fa0aa260ed54d3d2482706510fff7148380552d0955ffb8d3dea20",
+      "raw/python/measure-density-list.py": "b312e4262fd99da8746b70c90392774c103d82c152b6646e6e1f508c3c1177d9",
+      "raw/python/binary-jointfinal.json": "a743e6eac826af49700fce403e27bdda7661321aa08192ce0fbdaa7b0369d4f8",
+      "raw/python/binary-state.json": "325ad7f88b8f6aa2e40a0143176970de0c53b87a5bd9a4cd7ef9cf69b5a9187f"
+    },
+    "report_sha256": {
+      "density-state.csv": "2115a41bbba46b40530f920f1ac1e40230ee14d41487963b50455ed9b4a377d6",
+      "held-lists-state-vs-jointfinal.csv": "5e55f4ce818209a557d9aa51e5f07a67a9b62454cd8e8b21a5ff7fe74565ef5e",
+      "held-lists-state-vs-monty17.csv": "7a0a3162e67e7e4de23ec7424d839eebce448b580d31ffc59c1dbe5fd3adaffd",
+      "held-lists-state-vs-monty18.csv": "cc909a982b145b0dcd343e20425e412f6dd8a3acaf3da22f8521ba6cc3199e10",
+      "state-state-oracles.json": "b617d26b2b4441a90a27d10019776e09b686d1067ccc5d77ba284b8e069e71e5",
+      "list-properties-state.json": "946fb15f2049d820058f837a85072152744322b854ea426556099329dbc04082"
+    },
+    "verification_sha256": {
+      "state-oracles.py": "00427cb00b3ac84720b90dff218318eb17b050497d8521ad06eb2d8dceccd6f9",
+      "list-properties.py": "7949c777b0c78f28bdc386da1d3850cc750d3c382cf87680fbdc22bf28836829",
+      "state-overlay.sh": "7ca0c6e5f63cd29e482ae9f26821eeb0532712653244e44b4f4208b8270fe72a"
+    },
+    "density_digest": "053860b39252b975911608de9d13ed6a616d0cfd24af28b2a8cb0ac9d4102e95",
+    "held_out_digests": {
+      "balance": "4fc8a3e85bc819d065da44ed09872993cbdda4ed80a7defbb6894b38c74a4114",
+      "length": "7df9692786b64949d243a59958c18ca36b9f1aaf42fe4a76b5623f0e0abf000a",
+      "floor": "000c3c7bbda4a969bea640e320465a690dea06d7f4e756c06b88ecbf2676ef51",
+      "remainder": "98f43393bc83c2b9b483570571ad00e56ceee45466da5b39d19542f50e55d108",
+      "snapshot": "78a116c743aa4acfab69bc6d70999eb8f75629a29ef58b17d106b151e2cffa28",
+      "two_passes": "7553aeb1504966b0bfd9da9edf3a6d4f6665af9d2e4d26befc83eb3fbf8ff3e0"
+    }
+  },
+  "baseline_metrics": {
+    "density": {
+      "label": "jointfinal",
+      "clients": 32,
+      "processes": 1,
+      "rounds": 6,
+      "updates": 1536,
+      "standby_phys_mib": 995.221806,
+      "standby_rss_mib": 1204.960938,
+      "dirty_phys_mib": 995.245243,
+      "dirty_rss_mib": 1204.992188,
+      "closed_phys_mib": 480.470535,
+      "closed_rss_mib": 809.015625,
+      "baseline_phys_mib": 20.148975,
+      "baseline_rss_mib": 31.046875,
+      "allocate_p50_us": 42032.44825,
+      "allocate_p95_us": 43668.125,
+      "allocate_p99_us": 44767.542,
+      "one_full_sweep_p50_us": 3077.229,
+      "one_full_sweep_p95_us": 6171.0625,
+      "one_full_sweep_p99_us": 6171.0625,
+      "turns_p50_us": 96.61475,
+      "turns_p95_us": 186.8125,
+      "turns_p99_us": 251.125,
+      "updates_per_measured_second": 8964.414
+    },
+    "held_out": {
+      "balance": {
+        "first_per_case_p50_us": 640716.0205,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41336.521,
+          "p95_us": 43137.458,
+          "p99_us": 1240682.25,
+          "ops_per_measured_second": 10.932
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 107.2705,
+          "p95_us": 157.25,
+          "p99_us": 215.125,
+          "ops_per_measured_second": 8729.194
+        }
+      },
+      "length": {
+        "first_per_case_p50_us": 40957.729,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41081.979,
+          "p95_us": 41598.625,
+          "p99_us": 42273.041,
+          "ops_per_measured_second": 24.32
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 113.896,
+          "p95_us": 154.667,
+          "p99_us": 172.75,
+          "ops_per_measured_second": 8372.093
+        }
+      },
+      "floor": {
+        "first_per_case_p50_us": 41170.2705,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41136.521,
+          "p95_us": 43936.75,
+          "p99_us": 45309.042,
+          "ops_per_measured_second": 24.087
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 129.25,
+          "p95_us": 176.375,
+          "p99_us": 199.583,
+          "ops_per_measured_second": 7356.067
+        }
+      },
+      "remainder": {
+        "first_per_case_p50_us": 41472.1455,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41275.833,
+          "p95_us": 45155.292,
+          "p99_us": 46680.5,
+          "ops_per_measured_second": 23.903
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 130.0415,
+          "p95_us": 185.5,
+          "p99_us": 238.167,
+          "ops_per_measured_second": 7205.05
+        }
+      },
+      "snapshot": {
+        "first_per_case_p50_us": 41484.1875,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41268.959,
+          "p95_us": 42579.584,
+          "p99_us": 44977.333,
+          "ops_per_measured_second": 24.13
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 101.0,
+          "p95_us": 145.25,
+          "p99_us": 169.458,
+          "ops_per_measured_second": 9302.463
+        }
+      },
+      "two_passes": {
+        "first_per_case_p50_us": 629259.979,
+        "checkout": {
+          "n": 48,
+          "p50_us": 41307.146,
+          "p95_us": 46294.333,
+          "p99_us": 1239819.833,
+          "ops_per_measured_second": 10.979
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 138.896,
+          "p95_us": 198.084,
+          "p99_us": 226.75,
+          "ops_per_measured_second": 6783.038
+        }
+      }
+    }
+  },
+  "candidate_metrics": {
+    "density": {
+      "label": "state",
+      "clients": 32,
+      "processes": 1,
+      "rounds": 6,
+      "updates": 1536,
+      "standby_phys_mib": 23.336578,
+      "standby_rss_mib": 45.726562,
+      "dirty_phys_mib": 23.336578,
+      "dirty_rss_mib": 45.726562,
+      "closed_phys_mib": 23.289703,
+      "closed_rss_mib": 45.710938,
+      "baseline_phys_mib": 20.336475,
+      "baseline_rss_mib": 31.234375,
+      "allocate_p50_us": 16.80225,
+      "allocate_p95_us": 35.479,
+      "allocate_p99_us": 122.354,
+      "one_full_sweep_p50_us": 568.09375,
+      "one_full_sweep_p95_us": 675.6875,
+      "one_full_sweep_p99_us": 675.6875,
+      "turns_p50_us": 16.958,
+      "turns_p95_us": 20.542,
+      "turns_p99_us": 24.542,
+      "updates_per_measured_second": 56440.185
+    },
+    "held_out": {
+      "balance": {
+        "first_per_case_p50_us": 2187.375,
+        "checkout": {
+          "n": 48,
+          "p50_us": 20.625,
+          "p95_us": 1710.792,
+          "p99_us": 3355.916,
+          "ops_per_measured_second": 4694.856
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 17.709,
+          "p95_us": 23.75,
+          "p99_us": 72.0,
+          "ops_per_measured_second": 28685.686
+        }
+      },
+      "length": {
+        "first_per_case_p50_us": 1019.208,
+        "checkout": {
+          "n": 48,
+          "p50_us": 19.8755,
+          "p95_us": 915.541,
+          "p99_us": 1128.917,
+          "ops_per_measured_second": 9635.174
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 18.4165,
+          "p95_us": 25.292,
+          "p99_us": 49.084,
+          "ops_per_measured_second": 31168.305
+        }
+      },
+      "floor": {
+        "first_per_case_p50_us": 1446.333,
+        "checkout": {
+          "n": 48,
+          "p50_us": 20.7915,
+          "p95_us": 1433.458,
+          "p99_us": 1881.084,
+          "ops_per_measured_second": 6718.884
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 18.167,
+          "p95_us": 23.834,
+          "p99_us": 33.791,
+          "ops_per_measured_second": 28272.639
+        }
+      },
+      "remainder": {
+        "first_per_case_p50_us": 1709.917,
+        "checkout": {
+          "n": 48,
+          "p50_us": 20.9375,
+          "p95_us": 1663.375,
+          "p99_us": 1928.25,
+          "ops_per_measured_second": 6034.225
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 17.625,
+          "p95_us": 24.166,
+          "p99_us": 34.917,
+          "ops_per_measured_second": 30085.007
+        }
+      },
+      "snapshot": {
+        "first_per_case_p50_us": 1081.8335,
+        "checkout": {
+          "n": 48,
+          "p50_us": 20.2705,
+          "p95_us": 915.417,
+          "p99_us": 1381.791,
+          "ops_per_measured_second": 8885.062
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 17.334,
+          "p95_us": 23.334,
+          "p99_us": 35.583,
+          "ops_per_measured_second": 32320.432
+        }
+      },
+      "two_passes": {
+        "first_per_case_p50_us": 1573.2915,
+        "checkout": {
+          "n": 48,
+          "p50_us": 19.292,
+          "p95_us": 1086.083,
+          "p99_us": 2323.833,
+          "ops_per_measured_second": 6780.662
+        },
+        "turn": {
+          "n": 576,
+          "p50_us": 18.75,
+          "p95_us": 24.5,
+          "p99_us": 78.667,
+          "ops_per_measured_second": 26222.292
+        }
+      }
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "version": "1.7.0",
+      "density": {
+        "label": "monty17",
+        "clients": 32,
+        "processes": 33,
+        "rounds": 6,
+        "updates": 1536,
+        "standby_phys_mib": 92.028511,
+        "standby_rss_mib": 229.1875,
+        "dirty_phys_mib": 97.090919,
+        "dirty_rss_mib": 237.65625,
+        "closed_phys_mib": 24.867691,
+        "closed_rss_mib": 37.992188,
+        "baseline_phys_mib": 23.898918,
+        "baseline_rss_mib": 35.710938,
+        "allocate_p50_us": 2163.104,
+        "allocate_p95_us": 2815.313,
+        "allocate_p99_us": 3378.687,
+        "one_full_sweep_p50_us": 2098.55225,
+        "one_full_sweep_p95_us": 3133.729,
+        "one_full_sweep_p99_us": 3133.729,
+        "turns_p50_us": 63.68775,
+        "turns_p95_us": 97.2085,
+        "turns_p99_us": 108.0005,
+        "updates_per_measured_second": 14573.2
+      },
+      "held_out": {
+        "balance": {
+          "first_per_case_p50_us": 1628.688,
+          "checkout": {
+            "n": 48,
+            "p50_us": 60.708,
+            "p95_us": 79.167,
+            "p99_us": 3776.25,
+            "ops_per_measured_second": 4914.57
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 46.6245,
+            "p95_us": 64.917,
+            "p99_us": 97.625,
+            "ops_per_measured_second": 19963.367
+          }
+        },
+        "length": {
+          "first_per_case_p50_us": 58.187,
+          "checkout": {
+            "n": 48,
+            "p50_us": 55.7705,
+            "p95_us": 62.583,
+            "p99_us": 68.667,
+            "ops_per_measured_second": 18073.412
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 45.125,
+            "p95_us": 56.917,
+            "p99_us": 61.417,
+            "ops_per_measured_second": 21213.263
+          }
+        },
+        "floor": {
+          "first_per_case_p50_us": 58.9165,
+          "checkout": {
+            "n": 48,
+            "p50_us": 56.7085,
+            "p95_us": 63.0,
+            "p99_us": 66.292,
+            "ops_per_measured_second": 17750.672
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 50.8125,
+            "p95_us": 60.167,
+            "p99_us": 74.5,
+            "ops_per_measured_second": 19769.207
+          }
+        },
+        "remainder": {
+          "first_per_case_p50_us": 61.9375,
+          "checkout": {
+            "n": 48,
+            "p50_us": 57.875,
+            "p95_us": 70.584,
+            "p99_us": 76.833,
+            "ops_per_measured_second": 17179.665
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 50.9165,
+            "p95_us": 61.042,
+            "p99_us": 71.709,
+            "ops_per_measured_second": 19674.49
+          }
+        },
+        "snapshot": {
+          "first_per_case_p50_us": 79.6455,
+          "checkout": {
+            "n": 48,
+            "p50_us": 58.333,
+            "p95_us": 76.5,
+            "p99_us": 101.417,
+            "ops_per_measured_second": 16592.014
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 47.188,
+            "p95_us": 61.25,
+            "p99_us": 68.459,
+            "ops_per_measured_second": 20230.786
+          }
+        },
+        "two_passes": {
+          "first_per_case_p50_us": 1329.2085,
+          "checkout": {
+            "n": 48,
+            "p50_us": 58.792,
+            "p95_us": 81.625,
+            "p99_us": 2738.333,
+            "ops_per_measured_second": 5952.224
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 53.75,
+            "p95_us": 66.292,
+            "p99_us": 92.708,
+            "ops_per_measured_second": 17882.775
+          }
+        }
+      }
+    },
+    {
+      "version": "1.8.0b.4",
+      "density": {
+        "label": "monty18",
+        "clients": 32,
+        "processes": 33,
+        "rounds": 6,
+        "updates": 1536,
+        "standby_phys_mib": 93.997295,
+        "standby_rss_mib": 235.710938,
+        "dirty_phys_mib": 97.880108,
+        "dirty_rss_mib": 244.453125,
+        "closed_phys_mib": 25.070816,
+        "closed_rss_mib": 38.195312,
+        "baseline_phys_mib": 23.906731,
+        "baseline_rss_mib": 35.734375,
+        "allocate_p50_us": 2225.88525,
+        "allocate_p95_us": 2841.3745,
+        "allocate_p99_us": 3570.8125,
+        "one_full_sweep_p50_us": 2132.27075,
+        "one_full_sweep_p95_us": 3276.229,
+        "one_full_sweep_p99_us": 3276.229,
+        "turns_p50_us": 64.55225,
+        "turns_p95_us": 101.354,
+        "turns_p99_us": 117.4375,
+        "updates_per_measured_second": 14419.133
+      },
+      "held_out": {
+        "balance": {
+          "first_per_case_p50_us": 1349.6875,
+          "checkout": {
+            "n": 48,
+            "p50_us": 62.229,
+            "p95_us": 84.125,
+            "p99_us": 2798.292,
+            "ops_per_measured_second": 5753.441
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 47.375,
+            "p95_us": 63.792,
+            "p99_us": 87.625,
+            "ops_per_measured_second": 19790.559
+          }
+        },
+        "length": {
+          "first_per_case_p50_us": 63.2505,
+          "checkout": {
+            "n": 48,
+            "p50_us": 55.958,
+            "p95_us": 64.75,
+            "p99_us": 65.875,
+            "ops_per_measured_second": 17839.721
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 45.6875,
+            "p95_us": 58.292,
+            "p99_us": 65.083,
+            "ops_per_measured_second": 20920.103
+          }
+        },
+        "floor": {
+          "first_per_case_p50_us": 56.6875,
+          "checkout": {
+            "n": 48,
+            "p50_us": 55.0415,
+            "p95_us": 67.333,
+            "p99_us": 72.791,
+            "ops_per_measured_second": 17735.901
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 51.917,
+            "p95_us": 61.667,
+            "p99_us": 71.667,
+            "ops_per_measured_second": 19354.081
+          }
+        },
+        "remainder": {
+          "first_per_case_p50_us": 60.083,
+          "checkout": {
+            "n": 48,
+            "p50_us": 56.6665,
+            "p95_us": 61.625,
+            "p99_us": 63.75,
+            "ops_per_measured_second": 17761.365
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 50.917,
+            "p95_us": 59.75,
+            "p99_us": 65.875,
+            "ops_per_measured_second": 19972.419
+          }
+        },
+        "snapshot": {
+          "first_per_case_p50_us": 71.875,
+          "checkout": {
+            "n": 48,
+            "p50_us": 59.646,
+            "p95_us": 84.542,
+            "p99_us": 99.459,
+            "ops_per_measured_second": 16386.218
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 46.667,
+            "p95_us": 59.542,
+            "p99_us": 71.042,
+            "ops_per_measured_second": 20306.295
+          }
+        },
+        "two_passes": {
+          "first_per_case_p50_us": 1266.812,
+          "checkout": {
+            "n": 48,
+            "p50_us": 59.229,
+            "p95_us": 96.75,
+            "p99_us": 2594.75,
+            "ops_per_measured_second": 6097.532
+          },
+          "turn": {
+            "n": 576,
+            "p50_us": 53.9165,
+            "p95_us": 65.875,
+            "p99_us": 93.625,
+            "ops_per_measured_second": 17948.464
+          }
+        }
+      }
+    }
+  ],
+  "held_out_outcomes": {
+    "monty17": {
+      "checkout": {
+        "median_wins": 6,
+        "p95_slower": 6,
+        "p99_slower": 4
+      },
+      "turn": {
+        "median_wins": 6,
+        "p95_slower": 0,
+        "p99_slower": 0
+      }
+    },
+    "monty18": {
+      "checkout": {
+        "median_wins": 6,
+        "p95_slower": 6,
+        "p99_slower": 5
+      },
+      "turn": {
+        "median_wins": 6,
+        "p95_slower": 0,
+        "p99_slower": 0
+      }
+    },
+    "jointfinal": {
+      "checkout": {
+        "median_wins": 6,
+        "p95_slower": 0,
+        "p99_slower": 0
+      },
+      "turn": {
+        "median_wins": 6,
+        "p95_slower": 0,
+        "p99_slower": 0
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Density parity",
+      "passed": true,
+      "detail": "All 24 process results share one digest of the 256 update replies. The driver enforces identical code except for the expected backend name."
+    },
+    {
+      "name": "Independent interactions",
+      "passed": true,
+      "detail": "For all six held-out cases the digests of source, inputs and answers matched every implementation over four process rounds. Types and values matched the separate Python oracle."
+    },
+    {
+      "name": "SDK and numerical coverage",
+      "passed": true,
+      "detail": "All 90 compiler tests and the 600 prior integer checks passed."
+    },
+    {
+      "name": "Independent mutable-list oracle",
+      "passed": true,
+      "detail": "3,073 checks passed, including 3,067 on Wasm and six deliberate WASIX fallbacks.",
+      "oracle": {
+        "tag": "state",
+        "feed_checks": 3073,
+        "tiers": {
+          "wasm": 3067,
+          "wasix": 6
+        },
+        "random_seed": 301208,
+        "capacity": 31,
+        "oracle_digest": "07e0e96e776c0447dbb21bc8a9e6267404ebf5f37dce20c5be8526d67826c226",
+        "driver_sha": "00427cb00b3ac84720b90dff218318eb17b050497d8521ad06eb2d8dceccd6f9"
+      }
+    }
+  ],
+  "verdict": "PASS",
+  "limits": "Applies only to the stated median and density objectives. Checkout p95 was higher for all six held-out cases against both Monty versions. First-use medians favored both Monty versions. No merge approval."
+}

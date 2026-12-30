@@ -28,6 +28,22 @@ with Monty() as pool, pool.checkout() as session:
 
 The range sees the enclosing variables. Its iteration variable stays private, even when the range is empty. The guest writes every row to a private 2 MiB buffer. The length counts completed rows. Integer sums read the rows in order after the list is complete. The same fuel budget covers both passes. A shadowed builtin, host call, failed assertion, trap or exhausted buffer sends the original feed to WASIX before any speculative assignments are published.
 
+## Keep a small integer list between feeds
+
+The optional compiler can also work with one named list per feed. Create it from a literal of signed integer expressions, append values and use `len` or `sum` in an arithmetic expression. A final reference to a list created or updated in that feed returns a copy.
+
+```python
+with Monty() as pool, pool.checkout() as session:
+    session.feed_run("changes = [opening, -3]", inputs={"opening": 14})
+    value = session.feed_run("changes.append(-5)\nsum(changes) * len(changes)")
+    assert value == 18
+    assert session.backend == "wasm"
+```
+
+Each feed restores the complete list into a fresh private Wasm page. A sum reads every live row in order. An append updates the rows and length inside the same metered call. The checkout receives the new values after the call succeeds. A cached program holds no checkout state.
+
+The existing 64-parameter budget reserves 32 slots for scalar inputs and one for the count, leaving 31 list entries. The adapter checks that the updated globals still fit in a WASIX request. A larger list, aliases, a list passed directly as an input, a bare list read in a separate feed, mixed host calls, loops over the list or assigning the result of `append` switch the session to WASIX. If a later expression fails, Python runs the original feed against the earlier state so its partial changes remain visible.
+
 ## Reproduce the measurements
 
 Install the local release wheel and Pydantic Monty 1.7.0. Put the Monty worker on PATH. Run `python3 benchmarks/wlk/compiled_sessions.py` from the repository root. Read [the report](../../../../../records/INT-02a/02-experiment-and-benchmark.json) for first-use costs, throughput, the host process footprint and the result digest. The four warm medians improved on this Mac. First use was slower than Monty for three of the four cases. The separate upstream interpreter and pool suites need independent results.
