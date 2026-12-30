@@ -108,7 +108,10 @@ impl Table {
         ty: TableType,
         init: Value,
     ) -> Result<Self, TableError> {
-        let item = value_to_table_element(store, ty.ty(), init)?;
+        // `init` stays alive until the table is in the store. Both reclaim passes
+        // below only find a reference through its handles or a stored table, so
+        // dropping it here would free the object the elements point to.
+        let item = value_to_table_element(store, ty.ty(), init.clone())?;
         let mut store = store.as_store_mut();
         // Reclaim any dropped tables before charging the store's table-element budget.
         store.objects_mut().as_sys_mut().reclaim_pending_if_idle();
