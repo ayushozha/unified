@@ -68,6 +68,28 @@ The guest stores one four-byte value per Unicode code point. Combining marks cou
 
 The SDK checks the projected globals, current inputs, bindings and code against the 65,536-byte request limit. This includes later scalar updates while text remains in scope. JSON escaping can use several bytes per character. A future request can be larger than the one that created the string. If combining it with the saved state exceeds the limit during transfer, the SDK raises `MessageLimitError` before execution. Earlier values remain available to a smaller request.
 
+## Build a string conditionally
+
+The same feed can append a literal or an indexed character from the current string. A single integer comparison can select an `if`, `elif` or `else` branch. Each branch can update names already assigned by that feed.
+
+```python
+with Monty() as pool, pool.checkout() as session:
+    code = """
+marks = '•'
+for step in range(1, end):
+    if step % every == 0:
+        marks += '✓'
+    else:
+        marks = marks + marks[0]
+marks
+"""
+    assert session.feed_run(code, inputs={"end": 6, "every": 2}) == "••✓•✓•"
+    assert session.feed_run("step") == 5
+    assert session.backend == "wasm"
+```
+
+Only the chosen branch runs. Each append writes the actual code points within the same 64 KiB page, using the old length for any index. The compiler limits the number of individual character stores in the generated module to 192. Repeated execution of those stores still consumes fuel and checks capacity. Aliases, a variable first assigned in a conditional branch, or text from a previous feed use WASIX. An error in the executed branch also uses WASIX so Python can report the exception and keep earlier assignments.
+
 ## Reproduce the measurements
 
 Install the local release wheel and Pydantic Monty 1.7.0. Put the Monty worker on PATH. Run `python3 benchmarks/wlk/compiled_sessions.py` from the repository root. Read [the report](../../../../../records/INT-02a/02-experiment-and-benchmark.json) for first-use costs, throughput, the host process footprint and the result digest. The four warm medians improved on this Mac. First use was slower than Monty for three of the four cases. The separate upstream interpreter and pool suites need independent results.
