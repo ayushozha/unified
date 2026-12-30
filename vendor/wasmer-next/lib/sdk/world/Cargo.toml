@@ -10,6 +10,10 @@ description = "Branchable, metered WebAssembly environments for native applicati
 [features]
 # Signed, replayable rollout receipts (SEC-21).
 receipts = ["dep:wlk-rollout-receipt"]
+embed-reactor = ["dep:wasmer"]
+
+[build-dependencies]
+wasmer = { workspace = true, features = ["sys", "cranelift"], optional = true }
 
 [dependencies]
 crossbeam-queue.workspace = true
