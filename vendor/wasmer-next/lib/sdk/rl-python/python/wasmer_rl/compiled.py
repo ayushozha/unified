@@ -47,13 +47,14 @@ class Monty:
 
     @contextmanager
     def checkout(self, *, script_name="main.py", cancel=None):
-        if self._sessions is None:
+        sessions = self._sessions
+        if sessions is None:
             raise RuntimeError("pool is closed")
         if not isinstance(script_name, str) or not script_name or "\0" in script_name:
             raise ValueError("invalid script name")
         if cancel is not None and not isinstance(cancel, RpcCancellation):
             raise TypeError("expected RpcCancellation")
-        session = Session(self, script_name, cancel)
+        session = Session(self, script_name, cancel, sessions)
         try:
             yield session
         finally:
@@ -61,9 +62,9 @@ class Monty:
 
 
 class Session:
-    def __init__(self, pool, filename, cancel):
+    def __init__(self, pool, filename, cancel, sessions):
         self._pool = pool
-        self._sessions = pool._sessions
+        self._sessions = sessions
         self._filename = filename
         self._cancel = cancel
         self._owner = get_ident()

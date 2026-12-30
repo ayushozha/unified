@@ -110,9 +110,10 @@ class Monty:
 
     @contextmanager
     def checkout(self, *, script_name="main.py", cancel=None):
-        if self._sessions is None:
+        sessions = self._sessions
+        if sessions is None:
             raise RuntimeError("pool is closed")
-        with self._sessions.checkout(script_name, cancel, 64, monotonic() + self._timeout) as session:
+        with sessions.checkout(script_name, cancel, 64, monotonic() + self._timeout) as session:
             yield session
 
 
