@@ -81,6 +81,11 @@
       "command": "PYTHONPATH=sdk/listfast python3.14 -B tools/list-properties.py listfast",
       "passed": true,
       "summary": "All 600 result and persisted-binding checks agreed with Python."
+    },
+    {
+      "command": "python -m pytest tests/test_compiled_lists.py",
+      "passed": true,
+      "summary": "The test-only edit at 9178316f passed all 11 checks on frozen jointfinal in 9.67 seconds. Ruff and the 110-column format check passed. The measured Python source is unchanged from b2f22ae1."
     }
   ],
   "revert_strategy": "From this isolated branch, run git diff --binary 2cff8de2 HEAD | git apply --reverse --index. After a non-fast-forward merge, use git revert -m 1 <merge_sha>.",

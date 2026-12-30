@@ -53,6 +53,8 @@ Four first uses per independent control were inconclusive. The corresponding war
 
 Reference measurements use the frozen local evidence directory. The experiment JSON includes the replay command, source hashes and memory sampling limitations.
 
+The later test-only edit at `9178316f` replaced a dictionary constructor with a literal. The installed Python package stayed byte-identical to `b2f22ae1`, the original measurement pin. The revised test file passed all 11 cases against the frozen jointfinal build in 9.67 seconds. Ruff checks and the 110-column format check passed. These checks add no timing samples to the benchmark.
+
 ## Reversal
 
 From the isolated branch, the following command stages the reverse diff.
