@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02j",
+  "timestamp_utc": "2026-12-30T01:09:45+00:00",
+  "touched_crates": [
+    "wasmer-sdk",
+    "wasix-exec",
+    "wasix-runtime"
+  ],
+  "touched_files": [
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasix-exec/README.md",
+    "knowledge-base/index/wasmer-next__wasmer-sdk/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-136-image-analysis.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/INT-02j/01-research.md",
+    "records/INT-02j/02-experiment-and-benchmark.json",
+    "records/INT-02j/03-blast-radius.json",
+    "records/INT-02j/03-blast-radius.md",
+    "vendor/wasmer-next/docs/architecture/sdk-and-cli.md",
+    "vendor/wasmer-next/lib/sdk/native/src/wasix/compiler.rs",
+    "vendor/wasmer-next/lib/wasix/exec/src/abi.rs",
+    "vendor/wasmer-next/lib/wasix/exec/src/loader.rs",
+    "vendor/wasmer-next/lib/wasix/exec/src/process.rs",
+    "vendor/wasmer-next/lib/wasix/exec/src/table_analysis.rs",
+    "vendor/wasmer-next/lib/wasix/runtime/src/lib.rs"
+  ],
+  "public_symbols_added_or_changed": [
+    "wasix_exec::Loader::table_analysis_cache with a default returning None",
+    "wasix_exec::table_analysis::TableAnalysisCache and its wasix_runtime re-export"
+  ],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Each compilation owner holds at most one cached result, its key and a weak byte owner. A different key replaces the entry. In-flight callers finish on their own references. The weak reference may retain the owner allocation until replacement. It takes no strong reference to the image, memory or instance.",
+      "verification": "After 16 sessions, the median Darwin footprint across the two processes rose from 474.44 to 485.90 MiB and RSS from 686.88 to 688.78 MiB. Both candidate ranges bracketed the baseline. The four processes returned to four descriptors and one Python thread. This short observation cannot establish long-run memory behavior."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The loader shares only two booleans about the source. Each invocation applies its own hooks before using the result. Reusing a table, linked process or any guest state here would couple otherwise independent sessions.",
+      "verification": "All 64 primary checkouts began with an empty workspace path and no prior global. Every session retained its own values on five subsequent calls."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Reuse requires a shared immutable image, matching live owner, byte range, engine and module. The cache never uses a path or a recorded digest as a substitute. Copied bytes and unavailable locks trigger a new scan.",
+      "verification": "The only new lookup in run_next follows the successful loader result. Every launch still passes through NativeLoader validation and with_image_analysis. Host filesystems must honor the existing Image::shared immutability contract."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Only the native SDK with the sys feature enables the cache. Other Loader implementations default to no cache.",
+      "verification": "The measured build ran on macOS arm64. Linux arm64, Linux x86_64 and browser targets remain unverified."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The comparison uses process-local module and engine identifiers. A command with custom engine settings uses its own compilation owner.",
+      "verification": "The measured release wheels used Cranelift. LLVM and Singlepass were outside this comparison."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "A new default method on the Rust Loader trait exposes optional host-owned storage. The runtime re-exports its opaque type.",
+      "verification": "No Python entry point, WASIX guest ABI, C symbol or serialized format changed. Existing loader implementations can use the provided default. Downstream Rust consumers were not exhaustively rebuilt."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "A cache hit still checks the exact identity and locks one slot. A miss scans outside the lock. A workload rotating through different images can miss on every call.",
+      "verification": "In 30 warm launches per build, open p50, p95 and p99 fell from 172.57, 175.65 and 177.55 ms to 146.03, 148.20 and 149.82 ms. Complete checkout p50 fell from 181.92 to 155.46 ms. The 150 later feeds per wheel had medians of 237.71 and 234.04 µs with no clear change. First launches remained around 1.2 s."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The new slot is process-local. The SDK reads no persistent cache or migration from this change.",
+      "verification": "A complete reverse patch check against 2cff8de2 passed locally. No remote or production deployment changed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "maturin build --offline --locked --release",
+      "passed": true,
+      "summary": "Both measured wheels built on the same pool source 4a53cb9b. The candidate applied only the vendor diff from main 2cff8de2 through 127a5eb5."
+    },
+    {
+      "command": "checkout-phase.py PROFILE 16 5",
+      "passed": true,
+      "summary": "The driver checked 64 private sessions and 384 outputs for the primary comparison. Both pairs of raw runs match the reported percentiles, native binary hashes and Python source hashes."
+    }
+  ],
+  "validation_history": "The pool baseline ran about 32 minutes before the candidate. A second comparison in the same measurement window held a 32 MiB library cache constant. Adding only the main analysis cache reduced open p50 from 172.66 to 145.56 ms. The library cache and generated forwarder experiments are separate local overlays.",
+  "revert_strategy": "After a non-fast-forward merge use git revert -m 1 <merge_sha>. Before merge use git diff --binary 2cff8de2..HEAD | git apply --reverse --check to verify the reverse patch.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false,
+  "scope": "Local experiment. Native unit tests and independent platform checks remain pending. No publication or merge approval."
+}
