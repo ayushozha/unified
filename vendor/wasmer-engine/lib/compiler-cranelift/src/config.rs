@@ -121,7 +121,7 @@ pub struct Cranelift {
     pub(crate) opt_level: CraneliftOptLevel,
     pub(crate) host_interrupts: bool,
     pub(crate) fuel_metering: bool,
-    /// The number of threads to use for compilation.
+    /// Maximum number of threads in each compilation's private pool.
     pub num_threads: NonZero<usize>,
     /// The middleware chain.
     pub(crate) middlewares: Vec<Arc<dyn ModuleMiddleware>>,
@@ -175,7 +175,7 @@ impl Cranelift {
         self
     }
 
-    /// Set the number of threads to use for compilation.
+    /// Limit the threads in each compilation's private pool. Small modules may use fewer.
     pub fn num_threads(&mut self, num_threads: NonZero<usize>) -> &mut Self {
         self.num_threads = num_threads;
         self

@@ -1,0 +1,401 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-06e",
+  "capability_ids": [
+    "ENG-06"
+  ],
+  "timestamp_utc": "2026-12-30T05:52:35+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/ENG-06e/reproduce.sh",
+  "objective": "Reduce tiny module compilation time without sharing workers. Cap private pool width by the number of generated code objects.",
+  "protocol": [
+    "Requires the local frozen macOS benchmark bundle. Set UNIFIED_PERF_ROOT to relocate it. The runner verifies inputs and creates a new output directory beside the bundle.",
+    "Criterion used a 0.5 second warmup, 2 seconds of measurement and two passes in opposite process orders. The driver overrides the sample count with 60 on each small module and 40 for argon2. Point estimates use the median of both passes.",
+    "A win or loss requires disjoint confidence intervals in the same direction in both passes. PASS applies only to the primary case versus the direct baseline. Control regressions and release blockers are tracked separately.",
+    "The compile driver reuses an Engine. It creates and drops a fresh Store and Module for each iteration. Batch statistics pool 120 per-iteration averages on each small module and 80 for argon2. The median is p50. The p95 and p99 are nearest ranks. Individual iteration tails are unmeasured.",
+    "A separate driver compared default settings and requested limits of 1, 2, 4, 8 and 16 workers for the counter fixture and six generated modules. Each of four alternate-order processes per build discarded three warmups, then timed 24 compilations per cell, or ten for 1,024 functions. A win or loss requires disjoint pooled median bounds with the same median direction in each process pair.",
+    "Process memory uses the maximum observed every 250 ms with proc_pid_rusage across the driver. Physical footprint and RSS are separate. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs.",
+    "The comparison ran the frozen jointfinal and widthok binaries. The parent SHA in the table is the binary digest prefix. The candidate ref identifies the local source and tests over main. Applying its changes to the combined parent reproduced the three measured files exactly."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+    ],
+    "driver": "compile",
+    "case": "small_benches/exec/cranelift/counter",
+    "criterion_point_ns": 901632.454748679,
+    "batches": 120,
+    "p50_ns": 903534.4365566038,
+    "p95_ns": 948041.6666666666,
+    "p99_ns": 982281.25,
+    "median_iterations_per_second": 1106.7646782905467,
+    "max_sampled_ri_phys_footprint_mib": 244.0320281982422,
+    "max_sampled_rss_mib": 261.484375,
+    "binary_sha256": "cd2d1fc40fa98789a8638c83ad71f03a0d84336b778ecc65c9fe004cf45db4ab",
+    "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+  },
+  "candidate_metrics": {
+    "ref": [
+      "868d592fab58086b1e08f58c42b0765d705c101b"
+    ],
+    "driver": "compile",
+    "case": "small_benches/exec/cranelift/counter",
+    "criterion_point_ns": 195934.45706995437,
+    "batches": 120,
+    "p50_ns": 194769.84083333332,
+    "p95_ns": 207925.67567567568,
+    "p99_ns": 230252.13461538462,
+    "median_iterations_per_second": 5134.265118877984,
+    "max_sampled_ri_phys_footprint_mib": 263.6570739746094,
+    "max_sampled_rss_mib": 281.078125,
+    "binary_sha256": "53bc28d1d3d6e706e9dcd87ff7c93370773ccbc1b7adc0dddffd14b78502f1ca",
+    "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de",
+    "frozen_inputs": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "868d592fab58086b1e08f58c42b0765d705c101b"
+    ],
+    "patch_sha256": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22"
+  },
+  "competitor_comparisons": [
+    {
+      "name": "Combined parent",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 901632.454748679,
+        "batches": 120,
+        "p50_ns": 903534.4365566038,
+        "p95_ns": 948041.6666666666,
+        "p99_ns": 982281.25,
+        "median_iterations_per_second": 1106.7646782905467,
+        "max_sampled_ri_phys_footprint_mib": 244.0320281982422,
+        "max_sampled_rss_mib": 261.484375,
+        "binary_sha256": "cd2d1fc40fa98789a8638c83ad71f03a0d84336b778ecc65c9fe004cf45db4ab",
+        "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+      },
+      "results": {
+        "win": 6,
+        "loss": 0,
+        "unclear": 1
+      }
+    },
+    {
+      "name": "Wasmer Engine 8.0.0-alpha.5",
+      "metrics": {
+        "ref": [
+          "073cda172436825f980e22821117ce7f2299ee22"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 910029.5150149032,
+        "batches": 120,
+        "p50_ns": 912696.4389880953,
+        "p95_ns": 961854.1730769231,
+        "p99_ns": 979625.0,
+        "median_iterations_per_second": 1095.6545432659932,
+        "max_sampled_ri_phys_footprint_mib": 238.86017608642578,
+        "max_sampled_rss_mib": 256.234375,
+        "binary_sha256": "0d4dfc9b3d1024763b1989b9a51afea3f537b0f5ec1c4b05efa75b5132a1ae03",
+        "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+      },
+      "results": {
+        "win": 6,
+        "loss": 0,
+        "unclear": 1
+      }
+    },
+    {
+      "name": "Wasmer 7.6",
+      "metrics": {
+        "ref": [
+          "5684dea91d0d2d70d13ba667b77dcb2ff5ea123c"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 385159.2930429481,
+        "batches": 120,
+        "p50_ns": 383243.75,
+        "p95_ns": 400358.22641509434,
+        "p99_ns": 403859.14285714284,
+        "median_iterations_per_second": 2609.3054355093855,
+        "max_sampled_ri_phys_footprint_mib": 280.2351989746094,
+        "max_sampled_rss_mib": 295.21875,
+        "binary_sha256": "b9e8539e64e0ee1a937f05bfeb10a3b13836da504cc9cec8b55f82c841b41a95",
+        "driver_sha256": "46e224e6ff6c2cb245d579560f9c5a5287c5eba9d9c201cac269ad6b1c411263"
+      },
+      "results": {
+        "win": 6,
+        "loss": 1,
+        "unclear": 0
+      }
+    }
+  ],
+  "findings": [
+    "Compiling counter took 195.93 µs, 78.27% less time than the combined parent at 901.63 µs. Alpha 5 took 910.03 µs and Wasmer 7.6 took 385.16 µs.",
+    "All six small labels were faster than all three baselines. The median across those labels fell from 910.01 to 204.48 µs versus the combined parent. The 11.56 ms argon2 result was inconclusive versus that parent and alpha 5, and 7.28% slower than 7.6."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Release tests",
+      "passed": true,
+      "detail": "98 engine and 96 async checks passed. Seven checks run in both suites. No failures or ignored cases.",
+      "distinct_release_tests": 187,
+      "additional_tests": [
+        "small_cranelift_pools_preserve_progress_validation_and_traps",
+        "worker_count_respects_code_objects_and_configured_limit",
+        "a_small_cranelift_pool_keeps_both_guest_trap_frames"
+      ]
+    },
+    {
+      "name": "Guest output parity",
+      "passed": true,
+      "detail": "Seven guest modules ran twice for each frozen variant. All 14 output lines matched byte for byte.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Benchmark source parity",
+      "passed": true,
+      "detail": "The Cranelift compile drivers match. Stable 7.6 uses the earlier crate name in one import.",
+      "sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+    },
+    {
+      "name": "Measured source parity",
+      "passed": true,
+      "detail": "Applying only the branch Rust and test changes to the measured parent produced the three frozen candidate files byte for byte.",
+      "files_sha256": {
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/compiler.rs": "d6421d16771309d8e0098d0fc91cb82e14b750fbca49b905e24cb01e95c6defd",
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs": "0933c79b7d9b138f186ba3d7267a4d0b8955f64e68e6e926b4eebe95b2c64122",
+        "vendor/wasmer-engine/lib/engine/tests/module_compilation_progress.rs": "9a5e204d2e2b2ca73bc1d6b01f78dbded09112c1b2516a5211c5d741bc6d0ce3"
+      }
+    },
+    {
+      "name": "Engine and VM release suites",
+      "passed": true,
+      "detail": "Full native release suites for the engine and VM passed 460 checks with 0 ignored. These checks overlap the targeted suites."
+    },
+    {
+      "name": "Worker count policy",
+      "passed": true,
+      "detail": "A separate compiler unit test checked empty, imported, mixed and capped workloads."
+    },
+    {
+      "name": "Compiler sweep output",
+      "passed": true,
+      "detail": "A single-function fixture returned 79 and six generated modules returned 80 for each thread limit before timing. The driver checked results in four processes per build.",
+      "sha256": "930dc803c06cfb8257657bc8f67c3b16a801fc3a1c7096795daae78aca84d981"
+    },
+    {
+      "name": "Revised trace control",
+      "passed": true,
+      "detail": "All four compilation progress and trap tests passed unchanged on the combined parent and on main."
+    },
+    {
+      "name": "Identical benchmark executables",
+      "passed": true,
+      "detail": "All ten macOS benchmark binary hashes matched before and after the test correction."
+    },
+    {
+      "name": "Linux aarch64 guest",
+      "passed": true,
+      "detail": "Linux aarch64 passed 197 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "name": "Linux x86_64 guest",
+      "passed": true,
+      "detail": "Linux x86_64 passed 197 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    }
+  ],
+  "test_logs_sha256": {
+    "logs/test-engine-widthok.log": "19c1754d7170c2e446d816bdc1b0e7e3156dc1f3a6881534d5924ce0a9de32f4",
+    "logs/async-tests-widthok.log": "61c155b4588bdd521ae6228f9b891154059fcbc29d88f7d4a8ec99cc97e71099",
+    "logs/width-unit-widthok.log": "35e7b3bc8f4cadb8689659316d8a14e11f01c65c9f3a86c3435142541d369e19",
+    "logs/full-engine-widthok.log": "a9d8ca7de002718ba36415bf82344b7d3b5853bc901e21e10ee23dadb6b2f3a3",
+    "logs/full-engine-width.log": "617b3dc03bdf7f94bec14e9333b6edb36f77d21c68cf9e0394681ad106ff5f90",
+    "logs/widthref-bf869e07-jointfinal.log": "f49143d9e1f88118b728fad2441bb5b095b1889a3362ca10c401c490d1fb15fa",
+    "logs/widthref-bf869e07-unified.log": "1851412786374870ab3f8eb717ac3e22462dd0af281ca7358207f8a0f2f1beca",
+    "logs/width-baselines1.log": "a1df1e941136aa0a502e587dbd23b742cbd27151b51045dc8d13eba6318db8ec",
+    "logs/width-baselines2.log": "5efe405c0ec3dfa2d02e12ccfae8da5c43ba931fa59d2d59a7c213ae335c98e4",
+    "logs/width-isolated.log": "ac19bcd029af28bf0d652df1c9c26c6ee0ad016eaddf0015210fc742cb5a063b",
+    "logs/widthref-868d592f-jointfinal.log": "bcefff6b817a82fefc7c6efe721e0614466e8bb603632e1414ec586ef7febc7e",
+    "logs/widthref-868d592f-unified.log": "c85b2a0a769c54ec54b7ccc846bc14c08042fb181eac379fe9da7611b57404f1",
+    "bin/width/manifest.json": "7483fad907dd86d3d06dc100e90e9887fb1fcea8a3aba0b9ebe5c0266cd4a694",
+    "reports/cross-aarch64-widthok-engine.json": "788d372f0f5e49f36f27a76e2ff4aaa259a07273e14a6c1d3af07d0af128d95b",
+    "logs/cross-aarch64-widthok-engine-guest.log": "0212dc079571ba5f9138e63b8c72acfe622e6275c8c516f64578d940542600eb",
+    "reports/cross-x86_64-widthok-engine.json": "45ce6fc183405654bc214ef90e4df5c5cb40b9a0f770c3257a543a879bacceca",
+    "logs/cross-x86_64-widthok-engine-guest.log": "ca9f0af29f78eff4b89bddb9c532b5520b443c9f853de17965fbb1cd0d46dcf2"
+  },
+  "inputs_sha256": {
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/jointfinal/manifest.json": "2851af7db353cda3a8e1f7da5595b17782e425a4ccd1f8f3311ed23f1800903a",
+    "bin/jointfinal/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/jointfinal.sha": "f3b3069cc85675cba522434af595213f13a4a9242c0ce713398accd59ecf064e",
+    "bin/widthok/manifest.json": "13acce4181c48cacc5beb3cc7c4d29046e24638c78f4c1cf72a2c84fe193f810",
+    "bin/widthok/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/widthok.sha": "b167201ce9ffc47a37655f4b009d90e9b14c05b058daa2b2b508d519b8a287a0",
+    "bin/stable76/manifest.json": "5897394631abb4258802714bc2c518930bd0e3e20b6b2235dd516bf467b2508f",
+    "bin/stable76/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/stable76.sha": "c627b932caed18f18fa2f11cc023582a56debaf39c82e931697a46bd984d314c",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/widthok.json": "3077617520bea0133f7db4ab240dc2b86dbb27ac624c9f06baabc83b65004830",
+    "sources/widthok-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "tools/compile_scaling.rs": "930dc803c06cfb8257657bc8f67c3b16a801fc3a1c7096795daae78aca84d981",
+    "tools/scaling-score.py": "1a1eeeb7a96e8d38131a0037ee94a40f3bd30ead81d3175f1f7e921391fa8d0b",
+    "sources/fixtures-before.json": "74b969e1b0465058e8e1135bf34fe49b72b1f3beb6184526a4a160aa40f08d9b",
+    "sources/fixture-manifest.txt": "11f6ceae2fd74e3f831972b3390d3667ab3ad6e73e01f0def29eca85cc9b17c0",
+    "sources/alpha5/benches/mods/counter.wasm": "d25ca610c86107a151d6a9fc90d44473da3875c92527d39345d8c4444780d2f7",
+    "bin/jointfinal/compile-scaling.json": "dbac7842300e04997566b82d83ab3fad1a1a14ecea29cb9294596a9ca62deee4",
+    "bin/alpha5/compile-scaling.json": "85621337be4e5f3922d030d113c8cf03876537fcb2a9fe0951afd8f4c6958274",
+    "bin/widthok/compile-scaling.json": "d6c45daa6a50320d4f60654baa7402f19dff0a4c205e9fe2cbf40a6961b44fe7"
+  },
+  "records_sha256": {
+    "comparisons.csv": "a03350645c069ff93a4177c1a8f7d06f6f2a76f47b1ed3546bb3005126eed36b",
+    "process-memory.csv": "113f04f6f3ecbc9e9092fa0972f330f46b5c4a2dbaa7a3cb2930cec6e11f0c42",
+    "batches.csv": "2c93ee9292a8e3b9d9cc47d2e7c0ae9e052b8fb8ebc26c49389943d19072da96",
+    "reproduce.sh": "bbb1823de626d6603db36027bdb62b71e8e95c36a45c7aa3af428d84413ff241",
+    "scaling.csv": "765d9df44c14106dc7449b0ad58439466d4e05519db620eaeab0e95958b6186b",
+    "scaling-memory.csv": "bb750c9d8ce5b0e33711d6e366d5d383d64d29c1b229ab7523a8984472a6f09b"
+  },
+  "verdict": "PASS",
+  "system_vm_counters": {
+    "before": {
+      "page_size": 16384,
+      "sha256": "093c00f60681ed8f977183b2c7a1fb585b782779ab0b0c260a405e4b1093c0a3",
+      "counts": {
+        "Pages stored in compressor": 1072132,
+        "Pages occupied by compressor": 553086,
+        "Decompressions": 6787299,
+        "Compressions": 13027932,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "after": {
+      "page_size": 16384,
+      "sha256": "770dd9a7df95ef6296f65083331b22bc7aacc3ee6487906538940758d4c43a27",
+      "counts": {
+        "Pages stored in compressor": 1065871,
+        "Pages occupied by compressor": 550856,
+        "Decompressions": 6793591,
+        "Compressions": 13027932,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "delta": {
+      "Pages stored in compressor": -6261,
+      "Pages occupied by compressor": -2230,
+      "Decompressions": 6292,
+      "Compressions": 0,
+      "Swapins": 0,
+      "Swapouts": 0
+    }
+  },
+  "scaling": {
+    "results": {
+      "win": 3,
+      "loss": 0,
+      "unclear": 4
+    },
+    "system_vm_counters": {
+      "before": {
+        "page_size": 16384,
+        "sha256": "66f8b1943a4d4bd6d0eb3d5313e667b28a22a34cf02ea18c264ea7d0df98578b",
+        "counts": {
+          "Pages stored in compressor": 1065871,
+          "Pages occupied by compressor": 550856,
+          "Decompressions": 6793591,
+          "Compressions": 13027932,
+          "Swapins": 0,
+          "Swapouts": 0
+        }
+      },
+      "after": {
+        "page_size": 16384,
+        "sha256": "e00a08a26f92a6b17f05909d54d1c1276ada974f31c08e12eb01710805a3d17e",
+        "counts": {
+          "Pages stored in compressor": 1049666,
+          "Pages occupied by compressor": 547710,
+          "Decompressions": 6807867,
+          "Compressions": 13027932,
+          "Swapins": 0,
+          "Swapouts": 0
+        }
+      },
+      "delta": {
+        "Pages stored in compressor": -16205,
+        "Pages occupied by compressor": -3146,
+        "Decompressions": 14276,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    }
+  },
+  "baseline_reproduction": {
+    "first_test_revision": "bf869e07dd300d568eee382794d8a3259f07cce1",
+    "revised_test_revision": "868d592fab58086b1e08f58c42b0765d705c101b",
+    "logs": {
+      "initial trial": {
+        "file": "logs/full-engine-width.log",
+        "sha256": "617b3dc03bdf7f94bec14e9333b6edb36f77d21c68cf9e0394681ad106ff5f90",
+        "passed": 458,
+        "failed": 1
+      },
+      "combined parent": {
+        "file": "logs/widthref-bf869e07-jointfinal.log",
+        "sha256": "f49143d9e1f88118b728fad2441bb5b095b1889a3362ca10c401c490d1fb15fa",
+        "passed": 2,
+        "failed": 1
+      },
+      "main": {
+        "file": "logs/widthref-bf869e07-unified.log",
+        "sha256": "1851412786374870ab3f8eb717ac3e22462dd0af281ca7358207f8a0f2f1beca",
+        "passed": 2,
+        "failed": 1
+      }
+    },
+    "limitation": "The original test expected a single guest frame for a leaf division trap with source debug information. The compiler change, unmodified main and the combined parent all reported zero frames at the unchanged explicit one-worker setting. The trap code was correct in all cases. The later test compares frames against that control and independently checks two frames for a nested unreachable trap."
+  }
+}

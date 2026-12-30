@@ -148,3 +148,5 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-515-sync-host.md](mem-515-sync-host.md) | **RT-01e** · A synchronous native callback borrows the environment while its registration stays live. A handle escaping through as_ref still needs a tracked lease. |
 | [mem-522-dynamic-arguments.md](mem-522-dynamic-arguments.md) | **RT-01l** · Empty and single-argument callbacks can use local slices while wider signatures keep their inline buffer. |
 | [mem-527-call-buffer.md](mem-527-call-buffer.md) | **RT-01n** · The synchronous native trampoline can borrow a prefix of an eight-slot stack array or a vector for wider calls. |
+| [mem-523-compiler-width.md](mem-523-compiler-width.md) | **ENG-06e** · A compiler pool can size itself by the total number of local bodies, imported functions and signatures, within the existing thread limit. |
+| [mem-526-stage-width.md](mem-526-stage-width.md) | **ENG-06g** · The widest stage can be estimated before building the pool from existing body buckets, signature and import counts, and the linker’s usual file group size. |
