@@ -458,7 +458,7 @@ impl Function {
         // The result types are copied out, and the borrow of the function
         // ends here: its signature lives in the store's function list, which
         // the call (or reading a funcref result) may grow and move.
-        let result_types: InlineValues<Type> = signature.results().iter().copied().collect();
+        let result_types = InlineValues::<Type>::from_slice(signature.results());
 
         // Invoke the call
         self.call_wasm_raw(store, wrapper, trampoline, &mut values_vec)?;
