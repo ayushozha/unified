@@ -97,20 +97,32 @@ impl Function {
             unsafe {
                 let mut store_wrapper = StoreContext::get_current(store_id);
                 let mut store_mut = store_wrapper.as_mut();
-                let mut args = InlineValues::<Value>::new();
-                for (i, ty) in func_ty.params().iter().enumerate() {
-                    args.push(Value::from_raw(
-                        &mut store_mut,
-                        *ty,
-                        values_vec.add(i).read_unaligned(),
-                    ));
-                }
+                let mut read =
+                    |i, ty| Value::from_raw(&mut store_mut, ty, values_vec.add(i).read_unaligned());
+                // Keep each call's arguments local across re-entry. Empty and
+                // single-argument calls need no SmallVec.
+                let single;
+                let mut many;
+                let args: &[Value] = match func_ty.params() {
+                    [] => &[],
+                    [ty] => {
+                        single = [read(0, *ty)];
+                        &single
+                    }
+                    params => {
+                        many = InlineValues::<Value>::new();
+                        for (i, ty) in params.iter().enumerate() {
+                            many.push(read(i, *ty));
+                        }
+                        &many
+                    }
+                };
                 let env = env::FunctionEnvMut {
                     store_mut,
                     func_env: std::borrow::Cow::Borrowed(&func_env),
                 }
                 .into();
-                let result = func(env, &args);
+                let result = func(env, args);
                 HostCallOutcome::Ready(result, store_wrapper)
             }
         };
