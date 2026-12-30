@@ -130,16 +130,43 @@ def text_literal(node):
     return None
 
 
+_COMPREHENSIONS = (ast.ListComp, ast.DictComp)
+
+
 def reducer_call(node):
     if not isinstance(node, ast.Call) or len(node.args) != 1:
         return False
-    return isinstance(node.args[0], ast.ListComp) or (
+    return isinstance(node.args[0], _COMPREHENSIONS) or (
         isinstance(node.func, ast.Name)
         and (
             (node.func.id in ("sum", "len") and isinstance(node.args[0], ast.Name))
             or (node.func.id == "ord" and isinstance(node.args[0], ast.Subscript))
         )
     )
+
+
+def dictionary_put():
+    # After the count, each slot stores occupancy, the full key and its value.
+    # Choose the largest power of two that fits the same budget as list rows.
+    stride = 24
+    slots = (LIST_PAGES * PAGE - 8) // stride
+    mask = (1 << (slots.bit_length() - 1)) - 1
+    return f"""(func $put (param $key i64) (param $value i64) (result i64)
+        (local $first i32) (local $index i32) (local $cell i32) (local $used i64)
+        (local.set $first (i32.and (i32.wrap_i64 (local.get $key)) (i32.const {mask})))
+        (local.set $index (local.get $first))
+        (block (loop
+            (local.set $cell (i32.mul (local.get $index) (i32.const {stride})))
+            (local.set $used (i64.load offset=8 (local.get $cell)))
+            (br_if 1 (i64.eqz (local.get $used)))
+            (br_if 1 (i64.eq (i64.load offset=16 (local.get $cell)) (local.get $key)))
+            (local.set $index (i32.and (i32.add (local.get $index) (i32.const 1)) (i32.const {mask})))
+            (br_if 0 (i32.ne (local.get $index) (local.get $first)))
+            unreachable))
+        (i64.store offset=8 (local.get $cell) (i64.const 1))
+        (i64.store offset=16 (local.get $cell) (local.get $key))
+        (i64.store offset=24 (local.get $cell) (local.get $value))
+        (i64.sub (i64.const 1) (local.get $used)))"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,7 +286,7 @@ class Lower:
         return f"(call {helper.split()[1]} {x} {y})"
 
     def expr(self, node):
-        if reducer_call(node) and not isinstance(node.args[0], ast.ListComp):
+        if reducer_call(node) and not isinstance(node.args[0], _COMPREHENSIONS):
             if node.keywords:
                 raise Unsupported
             reducer = name(node.func)
@@ -361,10 +388,10 @@ class Lower:
         self.advance(i, step, test)
 
     def value(self, node):
-        """Consume a temporary list before another expression can reuse its storage."""
-        if not reducer_call(node) or not isinstance(node.args[0], ast.ListComp):
+        """Consume a private comprehension before its storage can be reused."""
+        if not reducer_call(node) or not isinstance(node.args[0], _COMPREHENSIONS):
             return self.expr(node)
-        if self.text_data is not None:
+        if self.text_data is not None or "put" in self.helpers:
             raise Unsupported
         reducer, comp = name(node.func), node.args[0]
         if reducer not in ("len", "sum") or node.keywords or len(comp.generators) != 1:
@@ -372,11 +399,19 @@ class Lower:
         gen = comp.generators[0]
         if gen.is_async or gen.ifs:
             raise Unsupported
-        fields = [comp.elt]
-        if isinstance(comp.elt, ast.Tuple):
+        dictionary = isinstance(comp, ast.DictComp)
+        if dictionary:
+            # The table requires a fresh zeroed world. Never reuse it inside
+            # an enclosing loop or alias any other guest data.
+            if reducer != "len" or self.loops or self.array or self.stream is not None:
+                raise Unsupported
+            fields = [comp.key, comp.value]
+        elif isinstance(comp.elt, ast.Tuple):
             if reducer != "len" or len(comp.elt.elts) > MAX_FIELDS:
                 raise Unsupported
             fields = comp.elt.elts
+        else:
+            fields = [comp.elt]
 
         # Evaluate range arguments in the enclosing scope. Only the element
         # sees the private induction variable, even if it shadows a global.
@@ -386,31 +421,40 @@ class Lower:
         values = [self.expr(field) for field in fields]
         self.private.clear()
 
-        # Private, fixed-width layout: length followed by packed i64 rows.
-        # Empty tuples use one shared zero-arity value and one pointer per row.
-        base = 8
+        # Empty tuples share one zero-arity value, initialized once per list.
         if not values:
             self.body.append("(i64.store (i32.const 8) (i64.const 0))")
-            values = ["(i64.const 8)"]
-            base = 16
-        stride = 8 * len(values)
-        capacity = (LIST_PAGES * PAGE - base) // stride
         count = self.slot((self.loops, "count"))
         size = f"(local.get {count})"
         self.body.append(f"""(local.set {count} (i64.const 0))
             (if (i64.eqz (local.get {step})) (then unreachable))
-            (block (br_if 0 (i32.eqz {test})) (loop
-            (if (i64.ge_u {size} (i64.const {capacity})) (then unreachable))""")
-        address = f"(i32.mul (i32.wrap_i64 {size}) (i32.const {stride}))"
-        for col, value in enumerate(values):
-            self.body.append(f"(i64.store offset={base + 8 * col} {address} {value})")
-        self.body.append(f"(local.set {count} (i64.add {size} (i64.const 1)))")
+            (block (br_if 0 (i32.eqz {test})) (loop""")
+        if dictionary:
+            self.helpers["put"] = dictionary_put()
+            # Wasm evaluates both arguments left-to-right even on replacement.
+            increment = f"(call $put {values[0]} {values[1]})"
+        else:
+            self.store_row(size, values)
+            increment = "(i64.const 1)"
+        self.body.append(f"(local.set {count} (i64.add {size} {increment}))")
         self.advance(i, step, test)
         self.body.append(f") (i64.store (i32.const 0) {size})")
         if reducer == "len":
             return size
 
         return self.sum_rows(size, i)
+
+    def store_row(self, size, values):
+        base = 8
+        if not values:
+            values = ["(i64.const 8)"]
+            base = 16
+        stride = 8 * len(values)
+        capacity = (LIST_PAGES * PAGE - base) // stride
+        self.body.append(f"(if (i64.ge_u {size} (i64.const {capacity})) (then unreachable))")
+        address = f"(i32.mul (i32.wrap_i64 {size}) (i32.const {stride}))"
+        for col, value in enumerate(values):
+            self.body.append(f"(i64.store offset={base + 8 * col} {address} {value})")
 
     def sum_rows(self, size, i):
         # Both kinds of integer lists have a length followed by packed i64s.
