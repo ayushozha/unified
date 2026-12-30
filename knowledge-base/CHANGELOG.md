@@ -145,3 +145,7 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## 2026-12-30 · INT-02n · Local lookup experiment
+
+`feat/int-02n-scope-lookups` delays the guest's missing-name hook until the first feed that grants an external name. The jointfinal native build with this change passed 52 checks. The same 10 new controls also passed on unmodified main. INT-02 keeps its existing status.

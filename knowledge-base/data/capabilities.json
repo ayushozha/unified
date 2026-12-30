@@ -4133,7 +4133,8 @@
         "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
         "vendor/wasmer-next/lib/sdk/world/reactor.md",
         "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
-        "benchmarks/wlk/reactor_sessions.py"
+        "benchmarks/wlk/reactor_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty_scope.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
@@ -4142,7 +4143,7 @@
         "records/INT-02c/02-experiment-and-benchmark.json",
         "records/INT-02d/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "The local lookup experiment skips the Python callback only before the first external grant. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
     {
       "id": "INT-03",
