@@ -58,6 +58,12 @@ pub trait Loader: Send + Sync {
         image: &'a Image,
     ) -> LocalFuture<'a, Result<(Engine, Module), LoadError>>;
 
+    /// Optional host-owned storage for table analysis after a successful load.
+    /// Each image still runs the loader's checks and its own instantiation hooks.
+    fn table_analysis_cache(&self) -> Option<&crate::table_analysis::TableAnalysisCache> {
+        None
+    }
+
     /// Load or compile a side module on `engine`, its main instance's, from `side.image` as it
     /// is. A loader that caches keys by `side.hash` and `side.layout`.
     /// Implement this to support dylink with a custom loader.

@@ -675,6 +675,19 @@ where
         self.with_image_analysis(module, crate::table_analysis::TableAnalysis::scan(source))
     }
 
+    /// Apply this launch's hooks even when an immutable image was scanned earlier.
+    pub(crate) fn with_loaded_image(
+        &self,
+        engine: &wasmer::Engine,
+        module: &Module,
+        image: &Image,
+    ) -> Self {
+        match self.loader.table_analysis_cache() {
+            Some(cache) => self.with_image_analysis(module, cache.scan(engine.id(), module, image)),
+            None => self.with_image_source(module, image.bytes()),
+        }
+    }
+
     /// Retains only a proof already computed from this module's exact compiler input.
     pub fn with_image_analysis(
         &self,

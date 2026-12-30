@@ -2,10 +2,13 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use wasmer::{EngineId, Module};
 use wasmparser::{
     ConstExpr, ElementItems, ElementKind, ExternalKind, Operator, Parser, Payload, TableInit,
     TypeRef,
 };
+use wlk_syscalls::{Image, ImageId};
 
 /// A load-time proof for a static table and for a loader-owned shared table, respectively.
 /// Missing source or an unrecognized shape is conservatively unproven.
@@ -13,6 +16,60 @@ use wasmparser::{
 pub struct TableAnalysis {
     pub static_table: bool,
     pub dynamic_table: bool,
+}
+
+/// One raw table scan for the last immutable executable loaded by this owner.
+/// Process-local table promises and instantiation hooks are never shared.
+#[derive(Default)]
+pub struct TableAnalysisCache(Mutex<Option<Entry>>);
+
+struct Entry {
+    owner: Weak<dyn AsRef<[u8]> + Send + Sync>,
+    bytes: ImageId,
+    engine: EngineId,
+    module: String,
+    analysis: Arc<OnceLock<TableAnalysis>>,
+}
+
+impl TableAnalysisCache {
+    pub(crate) fn scan(&self, engine: EngineId, module: &Module, image: &Image) -> TableAnalysis {
+        let Some(slot) = self.slot(engine, module.info().id.id(), image) else {
+            return TableAnalysis::scan(image.bytes());
+        };
+        // Peers with the same key share the work. A different image can replace
+        // the slot without waiting on this scan or changing its result.
+        *slot.get_or_init(|| TableAnalysis::scan(image.bytes()))
+    }
+
+    fn slot(
+        &self,
+        engine: EngineId,
+        module: String,
+        image: &Image,
+    ) -> Option<Arc<OnceLock<TableAnalysis>>> {
+        // Only shared immutable images have an identity. Match both the byte
+        // range and its live owner so address reuse cannot select a stale scan.
+        let bytes = image.identity()?;
+        let owner = Arc::downgrade(&image.keep_alive());
+        let mut current = self.0.lock().ok()?;
+        if let Some(entry) = current.as_ref()
+            && entry.bytes == bytes
+            && entry.owner.ptr_eq(&owner)
+            && entry.engine == engine
+            && entry.module == module
+        {
+            return Some(entry.analysis.clone());
+        }
+        let analysis = Arc::new(OnceLock::new());
+        *current = Some(Entry {
+            owner,
+            bytes,
+            engine,
+            module,
+            analysis: analysis.clone(),
+        });
+        Some(analysis)
+    }
 }
 
 impl TableAnalysis {
