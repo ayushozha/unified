@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T04:00:00Z",
+  "updated_at_utc": "2026-12-30T05:52:35Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -117,9 +117,10 @@
       ],
       "evidence": [
         "bench2_real_python_cliff.json (Cranelift 7.7x faster than Singlepass)",
-        "records/ENG-06/02-experiment-and-benchmark.json (Cranelift default priority Cranelift > LLVM > Singlepass > V8 validated: 35.01x faster Forge-1M 16,384-arm 3D physics at 84.36 ms vs 2,953.17 ms with bitwise FNV-1a parity; 54.36x faster ML LogReg+SVD at 2.39 ms vs 130.13 ms with bit-exact IEEE-754 parity; 8.62 ms warm Mach-O .wasmu load = 95.7x faster than cold compile + 54.98 ms 40x 64x64 NumPy SVD + sklearn IntFloatDict + SQLite on unmodified python313.wasm)"
+        "records/ENG-06/02-experiment-and-benchmark.json (Cranelift default priority Cranelift > LLVM > Singlepass > V8 validated: 35.01x faster Forge-1M 16,384-arm 3D physics at 84.36 ms vs 2,953.17 ms with bitwise FNV-1a parity; 54.36x faster ML LogReg+SVD at 2.39 ms vs 130.13 ms with bit-exact IEEE-754 parity; 8.62 ms warm Mach-O .wasmu load = 95.7x faster than cold compile + 54.98 ms 40x 64x64 NumPy SVD + sklearn IntFloatDict + SQLite on unmodified python313.wasm)",
+        "records/ENG-06e/02-experiment-and-benchmark.json"
       ],
-      "gaps": ""
+      "gaps": " ENG-06e is a local experiment. Check compiler tiers and native Linux performance before promotion. Six tiny labels improved. The 16 to 1024 function sweep showed no clear default gain. The zero-frame division trap also reproduced on unchanged main."
     },
     {
       "id": "ENG-07",
