@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02j · Reuse table analysis for one immutable executable
+
+2026-12-29 · Local branch `feat/int-02j-image-analysis`
+
+The native SDK can reuse a scan of the same executable while checking validation and instantiation hooks on every launch. In [30 warm checkouts per build](../records/INT-02j/02-experiment-and-benchmark.json), median opening time fell from 172.57 to 146.03 ms. Both releases used the same Python pool. Cold launches remained around 1.2 seconds. No capability status changed.
