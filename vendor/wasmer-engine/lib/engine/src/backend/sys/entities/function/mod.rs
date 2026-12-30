@@ -448,13 +448,14 @@ impl Function {
         // The trampoline overwrites the arguments with the results. Borrow
         // the final buffer directly so a short call need not move a SmallVec.
         let slots = max(params.len(), signature.results().len());
+        let zero = RawValue::from(0i32);
         let mut inline;
         let mut spilled;
         let values: &mut [RawValue] = if slots <= INLINE_VALUE_CAPACITY {
-            inline = [RawValue::default(); INLINE_VALUE_CAPACITY];
+            inline = [zero; INLINE_VALUE_CAPACITY];
             &mut inline[..slots]
         } else {
-            spilled = vec![RawValue::default(); slots];
+            spilled = vec![zero; slots];
             &mut spilled
         };
 
