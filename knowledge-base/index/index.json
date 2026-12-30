@@ -1046,8 +1046,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/wasix/dylink",
       "files": 14,
-      "lines": 12374,
-      "fns": 434,
+      "lines": 12500,
+      "fns": 440,
       "pub_fns": 98,
       "flag_file_counts": {
         "unsafe": 1,
@@ -1057,7 +1057,7 @@
         "dlopen": 2,
         "asyncify": 3,
         "locks": 6,
-        "panics": 9
+        "panics": 10
       }
     },
     {

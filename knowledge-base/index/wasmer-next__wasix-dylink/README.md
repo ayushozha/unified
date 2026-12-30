@@ -1,12 +1,12 @@
 # Crate Index: `wasix-dylink` (`vendor/wasmer-next/lib/wasix/dylink`)
 
-- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12374` · **Functions:** `434` (`98` public)
+- **Source tree:** `wasmer-next` · **Files:** `14` · **Lines:** `12500` · **Functions:** `440` (`98` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
 | `src/image.rs` | 33 | 2 (2) | — | What an image's sections say about how it links, read without validating or compiling it. |
 | `src/lib.rs` | 33 | 0 (0) | — | Side-module metadata, link plans and loading for WASIX. |
-| `src/metadata.rs` | 950 | 28 (14) | — | A fully typed core wasm import/export. Module-local type indices are not compared. |
+| `src/metadata.rs` | 1076 | 34 (14) | `panics` | A fully typed core wasm import/export. Module-local type indices are not compared. |
 | `src/plan.rs` | 564 | 13 (5) | `panics` | — |
 | `src/runtime/cache.rs` | 497 | 22 (8) | `locks`, `panics` | Host-owned preparation, shared by opt-in native loader roots. |
 | `src/runtime/closures.rs` | 886 | 19 (5) | `globals`, `asyncify`, `locks`, `panics` | Typed closure pools participate in the ordinary dynamic-image transaction. |
