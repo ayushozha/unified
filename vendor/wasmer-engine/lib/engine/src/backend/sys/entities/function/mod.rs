@@ -21,7 +21,7 @@ use crate::{
     utils::{FromToNativeWasmType, IntoResult, NativeWasmTypeInto, WasmTypeList},
     vm::{VMExtern, VMExternFunction},
 };
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 use std::panic::{self, AssertUnwindSafe};
 use std::{
     any::Any,
@@ -42,10 +42,9 @@ use wasmer_vm::{
 };
 use wasmer_vm::{Trap, TrapCode, interrupt_registry, raise_lib_trap};
 
-/// The values of a synchronous call (its arguments and results, raw or not,
-/// and the types of its results), inline for as many as most signatures
-/// have, so that a call does not allocate for them.
-type InlineValues<T> = SmallVec<[T; 8]>;
+/// Keep the values and result types of common synchronous calls on the stack.
+const INLINE_VALUE_CAPACITY: usize = 8;
+type InlineValues<T> = SmallVec<[T; INLINE_VALUE_CAPACITY]>;
 
 /// The results of an async import as its trampoline takes them, inline for
 /// the usual few, so that a call does not allocate for them.
@@ -446,12 +445,21 @@ impl Function {
             )));
         }
 
-        let mut values_vec: InlineValues<RawValue> =
-            smallvec![RawValue::from(0i32); max(params.len(), signature.results().len())];
+        // The trampoline overwrites the arguments with the results. Borrow
+        // the final buffer directly so a short call need not move a SmallVec.
+        let slots = max(params.len(), signature.results().len());
+        let mut inline;
+        let mut spilled;
+        let values: &mut [RawValue] = if slots <= INLINE_VALUE_CAPACITY {
+            inline = [RawValue::default(); INLINE_VALUE_CAPACITY];
+            &mut inline[..slots]
+        } else {
+            spilled = vec![RawValue::default(); slots];
+            &mut spilled
+        };
 
-        // Store the argument values into `values_vec`.
         let param_tys = signature.params().iter();
-        for ((arg, slot), ty) in params.iter().zip(&mut values_vec).zip(param_tys) {
+        for ((arg, slot), ty) in params.iter().zip(values.iter_mut()).zip(param_tys) {
             if arg.ty() != *ty {
                 let param_types = format_types_for_error_message(params);
                 return Err(RuntimeError::new(format!(
@@ -473,8 +481,8 @@ impl Function {
         let result_types: InlineValues<Type> = signature.results().iter().copied().collect();
 
         // Invoke the call
-        self.call_wasm_raw(store, wrapper, trampoline, &mut values_vec)?;
-        Ok(unsafe { results_from_raw(store, &result_types, &values_vec) })
+        self.call_wasm_raw(store, wrapper, trampoline, values)?;
+        Ok(unsafe { results_from_raw(store, &result_types, values) })
     }
 
     /// Calls the function with its arguments in `params`, which must also have
