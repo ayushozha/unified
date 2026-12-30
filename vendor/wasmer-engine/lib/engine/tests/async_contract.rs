@@ -337,6 +337,83 @@ fn a_typed_import_converts_its_arguments_and_results() {
     check(&mut store, &results.unwrap());
 }
 
+/// A host error keeps its concrete type on both sides of a suspension.
+#[test]
+fn a_typed_import_preserves_its_host_error_on_resume() {
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let gate = Rc::new(Cell::new(false));
+    let ready = gate.clone();
+    let run = Function::new_typed_async(
+        &mut store,
+        &env,
+        async move |cx: &mut AsyncEnv<i32>, x: i32| -> Result<i32, std::io::Error> {
+            Gate(ready.clone()).await;
+            cx.with(|mut env| *env.data_mut() += x);
+            Err(std::io::Error::other("typed host error"))
+        },
+    );
+
+    for immediate in [true, false] {
+        gate.set(immediate);
+        let params = [Value::I32(3)];
+        let mut call = Box::pin(run.call_async(&mut store, &params));
+        if !immediate {
+            assert!(poll(&mut call).is_pending());
+            gate.set(true);
+        }
+        let Poll::Ready(Err(error)) = poll(&mut call) else {
+            panic!("the host error did not reach the caller");
+        };
+        assert!(error.is::<std::io::Error>());
+        assert_eq!(error.message(), "typed host error");
+    }
+    assert_eq!(*env.as_ref(&store), 6);
+}
+
+/// A host can exchange its registered handle for a direct one before
+/// yielding. Only the saved handle remains after completion or cancellation.
+#[test]
+fn a_typed_import_can_swap_its_environment_before_waiting() {
+    for resume in [false, true] {
+        let mut store = Store::default();
+        let original = FunctionEnv::new(&mut store, 11_i32);
+        let replacement = FunctionEnv::new(&mut store, 29_i32);
+        let saved = Rc::new(RefCell::new(replacement.async_env()));
+        let slot = saved.clone();
+        let gate = Rc::new(Cell::new(false));
+        let ready = gate.clone();
+        let run = Function::new_typed_async(
+            &mut store,
+            &original,
+            async move |cx: &mut AsyncEnv<i32>| {
+                std::mem::swap(cx, &mut *slot.borrow_mut());
+                Gate(ready.clone()).await;
+                cx.with(|env| *env.data())
+            },
+        );
+        drop(original);
+        drop(replacement);
+        let mut call = Box::pin(run.call_async(&mut store, &[]));
+        assert!(poll(&mut call).is_pending());
+        if resume {
+            gate.set(true);
+            let Poll::Ready(Ok(results)) = poll(&mut call) else {
+                panic!("the host result did not reach the caller");
+            };
+            assert_eq!(results[0].unwrap_i32(), 29);
+        }
+        drop(call);
+        drop(run);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_functions, 0);
+        assert_eq!(store.object_stats().live_function_environments, 1);
+        drop(saved);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_function_environments, 0);
+    }
+}
+
 /// A typed async host function is a static function, as a typed sync one
 /// is: a guest can call it through a table, and wait in it.
 #[test]
