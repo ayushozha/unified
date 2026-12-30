@@ -2831,9 +2831,10 @@
       ],
       "evidence": [
         "records/INF-09a/02-experiment-and-benchmark.json",
-        "records/RT-01h/02-experiment-and-benchmark.json"
+        "records/RT-01h/02-experiment-and-benchmark.json",
+        "records/RT-01i/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Check Linux and other compilers. Investigate the slower suspendable and synchronous control rows before promotion."
     },
     {
       "id": "RT-02",
