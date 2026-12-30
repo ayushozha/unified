@@ -110,3 +110,81 @@ fn a_handle_taken_from_a_callback_keeps_the_environment_alive() {
         assert_eq!(store.object_stats().live_function_environments, 0);
     }
 }
+
+#[cfg(all(
+    feature = "sys",
+    feature = "wat",
+    any(feature = "cranelift", feature = "singlepass", feature = "llvm"),
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn recursive_callbacks_keep_their_environment_through_an_error_and_retry() {
+    #[derive(Default)]
+    struct State {
+        next: Option<Function>,
+        fail: bool,
+        trace: Vec<i32>,
+    }
+
+    fn step(mut env: FunctionEnvMut<'_, State>, depth: i32) -> Result<i32, RuntimeError> {
+        env.data_mut().trace.push(depth);
+        let result = if depth > 0 {
+            let next = env.data().next.clone().unwrap();
+            next.call(&mut env.as_mut(), &[Value::I32(depth - 1)])
+                .map(|values| values[0].unwrap_i32() + 1)
+        } else if env.data().fail {
+            Err(RuntimeError::new("nested callback failed"))
+        } else {
+            Ok(40)
+        };
+        env.data_mut().trace.push(-depth - 1);
+        result
+    }
+
+    for dynamic in [false, true] {
+        let mut store = Store::default();
+        let state = FunctionEnv::new(&mut store, State::default());
+        let callback = if dynamic {
+            Function::new_with_env(
+                &mut store,
+                &state,
+                ([Type::I32], [Type::I32]),
+                |env, args| step(env, args[0].unwrap_i32()).map(|n| vec![Value::I32(n)]),
+            )
+        } else {
+            Function::new_typed_with_env(&mut store, &state, step)
+        };
+        let module = Module::new(
+            &store,
+            r#"(module
+                (import "host" "step" (func $step (param i32) (result i32)))
+                (func (export "run") (param i32) (result i32) (call $step (local.get 0))))"#,
+        )
+        .unwrap();
+        let imports = imports! { "host" => { "step" => callback.clone() } };
+        let instance = Instance::new(&mut store, &module, &imports).unwrap();
+        drop(imports);
+        let guest = instance.exports.get_function("run").unwrap().clone();
+        for entry in [callback, guest] {
+            state.as_mut(&mut store).next = Some(entry.clone());
+            for fail in [true, false] {
+                let data = state.as_mut(&mut store);
+                data.fail = fail;
+                data.trace.clear();
+                let result = entry.call(&mut store, &[Value::I32(2)]);
+                if fail {
+                    assert_eq!(result.unwrap_err().message(), "nested callback failed");
+                } else {
+                    assert_eq!(result.unwrap()[0].unwrap_i32(), 42);
+                }
+                assert_eq!(state.as_ref(&store).trace, [2, 1, 0, -1, -2, -3]);
+            }
+        }
+        state.as_mut(&mut store).next = None;
+        drop(instance);
+        drop(state);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_function_environments, 0);
+    }
+}
