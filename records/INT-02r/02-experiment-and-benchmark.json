@@ -1,0 +1,1217 @@
+{
+  "schema_version": "1.0.0",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64",
+    "host_python": "3.14.7",
+    "backend": "Cranelift"
+  },
+  "measured_with": {
+    "driver": "checkout-phase.py",
+    "driver_sha256": "a9fe299bd9df2720ec21eae17259501ed29fb5f8a4fd39745ce82ef06ad43ee9",
+    "reproduction_wrapper_sha256": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+    "guest_source_sha256": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "checked_programs_sha256": {
+      "first": "b87a558d44b83ac059f4a0580535cc02af0486ea8638cb2d1537a79b272c126a",
+      "advance": "3b879590107970fb9c95544bc106f6f791ca02ceb775059caa06dcf273fcda5f"
+    },
+    "fixture": "examples/python--python@3.13.5.webc",
+    "fixture_sha256": "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab",
+    "guest_version": "3.13.0rc2",
+    "wheel_sdk_version": "8.0.0a1",
+    "reproduction_files_sha256": {
+      "benchmarks/wlk/checkout_phases.py": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+      "benchmarks/wlk/python_world.py": "31a65c58602a7260a2981f793449df88ea66e6e64eaa9d94c4f1b315fb44b340",
+      "benchmarks/wlk/measure.py": "ed6cb2ec11d561dd96802850f0662cd5488a83b81345e71da9515e3e35b2cbf5",
+      "benchmarks/wlk/latency.py": "49e2417ba58c55b80880946adc5d3bf321c4fe6ef2b244f81a69fd18d123282e"
+    },
+    "setup_check": "Checked the raw input hashes and the wheel manifest. The guest version was identified in a separate diagnostic."
+  },
+  "reproduce_command": "RUN_DIR=$(mktemp -d) && git archive 5672c37c462bc77151d48de2dd492f7133692605 benchmarks/wlk/checkout_phases.py benchmarks/wlk/python_world.py benchmarks/wlk/measure.py benchmarks/wlk/latency.py | tar -x -C \"$RUN_DIR\" -f - && python3.14 -B \"$RUN_DIR/benchmarks/wlk/checkout_phases.py\" \"$BASELINE_WHEEL_DIR\" \"$CANDIDATE_WHEEL_DIR\"",
+  "linux_dylink": [
+    {
+      "arch": "aarch64",
+      "suite": "dylink",
+      "accel": "hvf",
+      "binary_hashes": {
+        "wasix_dylink": "0c4e36af0d161271ad55cefd10462f7d1fcc040a40c277d8612bccad2ca8b475"
+      },
+      "passed": 85,
+      "failed": 0,
+      "ignored": 1,
+      "report_sha256": "2e070c3609d4453d6cd94acf57f2b416c6ea13a47d696caabf3551d2ce164b4b"
+    },
+    {
+      "arch": "x86_64",
+      "suite": "dylink",
+      "accel": "tcg",
+      "binary_hashes": {
+        "wasix_dylink": "84c9404a188a9488e3767974e8f01eaf3a5b5357f941d8840c6645d3a76877fb"
+      },
+      "passed": 85,
+      "failed": 0,
+      "ignored": 1,
+      "report_sha256": "5c776169c2e3ed48aabd80b027119f11e9c9eb23f0dae7adfe68ebce3cd40c5f"
+    }
+  ],
+  "subfeature_id": "INT-02r",
+  "timestamp_utc": "2026-12-30T05:47:38+00:00",
+  "setup": "The control is the local jointfinal release, based on 2cff8de29af3993493ab646fd029f4b62b29ae37. Use separate copies of that base. Verify the SHA-256 of each named combined patch from the local perf-2026-12-29/sources evidence against combined_patch_sha256. Apply jointfinal.patch to the control and layout.patch to the candidate with git apply --whitespace=error. The candidate adds just the listed overlay range. In each vendor/wasmer-next/lib/sdk/rl-python build the release wheel with maturin build --locked --offline --release and unpack into separate absolute directories. Set WASMER_TEST_FILES to the fixture directory and BASELINE_WHEEL_DIR and CANDIDATE_WHEEL_DIR to those directories. The reproduction wrapper runs a fresh pair of opposite orders. Repeat to match the number of measured passes.",
+  "source_note": "The control and candidate both include the test-only helper patch, SHA-256 693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d. It only supplies the missing engine-test fixture import and method. No tracing or additional guest behavior was present in the release. The full combined source patches are local evidence outside this branch.",
+  "method": "6 independent host processes per build, each running 16 fresh WASIX Python sessions on one shared host. Each session includes opening to a ready interpreter, a private global and file seed, five checked feeds and close. The first session per process is cold, leaving 90 warm checkouts and 450 later feeds per build. Timed work excludes pool creation, package reads, garbage collection and pool destruction. The median uses the midpoint for even counts, tails use nearest rank and throughput uses the reciprocal mean. Tails have few samples.",
+  "order": [
+    {
+      "start_utc": "2026-12-30T05:43:02+00:00",
+      "artifact": "jointfinal"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:08+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:21+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:26+00:00",
+      "artifact": "jointfinal"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:28+00:00",
+      "artifact": "jointfinal"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:33+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:44+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:49+00:00",
+      "artifact": "jointfinal"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:51+00:00",
+      "artifact": "jointfinal"
+    },
+    {
+      "start_utc": "2026-12-30T05:43:56+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:44:07+00:00",
+      "artifact": "layout"
+    },
+    {
+      "start_utc": "2026-12-30T05:44:12+00:00",
+      "artifact": "jointfinal"
+    }
+  ],
+  "memory": "Pairs are Darwin ri_phys_footprint and RSS in bytes after garbage collection. System compression counts changed by 0 across the sampled intervals. These observations do not measure peak allocation or attribute background activity to one sandbox.",
+  "reported_metrics_sha256": {
+    "latency": "3f94641d2f0c3a12f9fe648b36d4bf61b121638aa3e87b36fde546efe69f7ee1",
+    "memory": "200133bd3edddf81021743c9735e6c32cc20acd4caf587a542fe475dc5ababe0"
+  },
+  "baseline_metrics": {
+    "artifact": "jointfinal",
+    "source_commits": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+    ],
+    "combined_patch_sha256": "ec116969c69054d8287fe5beeb8b87440aaae512f4f4f4a624b0403f5dba06a1",
+    "overlay_ranges": [],
+    "overlaid_patches_sha256": {
+      "sources/jointfix-7518b2b42.patch": "25531bab0513ec767ffd0e105481fe3bde9ac32e84b9ca87a8e82c9cea42e93d",
+      "sources/jointfix-27bc66fa6.patch": "348be5ca9e97680ef8de9fc3610c16304956e8d2eb0d2de45067f05dd934cc13",
+      "sources/jointfix-601f61e4f.patch": "a6aeaa66e205032c4eacdaa2b74acfa340704f732a62f128f18b495d3c9c9207",
+      "sources/jointfix-3a8b404db.patch": "c0fe8d707504667b6cadd35d934ff0940f4ed5b3a89ae3def410d7d3a5a09253",
+      "tools/engine-host-inline.patch": "7af91ed3dd86b5aa92dfa36f01eff21350660a138fb66ca722a09f9d89fb9dad",
+      "tools/engine-interrupt-inline.patch": "498158fbd9c62ab05273163a1b89ab67179ce3a7d24bbd1da1830e07011cde30",
+      "tools/engine-async-combined.patch": "e377a19fc6906787bd8bdc39a0377b5b7d457492eb16c82ff1a78982fd46a188",
+      "tools/engine-bounded-borrow.patch": "f2a5e949f1bbea88e3c3c8726d6b3a4ce43d606be74e7e271f9ff87e58a460f7",
+      "tools/engine-ownership.patch": "7db15b2d5aecae0838339735e69471a1a090585e1a7a7e282e914d982c53b2fe",
+      "sources/final64-4a53cb9b8.patch": "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "sources/final64-127a5eb59.patch": "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "sources/final64-23055ce06.patch": "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7",
+      "tools/engine-export-lookup.patch": "12d7ff6bfb4057ac54a3a60a7e6d33d00196377750a37f83a6a3bd3065a98782",
+      "tools/sdk-slot-apply.patch": "0fee75fa05fac5fe8c9ac7910ce0c490bf57326e845cc9261c8510bf94972e81",
+      "tools/sdk-slot-graph.patch": "1cb6dad803b0d34c1a8798d03b3dc7d3ef847abafcb75e87b07a3d8bb56e2410",
+      "tools/sdk-dylink-test-compat.patch": "693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d",
+      "sources/listfast-list.patch": "18a6f2f5c92056e6f94500afe63629e55ee3217f5e4a9b8576b7f18ab561fa03"
+    },
+    "wheel_sha256": "43df5c8e387cd41168c72919125cec94ca9034dbd7c590e24bf82e90c5b5b58c",
+    "native_sha256": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T05:43:02+00:00",
+        "result_sha256": "16f171565bfa7a8332d2ec5df3c4bcad54a56769fff963a5679f0520bbe21649",
+        "first_open_ns": 1267914792,
+        "first_complete_ns": 1275495125,
+        "warm_p50_open_ns": 42576542,
+        "warm_p50_complete_ns": 49577500,
+        "process_start_bytes": [
+          15909440,
+          27033600
+        ],
+        "after_session_1_bytes": [
+          469124320,
+          689569792
+        ],
+        "after_session_16_bytes": [
+          493389096,
+          713785344
+        ],
+        "after_pool_close_bytes": [
+          467125520,
+          687620096
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:26+00:00",
+        "result_sha256": "4d416f258bc1ba07f5d411d868ee0bf488b946fe4ec50d5cf1a2f1cb2938bfe6",
+        "first_open_ns": 1216759167,
+        "first_complete_ns": 1225805250,
+        "warm_p50_open_ns": 40797458,
+        "warm_p50_complete_ns": 48210250,
+        "process_start_bytes": [
+          16171560,
+          27312128
+        ],
+        "after_session_1_bytes": [
+          456098992,
+          668647424
+        ],
+        "after_session_16_bytes": [
+          484410640,
+          696893440
+        ],
+        "after_pool_close_bytes": [
+          458147064,
+          670728192
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:28+00:00",
+        "result_sha256": "bf6652de3514242657eb96040abbb27320bb76dd3e7bb3655e57fc069954e711",
+        "first_open_ns": 1218088875,
+        "first_complete_ns": 1225881584,
+        "warm_p50_open_ns": 41425292,
+        "warm_p50_complete_ns": 48085459,
+        "process_start_bytes": [
+          16187968,
+          27312128
+        ],
+        "after_session_1_bytes": [
+          507397368,
+          722501632
+        ],
+        "after_session_16_bytes": [
+          532055360,
+          747110400
+        ],
+        "after_pool_close_bytes": [
+          505791784,
+          720945152
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:49+00:00",
+        "result_sha256": "f38c49c18e67ce9999785802db583a38e4835d52fbde565bfb45e044ad09c10a",
+        "first_open_ns": 1238640667,
+        "first_complete_ns": 1245911167,
+        "warm_p50_open_ns": 40783458,
+        "warm_p50_complete_ns": 48799541,
+        "process_start_bytes": [
+          16613952,
+          27738112
+        ],
+        "after_session_1_bytes": [
+          484328648,
+          702152704
+        ],
+        "after_session_16_bytes": [
+          510412048,
+          728186880
+        ],
+        "after_pool_close_bytes": [
+          484148472,
+          702021632
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:51+00:00",
+        "result_sha256": "22d238795a918634a2f1e0acfe7c4668bb4564f2727af3271dc0a359002ffb64",
+        "first_open_ns": 1207735125,
+        "first_complete_ns": 1215223000,
+        "warm_p50_open_ns": 40183833,
+        "warm_p50_complete_ns": 46563417,
+        "process_start_bytes": [
+          16040512,
+          27164672
+        ],
+        "after_session_1_bytes": [
+          469435592,
+          695369728
+        ],
+        "after_session_16_bytes": [
+          494454032,
+          720338944
+        ],
+        "after_pool_close_bytes": [
+          468190456,
+          694173696
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:44:12+00:00",
+        "result_sha256": "400fa8aa3015fa0ba7b747343fda0404599c33f53504293e7d3a1cf2ea20a666",
+        "first_open_ns": 1213866708,
+        "first_complete_ns": 1221500875,
+        "warm_p50_open_ns": 40951375,
+        "warm_p50_complete_ns": 47730000,
+        "process_start_bytes": [
+          15974976,
+          27099136
+        ],
+        "after_session_1_bytes": [
+          492192992,
+          706527232
+        ],
+        "after_session_16_bytes": [
+          516883752,
+          731168768
+        ],
+        "after_pool_close_bytes": [
+          490620176,
+          705003520
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 6,
+        "mean_ns": 1227167555.667,
+        "p50_ns": 1217424021.0,
+        "p95_ns": 1267914792,
+        "p99_ns": 1267914792,
+        "operations_per_measured_second": 0.8149,
+        "reciprocal_median_per_second": 0.8214
+      },
+      "seed": {
+        "n": 6,
+        "mean_ns": 631020.833,
+        "p50_ns": 597958.0,
+        "p95_ns": 813583,
+        "p99_ns": 813583,
+        "operations_per_measured_second": 1584.7337,
+        "reciprocal_median_per_second": 1672.3583
+      },
+      "feed": {
+        "n": 30,
+        "mean_ns": 257991.7,
+        "p50_ns": 259021.0,
+        "p95_ns": 321208,
+        "p99_ns": 324959,
+        "operations_per_measured_second": 3876.0937,
+        "reciprocal_median_per_second": 3860.6908
+      },
+      "close": {
+        "n": 6,
+        "mean_ns": 5875701.333,
+        "p50_ns": 5750750.0,
+        "p95_ns": 6743166,
+        "p99_ns": 6743166,
+        "operations_per_measured_second": 170.1924,
+        "reciprocal_median_per_second": 173.8904
+      },
+      "all": {
+        "n": 6,
+        "mean_ns": 1234969500.167,
+        "p50_ns": 1225843417.0,
+        "p95_ns": 1275495125,
+        "p99_ns": 1275495125,
+        "operations_per_measured_second": 0.8097,
+        "reciprocal_median_per_second": 0.8158
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 90,
+        "mean_ns": 41341737.522,
+        "p50_ns": 40923312.5,
+        "p95_ns": 43598250,
+        "p99_ns": 45158625,
+        "operations_per_measured_second": 24.1886,
+        "reciprocal_median_per_second": 24.4359
+      },
+      "seed": {
+        "n": 90,
+        "mean_ns": 474268.067,
+        "p50_ns": 440438.0,
+        "p95_ns": 693583,
+        "p99_ns": 849417,
+        "operations_per_measured_second": 2108.5122,
+        "reciprocal_median_per_second": 2270.4671
+      },
+      "feed": {
+        "n": 450,
+        "mean_ns": 215122.133,
+        "p50_ns": 207916.5,
+        "p95_ns": 272208,
+        "p99_ns": 305250,
+        "operations_per_measured_second": 4648.5221,
+        "reciprocal_median_per_second": 4809.6231
+      },
+      "close": {
+        "n": 90,
+        "mean_ns": 5253428.233,
+        "p50_ns": 5077499.5,
+        "p95_ns": 6192292,
+        "p99_ns": 6402042,
+        "operations_per_measured_second": 190.3519,
+        "reciprocal_median_per_second": 196.9473
+      },
+      "all": {
+        "n": 90,
+        "mean_ns": 48148387.5,
+        "p50_ns": 47811145.5,
+        "p95_ns": 51298500,
+        "p99_ns": 52654208,
+        "operations_per_measured_second": 20.7691,
+        "reciprocal_median_per_second": 20.9156
+      }
+    }
+  },
+  "candidate_metrics": {
+    "artifact": "layout",
+    "source_commits": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "c6d3424be1d8248939417c6bb0baa3a34af2b1a0"
+    ],
+    "combined_patch_sha256": "d0271eb185204c4b268cb02c1fc89dca0add8a200d62d52cee501b5a582d33fd",
+    "overlay_ranges": [
+      {
+        "base": "04a389138037adc7a1e38979d8f86a886ec5de01",
+        "end": "c6d3424be1d8248939417c6bb0baa3a34af2b1a0",
+        "paths": [
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs",
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/mod.rs"
+        ],
+        "file": "sources/layout-extra1.patch"
+      }
+    ],
+    "overlaid_patches_sha256": {
+      "sources/jointfix-7518b2b42.patch": "25531bab0513ec767ffd0e105481fe3bde9ac32e84b9ca87a8e82c9cea42e93d",
+      "sources/jointfix-27bc66fa6.patch": "348be5ca9e97680ef8de9fc3610c16304956e8d2eb0d2de45067f05dd934cc13",
+      "sources/jointfix-601f61e4f.patch": "a6aeaa66e205032c4eacdaa2b74acfa340704f732a62f128f18b495d3c9c9207",
+      "sources/jointfix-3a8b404db.patch": "c0fe8d707504667b6cadd35d934ff0940f4ed5b3a89ae3def410d7d3a5a09253",
+      "tools/engine-host-inline.patch": "7af91ed3dd86b5aa92dfa36f01eff21350660a138fb66ca722a09f9d89fb9dad",
+      "tools/engine-interrupt-inline.patch": "498158fbd9c62ab05273163a1b89ab67179ce3a7d24bbd1da1830e07011cde30",
+      "tools/engine-async-combined.patch": "e377a19fc6906787bd8bdc39a0377b5b7d457492eb16c82ff1a78982fd46a188",
+      "tools/engine-bounded-borrow.patch": "f2a5e949f1bbea88e3c3c8726d6b3a4ce43d606be74e7e271f9ff87e58a460f7",
+      "tools/engine-ownership.patch": "7db15b2d5aecae0838339735e69471a1a090585e1a7a7e282e914d982c53b2fe",
+      "sources/final64-4a53cb9b8.patch": "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "sources/final64-127a5eb59.patch": "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "sources/final64-23055ce06.patch": "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7",
+      "tools/engine-export-lookup.patch": "12d7ff6bfb4057ac54a3a60a7e6d33d00196377750a37f83a6a3bd3065a98782",
+      "tools/sdk-slot-apply.patch": "0fee75fa05fac5fe8c9ac7910ce0c490bf57326e845cc9261c8510bf94972e81",
+      "tools/sdk-slot-graph.patch": "1cb6dad803b0d34c1a8798d03b3dc7d3ef847abafcb75e87b07a3d8bb56e2410",
+      "tools/sdk-dylink-test-compat.patch": "693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d",
+      "sources/listfast-list.patch": "18a6f2f5c92056e6f94500afe63629e55ee3217f5e4a9b8576b7f18ab561fa03",
+      "sources/layout-extra1.patch": "9166bcf68efbcfe49acecde28bd046dea96e39d518e7986ff9ca8a0ab3a820de"
+    },
+    "wheel_sha256": "c5070d17d903241e686f63c3964e3c8d3ca9f2fecc4cb2ca3c77bb1f81130a8f",
+    "native_sha256": "b6c87b6a7f89d96917444b9fb49d34fa2da36d6086f4ee7e4c541ee0ec737bfa",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T05:43:08+00:00",
+        "result_sha256": "a4321c84e046e282f78c1ab634615a8c97253574bd6a187c1c34fc9a99b9b420",
+        "first_open_ns": 1256949041,
+        "first_complete_ns": 1266009625,
+        "warm_p50_open_ns": 38161458,
+        "warm_p50_complete_ns": 44781875,
+        "process_start_bytes": [
+          16679512,
+          27754496
+        ],
+        "after_session_1_bytes": [
+          473629896,
+          689930240
+        ],
+        "after_session_16_bytes": [
+          502875408,
+          719126528
+        ],
+        "after_pool_close_bytes": [
+          476611832,
+          692944896
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:21+00:00",
+        "result_sha256": "9783716fc09edaaacd79c431e4bb08bcb5612081a73a720ae26b830e33657be3",
+        "first_open_ns": 1214844583,
+        "first_complete_ns": 1222821833,
+        "warm_p50_open_ns": 39752375,
+        "warm_p50_complete_ns": 47186125,
+        "process_start_bytes": [
+          16466496,
+          27557888
+        ],
+        "after_session_1_bytes": [
+          473351392,
+          680853504
+        ],
+        "after_session_16_bytes": [
+          497681704,
+          705134592
+        ],
+        "after_pool_close_bytes": [
+          471418128,
+          678952960
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:33+00:00",
+        "result_sha256": "478d2396acb5701f6a89d7af5a764a9131d5cd211e97f94de835336c827b2c35",
+        "first_open_ns": 1202410917,
+        "first_complete_ns": 1209829125,
+        "warm_p50_open_ns": 37922125,
+        "warm_p50_complete_ns": 44350708,
+        "process_start_bytes": [
+          16171584,
+          27262976
+        ],
+        "after_session_1_bytes": [
+          466617520,
+          673333248
+        ],
+        "after_session_16_bytes": [
+          491209976,
+          697876480
+        ],
+        "after_pool_close_bytes": [
+          464946400,
+          671694848
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:44+00:00",
+        "result_sha256": "fa1a7562f3437e21c776acbb2f83efaae17be9457792b565c34f1eebfee43d7f",
+        "first_open_ns": 1204444458,
+        "first_complete_ns": 1211213333,
+        "warm_p50_open_ns": 37275625,
+        "warm_p50_complete_ns": 43838250,
+        "process_start_bytes": [
+          15909440,
+          27000832
+        ],
+        "after_session_1_bytes": [
+          470779080,
+          686948352
+        ],
+        "after_session_16_bytes": [
+          496043280,
+          712163328
+        ],
+        "after_pool_close_bytes": [
+          469779704,
+          685981696
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:56+00:00",
+        "result_sha256": "63f824a5478a5b977f0479ab25a5e4c5918fb0ab0f76c78602afe3db41134a0f",
+        "first_open_ns": 1208453333,
+        "first_complete_ns": 1215832250,
+        "warm_p50_open_ns": 37198875,
+        "warm_p50_complete_ns": 44104083,
+        "process_start_bytes": [
+          16613952,
+          27705344
+        ],
+        "after_session_1_bytes": [
+          466027696,
+          686145536
+        ],
+        "after_session_16_bytes": [
+          491046160,
+          711098368
+        ],
+        "after_pool_close_bytes": [
+          464782584,
+          684916736
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:44:07+00:00",
+        "result_sha256": "e97ebd8f0359e5c2b07ca597fc7d221948d51e349d3a8785363b15d72a97b280",
+        "first_open_ns": 1213217708,
+        "first_complete_ns": 1220633958,
+        "warm_p50_open_ns": 37243209,
+        "warm_p50_complete_ns": 43566584,
+        "process_start_bytes": [
+          16171560,
+          27279360
+        ],
+        "after_session_1_bytes": [
+          474039472,
+          688472064
+        ],
+        "after_session_16_bytes": [
+          499369208,
+          713752576
+        ],
+        "after_pool_close_bytes": [
+          473105632,
+          687570944
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 6,
+        "mean_ns": 1216720006.667,
+        "p50_ns": 1210835520.5,
+        "p95_ns": 1256949041,
+        "p99_ns": 1256949041,
+        "operations_per_measured_second": 0.8219,
+        "reciprocal_median_per_second": 0.8259
+      },
+      "seed": {
+        "n": 6,
+        "mean_ns": 604215.333,
+        "p50_ns": 573479.0,
+        "p95_ns": 773084,
+        "p99_ns": 773084,
+        "operations_per_measured_second": 1655.0391,
+        "reciprocal_median_per_second": 1743.743
+      },
+      "feed": {
+        "n": 30,
+        "mean_ns": 257469.5,
+        "p50_ns": 259500.0,
+        "p95_ns": 336208,
+        "p99_ns": 350708,
+        "operations_per_measured_second": 3883.9552,
+        "reciprocal_median_per_second": 3853.5645
+      },
+      "close": {
+        "n": 6,
+        "mean_ns": 5773784.667,
+        "p50_ns": 5504000.0,
+        "p95_ns": 7000042,
+        "p99_ns": 7000042,
+        "operations_per_measured_second": 173.1966,
+        "reciprocal_median_per_second": 181.686
+      },
+      "all": {
+        "n": 6,
+        "mean_ns": 1224390020.667,
+        "p50_ns": 1218233104.0,
+        "p95_ns": 1266009625,
+        "p99_ns": 1266009625,
+        "operations_per_measured_second": 0.8167,
+        "reciprocal_median_per_second": 0.8209
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 90,
+        "mean_ns": 38310701.378,
+        "p50_ns": 37932875.5,
+        "p95_ns": 41306500,
+        "p99_ns": 42012500,
+        "operations_per_measured_second": 26.1024,
+        "reciprocal_median_per_second": 26.3624
+      },
+      "seed": {
+        "n": 90,
+        "mean_ns": 477440.711,
+        "p50_ns": 435854.5,
+        "p95_ns": 681666,
+        "p99_ns": 878334,
+        "operations_per_measured_second": 2094.5009,
+        "reciprocal_median_per_second": 2294.3436
+      },
+      "feed": {
+        "n": 450,
+        "mean_ns": 220668.347,
+        "p50_ns": 212291.5,
+        "p95_ns": 293709,
+        "p99_ns": 402458,
+        "operations_per_measured_second": 4531.6876,
+        "reciprocal_median_per_second": 4710.5042
+      },
+      "close": {
+        "n": 90,
+        "mean_ns": 5220111.144,
+        "p50_ns": 4985000.5,
+        "p95_ns": 6133583,
+        "p99_ns": 7773500,
+        "operations_per_measured_second": 191.5668,
+        "reciprocal_median_per_second": 200.6018
+      },
+      "all": {
+        "n": 90,
+        "mean_ns": 45114969.433,
+        "p50_ns": 44353687.5,
+        "p95_ns": 48756000,
+        "p99_ns": 50553375,
+        "operations_per_measured_second": 22.1656,
+        "reciprocal_median_per_second": 22.546
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Interpreter, driver and package",
+      "passed": true,
+      "detail": "Both builds used the same Python source, checked programs and pinned WebC. The Python package is labeled 3.13.5 and the guest previously reported 3.13.0rc2. The live driver checked native and Python file hashes against the respective release manifests."
+    },
+    {
+      "name": "Isolation and results",
+      "passed": true,
+      "detail": "All 192 new WASIX sessions started without prior global or file state. All 192 seed values and 960 later values matched the live assertions. Per-output hashes are unavailable in the timing files."
+    },
+    {
+      "name": "Session cleanup",
+      "passed": true,
+      "detail": "All 192 session weak references and all 12 pool owner references cleared. Every process returned to its initial descriptor and Python thread count."
+    },
+    {
+      "name": "Linux loader checks",
+      "passed": true,
+      "detail": "Release timings cover macOS arm64. The Linux dylink suites passed 85 tests with 1 ignored on each architecture, arm64 under HVF and x86_64 under TCG. Browser behavior and Linux checkout timings remain unverified."
+    },
+    {
+      "name": "Native release suites",
+      "passed": true,
+      "detail": "Each package ran separately. See the blast radius record for exact commands, pass counts and log hashes. The optional loader suite includes the isolated test-only fixture repair on both sides."
+    }
+  ],
+  "conclusion": "Warm open and complete checkout medians decreased in all six passes. The changes cleared the comparison rule for both phases. No later-feed speedup was established.",
+  "limitations": "All timings were collected serially on one Mac. The four other builds in the alternating series can affect system conditions. The reproduction wrapper runs one pair of opposite orders at a time. Repeat three times for the same per-build sample count. The timing comparison covers fresh interpreter checkout and short checked feeds. The release runs did not measure the full application workload, other operating systems or browser behavior. The six cold openings per build remain near 1.2 seconds. Close p99 rose from 6.40 to 7.77 ms and later-feed p99 from 305 to 403 µs. The overall comparisons for those two phases were inconclusive. Additional libraries can exceed the remaining cache budget.",
+  "verdict": "PASS",
+  "comparison_rule": "The scorer compares median confidence intervals using binomial ranks and requires consistent median direction across process pairs. The local performance verdict requires a clear win for warm open and complete checkout. An inconclusive result fails to demonstrate that gain even when all functional checks pass.",
+  "phase_classification": {
+    "open": "win",
+    "seed": "unclear",
+    "feed": "unclear",
+    "close": "unclear",
+    "all": "win"
+  },
+  "lower_pass_medians": {
+    "warm_p50_open_ns": 6,
+    "warm_p50_complete_ns": 6
+  },
+  "scoring_files_sha256": {
+    "phase-summary.py": "7d97e4ba0918d43ad3435baad8f0a8d6295aff3a8772773903278ce11a7864a1",
+    "phase-series.py": "faf103547c1b60de811b1bba0f7471919f3a78f400afcf898188f34512b18876",
+    "score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc"
+  },
+  "cache_diagnostic": {
+    "summary": "An isolated diagnostic produced four cold layouts. On the next four checkouts all 16 layout assignments and 24 library or forwarder lookups hit. The six resident entries charged 64,055,110 bytes of 67,108,864. There were no evictions.",
+    "scope": "Five separate WASIX interpreters in one client. The non-timed run checked private state and results independently. The release comparison has no trace instrumentation.",
+    "artifact_sha256": {
+      "tools/slot-layout-trace.patch": "9a3c6e5524abb3db5130f62fe7ed911732ea195dbdbba3269dfeb8d10a01aa91",
+      "tools/trace-cache.py": "c6bdd8acbeb73b91a521ca13217c705430dedf9e81609e9effb0cb4937ce10d3",
+      "tools/report-layout-trace.py": "4b2cb08944c2e12311677fdaa861d9d014a67159d81d99122bb07d39d250c2b1",
+      "raw/tracedlayout.log": "82cfd4b7e4ac9fed9e204f6ac28e2fba93cf0627e97befb4fdadf39d430f3f99",
+      "reports/tracedlayout-results.csv": "1825b3b7e04303e49f144966c3f86aac4b805fae4ce8d958ed3f59b5982d71c2",
+      "raw/trace64.log": "9da4b1c533565bb1869318ae3368dbf69645a6ac892af2cdb7fdbeb37252dca5"
+    },
+    "first_pass_cold_layouts": 4,
+    "warm_layout_hits": 16,
+    "warm_layout_requests": 16,
+    "warm_cache_hits": 24,
+    "warm_cache_requests": 24,
+    "capacity_bytes": 67108864,
+    "charge_bytes": 64055110,
+    "prior_six_entry_charge_bytes": 52806710,
+    "additional_charged_bytes": 11248400,
+    "remaining_budget_bytes": 3053754,
+    "evictions": 0
+  },
+  "combined_experiment": {
+    "scope": "INT-02q and INT-02r on the same control, with both independent patches. Do not attribute the combined result to either change alone.",
+    "artifact": "shared",
+    "combined_patch_sha256": "a98998657c48af77c4257f3eb5ff125e8a75c5e34159f7c2278578c2ce051809",
+    "wheel_sha256": "50ac2fa5794e40fc4c2d1039f12b6bf92db51073340a6c53f231044b4de7b54e",
+    "native_sha256": "19da01754b196cf6b3f861af25769b9f12449141999b82f4e32dd85e5f687eca",
+    "overlay_ranges": [
+      {
+        "base": "8d79854bdfd385377eca0c9d03fe647ffecc8ac6",
+        "end": "cd0df04ed22648124548a4cce11efb02e0c452f9",
+        "paths": [
+          "vendor/wasmer-next/lib/wasix/dylink/src/store.rs"
+        ],
+        "file": "sources/shared-extra1.patch"
+      },
+      {
+        "base": "04a389138037adc7a1e38979d8f86a886ec5de01",
+        "end": "c6d3424be1d8248939417c6bb0baa3a34af2b1a0",
+        "paths": [
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs",
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
+          "vendor/wasmer-next/lib/wasix/dylink/src/runtime/mod.rs"
+        ],
+        "file": "sources/shared-extra2.patch"
+      }
+    ],
+    "warm": {
+      "open": {
+        "n": 90,
+        "mean_ns": 37328641.211,
+        "p50_ns": 36792104.5,
+        "p95_ns": 39832958,
+        "p99_ns": 41093583,
+        "operations_per_measured_second": 26.7891,
+        "reciprocal_median_per_second": 27.1797
+      },
+      "seed": {
+        "n": 90,
+        "mean_ns": 463876.8,
+        "p50_ns": 429958.5,
+        "p95_ns": 631833,
+        "p99_ns": 835834,
+        "operations_per_measured_second": 2155.7448,
+        "reciprocal_median_per_second": 2325.8059
+      },
+      "feed": {
+        "n": 450,
+        "mean_ns": 215845.76,
+        "p50_ns": 207833.5,
+        "p95_ns": 277458,
+        "p99_ns": 332458,
+        "operations_per_measured_second": 4632.9379,
+        "reciprocal_median_per_second": 4811.5439
+      },
+      "close": {
+        "n": 90,
+        "mean_ns": 5172378.767,
+        "p50_ns": 4979916.5,
+        "p95_ns": 6029041,
+        "p99_ns": 6784000,
+        "operations_per_measured_second": 193.3346,
+        "reciprocal_median_per_second": 200.8066
+      },
+      "all": {
+        "n": 90,
+        "mean_ns": 44047402.311,
+        "p50_ns": 43312729.0,
+        "p95_ns": 47693334,
+        "p99_ns": 49563250,
+        "operations_per_measured_second": 22.7028,
+        "reciprocal_median_per_second": 23.0879
+      }
+    },
+    "runs": [
+      {
+        "start_utc": "2026-12-30T05:43:11+00:00",
+        "result_sha256": "08a0242264922451c028f5c3ba825f4f0042684fe2be6fd539e91c633714b887",
+        "first_open_ns": 1232730708,
+        "first_complete_ns": 1240834667,
+        "warm_p50_open_ns": 37515583,
+        "warm_p50_complete_ns": 44103042,
+        "process_start_bytes": [
+          16089664,
+          27213824
+        ],
+        "after_session_1_bytes": [
+          468632752,
+          684359680
+        ],
+        "after_session_16_bytes": [
+          493241592,
+          708919296
+        ],
+        "after_pool_close_bytes": [
+          466978016,
+          682786816
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:19+00:00",
+        "result_sha256": "07b72e4f567ef03948acc06709d2614d3e62fcc53d06c0ff4b4ab84596e9c902",
+        "first_open_ns": 1233900458,
+        "first_complete_ns": 1242481083,
+        "warm_p50_open_ns": 36131500,
+        "warm_p50_complete_ns": 42397250,
+        "process_start_bytes": [
+          16187968,
+          27312128
+        ],
+        "after_session_1_bytes": [
+          479692024,
+          706904064
+        ],
+        "after_session_16_bytes": [
+          501073192,
+          728252416
+        ],
+        "after_pool_close_bytes": [
+          474809616,
+          702119936
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:35+00:00",
+        "result_sha256": "0e53232604a6652dd3a5bbf8e6b4f090450310c5875465228a1298c2d2095d77",
+        "first_open_ns": 1231012125,
+        "first_complete_ns": 1238774458,
+        "warm_p50_open_ns": 38122625,
+        "warm_p50_complete_ns": 45010375,
+        "process_start_bytes": [
+          16138816,
+          27262976
+        ],
+        "after_session_1_bytes": [
+          460817632,
+          677265408
+        ],
+        "after_session_16_bytes": [
+          489096488,
+          705495040
+        ],
+        "after_pool_close_bytes": [
+          462832912,
+          679362560
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:42+00:00",
+        "result_sha256": "ea406652f0bb97b4042f00aa321e4e0ea731064d8d4a26930c7748b3f324b2ee",
+        "first_open_ns": 1231068875,
+        "first_complete_ns": 1238190375,
+        "warm_p50_open_ns": 36767166,
+        "warm_p50_complete_ns": 43165916,
+        "process_start_bytes": [
+          16597568,
+          27721728
+        ],
+        "after_session_1_bytes": [
+          464585928,
+          675889152
+        ],
+        "after_session_16_bytes": [
+          489637136,
+          700891136
+        ],
+        "after_pool_close_bytes": [
+          463373560,
+          674758656
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:43:58+00:00",
+        "result_sha256": "29fb0920c9f7410d5cf81e4f46963fcf292b5b1e4b37eb9ec4f693211ebc8861",
+        "first_open_ns": 1209802167,
+        "first_complete_ns": 1218620375,
+        "warm_p50_open_ns": 37923041,
+        "warm_p50_complete_ns": 44388750,
+        "process_start_bytes": [
+          16007744,
+          27131904
+        ],
+        "after_session_1_bytes": [
+          467895496,
+          682754048
+        ],
+        "after_session_16_bytes": [
+          493192464,
+          708001792
+        ],
+        "after_pool_close_bytes": [
+          466928888,
+          681869312
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T05:44:05+00:00",
+        "result_sha256": "d95d646574c63908fa64a1c84c11d103990e0acb576d6ee0705e6868bfae1766",
+        "first_open_ns": 1209868083,
+        "first_complete_ns": 1216909541,
+        "warm_p50_open_ns": 36556917,
+        "warm_p50_complete_ns": 43041083,
+        "process_start_bytes": [
+          16581184,
+          27705344
+        ],
+        "after_session_1_bytes": [
+          467125448,
+          674627584
+        ],
+        "after_session_16_bytes": [
+          491521320,
+          698957824
+        ],
+        "after_pool_close_bytes": [
+          465257744,
+          672825344
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "threads_after": 1,
+        "system_compressions_delta": 0
+      }
+    ],
+    "lower_than_control": {
+      "warm_p50_open_ns": 6,
+      "warm_p50_complete_ns": 6
+    },
+    "lower_than_layout_only": {
+      "warm_p50_open_ns": 4,
+      "warm_p50_complete_ns": 4
+    },
+    "reported_metrics_sha256": {
+      "latency": "f17d500e90ddcf59e4a4d18f4fdf489c5807525c42ba98d8349c935792660f56",
+      "memory": "ae8bea07c1f1f300124b6211843958e7bf7baa3969bc9068616cfe1497d7eff1"
+    },
+    "macOS_tests": [
+      {
+        "command": "cargo +nightly test --locked --release -p wasix-exec --lib",
+        "passed": true,
+        "summary": "test result: ok. 118 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.14s",
+        "output_sha256": "56f74f90aaa3b11b1b059dc6fb8051fdcec3a4fedd911b27dcc7e01412750689"
+      },
+      {
+        "command": "cargo +nightly test --locked --release -p wasmer-sdk --lib",
+        "passed": true,
+        "summary": "test result: ok. 189 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.22s",
+        "output_sha256": "7cb06c6b8f019846d7606f18f0a99cdbcff2f02ea524c4c45403e8e5b0629240"
+      },
+      {
+        "command": "cargo +nightly test --locked --release -p wasix-dylink --features engine-tests --lib",
+        "passed": true,
+        "summary": "test result: ok. 86 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.25s",
+        "output_sha256": "e8c4ffb5c324766edb35082bbdc3d53b7c2aa2e75da87bcd3620815c32310153"
+      },
+      {
+        "command": "cargo +nightly test --locked --release -p wasix-runtime --lib -- dylink_cache_reuses_preparation_across_machines_and_isolates_engines --include-ignored",
+        "passed": true,
+        "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 33 filtered out; finished in 0.20s",
+        "output_sha256": "290ae9584a937fb0d866647811eea998a8687ee712ce79e90f4f46d28790ad34"
+      }
+    ],
+    "linux_dylink": [
+      {
+        "arch": "aarch64",
+        "suite": "dylink",
+        "accel": "hvf",
+        "binary_hashes": {
+          "wasix_dylink": "1bc2e94be9bde326b70308dda48a1b5dd1fdda81e490c8d6cfa2ed05bbe0d6df"
+        },
+        "passed": 86,
+        "failed": 0,
+        "ignored": 1,
+        "report_sha256": "0942e16a7a774110df02703f64e30a6786ad36aa297d58e98aac60b0c56fcead"
+      },
+      {
+        "arch": "x86_64",
+        "suite": "dylink",
+        "accel": "tcg",
+        "binary_hashes": {
+          "wasix_dylink": "9b6ac5ecc963370b2219ba799904cf55e847a21d1f09726606778fc53cfd109f"
+        },
+        "passed": 86,
+        "failed": 0,
+        "ignored": 1,
+        "report_sha256": "7a330f07581db6a4faeb1752691251b2872c254da919119b1c6993090b21bf96"
+      }
+    ]
+  },
+  "profile_diagnostics": {
+    "jointfinal": {
+      "report_sha256": "2c1ca3c4c13b52f6670fab871979582cdadc04155200501788416d3673c6d62a",
+      "sample_sha256": "0f540d670402b73c45fc2d5648248cd2d047c80994aa30abcd56dc77a1576113",
+      "run_next": 5746,
+      "buckets": {
+        "side_library_preparation": 0,
+        "main_image_analysis": 0,
+        "forwarder_compilation": 0,
+        "forwarder_other": 52,
+        "guest_call": 1593,
+        "other_dynamic_linking": 3076,
+        "other_instantiation": 882,
+        "other_run_next": 143
+      }
+    },
+    "shared": {
+      "report_sha256": "9b114c53b65033cc741fef8f20f1aef1f0fa52d272e9deb87e58c4a22cb1bfac",
+      "sample_sha256": "778f4e91cceb3435633efde40624f3e3a069f3307d45b7a1bef3dde69144090a",
+      "run_next": 5447,
+      "buckets": {
+        "side_library_preparation": 0,
+        "main_image_analysis": 0,
+        "forwarder_compilation": 0,
+        "forwarder_other": 55,
+        "guest_call": 1815,
+        "other_dynamic_linking": 2401,
+        "other_instantiation": 1014,
+        "other_run_next": 162
+      }
+    },
+    "scope": "The counts refer to sampled guest-thread stacks under run_next in independent profiling processes. They are not measured latency gains.",
+    "assign_slots_samples": {
+      "jointfinal": 637,
+      "shared": 0
+    },
+    "bind_slot_samples": {
+      "jointfinal": 387,
+      "shared": 189
+    }
+  },
+  "reproduction_scope": "The named source files under ~/.local/share/unified-ci/perf-2026-12-29/sources are local to the benchmark host. The checkout wrapper and supporting scripts are pinned to the listed local commit in this repository.",
+  "standalone_delta": {
+    "command": "git diff --binary 04a389138037adc7a1e38979d8f86a886ec5de01..c6d3424be1d8248939417c6bb0baa3a34af2b1a0 -- vendor/wasmer-next/lib",
+    "sha256": "9166bcf68efbcfe49acecde28bd046dea96e39d518e7986ff9ca8a0ab3a820de"
+  }
+}
