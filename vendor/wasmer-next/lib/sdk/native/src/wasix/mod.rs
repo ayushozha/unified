@@ -690,6 +690,8 @@ async fn start(
     let providers = this.sandbox.inner.provider_runtime.fork();
     let client = &this.sandbox.inner.client.inner;
     // The command's own engines, if its extensions asked to change them.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    let client_engines = engines.is_empty();
     let loader = NativeLoader::new(client, engines);
     // What a package records of a command's module picks its engine, as its recorded hash
     // keys it in the cache: neither reads the module again.
@@ -717,6 +719,11 @@ async fn start(
     let mut builder = wasix_runtime::MachineBuilder::new(client.services.host())
         .wasix1_initial_command(initial_command)
         .loader(loader.clone());
+    // Extension-specific engines keep their command-local preparation.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    if client_engines {
+        builder = builder.dylink_cache(client.wasix.dylink_cache.clone());
+    }
     #[cfg(feature = "sys")]
     if let Some(executor) =
         guest_stack_size.and_then(|bytes| machine::GuestStacks::executor(&client.services, bytes))
@@ -1185,6 +1192,107 @@ mod tests {
         .unwrap();
         assert!(!import_free_command(&imported).unwrap());
         assert!(import_free_command(b"\0asm\x01\0\0\0\x01\x80").is_err());
+    }
+
+    #[cfg(all(
+        feature = "sys",
+        not(any(target_arch = "wasm32", target_os = "windows"))
+    ))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dylink_cache_reuses_preparation_but_keeps_each_command_private() -> crate::Result<()> {
+        use crate::{
+            CacheConfig, CommandScope, InstanceAttachment, InstanceContext, InstanceExtension,
+            PackageDefinition, Wasmer, WasmerConfig,
+        };
+        use std::sync::Arc;
+        use wasmer::{Imports, Module, RuntimeError, StoreMut};
+
+        struct Custom;
+        impl InstanceExtension for Custom {
+            fn prepare_imports(
+                &self,
+                _: &Module,
+                _: &mut StoreMut<'_>,
+                _: &Arc<dyn InstanceContext>,
+                _: &mut Imports,
+            ) -> Result<Option<Box<dyn InstanceAttachment>>, RuntimeError> {
+                Ok(None)
+            }
+        }
+
+        // The startup fixture in wasix-runtime/tests/commands.rs, with a counter
+        // to distinguish a freshly bound library from one sharing a live global.
+        let main = wat::parse_str(
+            r#"(module
+            (@custom "dylink.0" "\01\05\80\04\00\00\00\02\09\01\07side.so")
+            (import "env" "memory" (memory 1 65536 shared))
+            (import "env" "__indirect_function_table" (table 3 funcref))
+            (import "env" "side_value" (func $side (result i32)))
+            (import "wasixv2" "exit_group" (func $exit (param i32)))
+            (global (export "__stack_pointer") (mut i32) (i32.const 131072))
+            (export "__indirect_function_table" (table 0))
+            (func (export "_start") call $side call $exit))"#,
+        )
+        .unwrap();
+        let definition = |initial: i32| {
+            let side = wat::parse_str(format!(
+                r#"(module
+                (@custom "dylink.0" "\01\05\80\04\00\00\00")
+                (import "env" "memory" (memory 1 65536 shared))
+                (global $counter (mut i32) (i32.const {initial}))
+                (func (export "side_value") (result i32)
+                    global.get $counter i32.const 1 i32.add global.set $counter
+                    global.get $counter))"#
+            ))
+            .unwrap();
+            let mut package = PackageDefinition::from_wasm(main.clone().into());
+            package.files.insert("/lib/side.so".into(), side.into());
+            package
+        };
+        let state = tempfile::TempDir::new()?;
+        let config = WasmerConfig {
+            cache: CacheConfig {
+                root: state.path().to_owned(),
+                compiled_modules: false,
+            },
+            ..Default::default()
+        };
+        let client = Wasmer::with_config(config.clone())?;
+        let other = Wasmer::with_config(config)?;
+        let package = client.packages().create(definition(16)).await?;
+        let cache = &client.inner.wasix.dylink_cache;
+        let run = async |package: crate::Package, custom: bool| -> crate::Result<i32> {
+            let mut builder = client
+                .sandboxes()
+                .create()
+                .package(package)
+                .env("LD_LIBRARY_PATH", "/lib");
+            if custom {
+                builder = builder.extension_per_command(|scope: &mut CommandScope| {
+                    scope.configure_engines("test", |_| Ok(()));
+                    Custom
+                });
+            }
+            let sandbox = builder.await?;
+            let output = sandbox.command("main").output().await?;
+            sandbox.close().await?;
+            Ok(output.status.code())
+        };
+        assert_eq!(run(package.clone(), false).await?, 17);
+        let cold = cache.stats();
+        assert!(cold.entries >= 2);
+        assert_eq!(run(package.clone(), false).await?, 17);
+        let warm = cache.stats();
+        assert!(warm.hits >= cold.hits + 2);
+        assert_eq!(warm.misses, cold.misses);
+        assert_eq!(run(package, true).await?, 17);
+        assert_eq!(cache.stats(), warm);
+        let changed = client.packages().create(definition(30)).await?;
+        assert_eq!(run(changed, false).await?, 31);
+        assert!(cache.stats().misses > warm.misses);
+        assert_eq!(other.inner.wasix.dylink_cache.stats().entries, 0);
+        other.shutdown().await?;
+        client.shutdown().await
     }
 
     /// Loading a package lays nothing out. WASIX does when it meets the package, once,

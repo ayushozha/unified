@@ -167,3 +167,8 @@ A fresh WASIX sandbox can reuse modules compiled by an earlier checkout. In [30 
 2026-12-29 · Local branch `feat/int-02j-image-analysis`
 
 The native SDK can reuse a scan of the same executable while checking validation and instantiation hooks on every launch. In [30 warm checkouts per build](../records/INT-02j/02-experiment-and-benchmark.json), median opening time fell from 172.57 to 146.03 ms. Both releases used the same Python pool. Cold launches remained around 1.2 seconds. No capability status changed.
+## INT-02k · Share library preparation within a native SDK client
+
+2026-12-29 · Local branch `feat/int-02k-sdk-dylink`
+
+With the same Python pool and executable analysis, median warm opening time fell from 146.03 to 71.86 ms. Complete checkout time fell from 155.46 to 79.18 ms. The baseline ran about 85 minutes earlier. Later feeds showed no clear change and the first open remained around 1.2 seconds. [Release evidence](../records/INT-02k/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.

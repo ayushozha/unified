@@ -886,8 +886,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/native",
       "files": 46,
-      "lines": 27366,
-      "fns": 1563,
+      "lines": 27490,
+      "fns": 1565,
       "pub_fns": 344,
       "flag_file_counts": {
         "unsafe": 0,
