@@ -70,6 +70,37 @@ During the density study, macOS reported 0 new compressions, 1,795 decompression
 
 The local replay script checks source and manifest hashes and creates a new output directory alongside the archive. The JSON record retains source digests, individual cumulative medians, upper percentiles, throughput and exact input identities.
 
+## Original matched programs
+
+The original suite scores 51 matched cases per version across seven session tests, 41 programs and three mounted-file cases. The table below uses unchanged source from the program comparison. Two processes reversed the source order. After an assertion precheck in an open pool, each source ran once and then five more times. Each timed call includes a checkout, feed and close. The scored median includes all 12 observations. Both upper percentiles are the largest observation at this sample size. First-use and accumulated medians use only two processes. They describe these runs, excluding process launch and pool creation.
+
+| SDK build | Monty 1.7.0 wins / losses / unclear | Monty 1.8.0b.4 wins / losses / unclear |
+|---|---:|---:|
+| state | 8 / 42 / 1 | 8 / 43 / 0 |
+| text | 10 / 40 / 1 | 10 / 41 / 0 |
+
+Here state is the earlier SDK and text is the isolated change at 92039428.
+
+| Program | Build | First µs | Later µs | Scored µs | p95 and p99 µs | Six checkouts ms |
+|---|---|---:|---:|---:|---:|---:|
+| string_end_access_unicode | state | 66,580.81 | 66,664.48 | 66,660.40 | 67,473.21 | 398.719 |
+| string_end_access_unicode | text | 2,856.04 | 236.69 | 238.83 | 2,905.33 | 4.060 |
+| string_end_access_unicode | monty17 | 949.06 | 926.79 | 935.19 | 1,042.54 | 5.646 |
+| string_end_access_unicode | monty18 | 1,018.71 | 998.88 | 1,002.35 | 1,034.79 | 5.982 |
+| string_random_access_ascii | state | 68,974.58 | 69,912.25 | 69,702.31 | 71,439.08 | 418.442 |
+| string_random_access_ascii | text | 3,268.33 | 252.56 | 259.42 | 3,535.88 | 4.549 |
+| string_random_access_ascii | monty17 | 1,185.48 | 1,031.94 | 1,035.17 | 1,307.79 | 6.332 |
+| string_random_access_ascii | monty18 | 1,281.65 | 1,104.27 | 1,104.27 | 1,484.08 | 6.829 |
+
+The table shows the earliest checkout count at which the cumulative median became lower and stayed lower through checkout six. An em dash means no sustained lead was observed. The separate held-out workloads use different sources and inputs.
+
+| Program | SDK | vs 1.7.0 | vs 1.8.0b.4 |
+|---|---|---:|---:|
+| string_end_access_unicode | text | 4 | 4 |
+| string_random_access_ascii | text | 4 | 4 |
+
+This supplement is derived from archived runs. The replay script covers the separate controls and density study. Archived raw samples, manifest differences and comparison report hashes are included in the experiment record.
+
 ## Reversal
 
 From the isolated worktree the following command stages the reverse diff.

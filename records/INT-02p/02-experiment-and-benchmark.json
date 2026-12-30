@@ -679,5 +679,144 @@
       }
     }
   },
-  "verdict_scope": "PASS covers matched inputs, correctness and faster repeated use on this family. First use, total time at each count and memory after fallback are reported separately. Merge approval remains false."
+  "verdict_scope": "PASS covers matched inputs, correctness and faster repeated use on this family. First use, total time at each count and memory after fallback are reported separately. Merge approval remains false.",
+  "matched_program_supplement": {
+    "scope": "The original suite scores 51 matched cases per version across seven session tests, 41 programs and three mounted-file cases. The table below uses unchanged source from the program comparison. Two processes reversed the source order. After an assertion precheck in an open pool, each source ran once and then five more times. Each timed call includes a checkout, feed and close. The scored median includes all 12 observations. Both upper percentiles are the largest observation at this sample size. First-use and accumulated medians use only two processes. They describe these runs, excluding process launch and pool creation.",
+    "last_matrix_run_utc": "2026-12-30T05:56:12+00:00",
+    "tested_sdk": "text",
+    "tested_sdk_pin": "9203942854d5498effd2b5b6a2072e5a477b7f1c",
+    "manifest_changes": ["_numeric.py", "compiled.py"],
+    "scores": {
+      "state": {"monty17": {"win": 8, "loss": 42, "unclear": 1}, "monty18": {"win": 8, "loss": 43}},
+      "text": {"monty17": {"win": 10, "loss": 40, "unclear": 1}, "monty18": {"win": 10, "loss": 41}}
+    },
+    "source_and_result_hashes": {
+      "string_end_access_unicode": {
+        "source": "7aa6600775e406cc73ceea87aa24bc07f3648792a5e63938fa2e00d4a95fa781",
+        "supplied_data": null,
+        "return_value": "99bf08d8dc95c6aeb2d65ed7025a39215e31b4c92fccc2b5ed130b640db2cd7d"
+      },
+      "string_random_access_ascii": {
+        "source": "faf3edd7dd66e2ce9c810cae9f82f13a15e1801661be195a2101347d9e440292",
+        "supplied_data": null,
+        "return_value": "99bf08d8dc95c6aeb2d65ed7025a39215e31b4c92fccc2b5ed130b640db2cd7d"
+      }
+    },
+    "runs": {
+      "string_end_access_unicode": {
+        "state": {
+          "backend": "wasix",
+          "raw_ns": [
+            [66818541, 66826708, 66219625, 66127292, 66502250, 67473208],
+            [66343084, 67049042, 64628334, 67360417, 64936334, 67152916]
+          ],
+          "first_p50_us": 66580.8125,
+          "repeat_p50_us": 66664.479,
+          "scored_p50_us": 66660.3955,
+          "scored_p95_us": 67473.208,
+          "scored_p99_us": 67473.208,
+          "six_prefix_medians_us": [66580.8125, 133518.6875, 198942.667, 265686.5215, 331405.8135, 398718.8755]
+        },
+        "text": {
+          "backend": "wasm",
+          "raw_ns": [[2905333, 240792, 235625, 232750, 221916, 218792], [2806750, 280833, 262708, 242041, 236875, 236500]],
+          "first_p50_us": 2856.0415,
+          "repeat_p50_us": 236.6875,
+          "scored_p50_us": 238.8335,
+          "scored_p95_us": 2905.333,
+          "scored_p99_us": 2905.333,
+          "six_prefix_medians_us": [2856.0415, 3116.854, 3366.0205, 3603.416, 3832.8115, 4060.4575],
+          "lead_from_checkout": {"monty17": 4, "monty18": 4}
+        },
+        "monty17": {
+          "backend": "monty",
+          "raw_ns": [[962583, 1042542, 950166, 907917, 934834, 918750], [935541, 963834, 956500, 916917, 901334, 901375]],
+          "first_p50_us": 949.062,
+          "repeat_p50_us": 926.792,
+          "scored_p50_us": 935.1875,
+          "scored_p95_us": 1042.542,
+          "scored_p99_us": 1042.542,
+          "six_prefix_medians_us": [949.062, 1952.25, 2905.583, 3818.0, 4736.084, 5646.1465]
+        },
+        "monty18": {
+          "backend": "monty",
+          "raw_ns": [[1002625, 995667, 990250, 957791, 957333, 955917], [1034792, 1005500, 1018042, 1019917, 1002083, 1023959]],
+          "first_p50_us": 1018.7085,
+          "repeat_p50_us": 998.875,
+          "scored_p50_us": 1002.354,
+          "scored_p95_us": 1034.792,
+          "scored_p99_us": 1034.792,
+          "six_prefix_medians_us": [1018.7085, 2019.292, 3023.438, 4012.292, 4992.0, 5981.938]
+        }
+      },
+      "string_random_access_ascii": {
+        "state": {
+          "backend": "wasix",
+          "raw_ns": [
+            [69103750, 70117209, 69707292, 69697333, 69293250, 71439083],
+            [68845417, 70367500, 70689250, 68804750, 68054583, 70764208]
+          ],
+          "first_p50_us": 68974.5835,
+          "repeat_p50_us": 69912.2505,
+          "scored_p50_us": 69702.3125,
+          "scored_p95_us": 71439.083,
+          "scored_p99_us": 71439.083,
+          "six_prefix_medians_us": [68974.5835, 139216.938, 209415.209, 278666.2505, 347340.167, 418441.8125]
+        },
+        "text": {
+          "backend": "wasm",
+          "raw_ns": [[3000791, 275000, 242833, 245792, 242917, 247542], [3535875, 261250, 274875, 271916, 257584, 242542]],
+          "first_p50_us": 3268.333,
+          "repeat_p50_us": 252.563,
+          "scored_p50_us": 259.417,
+          "scored_p95_us": 3535.875,
+          "scored_p99_us": 3535.875,
+          "six_prefix_medians_us": [3268.333, 3536.458, 3795.312, 4054.166, 4304.4165, 4549.4585],
+          "lead_from_checkout": {"monty17": 4, "monty18": 4}
+        },
+        "monty17": {
+          "backend": "monty",
+          "raw_ns": [[1063166, 1050458, 1029166, 1003750, 1050333, 1019875], [1307792, 1010334, 1054708, 1003417, 1034708, 1035625]],
+          "first_p50_us": 1185.479,
+          "repeat_p50_us": 1031.937,
+          "scored_p50_us": 1035.1665,
+          "scored_p95_us": 1307.792,
+          "scored_p99_us": 1307.792,
+          "six_prefix_medians_us": [1185.479, 2215.875, 3257.812, 4261.3955, 5303.916, 6331.666]
+        },
+        "monty18": {
+          "backend": "monty",
+          "raw_ns": [[1079208, 1052167, 1093417, 1082541, 1051208, 1047834], [1484083, 1218583, 1161792, 1144500, 1127917, 1115125]],
+          "first_p50_us": 1281.6455,
+          "repeat_p50_us": 1104.271,
+          "scored_p50_us": 1104.271,
+          "scored_p95_us": 1484.083,
+          "scored_p99_us": 1484.083,
+          "six_prefix_medians_us": [1281.6455, 2417.0205, 3544.625, 4658.1455, 5747.708, 6829.1875]
+        }
+      }
+    },
+    "archived_sha256": {
+      "raw/python/binary-state.json": "325ad7f88b8f6aa2e40a0143176970de0c53b87a5bd9a4cd7ef9cf69b5a9187f",
+      "raw/python/binary-text.json": "96b3ac99f06ac608e90da3e20955928b7f35fdc23d43edaa3610dd11d6898de1",
+      "raw/python/leases_matrix.py": "2010cae56a8a154f65eed3edacd6754cdc279c01efa0bd821ec59d595376bb7b",
+      "raw/python/monty.sha": "09cc533c3c1253fcaa3ba705abb3ad715568376c17fce6dcf9916a6649ddf716",
+      "raw/python/monty/crates/monty-bench/benches/python/string_end_access_unicode.py": "7aa6600775e406cc73ceea87aa24bc07f3648792a5e63938fa2e00d4a95fa781",
+      "raw/python/monty/crates/monty-bench/benches/python/string_random_access_ascii.py": "faf3edd7dd66e2ce9c810cae9f82f13a15e1801661be195a2101347d9e440292",
+      "raw/python/monty17-matrix1-monty.jsonl": "939deb2a0cac615ec632471f5844143f51d49200c755dda2b23e92698d8ecc5e",
+      "raw/python/monty17-matrix2-monty.jsonl": "65302ef174e22550dbf5f965f8764fb0fe9e818e2281252b5a881edc75fc1b55",
+      "raw/python/monty18-matrix1-monty.jsonl": "ea99bb330d665b061c518316d2310052e5aae6293274073ff5d60ae817d54d3f",
+      "raw/python/monty18-matrix2-monty.jsonl": "b13688a35ee3b3467334556addcc08f1a6589212be2d68e8b379b6c893fecdd5",
+      "raw/python/state-matrix1-full.jsonl": "ffeb2234916adf95e3480dd7bf07cdf8e98a7104dcd7738cdbf081f4da40a96d",
+      "raw/python/state-matrix2-full.jsonl": "c74aec5412056dbd7fa57730373e82b5a2c2d71ac3de5f1edb32a96dc6cacac7",
+      "raw/python/text-matrix1-full.jsonl": "8a13faeb34c1245f6c351915561f688518eff6648483befc1a7fbc6f132f4b2e",
+      "raw/python/text-matrix2-full.jsonl": "0ac8e6b15c7fd12806993e67e06f044275245e84e34362984de1f1c17b68e596",
+      "reports/state-vs-monty17.csv": "ff7d6369b241f3b99d6fca19d16028eae91a1e6cd260102909de281ca8cb2415",
+      "reports/state-vs-monty18.csv": "4faa474dfc8420684de76796eeffe024866fd45194330935bb66616098476bba",
+      "reports/text-vs-monty17.csv": "c3bcd78d0f116fc08bc53f25ed9655cc0ed155aa7ec043548b7bf161941ed450",
+      "reports/text-vs-monty18.csv": "5592615b5190fc4bfff967c3f8aa2452cdc3993cd927a191f737d0fa08eb593a",
+      "tools/py_suite.py": "16d1f354059050a71f0b0d7564ff9e33871ed57015f2c17be5cd1442730e0f0e",
+      "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc"
+    }
+  }
 }
