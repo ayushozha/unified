@@ -250,7 +250,8 @@ fn a_descriptor_inherited_by_another_child_does_not_keep_the_lock() -> Result<()
     let first = w.supervise(&path, 0, LIMIT, |p, _| {
         for entry in std::fs::read_dir("/proc/self/fd").unwrap().flatten() {
             let target = std::fs::read_link(entry.path()).unwrap_or_default();
-            if target.starts_with(p.parent().unwrap()) && target.extension() == Some("lock".as_ref())
+            if target.starts_with(p.parent().unwrap())
+                && target.extension() == Some("lock".as_ref())
             {
                 let fd = entry.file_name().to_str().unwrap().parse().unwrap();
                 // SAFETY: `dup` returns a new descriptor that only this test owns.
