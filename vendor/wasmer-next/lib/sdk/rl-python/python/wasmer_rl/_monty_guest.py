@@ -36,6 +36,31 @@ class Scope(dict):
         return self[name]
 
 
+_lookup_hook = Scope.__missing__
+_lookup_code = _lookup_hook.__code__
+_absent = object()
+_owned_hook = _lookup_hook
+
+
+def configure_lookups():
+    # Keep the original globals and each function's own builtins. Without
+    # grants, let CPython handle misses without entering a Python method.
+    global _owned_hook
+    if _owned_hook is None:
+        return
+    # Inspect the raw attribute without invoking a guest descriptor. Once
+    # guest code edits the hook, leave that class alone for this checkout.
+    current = Scope.__dict__.get("__missing__", _absent)
+    if current is not _owned_hook or _lookup_hook.__code__ is not _lookup_code:
+        _owned_hook = None
+    elif bindings and _owned_hook is _absent:
+        Scope.__missing__ = _lookup_hook
+        _owned_hook = _lookup_hook
+    elif not bindings and _owned_hook is _lookup_hook:
+        del Scope.__missing__
+        _owned_hook = _absent
+
+
 class Stream:
     def __init__(self, name):
         self.name = name
@@ -73,6 +98,7 @@ scope = Scope(__name__="__main__")
 response = b""
 while request := lookup("feed", response):
     code, inputs, bindings, filename, *cell = json.loads(request)
+    configure_lookups()
     scope.update(inputs)
     events = []
     remaining = LIMIT
