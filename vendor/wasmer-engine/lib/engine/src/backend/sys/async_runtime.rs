@@ -589,6 +589,23 @@ pub(crate) enum HostWait<R> {
     CannotSuspend,
 }
 
+#[inline]
+fn poll_once<F: Future + ?Sized>(future: Pin<&mut F>) -> HostWait<F::Output> {
+    match future.poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(result) => HostWait::Ready(result),
+        Poll::Pending => HostWait::CannotSuspend,
+    }
+}
+
+/// A synchronous entry cannot keep the future. Drop it under this poll's
+/// store even if it returns Pending, unwinds, or re-enters the runtime.
+#[inline]
+pub(crate) fn poll_on_stack<F: Future>(store: StorePtrWrapper, future: F) -> HostWait<F::Output> {
+    let _scope = PollScope::enter(Some(PollStore::exclusive(store.id(), store.as_ptr())));
+    let future = std::pin::pin!(future);
+    poll_once(future)
+}
+
 /// Polls the host future of an async import once, on behalf of the guest
 /// that called it, on the host stack. The store is reachable through the
 /// entry of the call beneath: `store` is the borrow of it that the import
@@ -629,13 +646,7 @@ pub(crate) fn wait_for_host_future<B: HostFutureBox>(
                 }
             }
         } else {
-            match future
-                .as_pin_mut()
-                .poll(&mut Context::from_waker(Waker::noop()))
-            {
-                Poll::Ready(result) => HostWait::Ready(result),
-                Poll::Pending => HostWait::CannotSuspend,
-            }
+            poll_once(future.as_pin_mut())
         }
     };
     // The guest waits on the frames of the import's trampoline, which are
@@ -689,6 +700,11 @@ impl<Fut: Future + ?Sized> HostFutureBox for Pin<Box<Fut>> {
 pub(crate) struct FutureBlock(Cell<Option<(NonNull<u8>, Layout)>>);
 
 impl FutureBlock {
+    #[cfg(test)]
+    pub(crate) fn has_spare(&self) -> bool {
+        self.0.get().is_some()
+    }
+
     /// Moves `future` to the heap, in the kept block if there is one of its
     /// layout.
     #[inline]
