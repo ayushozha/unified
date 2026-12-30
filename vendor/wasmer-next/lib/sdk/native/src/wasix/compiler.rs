@@ -167,12 +167,13 @@ impl ClientState {
         Self {
             module_cache: runtime.module_cache(),
             #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
-            dylink_cache: Arc::new(wasix_runtime::DylinkCache::new(
-                wasix_runtime::DylinkCacheConfig {
+            dylink_cache: Arc::new(
+                wasix_runtime::DylinkCache::new(wasix_runtime::DylinkCacheConfig {
                     max_bytes: DYLINK_CACHE_BYTES,
                     ..Default::default()
-                },
-            )),
+                })
+                .with_forwarders(),
+            ),
             compiler: client_compiler(host, observer),
             compilation: CompilationOwner::new(runtime.clone()),
             compiled_cache,

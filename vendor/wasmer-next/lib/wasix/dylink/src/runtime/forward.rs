@@ -22,8 +22,27 @@ pub(super) fn name(index: usize) -> String {
 #[derive(Default)]
 pub(super) struct Cache {
     modules: Mutex<BTreeMap<Key, wasmer::Module>>,
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    shared: Option<std::sync::Arc<super::DylinkCache>>,
 }
 impl Cache {
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    pub(super) fn with_shared(shared: Option<std::sync::Arc<super::DylinkCache>>) -> Self {
+        Self {
+            shared,
+            ..Self::default()
+        }
+    }
+    fn forward_module(&self, store: &impl AsStoreRef, bytes: &[u8]) -> Result<wasmer::Module> {
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        if let Some(cache) = &self.shared
+            && let Some(module) = cache.forwarder(store.as_store_ref().engine(), bytes)?
+        {
+            return Ok(module);
+        }
+        self.module(store, bytes)
+    }
+
     pub fn clear(&self) {
         lock(&self.modules).clear();
     }
@@ -154,7 +173,7 @@ pub(super) fn instantiate_targets(
     module.section(&exports);
     module.section(&code);
     let bytes = module.finish();
-    let module = cache.module(&store.as_store_ref(), &bytes)?;
+    let module = cache.forward_module(&store.as_store_ref(), &bytes)?;
     let mut imports = imports.clone();
     imports.define("env", "__indirect_function_table", table.clone());
     Instance::new(store, &module, &imports).map_err(failure)
