@@ -1,0 +1,375 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02i",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "timestamp_utc": "2026-12-30T00:32:25Z",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64",
+    "host_python": "3.14.7",
+    "backend": "Cranelift"
+  },
+  "reproduce_command": "python3.14 -B benchmarks/wlk/checkout_phases.py \"$BASELINE_WHEEL_DIR\" \"$CANDIDATE_WHEEL_DIR\"",
+  "setup": "Build each recorded source revision with maturin build --release --locked in vendor/wasmer-next/lib/sdk/rl-python. Unzip the respective wheels in separate directories named by the two environment variables. Point WASMER_TEST_FILES at the verified fixture root. Run sequentially with assertions on. The wrapper verifies the imported SDK matches each selected directory.",
+  "measured_with": {
+    "driver": "checkout-phase.py",
+    "driver_sha256": "a9fe299bd9df2720ec21eae17259501ed29fb5f8a4fd39745ce82ef06ad43ee9",
+    "reproduction_wrapper_sha256": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+    "guest_source_sha256": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "checked_programs_sha256": {
+      "first": "b87a558d44b83ac059f4a0580535cc02af0486ea8638cb2d1537a79b272c126a",
+      "advance": "3b879590107970fb9c95544bc106f6f791ca02ceb775059caa06dcf273fcda5f"
+    },
+    "fixture": "examples/python--python@3.13.5.webc",
+    "fixture_sha256": "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab",
+    "guest_version": "3.13.0rc2",
+    "wheel_sdk_version": "8.0.0a1"
+  },
+  "method": "Two sequential orders, candidate then baseline and baseline then candidate. Each process uses one wasmer_rl.monty.Monty pool for 16 fresh WASIX checkouts. The first checkout is cold. Pool construction, package read, garbage collection and pool destruction are outside the timer. Open ends at the ready prompt. Seed creates a private file and saves a global. Five more feeds read the file, check the global and return a different integer. Close waits for release. All spans checkout through close. Warm samples pool 30 checkouts per build and 150 later feeds. The 2 cold observations and 30 warm observations make p99 a sample maximum for complete checkouts. Percentiles use nearest rank apart from the median. Rates divide by timed work only. The wrapper uses the same two guest programs and timing boundaries as the measured driver.",
+  "memory": "Each memory pair is Darwin ri_phys_footprint and RSS, in bytes, measured by proc_pid_rusage after collection. File descriptors are counted before the pool, after 16 sessions while open, and after pool close. No system compression events occurred during the four measured intervals. These samples do not measure native allocator retention or peak memory.",
+  "baseline_metrics": {
+    "source": "2cff8de29af3993493ab646fd029f4b62b29ae37",
+    "wheel_sha256": "abc268473d72f9ea9ea4dd0604e084765a0d8b43567c4600c1dea3ea50bfb778",
+    "native_sha256": "025dd5f8731558a6e9319d0a5862ef917ba1d94ce454ab37b568d6f4e8d8dbe0",
+    "monty_py_sha256": "28cb8657fb944fbfb6cfe87a12d403c46292fdc1cceb6b2fed2b15af7535841f",
+    "compiled_py_sha256": "200093b2ea37454b1b2014b12eb6fa0f04aaca8c9fe946d241a6b37cdea87da9",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T00:30:36+00:00",
+        "result_sha256": "bbe2327320662273524c630aa8e6cfa90d24b78e7a03be4cf84e1267c16b0751",
+        "first_open_ns": 1226411583,
+        "first_complete_ns": 1240080958,
+        "warm_p50_complete_ns": 1241300875,
+        "process_start_bytes": [
+          15729216,
+          26853376
+        ],
+        "after_session_1_bytes": [
+          442320048,
+          657899520
+        ],
+        "after_session_16_bytes": [
+          795035280,
+          1059782656
+        ],
+        "after_pool_close_bytes": [
+          785581712,
+          1050329088
+        ],
+        "open_fds": [
+          4,
+          4,
+          4
+        ],
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T00:32:01+00:00",
+        "result_sha256": "99ddffb4fbc9a04f198eb4f132b8eafefb82fb0ad931cde2009856afb19cd67d",
+        "first_open_ns": 1237059208,
+        "first_complete_ns": 1251070333,
+        "warm_p50_complete_ns": 1207007834,
+        "process_start_bytes": [
+          16138816,
+          27262976
+        ],
+        "after_session_1_bytes": [
+          444073136,
+          661291008
+        ],
+        "after_session_16_bytes": [
+          799426264,
+          1081606144
+        ],
+        "after_pool_close_bytes": [
+          786007744,
+          1068220416
+        ],
+        "open_fds": [
+          4,
+          4,
+          4
+        ],
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 2,
+        "mean_ns": 1231735395.5,
+        "p50_ns": 1231735395.5,
+        "p95_ns": 1237059208,
+        "p99_ns": 1237059208,
+        "operations_per_measured_second": 0.8119,
+        "reciprocal_median_per_second": 0.8119
+      },
+      "seed": {
+        "n": 2,
+        "mean_ns": 855708.5,
+        "p50_ns": 855708.5,
+        "p95_ns": 1027083,
+        "p99_ns": 1027083,
+        "operations_per_measured_second": 1168.6223,
+        "reciprocal_median_per_second": 1168.6223
+      },
+      "feed": {
+        "n": 10,
+        "mean_ns": 279904.4,
+        "p50_ns": 281646.0,
+        "p95_ns": 368709,
+        "p99_ns": 368709,
+        "operations_per_measured_second": 3572.6484,
+        "reciprocal_median_per_second": 3550.5564
+      },
+      "close": {
+        "n": 2,
+        "mean_ns": 11579791.5,
+        "p50_ns": 11579791.5,
+        "p95_ns": 11665667,
+        "p99_ns": 11665667,
+        "operations_per_measured_second": 86.3573,
+        "reciprocal_median_per_second": 86.3573
+      },
+      "all": {
+        "n": 2,
+        "mean_ns": 1245575645.5,
+        "p50_ns": 1245575645.5,
+        "p95_ns": 1251070333,
+        "p99_ns": 1251070333,
+        "operations_per_measured_second": 0.8028,
+        "reciprocal_median_per_second": 0.8028
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 30,
+        "mean_ns": 1211635466.8,
+        "p50_ns": 1215202521.0,
+        "p95_ns": 1241173916,
+        "p99_ns": 1272861417,
+        "operations_per_measured_second": 0.8253,
+        "reciprocal_median_per_second": 0.8229
+      },
+      "seed": {
+        "n": 30,
+        "mean_ns": 526151.33,
+        "p50_ns": 513395.5,
+        "p95_ns": 621958,
+        "p99_ns": 641958,
+        "operations_per_measured_second": 1900.5939,
+        "reciprocal_median_per_second": 1947.8161
+      },
+      "feed": {
+        "n": 150,
+        "mean_ns": 253331.11,
+        "p50_ns": 237958.5,
+        "p95_ns": 336750,
+        "p99_ns": 357291,
+        "operations_per_measured_second": 3947.4031,
+        "reciprocal_median_per_second": 4202.4134
+      },
+      "close": {
+        "n": 30,
+        "mean_ns": 11717715.27,
+        "p50_ns": 11605687.5,
+        "p95_ns": 13135041,
+        "p99_ns": 13385458,
+        "operations_per_measured_second": 85.3409,
+        "reciprocal_median_per_second": 86.1646
+      },
+      "all": {
+        "n": 30,
+        "mean_ns": 1225150016.67,
+        "p50_ns": 1228810875.0,
+        "p95_ns": 1254516000,
+        "p99_ns": 1286013625,
+        "operations_per_measured_second": 0.8162,
+        "reciprocal_median_per_second": 0.8138
+      }
+    }
+  },
+  "candidate_metrics": {
+    "source": "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+    "wheel_sha256": "d9eb5c054c43234b52c6628cc998ed1c694b03a88628d5927619a37af09d6c8b",
+    "native_sha256": "8d0df86ffe137c1725d7b1db9124b4f71e209b0e321fe534c05486679ae90fea",
+    "monty_py_sha256": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "compiled_py_sha256": "88763d4f60917f6be2eec71e27f13c187a3753a598bf24f866bfc5f2fa503d51",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T00:30:32+00:00",
+        "result_sha256": "6dcdf5072a18c662c24f3284716d1ac891719ff3f2b5a15a73c1b73a2bafe8b2",
+        "first_open_ns": 1222287417,
+        "first_complete_ns": 1231747667,
+        "warm_p50_complete_ns": 181287375,
+        "process_start_bytes": [
+          15811112,
+          26968064
+        ],
+        "after_session_1_bytes": [
+          474907848,
+          700268544
+        ],
+        "after_session_16_bytes": [
+          504284456,
+          729595904
+        ],
+        "after_pool_close_bytes": [
+          478151952,
+          703528960
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T00:32:21+00:00",
+        "result_sha256": "b813d0d5fabaaa9c20c5b9ec9e04fd56afd6409ce0464edc09ca2df47654afde",
+        "first_open_ns": 1250267542,
+        "first_complete_ns": 1260148083,
+        "warm_p50_complete_ns": 182459334,
+        "process_start_bytes": [
+          15794752,
+          26935296
+        ],
+        "after_session_1_bytes": [
+          461178080,
+          681426944
+        ],
+        "after_session_16_bytes": [
+          490685736,
+          710901760
+        ],
+        "after_pool_close_bytes": [
+          464553232,
+          684834816
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 2,
+        "mean_ns": 1236277479.5,
+        "p50_ns": 1236277479.5,
+        "p95_ns": 1250267542,
+        "p99_ns": 1250267542,
+        "operations_per_measured_second": 0.8089,
+        "reciprocal_median_per_second": 0.8089
+      },
+      "seed": {
+        "n": 2,
+        "mean_ns": 646374.5,
+        "p50_ns": 646374.5,
+        "p95_ns": 649666,
+        "p99_ns": 649666,
+        "operations_per_measured_second": 1547.0907,
+        "reciprocal_median_per_second": 1547.0907
+      },
+      "feed": {
+        "n": 10,
+        "mean_ns": 284341.5,
+        "p50_ns": 281291.5,
+        "p95_ns": 375083,
+        "p99_ns": 375083,
+        "operations_per_measured_second": 3516.8978,
+        "reciprocal_median_per_second": 3555.031
+      },
+      "close": {
+        "n": 2,
+        "mean_ns": 7597291.5,
+        "p50_ns": 7597291.5,
+        "p95_ns": 7840750,
+        "p99_ns": 7840750,
+        "operations_per_measured_second": 131.6259,
+        "reciprocal_median_per_second": 131.6259
+      },
+      "all": {
+        "n": 2,
+        "mean_ns": 1245947875,
+        "p50_ns": 1245947875.0,
+        "p95_ns": 1260148083,
+        "p99_ns": 1260148083,
+        "operations_per_measured_second": 0.8026,
+        "reciprocal_median_per_second": 0.8026
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 30,
+        "mean_ns": 172519462.53,
+        "p50_ns": 172570917.0,
+        "p95_ns": 175651083,
+        "p99_ns": 177545541,
+        "operations_per_measured_second": 5.7964,
+        "reciprocal_median_per_second": 5.7947
+      },
+      "seed": {
+        "n": 30,
+        "mean_ns": 543993.03,
+        "p50_ns": 534708.0,
+        "p95_ns": 752125,
+        "p99_ns": 774458,
+        "operations_per_measured_second": 1838.2588,
+        "reciprocal_median_per_second": 1870.1796
+      },
+      "feed": {
+        "n": 150,
+        "mean_ns": 249197.22,
+        "p50_ns": 237708.5,
+        "p95_ns": 338083,
+        "p99_ns": 353500,
+        "operations_per_measured_second": 4012.8859,
+        "reciprocal_median_per_second": 4206.8332
+      },
+      "close": {
+        "n": 30,
+        "mean_ns": 7736027.77,
+        "p50_ns": 7799791.5,
+        "p95_ns": 8323917,
+        "p99_ns": 8653000,
+        "operations_per_measured_second": 129.2653,
+        "reciprocal_median_per_second": 128.2086
+      },
+      "all": {
+        "n": 30,
+        "mean_ns": 182049565.33,
+        "p50_ns": 181919687.5,
+        "p95_ns": 185315125,
+        "p99_ns": 186399833,
+        "operations_per_measured_second": 5.493,
+        "reciprocal_median_per_second": 5.4969
+      }
+    }
+  },
+  "correctness_checks": [
+    {
+      "name": "Same workload and interpreter",
+      "passed": true,
+      "detail": "Both builds loaded the same verified WebC and the same Python guest. The package label is 3.13.5. The guest reports 3.13.0rc2. Both guest program texts match the measured driver byte for byte."
+    },
+    {
+      "name": "Session results and isolation",
+      "passed": true,
+      "detail": "Across 64 checkouts all 64 initial string values and 320 subsequent integer results matched live assertions. Every fresh interpreter checked that the prior global and workspace file were absent. Raw outputs were checked in process, with no separate output digest."
+    },
+    {
+      "name": "Ownership after close",
+      "passed": true,
+      "detail": "After each checkout the session weak reference cleared. The shared owner cleared after each candidate pool closed. All four Python processes returned to one Python thread and four file descriptors."
+    }
+  ],
+  "limitations": "The measured target is a long-lived Python pool. Cold opening still takes about 1.2 seconds. First-feed p95 rose from 622 to 752 microseconds in these small samples. Later feeds were similar. The pool held six additional file descriptors while open. This experiment establishes no lead over a competing interpreter.",
+  "verdict": "PASS"
+}

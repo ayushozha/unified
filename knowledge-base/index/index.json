@@ -926,8 +926,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/rl-python",
       "files": 6,
-      "lines": 1438,
-      "fns": 82,
+      "lines": 1552,
+      "fns": 87,
       "pub_fns": 6,
       "flag_file_counts": {
         "unsafe": 1,
