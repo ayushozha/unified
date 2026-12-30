@@ -1213,5 +1213,201 @@
   "standalone_delta": {
     "command": "git diff --binary 04a389138037adc7a1e38979d8f86a886ec5de01..c6d3424be1d8248939417c6bb0baa3a34af2b1a0 -- vendor/wasmer-next/lib",
     "sha256": "9166bcf68efbcfe49acecde28bd046dea96e39d518e7986ff9ca8a0ab3a820de"
+  },
+  "follow_up_checklink": {
+    "method": "Ten paired passes ran in alternating order across five builds. Each new process used one pool and 16 fresh interpreters. The first checkout was cold. Full time includes open, a checked state change, five feeds and close. Timings omit pool creation and destruction. The experiment does not measure first-time package download. The first pass ran jointfinal, layout, staged, shared and names in that order. Even passes reversed it. The two-build wrapper reproduces a pair of opposite orders. The full local series used tools/phase-series.py checklink 10 jointfinal layout staged shared names.",
+    "first_process_start_utc": "2026-12-30T07:04:22+00:00",
+    "last_process_start_utc": "2026-12-30T07:06:17+00:00",
+    "scope": "The original six-pass verdict above stands for that series. This independent ten-pass comparison uses the same binaries and keeps both sample sets separate.",
+    "standalone": "R alone lowered warm open from 42.20 to 39.07 ms, a 7.41% reduction. The open result repeated. Full checkout moved from 49.26 to 46.07 ms. Its earlier clear win did not repeat. In each standalone comparison, all ten opening medians and nine full medians improved. The scoring rule requires consistent direction across all paired processes.",
+    "combined": "Q and R together lowered warm open from 42.20 to 37.87 ms and full checkout from 49.26 to 44.86 ms. Against R alone, adding Q reduced open by 3.07% and full time by 2.64%. All ten medians improved for both phases against either control. Cold open for Q and R together beat each control in only five of ten processes. The combined warm close improved against jointfinal. Its seed and later feed results were inconclusive. These runs do not establish a cold-start improvement.",
+    "tails": "Relative to R alone, Q and R together moved warm open p99 from 43.08 to 40.41 ms and full p99 from 51.58 to 47.70 ms. Relative to jointfinal, later feed p99 rose from 320.67 to 328.67 µs. These tails are descriptive.",
+    "validation": "Recomputed all five phase scores per comparison from the raw driver files. Verified source and wheel hashes, first checkouts, footprint and RSS. All sessions completed with checked results, stable thread counts and restored descriptor counts. No system compressions were recorded in the process windows.",
+    "postprocessing": "The shared versus layout report was generated separately from the same runs with PYTHONPATH=tools. That comparison adds no samples.",
+    "postprocessing_log_sha256": "61fe6977d53a2ddae482ecc12ed6eacf91c76decbdeb0f03cc4d378d3a737978",
+    "standalone_both_phases_passed": false,
+    "combined_both_phases_passed": true,
+    "digest_method": "Hash each of the ten raw files named raw/python/<build>-checklink-order<N>-phase.json with SHA-256. Concatenate the resulting binary digests in numeric order and hash with SHA-256 again.",
+    "units": "All phase fields are nanoseconds. The cold tail combines p95 and p99, both equal to the maximum of ten. Memory is the median after the sixteenth checkout in bytes.",
+    "builds": {
+      "jointfinal": {
+        "combined_patch_sha256": "ec116969c69054d8287fe5beeb8b87440aaae512f4f4f4a624b0403f5dba06a1",
+        "wheel_sha256": "43df5c8e387cd41168c72919125cec94ca9034dbd7c590e24bf82e90c5b5b58c",
+        "native_sha256": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+        "run_set_sha256": "b6d72f4db77ab2cea1468e8770bff72d1fd8e0fb3f4a44b4edeb53bd756831d3",
+        "cold_open_p50_ns": 1244169229.5,
+        "cold_open_p95_p99_ns": 1310883292,
+        "cold_all_p50_ns": 1251867104.5,
+        "cold_all_p95_p99_ns": 1318446625,
+        "warm_open_p50_ns": 42197541.5,
+        "warm_open_p95_ns": 43449292,
+        "warm_open_p99_ns": 44940458,
+        "warm_all_p50_ns": 49262813.0,
+        "warm_all_p95_ns": 51121083,
+        "warm_all_p99_ns": 52547167,
+        "warm_seed_p50_ns": 487999.5,
+        "warm_seed_p95_ns": 582708,
+        "warm_seed_p99_ns": 663708,
+        "warm_feed_p50_ns": 224479.0,
+        "warm_feed_p95_ns": 299667,
+        "warm_feed_p99_ns": 320667,
+        "warm_close_p50_ns": 5432208.5,
+        "warm_close_p95_ns": 5797667,
+        "warm_close_p99_ns": 6250834,
+        "footprint_bytes": 501957904.0,
+        "rss_bytes": 716939264.0
+      },
+      "staged": {
+        "combined_patch_sha256": "9d38fa6b4598b8c920b2306ccf80f4fe7a62a3a99a4b1b00324bb620597a9ae7",
+        "wheel_sha256": "44c0532951d47298297c3387a0737adc8019f4f7f61b9229f2d1794de928bce0",
+        "native_sha256": "a3887a108f629cab94d72757e32bd5d00c99639a0f4b7d7f181e9e9d7a408b22",
+        "run_set_sha256": "c76157605ec4915ac8d12bf8ab00bff978a270e2abdbfecc4bc171a511a9e167",
+        "cold_open_p50_ns": 1244051770.5,
+        "cold_open_p95_p99_ns": 1273958667,
+        "cold_all_p50_ns": 1251933708.5,
+        "cold_all_p95_p99_ns": 1282020334,
+        "warm_open_p50_ns": 41219521.0,
+        "warm_open_p95_ns": 42685625,
+        "warm_open_p99_ns": 43131583,
+        "warm_all_p50_ns": 48277396.0,
+        "warm_all_p95_ns": 49900584,
+        "warm_all_p99_ns": 50447667,
+        "warm_seed_p50_ns": 489541.5,
+        "warm_seed_p95_ns": 582500,
+        "warm_seed_p99_ns": 620375,
+        "warm_feed_p50_ns": 224792.0,
+        "warm_feed_p95_ns": 297584,
+        "warm_feed_p99_ns": 323750,
+        "warm_close_p50_ns": 5432666.5,
+        "warm_close_p95_ns": 5601584,
+        "warm_close_p99_ns": 5818333,
+        "footprint_bytes": 495060264.0,
+        "rss_bytes": 709951488.0
+      },
+      "layout": {
+        "combined_patch_sha256": "d0271eb185204c4b268cb02c1fc89dca0add8a200d62d52cee501b5a582d33fd",
+        "wheel_sha256": "c5070d17d903241e686f63c3964e3c8d3ca9f2fecc4cb2ca3c77bb1f81130a8f",
+        "native_sha256": "b6c87b6a7f89d96917444b9fb49d34fa2da36d6086f4ee7e4c541ee0ec737bfa",
+        "run_set_sha256": "e27dbda23f366f72c82b74ad801ee52a912a2e213dae5a7f5ea7acf25abaee15",
+        "cold_open_p50_ns": 1248544729.5,
+        "cold_open_p95_p99_ns": 1268655459,
+        "cold_all_p50_ns": 1256316937.5,
+        "cold_all_p95_p99_ns": 1276271375,
+        "warm_open_p50_ns": 39071291.5,
+        "warm_open_p95_ns": 41546458,
+        "warm_open_p99_ns": 43082041,
+        "warm_all_p50_ns": 46074604.0,
+        "warm_all_p95_ns": 49718792,
+        "warm_all_p99_ns": 51577250,
+        "warm_seed_p50_ns": 487229.5,
+        "warm_seed_p95_ns": 598708,
+        "warm_seed_p99_ns": 944292,
+        "warm_feed_p50_ns": 227916.5,
+        "warm_feed_p95_ns": 308167,
+        "warm_feed_p99_ns": 341458,
+        "warm_close_p50_ns": 5361500.0,
+        "warm_close_p95_ns": 5858333,
+        "warm_close_p99_ns": 6570041,
+        "footprint_bytes": 495879452.0,
+        "rss_bytes": 712581120.0
+      },
+      "shared": {
+        "combined_patch_sha256": "a98998657c48af77c4257f3eb5ff125e8a75c5e34159f7c2278578c2ce051809",
+        "wheel_sha256": "50ac2fa5794e40fc4c2d1039f12b6bf92db51073340a6c53f231044b4de7b54e",
+        "native_sha256": "19da01754b196cf6b3f861af25769b9f12449141999b82f4e32dd85e5f687eca",
+        "run_set_sha256": "2bbe051dbd082ddc2f552d33060e4032d7c8c371cb23962097e93111572791cc",
+        "cold_open_p50_ns": 1239807271.0,
+        "cold_open_p95_p99_ns": 1282487041,
+        "cold_all_p50_ns": 1247539958.5,
+        "cold_all_p95_p99_ns": 1290448500,
+        "warm_open_p50_ns": 37870312.5,
+        "warm_open_p95_ns": 39178041,
+        "warm_open_p99_ns": 40406583,
+        "warm_all_p50_ns": 44857896.0,
+        "warm_all_p95_ns": 46130250,
+        "warm_all_p99_ns": 47700375,
+        "warm_seed_p50_ns": 477395.5,
+        "warm_seed_p95_ns": 549958,
+        "warm_seed_p99_ns": 645750,
+        "warm_feed_p50_ns": 224313.0,
+        "warm_feed_p95_ns": 297125,
+        "warm_feed_p99_ns": 328666,
+        "warm_close_p50_ns": 5348500.0,
+        "warm_close_p95_ns": 5492250,
+        "warm_close_p99_ns": 5752292,
+        "footprint_bytes": 494306576.0,
+        "rss_bytes": 712286208.0
+      }
+    },
+    "comparisons": {
+      "staged-vs-jointfinal": {
+        "latency_csv_sha256": "1c9730c7cc2923737a30ffd304d887942456cab9e64d1116453078328dcfc5e9",
+        "memory_csv_sha256": "76a313edd0bd0f9c82d7ff5672a1abd270e25b867ee51fb608c9edc900ca31c9",
+        "judgements": {
+          "open": "win",
+          "seed": "unclear",
+          "feed": "unclear",
+          "close": "unclear",
+          "all": "unclear"
+        },
+        "passes_with_lower_median": {
+          "warm_p50_open_ns": 10,
+          "warm_p50_complete_ns": 9,
+          "first_open_ns": 6,
+          "first_complete_ns": 6
+        }
+      },
+      "layout-vs-jointfinal": {
+        "latency_csv_sha256": "23efbbcadaafb8d6b158f40c189391516512784555ba9afebd2aec72f810f2bc",
+        "memory_csv_sha256": "5eebbffe6e943c8d9cc68f8f35fc14926d9481531b26bc5e47190103601857cd",
+        "judgements": {
+          "open": "win",
+          "seed": "unclear",
+          "feed": "unclear",
+          "close": "unclear",
+          "all": "unclear"
+        },
+        "passes_with_lower_median": {
+          "warm_p50_open_ns": 10,
+          "warm_p50_complete_ns": 9,
+          "first_open_ns": 7,
+          "first_complete_ns": 7
+        }
+      },
+      "shared-vs-jointfinal": {
+        "latency_csv_sha256": "5ad72bd8d058408397dc6fc5a18b613acef38f5796de1dc579de1a7d9a2d83b6",
+        "memory_csv_sha256": "fa3e358aa7fd70e9ac9ce8bdfc8105c49faa33b2f4826cfb66ffe9d945516f14",
+        "judgements": {
+          "open": "win",
+          "seed": "unclear",
+          "feed": "unclear",
+          "close": "win",
+          "all": "win"
+        },
+        "passes_with_lower_median": {
+          "warm_p50_open_ns": 10,
+          "warm_p50_complete_ns": 10,
+          "first_open_ns": 5,
+          "first_complete_ns": 5
+        }
+      },
+      "shared-vs-layout": {
+        "latency_csv_sha256": "0389b00a02b85b764582bb054ebad1093f1bfe5960add0db47d83865fd197a9f",
+        "memory_csv_sha256": "c91cd43a88dee31a3b37e52706cb8da3505c93a3d50a77369c69f2fd658bcff8",
+        "judgements": {
+          "open": "win",
+          "seed": "unclear",
+          "feed": "unclear",
+          "close": "unclear",
+          "all": "win"
+        },
+        "passes_with_lower_median": {
+          "warm_p50_open_ns": 10,
+          "warm_p50_complete_ns": 10,
+          "first_open_ns": 5,
+          "first_complete_ns": 5
+        }
+      }
+    }
   }
 }
