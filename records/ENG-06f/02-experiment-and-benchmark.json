@@ -1,0 +1,777 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-06f",
+  "capability_ids": [
+    "ENG-06"
+  ],
+  "timestamp_utc": "2026-12-30T07:15:31+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/ENG-06f/reproduce.sh",
+  "objective": "Measure the cost of initializing a second Rayon pool for the Cranelift call and import shims. Run them within the existing module pool when there is no callback or installed caller pool.",
+  "protocol": [
+    "Requires the local frozen macOS bundle. Set UNIFIED_PERF_ROOT to relocate it. The runner verifies inputs and creates a fresh output directory beside the bundle.",
+    "The primary measurement is the first native Program constructor in a fresh interpreter, compared with the same worker cap in widthpy. A win requires disjoint 95% median bounds and lower latency in each of ten paired processes. Compilation after warmup is a separate regression check.",
+    "Criterion used a 0.5 second warmup, 2 seconds of measurement and two passes in opposite process orders. The driver sets 60 samples on each small module and 40 on argon2. Each point estimate is the median across the two passes.",
+    "A Criterion win or loss requires disjoint confidence intervals in the same direction in both passes. A PASS covers the primary comparison only. Regressions remain release blockers.",
+    "The compile driver reuses an engine. It creates and drops a fresh store and module in each iteration. Batch statistics pool 120 per-iteration averages on each small module and 80 on argon2. The median is p50. The p95 and p99 are nearest ranks. Individual iteration tails are unmeasured.",
+    "Nineteen additional modules vary local bodies, body sizes, signatures and imports. Each of six alternating processes per build checked output before and after measurement and recorded 14 compilations per case after two warmups. A win or loss requires disjoint distribution-free median bounds in the same direction as all six process pairs.",
+    "Ten alternate-order fresh interpreters loaded each local build. They rotated the first script and executed 7 eligible programs four times each with separate instances. Results, constructor options, source and Wasm text hashes matched. Warm runs reused the same program. Native constructor timing excludes interpreter startup and includes engine preparation, compilation, instantiation and initial state capture.",
+    "Memory peaks use 250 ms proc_pid_rusage sampling across each driver process. Physical footprint and RSS are distinct. The system recorded 0 new page compressions and 0 swap-outs during these measurements.",
+    "Frozen variants language and jointfinal share the same engine inputs. Their ENG-06e overlays widthpy and widthok share the same engine changes. This comparison adds only ENG-06f to that cap. All 3 measured code and test files matched the applied branch diff byte for byte."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "868d592fab58086b1e08f58c42b0765d705c101b"
+    ],
+    "driver": "compile",
+    "case": "small_benches/exec/cranelift/counter",
+    "criterion_point_ns": 196439.0842399404,
+    "batches": 120,
+    "p50_ns": 196186.24814814815,
+    "p95_ns": 199945.8725490196,
+    "p99_ns": 203051.0892857143,
+    "mean_ns": 196329.3742653676,
+    "median_iterations_per_second": 5097.197226815101,
+    "max_sampled_ri_phys_footprint_mib": 260.0789489746094,
+    "max_sampled_rss_mib": 277.53125,
+    "binary_sha256": "53bc28d1d3d6e706e9dcd87ff7c93370773ccbc1b7adc0dddffd14b78502f1ca",
+    "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de",
+    "sdk": {
+      "first_total_us": 3071.1875,
+      "first_construction_us": 2689.375,
+      "next_three_ordinary_us": 1275.25,
+      "thread_count_before": 1.0,
+      "thread_count_after": 17.0,
+      "thread_count_later": 17.0,
+      "first_p50_us": 1364.146,
+      "native_p50_us": 1220.8745,
+      "warm_p50_us": 248.3125
+    }
+  },
+  "candidate_metrics": {
+    "ref": [
+      "cf51a26650fe65bdb794ed05555fe772dd198526"
+    ],
+    "driver": "compile",
+    "case": "small_benches/exec/cranelift/counter",
+    "criterion_point_ns": 201074.27187485888,
+    "batches": 120,
+    "p50_ns": 202468.05503003002,
+    "p95_ns": 206848.7142857143,
+    "p99_ns": 213743.0,
+    "mean_ns": 201269.87056719046,
+    "median_iterations_per_second": 4939.050754706367,
+    "max_sampled_ri_phys_footprint_mib": 226.8601303100586,
+    "max_sampled_rss_mib": 267.75,
+    "binary_sha256": "4e3f5f783a7c59b4d71bac9e44422a55fe7814aa56f51247d4581d28eea888ef",
+    "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de",
+    "frozen_inputs": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "426473609329e3f21a0d64281de65de0ffb2d7aa",
+      "9203942854d5498effd2b5b6a2072e5a477b7f1c",
+      "d97a240c17fc2c8a335c507b4ad664a53043191b",
+      "37d69848532e1fe6764af598dc8793e1efcd4dd3",
+      "ddcd463c14e92b6ebdb4c3acb0cf349d9b688759",
+      "868d592fab58086b1e08f58c42b0765d705c101b",
+      "cf51a26650fe65bdb794ed05555fe772dd198526"
+    ],
+    "patch_sha256": "b7e88aee98097b10189c086f3ce869a9e1b037debbb3ae22acc4d18598af94d0",
+    "sdk": {
+      "first_total_us": 2651.2915000000003,
+      "first_construction_us": 2416.3955,
+      "next_three_ordinary_us": 1269.0,
+      "thread_count_before": 1.0,
+      "thread_count_after": 1.0,
+      "thread_count_later": 1.0,
+      "first_p50_us": 1379.5005,
+      "native_p50_us": 1161.1875,
+      "warm_p50_us": 247.75
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "name": "Existing worker cap",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+          "868d592fab58086b1e08f58c42b0765d705c101b"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 196439.0842399404,
+        "batches": 120,
+        "p50_ns": 196186.24814814815,
+        "p95_ns": 199945.8725490196,
+        "p99_ns": 203051.0892857143,
+        "mean_ns": 196329.3742653676,
+        "median_iterations_per_second": 5097.197226815101,
+        "max_sampled_ri_phys_footprint_mib": 260.0789489746094,
+        "max_sampled_rss_mib": 277.53125,
+        "binary_sha256": "53bc28d1d3d6e706e9dcd87ff7c93370773ccbc1b7adc0dddffd14b78502f1ca",
+        "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+      },
+      "results": {
+        "win": 0,
+        "loss": 6,
+        "unclear": 1
+      }
+    },
+    {
+      "name": "Wasmer Engine 8.0.0-alpha.5",
+      "metrics": {
+        "ref": [
+          "073cda172436825f980e22821117ce7f2299ee22"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 910713.1275504674,
+        "batches": 120,
+        "p50_ns": 907227.025576923,
+        "p95_ns": 1013363.9,
+        "p99_ns": 1114958.3333333333,
+        "mean_ns": 916136.6793852183,
+        "median_iterations_per_second": 1102.259932528003,
+        "max_sampled_ri_phys_footprint_mib": 241.42267608642578,
+        "max_sampled_rss_mib": 258.859375,
+        "binary_sha256": "0d4dfc9b3d1024763b1989b9a51afea3f537b0f5ec1c4b05efa75b5132a1ae03",
+        "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+      },
+      "results": {
+        "win": 6,
+        "loss": 0,
+        "unclear": 1
+      }
+    },
+    {
+      "name": "Earlier combined parent",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+        ],
+        "driver": "compile",
+        "case": "small_benches/exec/cranelift/counter",
+        "criterion_point_ns": 935012.6842026826,
+        "batches": 120,
+        "p50_ns": 933958.9045454545,
+        "p95_ns": 1022084.1470588235,
+        "p99_ns": 1294067.111111111,
+        "mean_ns": 928989.7736432488,
+        "median_iterations_per_second": 1070.7109222184533,
+        "max_sampled_ri_phys_footprint_mib": 238.46955108642578,
+        "max_sampled_rss_mib": 256.0,
+        "binary_sha256": "cd2d1fc40fa98789a8638c83ad71f03a0d84336b778ecc65c9fe004cf45db4ab",
+        "driver_sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+      },
+      "results": {
+        "win": 6,
+        "loss": 0,
+        "unclear": 1
+      }
+    }
+  ],
+  "findings": [
+    "The median first construction took 2,416.40 µs compared with 2,689.38 µs for the earlier cap. It was faster in 8 of 10 process pairs. The median bounds across different programs overlapped.",
+    "Steady-state compilation of the counter module changed from 196.44 to 201.07 µs (+2.36%, loss). The median across the six small benchmarks went from 204.25 to 210.92 µs. On 19 additional inputs there were 0 wins, 0 losses and 19 unclear results against the earlier worker cap. Each of the six small benchmarks took 2.36% to 3.59% longer. Adding this change to ENG-06g slowed four of them and added 11.01% to the two-body case. Exclude this trial from the recommended build."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Release tests",
+      "passed": true,
+      "detail": "98 engine and 96 async checks passed. Seven checks run in both suites. No failures or ignored cases.",
+      "distinct_release_tests": 187,
+      "additional_tests": [
+        "trampoline_dispatch_keeps_private_and_caller_pools_separate",
+        "ordinary_compilation_leaves_global_pool_configuration_to_the_embedder",
+        "cranelift_trampoline_progress_can_reenter_and_abort_on_the_caller",
+        "private_trampolines_keep_dynamic_imports_and_fuel_traps"
+      ]
+    },
+    {
+      "name": "Guest output parity",
+      "passed": true,
+      "detail": "Seven guest modules ran twice for each frozen variant. All 14 output lines matched byte for byte.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Benchmark source parity",
+      "passed": true,
+      "detail": "The Cranelift compile drivers match on every measured side.",
+      "sha256": "d726524dc8d1c1ba37aa4958f5ad64e660ddc881dae70013f81d7c27e0a152de"
+    },
+    {
+      "name": "Measured source parity",
+      "passed": true,
+      "detail": "Applying only the branch Rust and test changes to the measured parent produced all 3 frozen candidate files byte for byte.",
+      "files_sha256": {
+        "vendor/wasmer-engine/lib/compiler-cranelift/src/compiler.rs": "7ff152b8209991a6d8b89ff59eb4436836edae9208218e2078b06418b8425240",
+        "vendor/wasmer-engine/lib/compiler-cranelift/tests/trampoline_pool.rs": "fbe9d9e49a28d624821ed4a2b10647f01f5e04a8ad938509b15dcf47add2edc2",
+        "vendor/wasmer-engine/lib/engine/tests/module_compilation_progress.rs": "37d3ae5a8da63f51a1a54b6b37864797b7d89b8f3b7756468d6add856a734c4f"
+      }
+    },
+    {
+      "name": "Engine, VM and compiler",
+      "passed": true,
+      "detail": "The engine and VM passed 462 native release checks with no ignored cases. These include the targeted suites. The separate compiler suite passed 3 checks."
+    },
+    {
+      "name": "Both trials installed together",
+      "passed": true,
+      "detail": "All 463 engine and VM checks and 4 compiler checks passed with both trials installed."
+    },
+    {
+      "name": "Isolated file formatting",
+      "passed": true,
+      "detail": "The initial nightly formatter was unavailable. Stable rustfmt 1.11.0 passed on all 3 Rust files in this change. Three other files in the combined build failed the aggregate Rust formatting check."
+    },
+    {
+      "name": "Additional modules",
+      "passed": true,
+      "detail": "All 19 pinned input hashes and outputs agreed. Six process pairs used 14 timed compilations apiece after two warmups per module."
+    },
+    {
+      "name": "Python construction",
+      "passed": true,
+      "detail": "For 7 programs, exact source, emitted Wasm text, result digests and constructor options matched on four variants in ten paired fresh processes."
+    },
+    {
+      "name": "SDK release checks",
+      "passed": true,
+      "detail": "All 123 Python SDK checks passed on each of the reference, trial and combined builds."
+    },
+    {
+      "name": "World release suites",
+      "passed": true,
+      "detail": "The combined build and SDK baseline each passed 62 world tests. Eight measurement-only tests were ignored on both."
+    },
+    {
+      "name": "Linux aarch64 guest",
+      "passed": true,
+      "detail": "Linux aarch64 passed 199 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "name": "Linux x86_64 guest",
+      "passed": true,
+      "detail": "Linux x86_64 passed 199 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "name": "Combined Linux guests",
+      "passed": true,
+      "detail": "Both Linux guests passed 200 checks in 19 engine suites with the two changes installed together."
+    }
+  ],
+  "test_logs_sha256": {
+    "logs/test-engine-privatepool.log": "00c0d1c858eb0c4f873c2a402439639c804788614cbbdc6fc53317229d9f6a9a",
+    "logs/async-tests-privatepool.log": "74a11da7cc8067be4fca95ce58beeeb850b347086e2cf348881ddf0468f2fec2",
+    "logs/full-engine-privatepool.log": "e8874931682d9156d49960b9eea7176b059970b9bedb1e699b6fd2f228094275",
+    "logs/test-engine-workerpair.log": "89dac5245fffeec7539adef3d5b1cf6c181d1fc4527184fa751110470ce5142f",
+    "logs/async-tests-workerpair.log": "98b44f42eb54773df531247869404a09736c6a003ae105354d99d5e26926207d",
+    "logs/full-engine-workerpair.log": "58ffcc0c1fc78e58eaadb80926a8ef4673635b08da605f81c8f3d82a30787edf",
+    "logs/compiler-privatepool-unit.log": "46788662b9f19c5deda24956873b67c9b383cc00f4a7c26a711d92d4144acff5",
+    "logs/compiler-workerpair-unit.log": "1142a111b795a1aad7bf507850830fa52e36af45783c3783e1d29e99c099975b",
+    "logs/fourth-sdk-widthpy.log": "c92b2c1b20229da53f00529ba16ad8d79fa381c4276320f3a3eb86cb76f3ee01",
+    "logs/fourth-sdk-privatepool.log": "bc3be47982995118f29c1ee9892e81bf64a7fc8f196d1e8e79b46872fa9c2cdd",
+    "logs/fourth-sdk-workerpair.log": "46515a6022e3530f8f7087570d43d4bad29656a3b3ef4e91ee0074c7f23db8ba",
+    "logs/world-tests-language.log": "a3c57b267e2d559cff769bfe748abdcd250ee9415ea2a3800f638bba6c2f824e",
+    "logs/world-tests-workerpair.log": "c6959869d0c8ade9e61a2e8fe4c740ca591bf01b6f56117d58f84203f070d2a6",
+    "reports/cross-aarch64-privatepool-engine.json": "4df97c879e110ed1abbc05a6bc1339a22b95c535f8a2d54f25fdba58591dbffd",
+    "logs/cross-aarch64-privatepool-engine-guest.log": "becd2a19a0b06087296757df269bc87600e28fcaf97036b2e0ec6aa5075ef169",
+    "reports/cross-x86_64-privatepool-engine.json": "e1f6e1d9f9d1f8a3ab70fab400a9b03ea0b0d0ecd3a8d172d654ac2fd7b09c4d",
+    "logs/cross-x86_64-privatepool-engine-guest.log": "33eda3b93b214561569a7427c9fe8a19a33df9631c5b88b57ae2ed14b52ad635",
+    "reports/cross-aarch64-workerpair-engine.json": "e798265c771b774a2f1dca617135c9a5aed0e36b7a9fa79ed061d02caf01b070",
+    "logs/cross-aarch64-workerpair-engine-guest.log": "651592f8d78d5a129caa18a205c923dbc865c84747acc0b2b0dcb962978a858e",
+    "reports/cross-x86_64-workerpair-engine.json": "0050465de24b0e1295382369b6622c4c2d9b579bb2d74ca0f9294ffa11297bf5",
+    "logs/cross-x86_64-workerpair-engine-guest.log": "532d73b3aa353f44cceec754b6db554e5dbec7381a022642ae0bc3d9e9c88691"
+  },
+  "inputs_sha256": {
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/jointfinal/manifest.json": "2851af7db353cda3a8e1f7da5595b17782e425a4ccd1f8f3311ed23f1800903a",
+    "bin/jointfinal/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/jointfinal.sha": "f3b3069cc85675cba522434af595213f13a4a9242c0ce713398accd59ecf064e",
+    "bin/widthok/manifest.json": "13acce4181c48cacc5beb3cc7c4d29046e24638c78f4c1cf72a2c84fe193f810",
+    "bin/widthok/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/widthok.sha": "b167201ce9ffc47a37655f4b009d90e9b14c05b058daa2b2b508d519b8a287a0",
+    "bin/privatepool/manifest.json": "5e309f592d0e96167153fabd9969b0d6c3699b0e89d4d861248f7356573e7b87",
+    "bin/privatepool/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/privatepool.sha": "c725ea7e2d0e36f92e29ee964ff13f4d9881de5a45277bec203b11f2b6190fa3",
+    "bin/buckets/manifest.json": "a95e399c05174f033c231230ff5166e0d383c4edaae0977265000dc1c335a390",
+    "bin/buckets/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/buckets.sha": "9f60fdf8005a992ee8bb8926c8ae66b653df256292bbc54ceccfc3b0b2745916",
+    "bin/workerpair/manifest.json": "bdf50e51630d0c46068d6375948d89c4f0e24b310cfae9b4ef5ce8b5272d5d05",
+    "bin/workerpair/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/workerpair.sha": "bae6e25d1a1114ac02910245e5bb35e40ae4636dca47fe6223d7e8dbd1932a60",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/privatepool.json": "d145590375017cc47c05066c1c9cc34d4214ceb37a6de82474985c992ed71d00",
+    "sources/privatepool-extra2.patch": "b7e88aee98097b10189c086f3ce869a9e1b037debbb3ae22acc4d18598af94d0",
+    "sources/fixtures-before.json": "74b969e1b0465058e8e1135bf34fe49b72b1f3beb6184526a4a160aa40f08d9b",
+    "sources/fixture-manifest.txt": "11f6ceae2fd74e3f831972b3390d3667ab3ad6e73e01f0def29eca85cc9b17c0",
+    "sources/alpha5/benches/mods/counter.wasm": "d25ca610c86107a151d6a9fc90d44473da3875c92527d39345d8c4444780d2f7",
+    "tools/worker-trials.sh": "ce6158b17df982a683fc759a23e534ee7337083bd25a563600538f58ad9e9cb1",
+    "tools/fourth-study.sh": "5181556cc09f8618aee86b9e7b7ce31681bfb478124632e853dd009182b262fd",
+    "tools/stage-workers.sh": "a09686dc2ae853f5753c9e4d454209578bbb124e50f99d1dd191e927c9eb2867",
+    "tools/overlay-pins.py": "53a0a7835a14e45976d6a85dca4e5ad98b51822a1687b7d0feca42a84465fc72",
+    "sources/widthpy.json": "83b4b066719298accb83bb9dbea3190d751ef3e0a56cd76d7dc4a599380fa2eb",
+    "sources/widthpy-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "sources/workerpair.json": "9d4968f4312808798b631f8328575eac21bf66794cdaacae06213ee5e7e94c9d",
+    "sources/workerpair-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "sources/workerpair-extra2.patch": "00d4c3db83ecd940ac5b25b12e7d21ee7f25a3dd8fc0b6bd112673466dca6b6c",
+    "sources/workerpair-extra3.patch": "b7e88aee98097b10189c086f3ce869a9e1b037debbb3ae22acc4d18598af94d0",
+    "sources/buckets.json": "19cd85e7226f4924e437119799581d588565fe2a529ebe1e686048f478dd3cad",
+    "sources/buckets-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "sources/buckets-extra2.patch": "00d4c3db83ecd940ac5b25b12e7d21ee7f25a3dd8fc0b6bd112673466dca6b6c",
+    "sources/privatepool-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "sources/language.json": "8df81d8f4a6c0730ced9442fc9bf2d898905326080837a4668411626395319a5",
+    "sources/language-extra1.patch": "7620de1dd4db7e3989da9a4cbacfd4c4d96ace0a721a2c8bc373ba021d439465",
+    "sources/language-extra2.patch": "2ab9977f2cab93d57dc4c9e0083a8e88824247dedc8d912f5a7e27563b268e10",
+    "sources/widthok.json": "3077617520bea0133f7db4ab240dc2b86dbb27ac624c9f06baabc83b65004830",
+    "sources/widthok-extra1.patch": "57ede5a53eb7763ab4d139008c02aa848fe9fab502d182bc167ded64c3468b22",
+    "sources/jointfinal.json": "56680d23ffa3cc493d2c22a96ccacde5f5f85d33c0528949a8e97338c00928fb",
+    "reports/lint-follow.csv": "604620c22c40ffae263018c9232bd41a1fba7bb0a30444be0d03138f69ca5b68",
+    "tools/compile_shapes.rs": "689baf43d6e6e3329cf469b99df3f5c0656223e05974256b8d96e938f46b5372",
+    "tools/shape-score.py": "5bf05f6bbfbb96949ee9e140b8e66202b686a0659dff2c282015ae0969be247e",
+    "tools/prepare-shapes.sh": "fe2307d9cb2d05fdc8003071b5970258dd100d4ed0b6f09d654ba1d9a2c312b1",
+    "tools/build_compile_shapes.py": "12b0d460264de474bbeb4eb1c546c3f627c562413b2f42977e9dc2cd113fbbb9",
+    "sources/compile-shapes/manifest.json": "3b9674073ba733e1418131bd0ce0785c375551c9b4d17f990d433773d86a778e",
+    "sources/compile-shapes/bodies-11.wasm": "4986072746299420277dbd634ca8f35e68efed7b48847626d01288b09e54ab60",
+    "sources/compile-shapes/bodies-128.wasm": "b3a32029f2fd255677e91bacdad463da76ce4d2cc69b6b91c078a2ea22f721ce",
+    "sources/compile-shapes/bodies-192.wasm": "78f259a90f20d3ad682f0553f1856c2cd0ccb99764d61e491d68abb6d9e02a93",
+    "sources/compile-shapes/bodies-2.wasm": "22512ed395daab14721b9b69fd90af236e1bdef687d00e7872c9250a293e2842",
+    "sources/compile-shapes/bodies-320.wasm": "7e565497bab2d7507fb4f49f30e4a737539d0af99b603d8c51c7933d9e348653",
+    "sources/compile-shapes/bodies-5.wasm": "d84ab9b4e32ef5687d6b572764eb25098ccd475e58143ee5d7d096d5b692367e",
+    "sources/compile-shapes/bodies-512.wasm": "9782872d097a4b79d0ef677bd621e006459ac6a568578f443b92a0da7a011e64",
+    "sources/compile-shapes/bodies-65.wasm": "f5874443654b0ceb036a1317c0c71db3e2b743459f59ff597d8a7aa65a26d2cb",
+    "sources/compile-shapes/imports-129.wasm": "74a72cfee412a64bfe274fafef70aae44ec868a65af5d9fd20d93903eb640b39",
+    "sources/compile-shapes/imports-17.wasm": "d98f62afe0096ee2e6d2ade64f8fe195c3def4dd60f5c22c0047a1621628d8fb",
+    "sources/compile-shapes/imports-2.wasm": "03bcb7e2d057cc124d60b794c11ef6eb04b57bb4a054703c028ac8a11b36eb27",
+    "sources/compile-shapes/imports-511.wasm": "6bca13b735a0be66f98cda2d0acadb538635b823b0f73bbf75568f81f325201f",
+    "sources/compile-shapes/signatures-2.wasm": "c349e4e25eee72a9618c8a22b119de6331cfae56cc2f3db70380a1b2853ddcc6",
+    "sources/compile-shapes/signatures-23.wasm": "fb4ddd62f43ba452b6ce0c83ee3283b7dd515d346c6279fc9c816d51f5db0cf0",
+    "sources/compile-shapes/signatures-57.wasm": "a7cdc694354e76660587893d493a81578a1c469c8a5b0d696d79406c1dffd349",
+    "sources/compile-shapes/signatures-7.wasm": "81394c2666b5c119247259fe485d943823782c2a847645edf514b85c211980da",
+    "sources/compile-shapes/wide-128.wasm": "43e1f624c9d2098f8bebfb0356b317c72d5810bac19923cad377ee64f0ef3cb4",
+    "sources/compile-shapes/wide-64.wasm": "8a80f9db30916fc311fd1f9dc3f5d94c1211910c8158028c1d9568746ccfa812",
+    "sources/compile-shapes/wide-8.wasm": "dcb6a64f78b025d3329283faab280daed5e5c7df020217447c9f169beda3000b",
+    "bin/alpha5/compile-shapes.json": "e797031166fa2d9d6161c966831c94bb7b110730994f3b13922f4a856b3abfb9",
+    "bin/jointfinal/compile-shapes.json": "a2332cb51099a5e2d2f11aaa89d2c2a4ef4c867966f0df8b3747843928049c7a",
+    "bin/widthok/compile-shapes.json": "ab8279592ca4d37cf1dda1d232b323399da33f49322f623ba5a55d03cd0a7b98",
+    "bin/privatepool/compile-shapes.json": "01a708f4c0500645ba6d07105d2c8427759aa7b1330f9bd0e37d1f5b293d1548",
+    "bin/buckets/compile-shapes.json": "caa82aa40c858ca8875b8bf32a699f08040ac31293289f35e3f4c8fb108e0677",
+    "bin/workerpair/compile-shapes.json": "acb29ac8fe27fa1017372e46934347d491b9680cd86ad151ef36945940ef26f2",
+    "tools/compile-first.py": "b4cc358a8cae3f602e4de02e35cdf26ca31c0b3a0f24029cbc82a430265af92a",
+    "tools/compile-first-summary.py": "188e4875d30ea99026ebc5dbbb43c601155d1b2ffbdfdc7319ff18532424e38b",
+    "sdk/language/wasmer_rl/_native.abi3.so": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+    "sdk/language/wasmer_rl/__init__.py": "8f8388f8d19c229288c307ccc64f7090332d5ff0d804e00e82de9cf122a4beb4",
+    "sdk/language/wasmer_rl/_admission.py": "c0c66af49be2783e6b471c520934bb53eeaa602e469b5ff7551484e0f65549ed",
+    "sdk/language/wasmer_rl/_code_mode_guest.py": "b26d36e653201bc0fb8ad185898e2c3b918d80a21d711834260337d5b7ec6d7e",
+    "sdk/language/wasmer_rl/_metrics.py": "5117670c64007a4f5e98c80d2bbd43754f8cd9c27383819b7632203ecf1ec2a4",
+    "sdk/language/wasmer_rl/_monty_guest.py": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "sdk/language/wasmer_rl/_numeric.py": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb",
+    "sdk/language/wasmer_rl/_records.py": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62",
+    "sdk/language/wasmer_rl/cassette.py": "e60c3158b02d6baea2b1603c25c1d516fd501c28fbd2660a9a106781ac725c5a",
+    "sdk/language/wasmer_rl/cli.py": "50dee585931713ba800f1c2115a31541839924478aa8abfab66387aa0651b820",
+    "sdk/language/wasmer_rl/code_mode.py": "ca52fb9ba558bf33fda084ff2de2315ce4dc1786d0deb5d3fa47491a3e7011a8",
+    "sdk/language/wasmer_rl/compiled.py": "eecd2adabe9ee2ddbac4bc08b58412a4b49d8e7ec2bf4a51ed79e9c04f7cb15d",
+    "sdk/language/wasmer_rl/config.py": "e0b5e1f1195b4e59e36eb77ee2ce3f7f7808b00ab76f85cf9508030b1c0a80da",
+    "sdk/language/wasmer_rl/credentials.py": "a4e63ee8ca43fa929c4d40e15ae9e0cad8aa3867e8efe6f284e4d37cbacd5734",
+    "sdk/language/wasmer_rl/frames.py": "fff2afb08cd349eea2c1870df89f1bdd415c7b3a60f03b4b68173072f0b561cd",
+    "sdk/language/wasmer_rl/fusion_server.py": "77bb6639d940781ecc3cd94a367bc1e1fffd50300eafabe80caedecc57e3482d",
+    "sdk/language/wasmer_rl/gymnasium.py": "1c4103f8733f0e73bea16066fb059a05de75056f950872567d6fb16f0bced570",
+    "sdk/language/wasmer_rl/monty.py": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "sdk/language/wasmer_rl/multi_agent.py": "b6343c841c5057520d0f7a5e2dbddc01a27e157640e83a55da2206858c754e52",
+    "sdk/language/wasmer_rl/openenv.py": "7288a26cb27202a1c7624bbc276171b773e5e80d55e44a9aab5421b0757c28e3",
+    "sdk/language/wasmer_rl/sandbox_fusion.py": "8f78c38a25251065d12c3c7d4d29ff94975a107b9a6c814c406ed3552317a8f4",
+    "sdk/language/wasmer_rl/trl.py": "4db508244c255dbad29e5bcd27d0e5f9d5b4ac4ae391a634b74b52eb3d6c2caa",
+    "sdk/language/wasmer_rl/verifiers.py": "1d5c36f3e03f5b5e7e60d1e77cee05db7b39ad2d622fddaf4cf24463d504abbc",
+    "sdk/language/wasmer_rl/verl.py": "0d6b0050ebd2137149ad54c200e328b925c8bb016da76bd64139d89cedd162b3",
+    "sdk/widthpy/wasmer_rl/_native.abi3.so": "5988b10dc659256214859d661d165a1d530e6ad09f0a5906e61b79705d9ba71e",
+    "sdk/widthpy/wasmer_rl/__init__.py": "8f8388f8d19c229288c307ccc64f7090332d5ff0d804e00e82de9cf122a4beb4",
+    "sdk/widthpy/wasmer_rl/_admission.py": "c0c66af49be2783e6b471c520934bb53eeaa602e469b5ff7551484e0f65549ed",
+    "sdk/widthpy/wasmer_rl/_code_mode_guest.py": "b26d36e653201bc0fb8ad185898e2c3b918d80a21d711834260337d5b7ec6d7e",
+    "sdk/widthpy/wasmer_rl/_metrics.py": "5117670c64007a4f5e98c80d2bbd43754f8cd9c27383819b7632203ecf1ec2a4",
+    "sdk/widthpy/wasmer_rl/_monty_guest.py": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "sdk/widthpy/wasmer_rl/_numeric.py": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb",
+    "sdk/widthpy/wasmer_rl/_records.py": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62",
+    "sdk/widthpy/wasmer_rl/cassette.py": "e60c3158b02d6baea2b1603c25c1d516fd501c28fbd2660a9a106781ac725c5a",
+    "sdk/widthpy/wasmer_rl/cli.py": "50dee585931713ba800f1c2115a31541839924478aa8abfab66387aa0651b820",
+    "sdk/widthpy/wasmer_rl/code_mode.py": "ca52fb9ba558bf33fda084ff2de2315ce4dc1786d0deb5d3fa47491a3e7011a8",
+    "sdk/widthpy/wasmer_rl/compiled.py": "eecd2adabe9ee2ddbac4bc08b58412a4b49d8e7ec2bf4a51ed79e9c04f7cb15d",
+    "sdk/widthpy/wasmer_rl/config.py": "e0b5e1f1195b4e59e36eb77ee2ce3f7f7808b00ab76f85cf9508030b1c0a80da",
+    "sdk/widthpy/wasmer_rl/credentials.py": "a4e63ee8ca43fa929c4d40e15ae9e0cad8aa3867e8efe6f284e4d37cbacd5734",
+    "sdk/widthpy/wasmer_rl/frames.py": "fff2afb08cd349eea2c1870df89f1bdd415c7b3a60f03b4b68173072f0b561cd",
+    "sdk/widthpy/wasmer_rl/fusion_server.py": "77bb6639d940781ecc3cd94a367bc1e1fffd50300eafabe80caedecc57e3482d",
+    "sdk/widthpy/wasmer_rl/gymnasium.py": "1c4103f8733f0e73bea16066fb059a05de75056f950872567d6fb16f0bced570",
+    "sdk/widthpy/wasmer_rl/monty.py": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "sdk/widthpy/wasmer_rl/multi_agent.py": "b6343c841c5057520d0f7a5e2dbddc01a27e157640e83a55da2206858c754e52",
+    "sdk/widthpy/wasmer_rl/openenv.py": "7288a26cb27202a1c7624bbc276171b773e5e80d55e44a9aab5421b0757c28e3",
+    "sdk/widthpy/wasmer_rl/sandbox_fusion.py": "8f78c38a25251065d12c3c7d4d29ff94975a107b9a6c814c406ed3552317a8f4",
+    "sdk/widthpy/wasmer_rl/trl.py": "4db508244c255dbad29e5bcd27d0e5f9d5b4ac4ae391a634b74b52eb3d6c2caa",
+    "sdk/widthpy/wasmer_rl/verifiers.py": "1d5c36f3e03f5b5e7e60d1e77cee05db7b39ad2d622fddaf4cf24463d504abbc",
+    "sdk/widthpy/wasmer_rl/verl.py": "0d6b0050ebd2137149ad54c200e328b925c8bb016da76bd64139d89cedd162b3",
+    "sdk/privatepool/wasmer_rl/_native.abi3.so": "bff08f1b104480328764d37c065f8d9d0c005dbad443a7aa01dfe4724b2703b4",
+    "sdk/privatepool/wasmer_rl/__init__.py": "8f8388f8d19c229288c307ccc64f7090332d5ff0d804e00e82de9cf122a4beb4",
+    "sdk/privatepool/wasmer_rl/_admission.py": "c0c66af49be2783e6b471c520934bb53eeaa602e469b5ff7551484e0f65549ed",
+    "sdk/privatepool/wasmer_rl/_code_mode_guest.py": "b26d36e653201bc0fb8ad185898e2c3b918d80a21d711834260337d5b7ec6d7e",
+    "sdk/privatepool/wasmer_rl/_metrics.py": "5117670c64007a4f5e98c80d2bbd43754f8cd9c27383819b7632203ecf1ec2a4",
+    "sdk/privatepool/wasmer_rl/_monty_guest.py": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "sdk/privatepool/wasmer_rl/_numeric.py": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb",
+    "sdk/privatepool/wasmer_rl/_records.py": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62",
+    "sdk/privatepool/wasmer_rl/cassette.py": "e60c3158b02d6baea2b1603c25c1d516fd501c28fbd2660a9a106781ac725c5a",
+    "sdk/privatepool/wasmer_rl/cli.py": "50dee585931713ba800f1c2115a31541839924478aa8abfab66387aa0651b820",
+    "sdk/privatepool/wasmer_rl/code_mode.py": "ca52fb9ba558bf33fda084ff2de2315ce4dc1786d0deb5d3fa47491a3e7011a8",
+    "sdk/privatepool/wasmer_rl/compiled.py": "eecd2adabe9ee2ddbac4bc08b58412a4b49d8e7ec2bf4a51ed79e9c04f7cb15d",
+    "sdk/privatepool/wasmer_rl/config.py": "e0b5e1f1195b4e59e36eb77ee2ce3f7f7808b00ab76f85cf9508030b1c0a80da",
+    "sdk/privatepool/wasmer_rl/credentials.py": "a4e63ee8ca43fa929c4d40e15ae9e0cad8aa3867e8efe6f284e4d37cbacd5734",
+    "sdk/privatepool/wasmer_rl/frames.py": "fff2afb08cd349eea2c1870df89f1bdd415c7b3a60f03b4b68173072f0b561cd",
+    "sdk/privatepool/wasmer_rl/fusion_server.py": "77bb6639d940781ecc3cd94a367bc1e1fffd50300eafabe80caedecc57e3482d",
+    "sdk/privatepool/wasmer_rl/gymnasium.py": "1c4103f8733f0e73bea16066fb059a05de75056f950872567d6fb16f0bced570",
+    "sdk/privatepool/wasmer_rl/monty.py": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "sdk/privatepool/wasmer_rl/multi_agent.py": "b6343c841c5057520d0f7a5e2dbddc01a27e157640e83a55da2206858c754e52",
+    "sdk/privatepool/wasmer_rl/openenv.py": "7288a26cb27202a1c7624bbc276171b773e5e80d55e44a9aab5421b0757c28e3",
+    "sdk/privatepool/wasmer_rl/sandbox_fusion.py": "8f78c38a25251065d12c3c7d4d29ff94975a107b9a6c814c406ed3552317a8f4",
+    "sdk/privatepool/wasmer_rl/trl.py": "4db508244c255dbad29e5bcd27d0e5f9d5b4ac4ae391a634b74b52eb3d6c2caa",
+    "sdk/privatepool/wasmer_rl/verifiers.py": "1d5c36f3e03f5b5e7e60d1e77cee05db7b39ad2d622fddaf4cf24463d504abbc",
+    "sdk/privatepool/wasmer_rl/verl.py": "0d6b0050ebd2137149ad54c200e328b925c8bb016da76bd64139d89cedd162b3",
+    "sdk/buckets/wasmer_rl/_native.abi3.so": "a2073f82758feafc7dc5ba35d60c79ca4fc91e99dce7d579032aa0704aea6b52",
+    "sdk/buckets/wasmer_rl/__init__.py": "8f8388f8d19c229288c307ccc64f7090332d5ff0d804e00e82de9cf122a4beb4",
+    "sdk/buckets/wasmer_rl/_admission.py": "c0c66af49be2783e6b471c520934bb53eeaa602e469b5ff7551484e0f65549ed",
+    "sdk/buckets/wasmer_rl/_code_mode_guest.py": "b26d36e653201bc0fb8ad185898e2c3b918d80a21d711834260337d5b7ec6d7e",
+    "sdk/buckets/wasmer_rl/_metrics.py": "5117670c64007a4f5e98c80d2bbd43754f8cd9c27383819b7632203ecf1ec2a4",
+    "sdk/buckets/wasmer_rl/_monty_guest.py": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "sdk/buckets/wasmer_rl/_numeric.py": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb",
+    "sdk/buckets/wasmer_rl/_records.py": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62",
+    "sdk/buckets/wasmer_rl/cassette.py": "e60c3158b02d6baea2b1603c25c1d516fd501c28fbd2660a9a106781ac725c5a",
+    "sdk/buckets/wasmer_rl/cli.py": "50dee585931713ba800f1c2115a31541839924478aa8abfab66387aa0651b820",
+    "sdk/buckets/wasmer_rl/code_mode.py": "ca52fb9ba558bf33fda084ff2de2315ce4dc1786d0deb5d3fa47491a3e7011a8",
+    "sdk/buckets/wasmer_rl/compiled.py": "eecd2adabe9ee2ddbac4bc08b58412a4b49d8e7ec2bf4a51ed79e9c04f7cb15d",
+    "sdk/buckets/wasmer_rl/config.py": "e0b5e1f1195b4e59e36eb77ee2ce3f7f7808b00ab76f85cf9508030b1c0a80da",
+    "sdk/buckets/wasmer_rl/credentials.py": "a4e63ee8ca43fa929c4d40e15ae9e0cad8aa3867e8efe6f284e4d37cbacd5734",
+    "sdk/buckets/wasmer_rl/frames.py": "fff2afb08cd349eea2c1870df89f1bdd415c7b3a60f03b4b68173072f0b561cd",
+    "sdk/buckets/wasmer_rl/fusion_server.py": "77bb6639d940781ecc3cd94a367bc1e1fffd50300eafabe80caedecc57e3482d",
+    "sdk/buckets/wasmer_rl/gymnasium.py": "1c4103f8733f0e73bea16066fb059a05de75056f950872567d6fb16f0bced570",
+    "sdk/buckets/wasmer_rl/monty.py": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "sdk/buckets/wasmer_rl/multi_agent.py": "b6343c841c5057520d0f7a5e2dbddc01a27e157640e83a55da2206858c754e52",
+    "sdk/buckets/wasmer_rl/openenv.py": "7288a26cb27202a1c7624bbc276171b773e5e80d55e44a9aab5421b0757c28e3",
+    "sdk/buckets/wasmer_rl/sandbox_fusion.py": "8f78c38a25251065d12c3c7d4d29ff94975a107b9a6c814c406ed3552317a8f4",
+    "sdk/buckets/wasmer_rl/trl.py": "4db508244c255dbad29e5bcd27d0e5f9d5b4ac4ae391a634b74b52eb3d6c2caa",
+    "sdk/buckets/wasmer_rl/verifiers.py": "1d5c36f3e03f5b5e7e60d1e77cee05db7b39ad2d622fddaf4cf24463d504abbc",
+    "sdk/buckets/wasmer_rl/verl.py": "0d6b0050ebd2137149ad54c200e328b925c8bb016da76bd64139d89cedd162b3",
+    "sdk/workerpair/wasmer_rl/_native.abi3.so": "acd5fc0ceae0a0d66856c1808caf41752a7c1ad65a6b25840f076a6ed2fbd8d5",
+    "sdk/workerpair/wasmer_rl/__init__.py": "8f8388f8d19c229288c307ccc64f7090332d5ff0d804e00e82de9cf122a4beb4",
+    "sdk/workerpair/wasmer_rl/_admission.py": "c0c66af49be2783e6b471c520934bb53eeaa602e469b5ff7551484e0f65549ed",
+    "sdk/workerpair/wasmer_rl/_code_mode_guest.py": "b26d36e653201bc0fb8ad185898e2c3b918d80a21d711834260337d5b7ec6d7e",
+    "sdk/workerpair/wasmer_rl/_metrics.py": "5117670c64007a4f5e98c80d2bbd43754f8cd9c27383819b7632203ecf1ec2a4",
+    "sdk/workerpair/wasmer_rl/_monty_guest.py": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "sdk/workerpair/wasmer_rl/_numeric.py": "b45aa35d82b301a520fd28c7f02eaa0835b4e5e2e42e54f4e9131a0192f804fb",
+    "sdk/workerpair/wasmer_rl/_records.py": "fd233d4493f4390edf2fda6452133526bd14d566e9e26b39a183fa1e2bf07f62",
+    "sdk/workerpair/wasmer_rl/cassette.py": "e60c3158b02d6baea2b1603c25c1d516fd501c28fbd2660a9a106781ac725c5a",
+    "sdk/workerpair/wasmer_rl/cli.py": "50dee585931713ba800f1c2115a31541839924478aa8abfab66387aa0651b820",
+    "sdk/workerpair/wasmer_rl/code_mode.py": "ca52fb9ba558bf33fda084ff2de2315ce4dc1786d0deb5d3fa47491a3e7011a8",
+    "sdk/workerpair/wasmer_rl/compiled.py": "eecd2adabe9ee2ddbac4bc08b58412a4b49d8e7ec2bf4a51ed79e9c04f7cb15d",
+    "sdk/workerpair/wasmer_rl/config.py": "e0b5e1f1195b4e59e36eb77ee2ce3f7f7808b00ab76f85cf9508030b1c0a80da",
+    "sdk/workerpair/wasmer_rl/credentials.py": "a4e63ee8ca43fa929c4d40e15ae9e0cad8aa3867e8efe6f284e4d37cbacd5734",
+    "sdk/workerpair/wasmer_rl/frames.py": "fff2afb08cd349eea2c1870df89f1bdd415c7b3a60f03b4b68173072f0b561cd",
+    "sdk/workerpair/wasmer_rl/fusion_server.py": "77bb6639d940781ecc3cd94a367bc1e1fffd50300eafabe80caedecc57e3482d",
+    "sdk/workerpair/wasmer_rl/gymnasium.py": "1c4103f8733f0e73bea16066fb059a05de75056f950872567d6fb16f0bced570",
+    "sdk/workerpair/wasmer_rl/monty.py": "eb336755134c372002765a94c3d6bb253eec3ec835c394f9f34085594f826263",
+    "sdk/workerpair/wasmer_rl/multi_agent.py": "b6343c841c5057520d0f7a5e2dbddc01a27e157640e83a55da2206858c754e52",
+    "sdk/workerpair/wasmer_rl/openenv.py": "7288a26cb27202a1c7624bbc276171b773e5e80d55e44a9aab5421b0757c28e3",
+    "sdk/workerpair/wasmer_rl/sandbox_fusion.py": "8f78c38a25251065d12c3c7d4d29ff94975a107b9a6c814c406ed3552317a8f4",
+    "sdk/workerpair/wasmer_rl/trl.py": "4db508244c255dbad29e5bcd27d0e5f9d5b4ac4ae391a634b74b52eb3d6c2caa",
+    "sdk/workerpair/wasmer_rl/verifiers.py": "1d5c36f3e03f5b5e7e60d1e77cee05db7b39ad2d622fddaf4cf24463d504abbc",
+    "sdk/workerpair/wasmer_rl/verl.py": "0d6b0050ebd2137149ad54c200e328b925c8bb016da76bd64139d89cedd162b3",
+    "reports/language-vs-monty17.csv": "78c8d47dd700ad1a841602e205783fd3c07c9cb833d8b08a3712ade52358f246",
+    "raw/python/monty17-matrix1-monty.jsonl": "939deb2a0cac615ec632471f5844143f51d49200c755dda2b23e92698d8ecc5e",
+    "tools/world-test.sh": "2b11b1830e155cbbfc29371891ae44151fabc187da43071029446b66c2e2eb8d",
+    "tools/sdk-tests.sh": "c7ece8b2853b6425b846e8f42314a7600ff5f1041c83e6fd53bfd51269c130db"
+  },
+  "records_sha256": {
+    "comparisons.csv": "59e2545cc2ef5032532c5b75fdb1c212d3fe01ee2105ca7aecdafa52c3cfe2b5",
+    "combined.csv": "e5986f694a866cf38e605e4fa107c63928916707cf87fb8cf8349f764f66617d",
+    "process-memory.csv": "1c9dd8bbaf8d9b27892cfa1c56486df27a2944a82f2cf277c41c4c14f7f19575",
+    "batches.csv": "83f99f0b39d380b2e25d2fc29e5355dc072b12e083d61c2732a0f54cf6176a16",
+    "reproduce.sh": "5af65514bafed776e181b1b5f921b5630bb2bd7fb2bd9752cd8995ed343fe3fa",
+    "shapes.csv": "c1fc9537999aafe656f47ef50cf79851d083332cdf076f7880ec8a6ef93a0f97",
+    "shapes-combined.csv": "0c80ec0d41975404c796efaf980d43b8bf726cd2aeb6fa998002627c8161bea3",
+    "shapes-memory.csv": "dda56f5e82e83e308b6966ccc4a6662c6bb484c428f822449e9df45776f06645",
+    "sdk.csv": "2ad8975ddcfe2ab0ac02f63004e5ac73dce9196c3c2ab69a7ca97d8d26f3ae26",
+    "fresh-processes.csv": "a468cb2bf4361f85d6670102b81d7f1ed183a0c9bacbf9ed64d8ed428b44ca77",
+    "sdk-pins.csv": "6093d84bc0a3b8af569ea1d16375d21c4e6ecda1bfdbb980f0f1728abe5f18e3",
+    "paired-starts.csv": "0afffb12ae7866c71bf7e9ca5ac08fdae9eb58e50db97f02f820857922a39480"
+  },
+  "verdict": "FAIL",
+  "native_summary": "The engine and VM passed 462 native release checks with no ignored cases. These include the targeted suites. The separate compiler suite passed 3 checks. All 123 Python SDK checks passed on each of the reference, trial and combined builds. The combined build and SDK baseline each passed 62 world tests. Eight measurement-only tests were ignored on both.",
+  "primary_description": "The primary measurement is the first native Program constructor in a fresh interpreter, compared with the same worker cap in widthpy. A win requires disjoint 95% median bounds and lower latency in each of ten paired processes. Compilation after warmup is a separate regression check.",
+  "system_vm_counters": {
+    "before": {
+      "page_size": 16384,
+      "sha256": "7e4b74bc1e9042be8a542d8690fc872d51473ab9ec3a73a6346007a500d47e51",
+      "counts": {
+        "Pages stored in compressor": 1223028,
+        "Pages occupied by compressor": 632562,
+        "Decompressions": 7290255,
+        "Compressions": 14097744,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "after": {
+      "page_size": 16384,
+      "sha256": "3c0f34d0c982b866dbd3e024c060f07f85341c9e5cb6afd2d92323d286bb161e",
+      "counts": {
+        "Pages stored in compressor": 1197399,
+        "Pages occupied by compressor": 620820,
+        "Decompressions": 7302017,
+        "Compressions": 14097744,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "delta": {
+      "Pages stored in compressor": -25629,
+      "Pages occupied by compressor": -11742,
+      "Decompressions": 11762,
+      "Compressions": 0,
+      "Swapins": 0,
+      "Swapouts": 0
+    }
+  },
+  "shapes": {
+    "widthok": {
+      "win": 0,
+      "loss": 0,
+      "unclear": 19
+    },
+    "alpha5": {
+      "win": 5,
+      "loss": 1,
+      "unclear": 13
+    },
+    "jointfinal": {
+      "win": 6,
+      "loss": 0,
+      "unclear": 13
+    }
+  },
+  "combined": {
+    "criterion": {
+      "win": 0,
+      "loss": 4,
+      "unclear": 3
+    },
+    "shapes": {
+      "win": 3,
+      "loss": 1,
+      "unclear": 15
+    },
+    "sdk": "unclear"
+  },
+  "guest_summary": "The arm64 and x86_64 Linux guests each passed 199 checks in 19 engine suites. Separate compiler tests ran only on macOS.",
+  "paired_observations": {
+    "isolated": {
+      "first_construction_us": {
+        "n": 10,
+        "reference_mean_us": 3182.4166,
+        "reference_p50_us": 2689.375,
+        "reference_p95_us": 9217.125,
+        "reference_p99_us": 9217.125,
+        "faster": 8,
+        "slower": 2,
+        "p50_ratio": 0.8934403276080876,
+        "mean_us": 2337.4167,
+        "p50_us": 2416.3955,
+        "p95_us": 3086.541,
+        "p99_us": 3086.541
+      },
+      "first_total_us": {
+        "n": 10,
+        "reference_mean_us": 3647.2709000000004,
+        "reference_p50_us": 3071.1875,
+        "reference_p95_us": 9535.042,
+        "reference_p99_us": 9535.042,
+        "faster": 8,
+        "slower": 2,
+        "p50_ratio": 0.8971978383688819,
+        "mean_us": 2775.2125,
+        "p50_us": 2651.2915000000003,
+        "p95_us": 3875.125,
+        "p99_us": 3875.125
+      },
+      "next_three_ordinary_us": {
+        "n": 10,
+        "reference_mean_us": 1093.1165999999998,
+        "reference_p50_us": 1275.25,
+        "reference_p95_us": 1739.667,
+        "reference_p99_us": 1739.667,
+        "faster": 5,
+        "slower": 5,
+        "p50_ratio": 1.010977407212869,
+        "mean_us": 1102.3374,
+        "p50_us": 1269.0,
+        "p95_us": 1537.583,
+        "p99_us": 1537.583
+      }
+    },
+    "conditional": {
+      "first_construction_us": {
+        "n": 10,
+        "reference_mean_us": 2957.6165,
+        "reference_p50_us": 2444.0415000000003,
+        "reference_p95_us": 8913.0,
+        "reference_p99_us": 8913.0,
+        "faster": 10,
+        "slower": 0,
+        "p50_ratio": 0.9062242285678952,
+        "mean_us": 2106.6333,
+        "p50_us": 2234.8545,
+        "p95_us": 2392.667,
+        "p99_us": 2392.667
+      },
+      "first_total_us": {
+        "n": 10,
+        "reference_mean_us": 3400.4498999999996,
+        "reference_p50_us": 2873.7495,
+        "reference_p95_us": 9222.167,
+        "reference_p99_us": 9222.167,
+        "faster": 10,
+        "slower": 0,
+        "p50_ratio": 0.9118813553981975,
+        "mean_us": 2533.3457000000003,
+        "p50_us": 2462.4785,
+        "p95_us": 3192.584,
+        "p99_us": 3192.584
+      },
+      "next_three_ordinary_us": {
+        "n": 10,
+        "reference_mean_us": 863.9209999999999,
+        "reference_p50_us": 1010.604,
+        "reference_p95_us": 1083.0,
+        "reference_p99_us": 1083.0,
+        "faster": 7,
+        "slower": 3,
+        "p50_ratio": 0.9934179362292308,
+        "mean_us": 837.875,
+        "p50_us": 921.9585,
+        "p95_us": 1072.333,
+        "p99_us": 1072.333
+      }
+    },
+    "both": {
+      "first_construction_us": {
+        "n": 10,
+        "reference_mean_us": 3182.4166,
+        "reference_p50_us": 2689.375,
+        "reference_p95_us": 9217.125,
+        "reference_p99_us": 9217.125,
+        "faster": 10,
+        "slower": 0,
+        "p50_ratio": 0.8288864694719833,
+        "mean_us": 2106.6333,
+        "p50_us": 2234.8545,
+        "p95_us": 2392.667,
+        "p99_us": 2392.667
+      },
+      "first_total_us": {
+        "n": 10,
+        "reference_mean_us": 3647.2709000000004,
+        "reference_p50_us": 3071.1875,
+        "reference_p95_us": 9535.042,
+        "reference_p99_us": 9535.042,
+        "faster": 10,
+        "slower": 0,
+        "p50_ratio": 0.8417093569654684,
+        "mean_us": 2533.3457000000003,
+        "p50_us": 2462.4785,
+        "p95_us": 3192.584,
+        "p99_us": 3192.584
+      },
+      "next_three_ordinary_us": {
+        "n": 10,
+        "reference_mean_us": 1093.1165999999998,
+        "reference_p50_us": 1275.25,
+        "reference_p95_us": 1739.667,
+        "reference_p99_us": 1739.667,
+        "faster": 9,
+        "slower": 1,
+        "p50_ratio": 0.8044994844719152,
+        "mean_us": 837.875,
+        "p50_us": 921.9585,
+        "p95_us": 1072.333,
+        "p99_us": 1072.333
+      }
+    }
+  },
+  "shape_median_peaks_mib": {
+    "alpha5": {
+      "footprint_max_mib": 39.89112854003906,
+      "rss_max_mib": 48.59375
+    },
+    "jointfinal": {
+      "footprint_max_mib": 39.75829315185547,
+      "rss_max_mib": 48.6953125
+    },
+    "widthok": {
+      "footprint_max_mib": 36.055179595947266,
+      "rss_max_mib": 44.921875
+    },
+    "privatepool": {
+      "footprint_max_mib": 33.46921920776367,
+      "rss_max_mib": 42.3359375
+    },
+    "buckets": {
+      "footprint_max_mib": 38.33640670776367,
+      "rss_max_mib": 47.265625
+    },
+    "workerpair": {
+      "footprint_max_mib": 37.04732131958008,
+      "rss_max_mib": 45.9140625
+    }
+  }
+}
