@@ -8,9 +8,10 @@ from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
-from threading import Event, Thread, get_ident
+from threading import Event, Lock, Thread, get_ident
+from time import monotonic
 
-from .config import WorldConfig
+from ._native import _SessionHost
 
 PACKAGE = "examples/python--python@3.13.5.webc"
 DIGEST = "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab"
@@ -82,38 +83,62 @@ def _request(code, inputs, external_lookup, print_callback, filename, *, cell=Fa
     return request, inputs, bindings
 
 
+def _verified_package(package):
+    if package is None:
+        package = (Path(os.environ["WASMER_TEST_FILES"]) / PACKAGE).read_bytes()
+    if type(package) is not bytes or hashlib.sha256(package).hexdigest() != DIGEST:
+        raise ValueError("unexpected Python package")
+    return package
+
+
 class Monty:
     """Each checkout owns a fresh sandbox with a single wall-clock deadline."""
 
     def __init__(self, *, package=None, request_timeout=30.0):
-        if package is None:
-            package = (Path(os.environ["WASMER_TEST_FILES"]) / PACKAGE).read_bytes()
-        if type(package) is not bytes or hashlib.sha256(package).hexdigest() != DIGEST:
-            raise ValueError("unexpected Python package")
-        self._package = package
+        self._package = _verified_package(package)
         self._timeout = _check_timeout(request_timeout)
-        self._active = False
+        self._sessions = None
 
     def __enter__(self):
-        if self._active:
+        if self._sessions is not None:
             raise RuntimeError("pool already entered")
-        self._active = True
+        self._sessions = _Sessions(self._package)
         return self
 
     def __exit__(self, *args):
-        self._active = False
-
-    def checkout(self, *, script_name="main.py", cancel=None):
-        return self._checkout(script_name, cancel, 64)
+        self._sessions = None
 
     @contextmanager
-    def _checkout(self, script_name, cancel, max_calls):
-        if not self._active:
+    def checkout(self, *, script_name="main.py", cancel=None):
+        if self._sessions is None:
             raise RuntimeError("pool is closed")
+        with self._sessions.checkout(script_name, cancel, 64, monotonic() + self._timeout) as session:
+            yield session
+
+
+class _Sessions:
+    """One lazily loaded client per open pool. Only creation needs the lock."""
+
+    def __init__(self, package):
+        self._package = package
+        self._host = None
+        self._lock = Lock()
+
+    @contextmanager
+    def checkout(self, script_name, cancel, max_calls, deadline):
         if not isinstance(script_name, str) or not script_name or "\0" in script_name:
             raise ValueError("invalid script name")
-        session = MontySession(script_name, self._timeout)
-        worker = Thread(target=session._run, args=(self._package, cancel, max_calls))
+        with self._lock:
+            if self._host is None:
+                if deadline - monotonic() < 0.001:
+                    raise TimeoutError("guest session expired")
+                package = self._package if self._package is not None else _verified_package(None)
+                self._host = _SessionHost(package, MAX_MESSAGE)
+        remaining = deadline - monotonic()
+        if remaining < 0.001:
+            raise TimeoutError("guest session expired")
+        session = MontySession(script_name, remaining)
+        worker = Thread(target=session._run, args=(self._host, cancel, max_calls))
         worker.start()
         try:
             if session._receive() != ("feed", b""):
@@ -144,12 +169,12 @@ class MontySession:
         self._events.put((kind, data))
         return self._replies.get(timeout=self._timeout)
 
-    def _run(self, package, cancel, max_calls):
+    def _run(self, host, cancel, max_calls):
         try:
-            config = WorldConfig(timeout_ms=int(self._timeout * 1000), output_bytes=MAX_MESSAGE)
             tools = {kind: partial(self._exchange, kind) for kind in ("feed", "lookup")}
-            with config.sandbox([package]) as world:
-                report = world.exec_rpc(GUEST, tools=tools, max_calls=max_calls, cancel=cancel)
+            report = host.exec_rpc(
+                GUEST, timeout_ms=int(self._timeout * 1000), tools=tools, max_calls=max_calls, cancel=cancel
+            )
             self.tape = report["tape"]
             self._events.put(("end", report["reason"]))
         except BaseException as exc:  # noqa: BLE001 - re-raise worker failures on the caller

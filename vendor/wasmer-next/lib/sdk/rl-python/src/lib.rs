@@ -343,6 +343,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<CommandWorld>()?;
     module.add_class::<multi_agent::AgentWorlds>()?;
     module.add_class::<commands::RpcCancellation>()?;
+    module.add_class::<commands::SessionHost>()?;
     #[cfg(unix)]
     module.add_class::<commands::EffectLedger>()?;
     #[cfg(unix)]

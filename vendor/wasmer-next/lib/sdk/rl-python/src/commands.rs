@@ -10,7 +10,7 @@ use pyo3::{
     prelude::*,
     types::{PyBytes, PyDict},
 };
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 use tempfile::TempDir;
 use tokio::runtime::{Builder, Runtime};
 use wasmer_sdk::{NetworkPolicy, PackageSource, Sandbox, Wasmer, WasmerConfig};
@@ -49,13 +49,146 @@ fn index_dependencies(root: &std::path::Path, packages: &Dependencies) -> PyResu
     Ok(())
 }
 
-struct Runner {
+/// Shared by the Python pool. A sandbox, its filesystem and its child
+/// processes always belong to one checkout.
+struct OfflineHost {
     runtime: Runtime,
     client: Wasmer,
+    _cache: TempDir,
+}
+
+impl OfflineHost {
+    fn open(output_bytes: usize, dependencies: Dependencies) -> PyResult<Arc<Self>> {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()?;
+        let cache = tempfile::tempdir()?;
+        let mut config = WasmerConfig::default();
+        config.registry.offline = true;
+        config.cache.root = cache.path().to_path_buf();
+        config.output_bytes = output_bytes;
+        // Some WebCs have hash-only identities. The local registry uses
+        // namespace/package/version.webc for their named dependency requests.
+        if !dependencies.is_empty() {
+            let root = cache.path().join("registry");
+            index_dependencies(&root, &dependencies)?;
+            config.registry.local_packages.push(root);
+        }
+        let client = Wasmer::with_config(config).map_err(failure)?;
+        Ok(Arc::new(Self {
+            runtime,
+            client,
+            _cache: cache,
+        }))
+    }
+
+    fn shutdown(&self) -> PyResult<()> {
+        self.runtime
+            .block_on(self.client.shutdown())
+            .map_err(failure)
+    }
+}
+
+/// An offline client and one resolved package. No active process or guest
+/// state is stored here. The worker keeps the host alive until it returns.
+#[pyclass(frozen, name = "_SessionHost", module = "wasmer_rl._native")]
+pub(super) struct SessionHost {
+    host: Arc<OfflineHost>,
+    package: wasmer_sdk::Package,
+    output_bytes: usize,
+}
+
+#[pymethods]
+impl SessionHost {
+    #[new]
+    fn new(py: Python<'_>, package: &[u8], output_bytes: usize) -> PyResult<Self> {
+        py.detach(move || {
+            let source = PackageSource::webc(package.to_vec());
+            let host = OfflineHost::open(output_bytes, Dependencies::new())?;
+            let loaded = host.runtime.block_on(host.client.packages().load(source));
+            match loaded {
+                Ok(package) => Ok(Self {
+                    host,
+                    package,
+                    output_bytes,
+                }),
+                Err(err) => {
+                    let _ = host.shutdown();
+                    Err(failure(err))
+                }
+            }
+        })
+    }
+
+    #[pyo3(signature = (code, *, timeout_ms, tools, max_calls, cancel=None))]
+    fn exec_rpc(
+        &self,
+        py: Python<'_>,
+        code: String,
+        timeout_ms: u64,
+        tools: std::collections::BTreeMap<String, Py<PyAny>>,
+        max_calls: usize,
+        cancel: Option<&RpcCancellation>,
+    ) -> PyResult<Py<PyDict>> {
+        if timeout_ms == 0 {
+            return Err(PyValueError::new_err("expected a positive deadline"));
+        }
+        let sandbox = py.detach(|| {
+            let builder = self
+                .host
+                .client
+                .sandboxes()
+                .create()
+                .workspace(true)
+                .network(NetworkPolicy::Disabled)
+                .package(self.package.clone());
+            self.host
+                .runtime
+                .block_on(builder.into_future())
+                .map_err(failure)
+        })?;
+        let runner = Runner {
+            host: Arc::clone(&self.host),
+            sandbox,
+            timeout: Duration::from_millis(timeout_ms),
+            output_bytes: self.output_bytes,
+            policy: None,
+        };
+        let result = rpc::execute(
+            py,
+            &runner,
+            code,
+            Some(tools),
+            None,
+            max_calls,
+            cancel,
+            None,
+        );
+        // Close even on failed callbacks, cancellation or a rejected frame.
+        let closed = py.detach(|| {
+            self.host
+                .runtime
+                .block_on(runner.sandbox.close())
+                .map_err(failure)
+        });
+        let report = result?;
+        closed?;
+        Ok(report)
+    }
+}
+
+impl Drop for SessionHost {
+    fn drop(&mut self) {
+        let _ = self.host.shutdown();
+    }
+}
+
+struct Runner {
+    host: Arc<OfflineHost>,
     sandbox: Sandbox,
     timeout: Duration,
     output_bytes: usize,
-    _cache: TempDir,
     policy: Option<Capabilities>,
 }
 
@@ -82,28 +215,13 @@ impl Runner {
                 "package not permitted by manifest",
             ));
         }
-        let runtime = Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()?;
-        let cache = tempfile::tempdir()?;
-        let mut config = WasmerConfig::default();
-        config.registry.offline = true;
-        config.cache.root = cache.path().to_path_buf();
-        config.output_bytes = output_bytes;
-        // Some WebCs have hash-only identities. The local registry uses
-        // namespace/package/version.webc for their named dependency requests.
-        if !dependencies.is_empty() {
-            let root = cache.path().join("registry");
-            index_dependencies(&root, &dependencies)?;
-            config.registry.local_packages.push(root);
-        }
-        let client = Wasmer::with_config(config).map_err(failure)?;
+        let host = OfflineHost::open(output_bytes, dependencies)?;
         let network = match policy.as_ref().map(|p| p.network) {
             Some(Network::Loopback) => wasmer_sdk::net::Network::offline(),
             _ => NetworkPolicy::Disabled.into(),
         };
-        let mut builder = client
+        let mut builder = host
+            .client
             .sandboxes()
             .create()
             .workspace(policy.as_ref().is_none_or(|p| p.workspace))
@@ -111,20 +229,18 @@ impl Runner {
         for data in packages {
             builder = builder.package(PackageSource::webc(data));
         }
-        let sandbox = match runtime.block_on(builder.into_future()) {
+        let sandbox = match host.runtime.block_on(builder.into_future()) {
             Ok(sandbox) => sandbox,
             Err(error) => {
-                let _ = runtime.block_on(client.shutdown());
+                let _ = host.shutdown();
                 return Err(failure(error));
             }
         };
         Ok(Self {
-            runtime,
-            client,
+            host,
             sandbox,
             timeout: Duration::from_millis(timeout_ms),
             output_bytes,
-            _cache: cache,
             policy,
         })
     }
@@ -161,10 +277,7 @@ impl CommandWorld {
 
     fn shutdown(&mut self) -> PyResult<()> {
         if let Some(runner) = self.0.take() {
-            runner
-                .runtime
-                .block_on(runner.client.shutdown())
-                .map_err(failure)?;
+            runner.host.shutdown()?;
         }
         Ok(())
     }
@@ -215,7 +328,7 @@ impl CommandWorld {
                 cmd.args(args)
                     .input(stdin.unwrap_or_default())
                     .timeout(timeout);
-                runner.runtime.block_on(cmd.output())
+                runner.host.runtime.block_on(cmd.output())
             })
             .map_err(failure)?;
         let result = PyDict::new(py);
