@@ -6,6 +6,7 @@ from functools import lru_cache
 from threading import get_ident
 from time import monotonic
 
+from . import _compact
 from . import monty as sdk
 from ._native import RpcCancellation
 from ._numeric import MAX_EXCHANGES, TooManyCalls, Unsupported, integer, lower
@@ -23,15 +24,24 @@ def _compile(code):
     return lower(code, compile_records)
 
 
+def _plain_request(code):
+    # Cache only immutable, validated wire bytes. Never retain caller
+    # mappings, grants, printers or replies.
+    return sdk._request(code, None, None, None, "main.py")[0]
+
+
 class Monty:
     """Share compiled code between sessions, never inputs, replies or mutable worlds."""
 
-    def __init__(self, *, package=None, request_timeout=30.0, exchanges=DEFAULT_EXCHANGES):
+    def __init__(self, *, package=None, request_timeout=30.0, exchanges=DEFAULT_EXCHANGES, compact=None):
         if type(exchanges) is not int or not 1 <= exchanges <= MAX_EXCHANGES:
             raise ValueError("invalid exchange limit")
         self._exchanges = exchanges
         self._timeout = sdk._check_timeout(request_timeout)
         self._package = sdk._verified_package(package) if package is not None else None
+        self._compact = _compact.interpreter(compact) if compact is not None else None
+        self._prepare = lru_cache(maxsize=MAX_PLANS)(_compact.prepare) if compact is not None else None
+        self._plain = lru_cache(maxsize=MAX_PLANS)(_plain_request)
         self._compile = lru_cache(maxsize=MAX_PLANS)(_compile)
         self._sessions = None
 
@@ -44,6 +54,9 @@ class Monty:
     def __exit__(self, *args):
         self._sessions = None
         self._compile.cache_clear()
+        self._plain.cache_clear()
+        if self._prepare is not None:
+            self._prepare.cache_clear()
 
     @contextmanager
     def checkout(self, *, script_name="main.py", cancel=None):
@@ -71,7 +84,8 @@ class Session:
         self._deadline = monotonic() + pool._timeout
         self._busy = self._closed = False
         self._stack = None
-        self._guest = None
+        self._guest = self._channel = None
+        self._compact_used = False
         self._scope = {}
         self._has_text = False
         self._remaining = pool._exchanges
@@ -81,6 +95,8 @@ class Session:
 
     @property
     def backend(self):
+        if self._compact_used:
+            return "compact"
         return "wasix" if self._guest is not None else "wasm"
 
     def _check(self):
@@ -97,6 +113,7 @@ class Session:
         # The numeric transcript and the WASIX binary tape are different
         # formats. Never present the former as a replayable WASIX recording.
         self.tape = (tuple(self._history), self._guest.tape if self._guest else None)
+        self._channel = None
         self._history.clear()
         self._scope.clear()
 
@@ -162,10 +179,23 @@ class Session:
                 return self._guest.feed_run(
                     code, inputs=inputs, external_lookup=external_lookup, print_callback=print_callback
                 )
-            request, inputs, bindings = sdk._request(
-                code, inputs, external_lookup, print_callback, self._filename
-            )
+            if (
+                inputs is None
+                and external_lookup is None
+                and type(code) is str
+                and type(self._filename) is str
+                and self._filename == "main.py"
+                and (print_callback is None or callable(print_callback))
+            ):
+                request = self._pool._plain(code)
+                inputs, bindings = {}, {}
+            else:
+                request, inputs, bindings = sdk._request(
+                    code, inputs, external_lookup, print_callback, self._filename
+                )
             self._ensure_credit()
+            if self._channel is not None:
+                return _compact.feed(self, code, inputs, bindings, print_callback)
             scope = self._scope | inputs
             try:
                 if type(code) is not str or any(
@@ -194,6 +224,8 @@ class Session:
                 self._closed = True
                 raise sdk.MontyRuntimeError("call limit") from None
             except Unsupported:
+                if self._pool._compact is not None and not bindings and self._filename == "main.py":
+                    return _compact.feed(self, code, scope, bindings, print_callback)
                 return self._python(code, inputs, bindings, print_callback)
 
             self._check()

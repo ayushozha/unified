@@ -3,6 +3,7 @@
 mod commands;
 mod frames;
 mod multi_agent;
+mod reactor;
 use commands::{CommandWorld, DEFAULT_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use pyo3::{
     IntoPyObjectExt,
@@ -364,6 +365,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<AgentBudget>()?;
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;
+    module.add_class::<reactor::Guest>()?;
+    module.add_class::<reactor::Channel>()?;
     module.add_class::<World>()?;
     module.add_class::<Pool>()?;
     module.add_class::<Snapshot>()?;
