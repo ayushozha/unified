@@ -4143,7 +4143,8 @@
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
         "records/INT-02d/02-experiment-and-benchmark.json",
-        "records/INT-02m/02-experiment-and-benchmark.json"
+        "records/INT-02m/02-experiment-and-benchmark.json",
+        "records/INT-02o/02-experiment-and-benchmark.json"
       ],
       "gaps": "The optional compiler also handles a named list of up to 31 integers per feed. Aliases and larger lists still use WASIX. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },

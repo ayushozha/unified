@@ -155,3 +155,5 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 ## 2026-12-30 · INT-02o · Local persistent integer list experiment
 
 `feat/int-02o-session-lists` adds one named list per feed to the optional integer compiler. Each append and ordered reduction runs on the full list in a fresh Wasm page. Larger lists and aliases stay in WASIX. The existing INT-02 status is unchanged.
+
+[The six-round density comparison](../records/INT-02o/03-blast-radius.md) measured median updates of 16.96 µs against 96.62 µs on the previous combined build. The same 32 active sessions used 23.34 MiB of physical memory and 45.73 MiB of RSS. Checkout p95 remained slower than both Monty versions on all six separate interaction controls.
