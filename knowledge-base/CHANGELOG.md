@@ -163,3 +163,5 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 ## 2026-12-30 · INT-02t · Temporary dictionary counts
 
 `feat/int-02t-dictionary-reductions` evaluates each integer key and value in a single private table inside the optional compiler. Duplicate keys replace earlier values. The generator variable stays private and the table never leaves the guest. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated dictionary workloads. None recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02t/03-blast-radius.md)

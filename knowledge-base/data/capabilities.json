@@ -4145,7 +4145,8 @@
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
         "records/INT-02d/02-experiment-and-benchmark.json",
-        "records/INT-02m/02-experiment-and-benchmark.json"
+        "records/INT-02m/02-experiment-and-benchmark.json",
+        "records/INT-02t/02-experiment-and-benchmark.json"
       ],
       "gaps": "The optional compiler supports a small integer list, one literal-derived string or the size of a temporary integer dictionary. Persisting dictionaries, aliases and arbitrary string operations still use WASIX. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
