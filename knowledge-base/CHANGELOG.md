@@ -159,3 +159,7 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 ## 2026-12-30 · INT-02p · Local Unicode indexing experiment
 
 `feat/int-02p-checked-strings` materializes literal-derived text in one page of guest memory. Checked integer loops can index Unicode code points and call `ord` and `len`. The adapter checks the full JSON request before committing text and later scalar writes. The existing INT-02 status is unchanged.
+
+## 2026-12-30 · INT-02s · Conditional text updates
+
+`feat/int-02s-conditional-text` checks one integer comparison at a time and allows in-place guest writes for unaliased, literal-derived text. A skipped branch cannot introduce a new variable. Each executed store consumes guest fuel. The existing INT-02 status is unchanged.
