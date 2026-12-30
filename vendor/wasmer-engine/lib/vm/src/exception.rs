@@ -8,6 +8,7 @@ use crate::{StoreHandle, StoreObjects, VMTag, store::InternalStoreHandle};
 #[derive(Debug)]
 pub struct VMExceptionObj {
     tag: u32,
+    pub(crate) tag_owner: Option<StoreHandle<VMTag>>,
     payload: Box<UnsafeCell<[RawValue]>>,
     backtrace: Backtrace,
 }
@@ -22,6 +23,7 @@ impl VMExceptionObj {
         // does not enable any niche optimizations (of the kind that break Outer<UnsafeCell<T>>).
         Self {
             tag: tag.index() as u32,
+            tag_owner: None,
             payload: unsafe { Box::from_raw(payload as *mut UnsafeCell<[RawValue]>) },
             backtrace,
         }
@@ -37,6 +39,7 @@ impl VMExceptionObj {
         // does not enable any niche optimizations (of the kind that break Outer<UnsafeCell<T>>).
         Self {
             tag: tag.index() as u32,
+            tag_owner: None,
             payload: unsafe { Box::from_raw(values as *mut UnsafeCell<[RawValue]>) },
             backtrace,
         }
@@ -62,6 +65,12 @@ impl VMExceptionObj {
     pub fn payload(&self) -> NonNull<[RawValue]> {
         // SAFETY: UnsafeCell::get always returns a non-null pointer.
         unsafe { NonNull::new_unchecked(self.payload.get()) }
+    }
+
+    /// An exclusive store borrow lets the collector read the initialized
+    /// payload without dereferencing the pointer used by guest code.
+    pub(crate) fn payload_mut(&mut self) -> &[RawValue] {
+        self.payload.get_mut()
     }
 
     /// Gets the backtrace of this exception at the time it was constructed.
