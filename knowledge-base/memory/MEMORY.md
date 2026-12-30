@@ -140,3 +140,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-480-multi-agent-switch.md](mem-480-multi-agent-switch.md) | **RL-16** · One sandbox per agent on one virtual switch, explicit grants, seeded message order through the admission hook, PettingZoo-style parallel and turn-based APIs. |
 | [mem-420-inference-bridge.md](mem-420-inference-bridge.md) | **ACC-01** · Park worlds in memory and share streamed HTTP calls to one inference server. Resend only what the server did not run. Measured on a stand-in server only. |
 | [mem-515-sync-host.md](mem-515-sync-host.md) | **RT-01e** · A synchronous native callback borrows the environment while its registration stays live. A handle escaping through as_ref still needs a tracked lease. |
+| [mem-522-dynamic-arguments.md](mem-522-dynamic-arguments.md) | **RT-01l** · Empty and single-argument callbacks can use local slices while wider signatures keep their inline buffer. |
