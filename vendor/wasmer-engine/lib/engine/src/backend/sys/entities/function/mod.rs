@@ -1075,7 +1075,7 @@ where
                 let _published = PollScope::enter(Some(PollStore::exclusive(store_id, store_ptr)));
                 call(&env.func, &mut cx, args)
             };
-            match deferred.0 {
+            let outcome = match deferred.0 {
                 DeferredState::Ready(results) => Called::Over(typed_invocation_result(
                     typed_results(results),
                     &store.as_ref(),
@@ -1083,7 +1083,9 @@ where
                     store_id,
                 )),
                 DeferredState::Pending(future) => Called::Waits(future),
-            }
+            };
+            cx.finish_deferred();
+            outcome
         }))
     });
     let result: FirstPoll<Rets> = match called {

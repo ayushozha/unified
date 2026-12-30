@@ -117,6 +117,18 @@ impl<T> AsyncEnv<T> {
         }
     }
 
+    /// Consume whichever owner the callback left behind. Matching here
+    /// lets an inlined ready callback release its Rc directly, while a host
+    /// that swapped its handle still drops the replacement normally.
+    #[cfg(feature = "sys")]
+    #[inline(always)]
+    pub(crate) fn finish_deferred(self) {
+        match self.env {
+            AsyncOwner::Registered(owner) => drop(owner),
+            AsyncOwner::Owned(handle) => drop(handle),
+        }
+    }
+
     pub(crate) fn store_id(&self) -> StoreId {
         self.store_id
     }
