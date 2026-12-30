@@ -26,12 +26,19 @@ pub use admission::{BatchPriority, PoolAdmission};
 mod batch;
 mod budget;
 pub use budget::AgentBudget;
+mod events;
+pub use events::{Command, Event, EventQueue, EventTiming, Outcome, TimedEvent, TimedOutcome};
 mod parity;
 mod persistence;
 #[cfg(feature = "receipts")]
 pub mod receipt;
+pub use persistence::{Checkpointed, SuspendedWorld, TransitionError};
+mod stream;
+pub use stream::DuplexStream;
+mod ring;
 pub use batch::{MAX_BATCH_SIZE, Pool, WorkerPlacement};
 pub use parity::{MAX_EPISODE_BYTES, Mismatch, ParityReport};
+pub use ring::{Message, RingPort, SharedRing};
 pub use wasmer::{Type, Value};
 
 fn guest_error(trap: wasmer::RuntimeError) -> Error {

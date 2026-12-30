@@ -83,6 +83,40 @@ as its integer observation. Read it in place with
 `Frame::read(snapshot.memory(), step.observation as u32)`. After a batch,
 `pool.snapshots()` returns one handle per lane in input order.
 
+## Pause an idle branch
+
+Use `suspend` at a turn boundary to move one branch into a private temporary
+file. A successful transfer consumes the old owner. On error, recover the
+unchanged owner in `failure.state` and inspect `failure.error`. A retry can
+use another directory or the same handle after fixing a read error.
+
+```rust
+use wasmer_world::{SuspendedWorld, TransitionError, World};
+use std::path::Path;
+
+fn pause(world: World, private_dir: &Path) -> Result<SuspendedWorld, TransitionError<World>> {
+    world.suspend(private_dir)
+}
+
+fn wake(idle: SuspendedWorld) -> Result<World, TransitionError<SuspendedWorld>> {
+    idle.resume()
+}
+```
+
+The directory must be private, trusted and stable for the handle's lifetime.
+The archive is compressed and unencrypted. The handle owns its path and
+expected digest and closes the file descriptor while idle. Resuming checks
+the archive before applying any state. A successful resume or dropping the
+handle removes the file on a best-effort basis. A process crash can leave
+files behind. Use `save` and `restore` for restart recovery.
+
+A suspended handle keeps the program and any attached host budget. Siblings
+can continue to spend that budget. The handle releases the branch's committed
+image. Other snapshots, shared program memory, per-thread executors and the
+operating system's file cache can remain resident. Resuming reads the entire
+bounded archive. To reproduce the memory and wake measurements, run
+`python3 benchmarks/wlk/suspend_world.py` from the repository root on macOS.
+
 ## Limit concurrent batches
 
 Use one `PoolAdmission` value across all cooperating pools. Each construction,
@@ -186,3 +220,229 @@ steps with `receipt::verify_transcript`, or everything with
 that the reward is true. Supply your own Ed25519 key. Assign the seed yourself
 if the signer could otherwise pick the best of many. Imports from the host are
 unsupported, so receipts cover self-contained environments only.
+
+## Continuous episode events
+
+Feed a single ordered episode from one or more producers. Share the queue
+through a reference or Arc. When push returns an error, the returned event
+was never accepted. Retry it later or tell the sender to slow down. Use one
+consumer per ordered episode. A second consumer can finish a later event
+first. The caller owns the identifiers and must correlate retries.
+
+```rust
+use wasmer_world::{Command, Error, Event, EventQueue, Outcome, World};
+
+fn process(world: &mut World) -> Result<(), Error> {
+    let events = EventQueue::new(64)?;
+    let reset = Event { id: 1, command: Command::Reset(7) };
+    if let Err(pending) = events.push(reset) {
+        // Preserve this event for a later attempt.
+        return Err(Error::State(format!("queue full for {}", pending.id)));
+    }
+    if let Some((id, outcome)) = events.process_next(world) {
+        assert_eq!(id, 1);
+        let Outcome::Reset(observation) = outcome? else { unreachable!() };
+        println!("initial observation {observation}");
+    }
+    Ok(())
+}
+```
+
+Every accepted operation leaves the queue at most once. A failure consumes
+that event and leaves the guest at the last successful transition. The queue
+is volatile host state and stays outside world snapshots. Consumers can use
+pop to take ownership without executing an event. Choose a capacity up to
+MAX_BATCH_SIZE. Allocation happens once at construction. The transport test
+measures delivery on two busy threads separately from guest execution.
+
+## Timing an event
+
+Capture arrival once, before the first attempt to submit. On a full queue
+retry the returned TimedEvent unchanged. A completion carries its identifier
+and all three timestamps, even for a failed transaction.
+
+```rust
+use wasmer_world::{Command, Error, Event, EventQueue, World};
+
+fn observe(world: &mut World) -> Result<(), Error> {
+    let queue = EventQueue::timed(32)?;
+    let event = Event { id: 3, command: Command::Step(1) }.timestamp();
+    queue.push(event).map_err(|_| Error::State("queue full".into()))?;
+    if let Some(reply) = queue.process_next(world) {
+        let span = reply.timing;
+        assert_eq!(span.wait_ns() + span.service_ns(), span.elapsed_ns());
+        println!("event {} took {} ns", reply.id, span.elapsed_ns());
+        reply.result?;
+    }
+    Ok(())
+}
+```
+
+Read arrival_ns, start_ns and finish_ns relative to one process-local
+monotonic epoch. These are elapsed nanoseconds. Consecutive readings can
+tie, and the units do not specify hardware resolution. Values saturate at
+u64::MAX. Never compare these values across processes or interpret them
+as dates. Ordinary events do not contain timestamps or read this clock.
+
+## Borrowed episode frames
+
+Program::verify_parity_frames takes an immutable byte slice and an optional
+expected episode count. It produces the same report as verify_parity for
+JSON lines. Each record starts with a 20-byte header and contains at least
+one fixed 17-byte step. Concatenate records without alignment or separators.
+Use little-endian integers and IEEE 754 binary64 rewards throughout.
+
+| Header offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | ASCII WPR1 |
+| 4 | 4 | Unsigned step count |
+| 8 | 8 | Unsigned reset seed |
+| 16 | 4 | Signed initial observation |
+
+| Step offset | Size | Meaning |
+| --- | ---: | --- |
+| 0 | 4 | Signed action |
+| 4 | 4 | Signed expected observation |
+| 8 | 8 | Finite expected reward |
+| 16 | 1 | Bit 0 for terminated, bit 1 for truncated. All other bits must be zero. |
+
+Every episode including its header must fit in MAX_EPISODE_BYTES. The verifier
+borrows the original storage and decodes scalars without constructing a list
+of steps. It checks the entire frame format before executing that episode,
+including steps after an expected mismatch. A malformed stream returns an
+error. A valid stream with a divergence returns the first mismatch and counts
+one failure per affected episode. Use the JSON line reader for streaming files.
+
+## Shared messages between Stores
+
+SharedRing reserves one 64 KiB shared WebAssembly page. Choose a capacity
+of 2 through 2048, inclusive, and use a power of two. Each message contains
+an opaque 64-bit ID and a 64-bit payload. Only a private transport instance
+sees the underlying page. For each participating Store on the same engine,
+attach a RingPort once and reuse it. The channel is external to individual
+worlds. The import restrictions on transactional World calls still apply.
+
+```rust
+use wasmer::{Engine, Store, sys::{Cranelift, EngineBuilder}};
+use wasmer_world::{Error, Message, SharedRing};
+
+fn send() -> Result<(), Error> {
+    let engine: Engine = EngineBuilder::new(Cranelift::default()).into();
+    let mut writer = Store::new(engine.clone());
+    let mut reader = Store::new(engine);
+    let queue = SharedRing::new(&mut writer, 64)?;
+    let tx = queue.attach(&mut writer)?;
+    let rx = queue.attach(&mut reader)?;
+    let msg = Message { id: 7, data: 42 };
+    assert!(tx.try_push(&mut writer, msg)?);
+    assert_eq!(rx.try_pop(&mut reader)?, Some(msg));
+    Ok(())
+}
+```
+
+Grant a guest only the capabilities it needs. Import sender() as
+`(param i64 i64) (result i32)` and receiver() as `(result i32 i64 i64)`.
+Success returns 1. On a failed read the two payload words are zero.
+A failed push leaves the item with the caller. Never treat a failed call
+as confirmation that the channel is permanently empty or closed.
+
+Multiple producers and consumers can attach to the same page. Each call
+attempts one atomic reservation. The caller chooses whether to retry on
+contention, retry later, or report backpressure. A producer can have a
+reserved position while another finishes. A stalled publisher can delay
+delivery at the head. Use a trusted transport that cannot be interrupted
+after reservation. If transport execution traps, discard the affected
+queue. Use a separate ring per trust domain. Messages and cursors are
+volatile and outside the scope of guest checkpointing.
+
+## Two-way byte streams
+
+DuplexStream::pair creates a nonblocking host stream and two imports for
+one guest. Each direction uses a separate fixed queue. Choose a power of
+two from 2 through 2048 as the number of **words** per direction. The two
+backing pages occupy 128 KiB in total, before compiled code and Store costs.
+
+- Import unified_stream.send with two i64 arguments for length and payload.
+  A result of 1 means accepted. On 0 retain the word and try again later.
+- Import unified_stream.receive with no arguments and results i32, i64 and
+  i64. A leading 1 means a word follows. A leading 0 means no word is ready.
+- Use length 1 through 8 and pack bytes into the low end of a little-endian
+  word. All unused bytes must be zero. Length and payload both zero close
+  that direction after earlier messages. A malformed word faults the stream.
+
+The host uses std::io::Read and Write. A call transfers up to eight bytes.
+Keep an offset across partial operations. WouldBlock indicates no progress
+and is different from a read of zero on a nonempty buffer, which means the
+guest ended its stream. A successful write immediately publishes one word.
+Use close_write and retry on WouldBlock until the end marker is sent. The
+other direction remains readable. Dropping an endpoint does not enqueue
+a marker. Manage receiver lifetimes and host deadlines explicitly.
+
+Pass the returned imports to a trusted guest module in the original Store.
+For untrusted guest code the host must impose execution limits and discard
+the channel if a transport call traps after reservation. The example guest
+in src/stream/tests.rs retains a pending reply under backpressure. Neither
+channel is rolled back with a world snapshot.
+
+## Save episode turns automatically
+
+Give one episode a private checkpoint path and a positive interval. Save every Nth successful turn and the final turn, even if it ends early. To save immediately before calling a host tool, use `flush`. The tool call itself remains the host's responsibility.
+
+```rust
+# use wasmer_world::{World, Error};
+# fn run(world: &mut World, path: &std::path::Path) -> Result<(), Error> {
+let mut episode = world.checkpoint_every(16, path)?;
+let result = episode.step(1)?;
+if !result.terminated && !result.truncated {
+    episode.flush()?;
+}
+# Ok(())
+# }
+```
+
+A failed required write leaves the world at its previous step. Guest work still counts against the shared budget. The handle borrows the world exclusively. Once it goes out of scope, ordinary steps have no automatic writes. Restore the saved file with `World::restore` and attach the interval again to continue from its stored turn. Use the original host budget when resuming.
+
+The path belongs to a single writer in a trusted directory. The last successful file replaces the previous one. A flush leaves the periodic schedule unchanged. A crash can lose turns since the last save. This mechanism cannot guarantee recovery after power loss or make an external action safe to repeat.
+
+## Recover a worker process
+
+`World::supervise` reads a trusted branch checkpoint, starts a worker and restores
+the last committed turn after each exit. The checkpoint is authoritative even on
+the first call. Use `world.save_new(&path)?` once to start a new episode. The
+worker creates the same program with the same limits, restores this path and
+uses `checkpoint_every` to save progress. Its exit is successful only if the
+checkpoint is terminal or truncated. A final save followed by a crash is complete.
+
+```rust,no_run
+# use wasmer_world::{World, Error};
+# use std::{path::Path, process::Command, time::Duration};
+# fn run(world: &mut World, path: &Path, executable: &Path) -> Result<(), Error> {
+let restarts = world.supervise(path, 2, Duration::from_secs(30), |file, _attempt| {
+    let mut child = Command::new(executable);
+    child.env_clear().arg(file);
+    child
+})?;
+assert!(world.episode().1);
+assert!(restarts <= 2);
+# Ok(())
+# }
+```
+
+The host selects the executable and controls its environment. Use a trusted,
+non-daemonizing process without piped output. The per-attempt timeout starts
+after spawn. The supervisor terminates and waits for a timed-out child before
+reading the checkpoint. An abnormal exit or timeout may trigger a retry. A
+missing file, invalid restore, rollback, changed state at the same turn, launch
+error or successful exit without a final checkpoint stops recovery. A valid
+checkpoint remains available in memory after retries run out.
+
+Use a private directory, a unique file per episode and a filesystem that supports
+advisory locks. Keep the sibling `.lock` file in place. The lock covers all attempts
+and only coordinates cooperating supervisors. It does not protect against a
+writer using a different path or a surviving child after supervisor loss.
+Subprocesses cannot share an in-process spending ledger, so the API rejects
+worlds with a budget attached. Unsaved work can run again. External effects
+require their own protection against duplicate operations.
+
+Run `python3 benchmarks/wlk/worker_recovery.py` on macOS to compare clean worker
+exits with one restart after the first unsaved turn.

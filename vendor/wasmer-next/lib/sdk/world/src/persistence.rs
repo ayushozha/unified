@@ -8,6 +8,12 @@ use std::{
 use tempfile::NamedTempFile;
 use wasmer::{CheckpointCompression, WorldCheckpointArchive, WorldSlot};
 
+mod periodic;
+pub use periodic::Checkpointed;
+mod recovery;
+mod suspend;
+pub use suspend::{SuspendedWorld, TransitionError};
+
 fn invalid(reason: &str) -> Error {
     Error::Checkpoint(reason.to_owned())
 }
@@ -24,7 +30,7 @@ impl World {
         self.write_checkpoint(path.as_ref(), false)
     }
 
-    fn write_checkpoint(&self, path: &Path, replace: bool) -> Result<(), Error> {
+    fn stage_checkpoint(&self, dir: &Path) -> Result<(NamedTempFile, [u8; 32]), Error> {
         let runtime = &self.program.0;
         let archive = self
             .image
@@ -35,9 +41,14 @@ impl World {
                 Ok(ctx)
             })
             .map_err(Error::Checkpoint)?;
-        let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
+        let mut file = NamedTempFile::new_in(dir)?;
         file.write_all(archive.as_bytes())?;
         file.as_file().sync_all()?;
+        Ok((file, archive.header().archive_blake3_digest))
+    }
+
+    fn write_checkpoint(&self, path: &Path, replace: bool) -> Result<(), Error> {
+        let (file, _) = self.stage_checkpoint(path.parent().unwrap_or(Path::new(".")))?;
         if replace {
             file.persist(path)
         } else {
@@ -50,6 +61,10 @@ impl World {
     /// Restore trusted local data from the same program and configuration.
     /// Checksums detect corruption. They do not authenticate the file producer.
     pub fn restore(&mut self, path: impl AsRef<Path>) -> Result<(), Error> {
+        self.restore_checked(path.as_ref(), None)
+    }
+
+    fn restore_checked(&mut self, path: &Path, expected: Option<[u8; 32]>) -> Result<(), Error> {
         let runtime = &self.program.0;
         let template = &runtime.start;
         let group = template.group();
@@ -86,6 +101,9 @@ impl World {
         let archive = WorldCheckpointArchive::from_bytes_with_metadata_limit(bytes, metadata_limit)
             .map_err(Error::Checkpoint)?;
         let header = archive.header();
+        if expected.is_some_and(|digest| digest != header.archive_blake3_digest) {
+            return Err(invalid("suspended world checkpoint was replaced"));
+        }
         let max_pages = runtime
             .module
             .info()

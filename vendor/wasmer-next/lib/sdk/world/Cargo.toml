@@ -12,6 +12,7 @@ description = "Branchable, metered WebAssembly environments for native applicati
 receipts = ["dep:wlk-rollout-receipt"]
 
 [dependencies]
+crossbeam-queue.workspace = true
 rayon = "1.12"
 wasmer = { workspace = true, features = ["sys", "cranelift", "wat"] }
 thiserror.workspace = true

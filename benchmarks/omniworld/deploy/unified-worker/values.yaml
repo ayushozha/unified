@@ -1,0 +1,8 @@
+# Supply the immutable image and an existing same-namespace Secret at install time.
+image: ""
+inputSecret: ""
+imagePullPolicy: IfNotPresent
+cpus: 2
+memory: 4Gi
+scratch: 1Gi
+deadlineSeconds: 900

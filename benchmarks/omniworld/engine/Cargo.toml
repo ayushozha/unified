@@ -3,7 +3,12 @@ name = "wasmer8-omniworld"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+byoc = ["dep:hex", "dep:ring"]
+
 [dependencies]
+hex = { version = "0.4.3", optional = true }
+ring = { version = "0.17.14", optional = true }
 crossbeam-deque = "0.8.8"
 wasix-dylink = { path = "../../../vendor/wasmer-next/lib/wasix/dylink", default-features = false }
 benchmark-latency = { path = "../../latency" }

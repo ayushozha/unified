@@ -122,6 +122,19 @@ impl Program {
         .map_err(exception)
     }
 
+    /// Verify a concatenation of WPR1 episodes directly from immutable bytes.
+    #[pyo3(signature = (data, *, expected_runs=None))]
+    fn verify_parity_frames(
+        &self,
+        data: &Bound<'_, PyBytes>,
+        expected_runs: Option<usize>,
+    ) -> PyResult<String> {
+        let frames = data.as_bytes();
+        data.py()
+            .detach(|| self.0.verify_parity_frames(frames, expected_runs)?.json())
+            .map_err(exception)
+    }
+
     fn create(&self) -> World {
         World(self.0.create())
     }
