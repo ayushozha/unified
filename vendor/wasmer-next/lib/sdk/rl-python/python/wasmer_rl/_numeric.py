@@ -11,6 +11,7 @@ import struct
 import tokenize
 from dataclasses import dataclass
 
+from . import _periodic
 from ._native import Program
 
 MAX_SOURCE = 2048
@@ -253,6 +254,7 @@ class Lower:
         self.text_data = None
         self.text_stores = 0
         self.initialize = False
+        self.scratch = ""
         self.stream = None
         self.body = []
 
@@ -393,6 +395,7 @@ class Lower:
             args.append("(i64.const 1)")
         for slot, value in zip((i, end, step), args, strict=True):
             self.body.append(f"(local.set {slot} {value})")
+        checked = len(self.body)
         test = f"""(select (i64.lt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {i}) (local.get {end}))
             (i64.gt_s (local.get {step}) (i64.const 0)))"""
@@ -404,6 +407,8 @@ class Lower:
 
     def for_range(self, node):
         i, step, test = self.range_setup(node.iter)
+        end = self.slot((self.loops, 1))
+        checked = len(self.body)
         # A zero-trip statement loop could leave names unbound.
         self.body.append(
             f"(if (i32.or (i64.eqz (local.get {step})) (i32.eqz {test})) (then unreachable)) (loop"
@@ -412,6 +417,13 @@ class Lower:
         for sub in node.body:
             self.statement(sub)
         self.advance(i, step, test)
+
+        # Build the original loop first. This also validates all names,
+        # expressions and data dependencies for the optional rewrite.
+        if fast := _periodic.reduction(self, node, i, end, step):
+            self.scratch = _periodic.LOCALS
+            self.body.insert(checked, fast)
+            self.body.append("))")
 
     def value(self, node):
         """Consume a private comprehension before its storage can be reused."""
@@ -690,7 +702,7 @@ class Lower:
             {self.text_data or ""}
             {" ".join(self.helpers.values())}
             (func (export "run") {params} {"(result i64)" * len(out)}
-            {local} {" ".join(self.body)} {" ".join(out)}))"""
+            {local} {self.scratch} {" ".join(self.body)} {" ".join(out)}))"""
         return Plan(
             Program(wat, pages=max(pages, 1), fuel=FUEL),
             tuple(self.reads),
