@@ -21,11 +21,11 @@ use itertools::Itertools;
 use object::write::{Object, Relocation, SymbolId};
 use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
 use std::sync::Arc;
-use wasmer_compiler::WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE;
 use wasmer_compiler::elf::CompileOutput;
 use wasmer_compiler::elf::{add_libcall_symbol, add_undefined_symbol};
 use wasmer_compiler::misc::{CompiledFunctionExt, CompiledKind};
 use wasmer_compiler::types::{function::Compilation, module::CompileModuleInfo};
+use wasmer_compiler::{WASM_LARGE_FUNCTION_THRESHOLD, WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE};
 
 use wasmer_compiler::progress::ProgressContext;
 use wasmer_compiler::{
@@ -66,15 +66,25 @@ impl CraneliftCompiler {
         &self.config
     }
 
-    fn worker_count(&self, module: &ModuleInfo) -> usize {
-        // The linker shares this pool. Budget one worker per body or import
-        // trampoline, plus one per signature trampoline. An empty module
-        // still needs a worker to link its metadata.
-        let objects = module
+    // libwild 0.11 keeps the low eight bits of FileId for the file within a
+    // group. Its default MAX_FILES_PER_GROUP is private. Symbols or explicit
+    // linker settings can split a group earlier, so this is an estimate.
+    const LINK_FILES_PER_GROUP: usize = 1 << u8::BITS;
+
+    fn worker_count(&self, module: &ModuleInfo, body_buckets: usize) -> usize {
+        // Each local body, imported function and signature contributes an
+        // object. The metadata object keeps even an empty module nonempty.
+        let link_files = module
             .functions
             .len()
-            .saturating_add(module.signatures.len());
-        self.config.num_threads.get().min(objects.max(1))
+            .saturating_add(module.signatures.len())
+            .saturating_add(1);
+        // These stages run in sequence. Keep capacity for the widest one.
+        let jobs = body_buckets
+            .max(module.signatures.len())
+            .max(module.num_imported_functions)
+            .max(link_files.div_ceil(Self::LINK_FILES_PER_GROUP));
+        self.config.num_threads.get().min(jobs)
     }
 
     // Helper function to create an easy scope boundary for the thread pool used
@@ -100,8 +110,10 @@ impl CraneliftCompiler {
         let memory_styles = &compile_info.memory_styles;
         let table_styles = &compile_info.table_styles;
         let module = &compile_info.module;
+        let buckets =
+            build_function_buckets(&function_body_inputs, WASM_LARGE_FUNCTION_THRESHOLD / 3);
         let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(self.worker_count(module))
+            .num_threads(self.worker_count(module, buckets.len()))
             .build()
             .unwrap();
         let source_map = Arc::new(
@@ -272,22 +284,16 @@ impl CraneliftCompiler {
             })
         };
 
-        let object_files = {
-            use wasmer_compiler::WASM_LARGE_FUNCTION_THRESHOLD;
-
-            let buckets =
-                build_function_buckets(&function_body_inputs, WASM_LARGE_FUNCTION_THRESHOLD / 3);
-            let largest_bucket = buckets.first().map(|b| b.size).unwrap_or_default();
-            tracing::debug!(buckets = buckets.len(), largest_bucket, "buckets built");
-
-            translate_function_buckets(
-                &pool,
-                || FuncTranslator::new(self.config.allow_experimental_unaligned_memory_accesses),
-                |func_translator, i, input| compile_function(func_translator, i, input),
-                progress.clone(),
-                &buckets,
-            )?
-        };
+        let largest_bucket = buckets.first().map(|b| b.size).unwrap_or_default();
+        tracing::debug!(buckets = buckets.len(), largest_bucket, "buckets built");
+        let object_files = translate_function_buckets(
+            &pool,
+            || FuncTranslator::new(self.config.allow_experimental_unaligned_memory_accesses),
+            |func_translator, i, input| compile_function(func_translator, i, input),
+            progress.clone(),
+            &buckets,
+        )?;
+        drop(buckets);
 
         let module_hash = module.hash_string();
 
@@ -558,16 +564,19 @@ fn worker_count_respects_code_objects_and_configured_limit() {
     config.num_threads(NonZero::new(4).unwrap());
     let compiler = CraneliftCompiler::new(config);
     let mut module = ModuleInfo::new();
-    assert_eq!(compiler.worker_count(&module), 1);
+    assert_eq!(compiler.worker_count(&module, 0), 1);
 
     let signature = module.signatures.push(FunctionType::new([], []));
     module.functions.push(signature);
     module.num_imported_functions = 1;
-    assert_eq!(compiler.worker_count(&module), 2);
+    assert_eq!(compiler.worker_count(&module, 0), 1);
 
     module.functions.push(signature);
-    assert_eq!(compiler.worker_count(&module), 3);
+    assert_eq!(compiler.worker_count(&module, 1), 1);
     module.functions.push(signature);
     module.functions.push(signature);
-    assert_eq!(compiler.worker_count(&module), 4);
+    assert_eq!(compiler.worker_count(&module, 3), 3);
+    module.functions.push(signature);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 5), 4);
 }
