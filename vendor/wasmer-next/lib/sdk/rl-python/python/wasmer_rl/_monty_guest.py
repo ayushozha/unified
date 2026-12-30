@@ -36,39 +36,10 @@ class Scope(dict):
         return self[name]
 
 
-_lookup_hook = Scope.__missing__
-_lookup_code = _lookup_hook.__code__
-_absent = object()
-_owned_hook = _lookup_hook
-
-
-def configure_lookups():
-    # Keep the original globals and each function's own builtins. Without
-    # grants, let CPython handle misses without entering a Python method.
-    global _owned_hook
-    if _owned_hook is None:
-        return
-    # Inspect the raw attribute without invoking a guest descriptor. Once
-    # guest code edits the hook, leave that class alone for this checkout.
-    current = Scope.__dict__.get("__missing__", _absent)
-    if current is not _owned_hook:
-        _owned_hook = None
-    elif bindings and _owned_hook is _absent:
-        Scope.__missing__ = _lookup_hook
-        _owned_hook = _lookup_hook
-    elif not bindings and _owned_hook is _lookup_hook:
-        # Reading a function's code is audited. If inspection is denied, or
-        # the audit callback itself changed the class, keep the guest's hook.
-        try:
-            code = _lookup_hook.__code__
-        except Exception:  # noqa: BLE001 - an optional optimization must fail closed
-            _owned_hook = None
-            return
-        if code is not _lookup_code or Scope.__dict__.get("__missing__") is not _lookup_hook:
-            _owned_hook = None
-            return
-        del Scope.__missing__
-        _owned_hook = _absent
+# Until the first grant, let CPython resolve builtins without a Python
+# callback on every missing global. Keep the same class and globals object.
+_pending_hook = Scope.__missing__
+del Scope.__missing__
 
 
 class Stream:
@@ -108,7 +79,14 @@ scope = Scope(__name__="__main__")
 response = b""
 while request := lookup("feed", response):
     code, inputs, bindings, filename, *cell = json.loads(request)
-    configure_lookups()
+    if _pending_hook is not None:
+        # Leave guest overrides alone, including descriptors. Once installed,
+        # the hook checks the current feed's grants and needs no more edits.
+        if "__missing__" in Scope.__dict__:
+            _pending_hook = None
+        elif bindings:
+            Scope.__missing__ = _pending_hook
+            _pending_hook = None
     scope.update(inputs)
     events = []
     remaining = LIMIT
