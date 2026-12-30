@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01g",
+  "capability_ids": [
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-30T01:13:31+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/RT-01g/reproduce.sh",
+  "objective": "Reduce time to define imports and instantiate 10, 100 and 1,000 functions against main in both orders.",
+  "protocol": [
+    "Requires the local frozen macOS benchmark bundle. Set UNIFIED_PERF_ROOT to relocate it. The runner verifies inputs and creates a new output directory beside that bundle.",
+    "Criterion used a 0.5 second warmup, two seconds of measurement and 40 samples in each of two opposite process orders. The point estimate is the median of the two Criterion estimates.",
+    "A win or loss requires nonoverlapping confidence intervals in the same direction in both orders. Control rows for Wasmtime are listed separately from result counts.",
+    "Batch statistics pool 80 per-iteration averages. The median is p50. The p95 and p99 are nearest ranks. They describe batches and cannot establish the tail latency of individual events.",
+    "Memory is the maximum observed during the entire driver process, sampled every 250 ms with proc_pid_rusage. RSS and physical footprint are separate. Focused runs did not log compression events.",
+    "Cranelift drove the primary case. LLVM drove host_guest where present. A single async_import iteration contains 10,000 guest imports.",
+    "The stock alpha 5 driver moves the formatted function name. The Unified driver passes it by reference. Both construct the same imports and instantiate on the same repeated-store workload."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37"
+    ],
+    "driver": "import_functions",
+    "case": "import in cranelift (size: 1000)",
+    "criterion_point_ns": 446476.58624284854,
+    "batches": 80,
+    "p50_ns": 446546.33157894737,
+    "p95_ns": 453579.9166666667,
+    "p99_ns": 457915.8020833333,
+    "median_iterations_per_second": 2239.409282490555,
+    "max_sampled_ri_phys_footprint_mib": 58.094276428222656,
+    "max_sampled_rss_mib": 67.578125,
+    "binary_sha256": "8f2e56407b9a42c777b44dbbeda4e6c8a6ef2a31a0953b0a18567cda4a99ba8d",
+    "driver_sha256": "b8afb34a3a53f81a9212621b5fafeae383b460969def6ea6b525a4b000e1be07"
+  },
+  "candidate_metrics": {
+    "ref": [
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8"
+    ],
+    "driver": "import_functions",
+    "case": "import in cranelift (size: 1000)",
+    "criterion_point_ns": 359561.79010194866,
+    "batches": 80,
+    "p50_ns": 357837.47023809527,
+    "p95_ns": 368349.2987012987,
+    "p99_ns": 411376.1360544218,
+    "median_iterations_per_second": 2794.5648043359665,
+    "max_sampled_ri_phys_footprint_mib": 62.03175354003906,
+    "max_sampled_rss_mib": 71.546875,
+    "binary_sha256": "4cb5d358ed2d19d8b62909782f64ac0ddc820f143fd9ca3d71faca0fbfe1ef57",
+    "driver_sha256": "b8afb34a3a53f81a9212621b5fafeae383b460969def6ea6b525a4b000e1be07"
+  },
+  "competitor_comparisons": [
+    {
+      "name": "Wasmer Engine 8.0.0-alpha.5",
+      "metrics": {
+        "ref": [
+          "073cda172436825f980e22821117ce7f2299ee22"
+        ],
+        "driver": "import_functions",
+        "case": "import in cranelift (size: 1000)",
+        "criterion_point_ns": 354942.8755387792,
+        "batches": 80,
+        "p50_ns": 354342.5612244898,
+        "p95_ns": 360713.7210884354,
+        "p99_ns": 371576.71428571426,
+        "median_iterations_per_second": 2822.127820446782,
+        "max_sampled_ri_phys_footprint_mib": 990.4073944091797,
+        "max_sampled_rss_mib": 1788.265625,
+        "binary_sha256": "d2bd2e139a5162d70095fb062d797448aa5bb60823714cd95d00ea7eb2c392fc",
+        "driver_sha256": "f4a977c95aaffe1a63275648cd4d5bac8e02b49c03f0163c557e96ec1398f2dd"
+      },
+      "results": {
+        "win": 0,
+        "loss": 2,
+        "unclear": 1
+      }
+    }
+  ],
+  "results_against_main": {
+    "win": 3,
+    "loss": 0,
+    "unclear": 0
+  },
+  "findings": [
+    "Comparing exact function signatures by reference cut setup time by 18.86%, 20.13% and 19.47% against main at 10, 100 and 1,000 imports.",
+    "The isolated change took 8.68% and 1.30% longer than alpha 5 at 10 and 1,000 imports. The 100-import result was inconclusive. The 1,000-import p99 batch average was 411.38 µs."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Release tests",
+      "passed": true,
+      "detail": "84 tests passed on main and 87 on the isolated candidate. No failures or ignored cases.",
+      "additional_tests": [
+        "native_imports::bad_imports_report_the_expected_and_supplied_types",
+        "native_imports::typed_and_dynamic_functions_link_and_run",
+        "resolving_a_matching_function_allocates_only_the_import_array"
+      ],
+      "log_sha256": "15c2f89ca7143ec6ba3f3a0295bfffc5cb56f3df90415d6c6d4a5e73684d5b52"
+    },
+    {
+      "name": "Guest output parity",
+      "passed": true,
+      "detail": "Seven Cranelift guest modules ran twice for each build. The 14 output lines matched the reference file byte for byte. The separate callback and linking tests exercise the changed behavior.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Same Unified benchmark source",
+      "passed": true,
+      "detail": "Main and the isolated branch used identical benchmark driver sources.",
+      "sha256": "b8afb34a3a53f81a9212621b5fafeae383b460969def6ea6b525a4b000e1be07"
+    }
+  ],
+  "inputs_sha256": {
+    "tools/focused.sh": "283aa619dc6ebfc2f1be8eaf748f9fc208608dd61c05bbad014dc838c7fa7426",
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/unified/manifest.json": "fe575c51f6184b046bc8bf9e0be0b3b40f2072cc6903331c92a958ab01871c8a",
+    "bin/unified/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/unified.sha": "674d16bb0402027b67061e70b855cd452ae551e71d7629515faba500a66bd317",
+    "bin/sync2/manifest.json": "2765d7595c66553d8b837e95a5e64b6c9e88085718b4d06743967e5df369584f",
+    "bin/sync2/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/sync2.sha": "45ac20d3ab5ab71a95cc6057e12bd28d1492a1908c91c5fac377ff593fa4215a",
+    "bin/imports/manifest.json": "e0c31f4d60ddcc9501d2c8b66392e38a97791ed0fc89b97ed69e21ecea104a81",
+    "bin/imports/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/imports.sha": "89655aae865d377a7f9d37cd22ee33eb5205f32a45188d209a665e88b1278640",
+    "bin/signatures/manifest.json": "707b66b272768dea9a98e0de98a0816dbf0bbec32ccf742d98c5e42f2119d5d6",
+    "bin/signatures/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/signatures.sha": "2ac955f2de2a0f0c64361462d27d77d0426786881995b9d5d350fbffbaed36f8",
+    "bin/link/manifest.json": "6aa818665a580b997b7d6a43447c61d6170ba39d2ab837a43eed028f6f6ae0bc",
+    "bin/link/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/link.sha": "d504aae4831db67db57cc72007ef30ae39873e9a2c7a97dcdc9afe2e2e176c3b",
+    "bin/asyncowner/manifest.json": "2f035daf58f38f5aa1788850ab5036d8d7dda3a5f36924f39f5d8a4a76d4a277",
+    "bin/asyncowner/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/asyncowner.sha": "45ac20d3ab5ab71a95cc6057e12bd28d1492a1908c91c5fac377ff593fa4215a",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "tools/link_volume.py": "a75470ae884a75af799323154b3b3db31670c57abe3b6e41de8d8771563a84a5",
+    "tools/link_volume.rs": "4c695e82dde9daebf2a4233b1e659b0799e75e81b850c5427e9fb5f30184cf9c",
+    "bin/alpha5/link-volume.json": "4e2e4a5ba259343285d05059607a0458532c19045e22220890f590f78910f9a2",
+    "bin/unified/link-volume.json": "f63c8304f8e2f0ba82aafcf10f5acd94e9acf6038f737060523ff585a6162718",
+    "bin/link/link-volume.json": "92284d1604e8edb93fe85810505515d0607d7c3032285a9260145a2accdb9247",
+    "bin/alpha4/link-volume.json": "84b862be9f35565fe62e56e27e70405f9a1a2574a02d1fa824602951f76a31a8"
+  },
+  "records_sha256": {
+    "comparisons.csv": "687f7c4c34696da71119b86eef46e9eb3d08490922b5e826db0856a03ad2d98c",
+    "process-memory.csv": "768780f14f8af04f95a822263b3117fd52e9cb2402b721e022b0b4f75259a40a",
+    "batches.csv": "885769579fa85b80b568f2b61cf33e114c56ba7e75cc4abe710e947f297bd2ce",
+    "fixed-volume-context.csv": "9a3f408bc18d5457974748158e90c3eae51827f5ddef610d3d141f3789afd8a7"
+  },
+  "verdict": "PASS",
+  "combined_context": {
+    "refs": [
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8"
+    ],
+    "summary": "Together, RT-01f and RT-01g reduced setup time by 44.17%, 48.96% and 47.40% against main and by 25.22%, 36.87% and 33.84% against alpha 5. These figures belong to the combined build only.",
+    "tests_passed": 90,
+    "tests_log_sha256": "3c968be499247b1759c8933648f8ae63cc910b6fb1bd34dcefd4a363691699c1",
+    "fixed_volume_note": "At 100,000 instances with ten imports each, median memory before dropping the store was 5.24 MiB physical and 13.83 MiB RSS on main, 5.34 and 13.85 MiB with both changes, and 122.61 and 131.14 MiB on alpha 5. The lower memory use already existed on main. The four-run fixed-volume experiment observed no additional system compression. Only the separate fixed-volume file contains those results."
+  }
+}
