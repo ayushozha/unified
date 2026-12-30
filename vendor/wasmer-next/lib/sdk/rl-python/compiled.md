@@ -28,6 +28,20 @@ with Monty() as pool, pool.checkout() as session:
 
 The range sees the enclosing variables. Its iteration variable stays private, even when the range is empty. The guest writes every row to a private 2 MiB buffer. The length counts completed rows. Integer sums read the rows in order after the list is complete. The same fuel budget covers both passes. A shadowed builtin, host call, failed assertion, trap or exhausted buffer sends the original feed to WASIX before any speculative assignments are published.
 
+## Count keys in a temporary integer dictionary
+
+One unfiltered dictionary comprehension over `range` can be passed directly to `len`. Its key and value must both be supported integer expressions. The iteration variable is private.
+
+```python
+with Monty() as pool, pool.checkout() as session:
+    code = "groups = len({row % buckets: row * row for row in range(row)})\ngroups"
+    assert session.feed_run(code, inputs={"row": 19, "buckets": 5}) == 5
+    assert session.feed_run("row") == 19
+    assert session.backend == "wasm"
+```
+
+The guest evaluates every key and value, replacing the value when a key repeats. The private 2 MiB budget fits 65,536 slots holding a presence flag, key and value. On a collision the guest checks the full key and probes the next slot. A full cycle without a match, exhausted fuel or a failed integer operation sends the original feed to WASIX. The table is temporary. Saving it to a variable, using multiple comprehensions with the dictionary in one feed, using a surrounding loop or relying on callbacks also requires WASIX.
+
 ## Keep a small integer list between feeds
 
 The optional compiler can also work with one named list per feed. Create it from a literal of signed integer expressions, append values and use `len` or `sum` in an arithmetic expression. A final reference to a list created or updated in that feed returns a copy.

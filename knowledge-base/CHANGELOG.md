@@ -210,3 +210,8 @@ Six additional text controls beat both Monty versions on repeated checkouts. Fou
 `feat/int-02s-conditional-text` checks one integer comparison at a time and allows in-place guest writes for unaliased, literal-derived text. A skipped branch cannot introduce a new variable. Each executed store consumes guest fuel. The existing INT-02 status is unchanged.
 
 The combined conditional and dictionary build beat both Monty versions on four repeated conditional workloads. Only the growing-index case recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02s/03-blast-radius.md)
+## 2026-12-30 · INT-02t · Temporary dictionary counts
+
+`feat/int-02t-dictionary-reductions` evaluates each integer key and value in a single private table inside the optional compiler. Duplicate keys replace earlier values. The generator variable stays private and the table never leaves the guest. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated dictionary workloads. None recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02t/03-blast-radius.md)

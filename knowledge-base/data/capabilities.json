@@ -4158,7 +4158,8 @@
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_lists.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_state.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_strings.py",
-        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_conditional_text.py"
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_conditional_text.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_dictionaries.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
@@ -4175,9 +4176,10 @@
         "records/INT-02m/02-experiment-and-benchmark.json",
         "records/INT-02o/02-experiment-and-benchmark.json",
         "records/INT-02p/02-experiment-and-benchmark.json",
-        "records/INT-02s/02-experiment-and-benchmark.json"
+        "records/INT-02s/02-experiment-and-benchmark.json",
+        "records/INT-02t/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter. Native WASIX reuses one immutable executable scan per compilation owner. Dynamic libraries still require separate preparation. Native SDK clients share immutable library preparation within 64 MiB of charged entries. New clients still pay for compilation and preparation. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout. The local lookup experiment skips the Python callback only before the first external grant. The optional compiler supports a small integer list or one literal-derived string, including conditional extension by literals and indexed characters. New branch-local names, aliases and arbitrary string operations still use WASIX."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter. Native WASIX reuses one immutable executable scan per compilation owner. Dynamic libraries still require separate preparation. Native SDK clients share immutable library preparation within 64 MiB of charged entries. New clients still pay for compilation and preparation. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout. The local lookup experiment skips the Python callback only before the first external grant. The optional compiler supports a small integer list or one literal-derived string, including conditional extension by literals and indexed characters. New branch-local names, aliases and arbitrary string operations still use WASIX. The optional compiler supports a small integer list, one literal-derived string or the size of a temporary integer dictionary. Persisting dictionaries, aliases and arbitrary string operations still use WASIX."
     },
     {
       "id": "INT-03",
