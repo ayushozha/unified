@@ -38,7 +38,14 @@ def test_changed_bounds_and_shadowed_iteration_target():
     with Monty() as pool, pool.checkout() as s:
         for x, end, step, scale in [(-19, 44, 2, 7), (94, -35, -6, -2), (7, 7, 2, 8), (3, 19, -1, 0)]:
             values = [(v * scale - 7) // 3 for v in range(x, end, step)]
-            args = dict(x=x, end=end, step=step, scale=scale, expected=sum(values), size=len(values))
+            args = {
+                "x": x,
+                "end": end,
+                "step": step,
+                "scale": scale,
+                "expected": sum(values),
+                "size": len(values),
+            }
             assert s.feed_run(source, inputs=args) == sum(values) + x
             assert s.feed_run("x") == x
             assert s.backend == "wasm"
