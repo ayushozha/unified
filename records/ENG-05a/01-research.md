@@ -1,0 +1,13 @@
+# ENG-05a · Isolated starts from a booted CPython world
+
+## What already exists
+
+The personal main branch at 81d8d915 has no production or integration branch. Its OmniWorld driver in benchmarks/omniworld/engine/src/py_vm.rs already implements ThreadWorldPool::boot_golden_master, snapshot_multi_instance and rewind_multi_instance. Its exchange.rs calls a trusted bytes handler without compiling a wrapper on every request. ENG-17 sets fuel and supports interruption. The earlier ENG-16b work repairs reference ownership. PRs 2 through 8 describe the supporting engine changes and the related searches returned no review objections about a warm checkout adapter. I found no matching ThreadWorldPool Linear issue. The capability table already marks ENG-05 validated.
+
+The local shared-client experiment brought the median full-Python program from 2,376.33 ms to 204.96 ms. It still created a new WASIX process on every lease and lost all 40 comparable full-Python cases. Reusing a live Python namespace would share imported modules, builtins and the filesystem. Measure an alternative in the existing OmniWorld runtime. Keep the ordinary public SDK unchanged until the isolation and timing results justify a change. The general reference for [copy-on-write memory initialization](https://docs.wasmtime.dev/examples-fast-instantiation.html) is Wasmtime. Use our own instance-group restore because memory alone does not restore all observable state.
+
+## Scope and risks
+
+A single lane owns one booted world and its exact baseline. Expose a bounded binary handler call within a fresh turn. Caller code cannot take ownership of the world, overwrite the baseline or keep guest pointers. At the end of a successful turn restore linear memory, mutable globals, tables, filesystem, clock state, command buffer and module handles. Reset fuel per turn and bound the file system. Do not use a saved executable from an unknown source. A runtime trap, a panic or a failed restore must stop future calls on the affected lane. This is a benchmark of trusted handlers and pinned programs. It cannot establish safety for arbitrary tenants. No host execution, network, source shortcuts or cached program answers.
+
+Require tests for repeated turns, a second feed within a turn, changed input, file and module state, failure, timeout and a rejected unmetered runtime. Verify result bytes after reset and exercise dynamic modules. Measure elapsed time over fresh input including restoration. Also measure memory while live and after closing, first use, warm turns and teardown. Keep this separate from Python client and upstream Rust results.
