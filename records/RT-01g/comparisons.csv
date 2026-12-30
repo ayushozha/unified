@@ -1,0 +1,13 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+import_functions,import in cranelift (size: 10),unified,signatures,2,80,4501.6218050540065,3652.650425697191,0.8114076623665568,win/win,win
+import_functions,import in cranelift (size: 100),unified,signatures,2,80,42728.48045239986,34127.37036608654,0.7987031133509398,win/win,win
+import_functions,import in cranelift (size: 1000),unified,signatures,2,80,446476.58624284854,359561.79010194866,0.8053317938297777,win/win,win
+import_functions,import in cranelift (size: 10),alpha5,signatures,2,80,3360.7816596017055,3652.650425697191,1.0868455007368958,loss/loss,loss
+import_functions,import in cranelift (size: 100),alpha5,signatures,2,80,34545.60629692538,34127.37036608654,0.987893223605803,unclear/win,unclear
+import_functions,import in cranelift (size: 1000),alpha5,signatures,2,80,354942.8755387792,359561.79010194866,1.0130131209315254,loss/loss,loss
+import_functions,import in cranelift (size: 10),unified,link,2,80,4501.6218050540065,2513.229422534463,0.5582942173669144,win/win,win
+import_functions,import in cranelift (size: 100),unified,link,2,80,42728.48045239986,21809.674633656978,0.5104247659345917,win/win,win
+import_functions,import in cranelift (size: 1000),unified,link,2,80,446476.58624284854,234846.1692411924,0.5259988462495866,win/win,win
+import_functions,import in cranelift (size: 10),alpha5,link,2,80,3360.7816596017055,2513.229422534463,0.7478109788400571,win/win,win
+import_functions,import in cranelift (size: 100),alpha5,link,2,80,34545.60629692538,21809.674633656978,0.6313299134540903,win/win,win
+import_functions,import in cranelift (size: 1000),alpha5,link,2,80,354942.8755387792,234846.1692411924,0.6616449728275623,win/win,win
