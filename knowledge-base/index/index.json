@@ -206,8 +206,8 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/engine",
       "files": 152,
-      "lines": 47754,
-      "fns": 2521,
+      "lines": 47767,
+      "fns": 2522,
       "pub_fns": 1498,
       "flag_file_counts": {
         "unsafe": 85,

@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47754` · **Functions:** `2521` (`1498` public)
+- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47767` · **Functions:** `2522` (`1498` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -53,7 +53,7 @@
 | `src/backend/sys/entities/global.rs` | 114 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
 | `src/backend/sys/entities/instance.rs` | 263 | 12 (8) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
-| `src/backend/sys/entities/memory/mod.rs` | 463 | 37 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
+| `src/backend/sys/entities/memory/mod.rs` | 476 | 38 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
 | `src/backend/sys/entities/mod.rs` | 12 | 0 (0) | — | — |
 | `src/backend/sys/entities/module.rs` | 315 | 24 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Module` implementation. |
