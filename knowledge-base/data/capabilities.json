@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T04:00:00Z",
+  "updated_at_utc": "2026-12-30T01:13:31Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -2830,9 +2830,10 @@
         "benchmarks/forge-1m/"
       ],
       "evidence": [
-        "records/INF-09a/02-experiment-and-benchmark.json"
+        "records/INF-09a/02-experiment-and-benchmark.json",
+        "records/RT-01g/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports."
     },
     {
       "id": "RT-02",
