@@ -51,12 +51,22 @@ def configure_lookups():
     # Inspect the raw attribute without invoking a guest descriptor. Once
     # guest code edits the hook, leave that class alone for this checkout.
     current = Scope.__dict__.get("__missing__", _absent)
-    if current is not _owned_hook or _lookup_hook.__code__ is not _lookup_code:
+    if current is not _owned_hook:
         _owned_hook = None
     elif bindings and _owned_hook is _absent:
         Scope.__missing__ = _lookup_hook
         _owned_hook = _lookup_hook
     elif not bindings and _owned_hook is _lookup_hook:
+        # Reading a function's code is audited. If inspection is denied, or
+        # the audit callback itself changed the class, keep the guest's hook.
+        try:
+            code = _lookup_hook.__code__
+        except Exception:  # noqa: BLE001 - an optional optimization must fail closed
+            _owned_hook = None
+            return
+        if code is not _lookup_code or Scope.__dict__.get("__missing__") is not _lookup_hook:
+            _owned_hook = None
+            return
         del Scope.__missing__
         _owned_hook = _absent
 
