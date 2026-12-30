@@ -966,7 +966,7 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/world",
       "files": 40,
-      "lines": 5607,
+      "lines": 5608,
       "fns": 246,
       "pub_fns": 102,
       "flag_file_counts": {

@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-world` (`vendor/wasmer-next/lib/sdk/world`)
 
-- **Source tree:** `wasmer-next` · **Files:** `40` · **Lines:** `5607` · **Functions:** `246` (`102` public)
+- **Source tree:** `wasmer-next` · **Files:** `40` · **Lines:** `5608` · **Functions:** `246` (`102` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -29,7 +29,7 @@
 | `src/persistence/periodic/tests.rs` | 129 | 5 (0) | `panics` | — |
 | `src/persistence/periodic.rs` | 68 | 3 (3) | — | Checkpoint an exclusive episode runner at committed step boundaries. |
 | `src/persistence/recovery/measure.rs` | 65 | 1 (0) | `panics` | — |
-| `src/persistence/recovery/tests.rs` | 269 | 11 (2) | `unsafe`, `panics` | — |
+| `src/persistence/recovery/tests.rs` | 270 | 11 (2) | `unsafe`, `panics` | — |
 | `src/persistence/recovery.rs` | 119 | 3 (1) | — | Keep a single trusted worker on the last complete, on-disk episode. |
 | `src/persistence/suspend/measure.rs` | 92 | 1 (0) | — | — |
 | `src/persistence/suspend/tests.rs` | 112 | 5 (0) | `panics` | — |
