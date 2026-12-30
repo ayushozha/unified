@@ -459,6 +459,30 @@ mod recorded_features {
         futures::executor::block_on(loader.load_image(&hint, &image)).map(drop)
     }
 
+    #[test]
+    fn table_analysis_is_owner_local_and_cached_programs_still_run_validation() {
+        let (mut first, _) = loader();
+        let (other, _) = loader();
+        assert!(!std::ptr::eq(
+            first.table_analysis_cache().unwrap(),
+            other.table_analysis_cache().unwrap(),
+        ));
+        let image = Image::shared(Arc::new(wat::parse_str("(module)").unwrap()));
+        let hint = Engine::default();
+        let admit = |loader: &NativeLoader| futures::executor::block_on(loader.load(&hint, &image));
+        let (engine, module) = admit(&first).unwrap();
+        let (again, cached) = admit(&first).unwrap();
+        assert_eq!(engine.id(), again.id());
+        assert_eq!(module.info().id.id(), cached.info().id.id());
+        first.validate = Some(ModuleValidator::new(|_| anyhow::bail!("rejected on reuse")));
+        assert!(
+            admit(&first)
+                .unwrap_err()
+                .to_string()
+                .contains("rejected on reuse")
+        );
+    }
+
     /// The engine of a module whose package records its features is picked by the record,
     /// and of any other by the default features: no module is validated to pick one.
     #[test]

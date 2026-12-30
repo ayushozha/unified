@@ -784,6 +784,54 @@ mod tests {
     use crate::process::tests::Recorder;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    #[test]
+    fn cached_table_analysis_rechecks_hooks_on_each_launch() {
+        use crate::table_analysis::TableAnalysisCache;
+        use wasmer::Engine;
+
+        struct Cached(TableAnalysisCache);
+        impl Loader for Cached {
+            fn load<'a>(
+                &'a self,
+                engine: &'a Engine,
+                image: &'a Image,
+            ) -> LocalFuture<'a, Result<(Engine, Module), LoadError>> {
+                crate::Compile.load(engine, image)
+            }
+            fn table_analysis_cache(&self) -> Option<&TableAnalysisCache> {
+                Some(&self.0)
+            }
+        }
+        struct Unknown;
+        impl crate::InstantiationHook<Recorder> for Unknown {
+            fn prepare_imports(
+                &self,
+                _: &Module,
+                _: &mut StoreMut<'_>,
+                _: &FunctionEnv<ExecEnv<Recorder>>,
+                _: &mut Imports,
+            ) -> Result<Option<Box<dyn crate::InstanceAttachment>>, RuntimeError> {
+                Ok(None)
+            }
+        }
+
+        let image = Image::shared(Arc::new(
+            wat::parse_str(r#"(module (table (export "__indirect_function_table") 1 funcref))"#)
+                .unwrap(),
+        ));
+        let engine = Engine::default();
+        let module = Module::new(&engine, image.bytes()).unwrap();
+        let mut abis = Abis::<Recorder>::new();
+        assert!(abis.loader().table_analysis_cache().is_none());
+        abis.set_loader(Arc::new(Cached(TableAnalysisCache::default())));
+        let load = |abis: &Abis<Recorder>| abis.with_loaded_image(&engine, &module, &image);
+        let warmed = load(&abis);
+        assert!(warmed.source_analysis.as_ref().unwrap().1.static_table);
+        abis.push_instantiation_hook(Arc::new(Unknown));
+        assert!(!load(&abis).source_analysis.unwrap().1.static_table);
+        assert!(load(&warmed).source_analysis.unwrap().1.static_table);
+    }
+
     struct Factory {
         accepts: bool,
         specialize: bool,
