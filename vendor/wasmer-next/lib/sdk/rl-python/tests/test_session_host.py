@@ -3,9 +3,29 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
+from weakref import ref
 
 import pytest
 from wasmer_rl import compiled, monty
+
+
+def test_first_fallback_releases_the_package_bytes_while_the_session_is_open(monkeypatch):
+    # bytes cannot be weakly referenced. Track a temporary owner around the real
+    # loader and pass its bytes to the native host, which makes its own copy.
+    owners = []
+    verify = monty._verified_package
+    native = monty._SessionHost
+
+    class Package:
+        def __init__(self, package):
+            self.data = verify(package)
+            owners.append(ref(self))
+
+    monkeypatch.setattr(monty, "_verified_package", Package)
+    monkeypatch.setattr(monty, "_SessionHost", lambda package, limit: native(package.data, limit))
+    with compiled.Monty() as pool, pool.checkout() as session:
+        assert session.feed_run("import sys\nsys.platform") == "wasix"
+        assert len(owners) == 1 and owners[0]() is None
 
 
 def test_only_fallback_loads_the_verified_package_once_per_pool(monkeypatch):
