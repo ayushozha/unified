@@ -1,6 +1,6 @@
 # INT-02i · Reusing Python compilation across checkouts
 
-Local performance work only. A full separated suite on the final revision remains pending. No publication or merge approval.
+Local performance work only. The split Python core and pinned adapter suites now pass. No publication or merge approval.
 
 | Area | Exposure | Evidence |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ The JSON audit lists exact report hashes for the separate local matrix. The chec
 - Nine lifecycle tests passed on the final candidate, including the temporary package ownership test.
 - Nine tests per build passed with FastMCP 3.4.16 and its required pydantic-monty 0.0.17 in a separate environment.
 - The original driver checked 64 independent WASIX sessions across two release wheels and two orders. The committed wrapper has the same guest source texts and timing boundaries.
+- In the final split rerun, 122 core tests passed on main and 131 passed on 4a53cb9b, including the nine lifecycle tests. The nine separately pinned adapter tests passed again on both wheels. Those are 131 and 140 distinct passes respectively.
 
 An initial isolated-effect subprocess found an older installed wheel. Retests used per-wheel environments. A mixed Monty 1.7.0 and FastMCP environment had one incompatible upstream adapter failure per build, with 130 tests passing on main and 138 on 484d4d64. The pinned FastMCP suite passed separately.
 

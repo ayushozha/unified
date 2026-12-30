@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "subfeature_id": "INT-02i",
-  "timestamp_utc": "2026-12-30T00:58:31+00:00",
+  "timestamp_utc": "2026-12-30T02:36:04+00:00",
   "touched_crates": [
     "wasmer-rl-python"
   ],
@@ -101,13 +101,24 @@
       "command": "checkout-phase.py PROFILE 16 5",
       "passed": true,
       "summary": "The original driver checked 64 independent WASIX sessions across two release wheels and two orders. The committed wrapper has the same guest source texts and timing boundaries."
+    },
+    {
+      "command": "python -B -m pytest -q -p no:cacheprovider --tb=short -ra tests/test_{monty,compiled,compiled_loops,compiled_records,rpc,effects,cancel,commands}.py (plus tests/test_session_host.py on the pool release)",
+      "passed": true,
+      "summary": "In the final split rerun, 122 core tests passed on main and 131 passed on 4a53cb9b, including the nine lifecycle tests. The nine separately pinned adapter tests passed again on both wheels. Those are 131 and 140 distinct passes respectively.",
+      "log_sha256": [
+        "1688e0c987a4220120cf39e3743a3f113a3b89fb687e48c3ae6707a43894ffde",
+        "ccd5f09c55f1386251d38aef77fd7acb5f3442a4ac5ec5c2842a130c2f9b6a0d",
+        "374dc71e4fca10223c6511bbbe14278a9dd04bfeaf60baa8a9d57b40daab81d2",
+        "032c37327119b6df49b35ee2d3e02a7e1f30dece94e150d7ac863e85bcb91821"
+      ]
     }
   ],
   "validation_history": "An initial isolated-effect subprocess found an older installed wheel. Retests used per-wheel environments. A mixed Monty 1.7.0 and FastMCP environment had one incompatible upstream adapter failure per build, with 130 tests passing on main and 138 on 484d4d64. The pinned FastMCP suite passed separately.",
   "revert_strategy": "After a non-fast-forward merge use git revert -m 1 <merge_sha>. On the unmerged branch the complete reverse patch can be checked with git diff --binary 2cff8de2..HEAD | git apply --reverse --check.",
   "overall_risk_level": "MEDIUM",
   "approved_for_merge": false,
-  "scope": "Local performance work only. A full separated suite on the final revision remains pending. No publication or merge approval.",
+  "scope": "Local performance work only. The split Python core and pinned adapter suites now pass. No publication or merge approval.",
   "external_matrix": {
     "workloads": "46a2daa8a6273216bd3969d23576bfcfa998b460",
     "results": [
