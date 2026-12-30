@@ -1,5 +1,8 @@
 //! One store's instance of a side module, staged until every store has its own.
-use std::{collections::BTreeMap, ops::Range};
+use std::{
+    collections::{BTreeMap, btree_map::Entry},
+    ops::Range,
+};
 use wasmer::{
     AsStoreMut, FrozenExports, Function, Imports, Instance, Memory, Module, RuntimeError, Table,
     Value,
@@ -44,6 +47,13 @@ impl BoundModule {
     }
 }
 
+struct StagedSlot {
+    /// The module-local function that claimed this slot.
+    index: u32,
+    /// Element segments have already written their slots unless an alias needs rebinding.
+    write: Option<Function>,
+}
+
 /// A side module instantiated as it was built. The engine ran its start function and placed
 /// its element segments, both inside ranges no guest code can reach before publication:
 /// `fresh_memory` and the module's part of the table. Rollback empties them again; the
@@ -53,10 +63,7 @@ pub(crate) struct StagedExports {
     memory: Memory,
     table: Table,
     fresh_memory: Vec<Range<u64>>,
-    /// Slots [`StagedExports::apply`] fills.
-    slots: BTreeMap<u32, Function>,
-    /// The module-local function each of this module's slots holds.
-    slot_functions: BTreeMap<u32, u32>,
+    slots: BTreeMap<u32, StagedSlot>,
     /// Slots that hold a function now: the element segments', then the applied ones.
     filled: Vec<u32>,
     applied: bool,
@@ -116,8 +123,10 @@ impl StagedExports {
             memory,
             table,
             fresh_memory: fresh_memory.to_vec(),
-            slots: BTreeMap::new(),
-            slot_functions: placed.clone(),
+            slots: placed
+                .iter()
+                .map(|(&slot, &index)| (slot, StagedSlot { index, write: None }))
+                .collect(),
             // The engine may have placed some of them before a failed instantiation.
             filled: placed.keys().copied().collect(),
             applied: false,
@@ -168,18 +177,23 @@ impl StagedExports {
         if slot < 3 || !fresh.iter().any(|range| range.contains(&u64::from(slot))) {
             return Err(error("function slot is outside fresh reservation"));
         }
-        if let Some(existing) = self.slot_functions.get(&slot) {
-            if *existing != index {
-                return Err(error("conflicting element/function alias"));
+        let vacant = match self.slots.entry(slot) {
+            Entry::Occupied(existing) => {
+                if existing.get().index != index {
+                    return Err(error("conflicting element/function alias"));
+                }
+                return Ok(());
             }
-            return Ok(());
-        }
+            Entry::Vacant(entry) => entry,
+        };
         if !matches!(self.table.get(store, slot), Some(Value::FuncRef(None))) {
             return Err(error("function slot is occupied or out of bounds"));
         }
         self.filled.try_reserve(1).map_err(error)?;
-        self.slots.insert(slot, function);
-        self.slot_functions.insert(slot, index);
+        vacant.insert(StagedSlot {
+            index,
+            write: Some(function),
+        });
         Ok(())
     }
 
@@ -188,9 +202,9 @@ impl StagedExports {
     /// element/GOT target: that could forward back into itself.
     pub(crate) fn resolve_aliases(&mut self, aliases: &BTreeMap<u32, Function>) {
         debug_assert!(!self.applied);
-        for (slot, index) in &self.slot_functions {
-            if let Some(function) = aliases.get(index) {
-                self.slots.insert(*slot, function.clone());
+        for slot in self.slots.values_mut() {
+            if let Some(function) = aliases.get(&slot.index) {
+                slot.write = Some(function.clone());
             }
         }
     }
@@ -205,7 +219,10 @@ impl StagedExports {
         // prefix. A slot appended by this loop cannot occur again in the same pass.
         let placed = self.filled.len();
         let mut next = 0;
-        for (index, function) in &self.slots {
+        for (index, slot) in &self.slots {
+            let Some(function) = &slot.write else {
+                continue;
+            };
             self.table
                 .set(store, *index, Value::FuncRef(Some(function.clone())))?;
             while next < placed && self.filled[next] < *index {
@@ -330,7 +347,13 @@ fn mixed_alias_slots_rollback_in_order_after_partial_apply() {
     }
     staged.resolve_aliases(&BTreeMap::from([(0, b.clone())]));
     // Inject a write beyond the table to fail after the mixed successful writes.
-    staged.slots.insert(8, b);
+    staged.slots.insert(
+        8,
+        StagedSlot {
+            index: 1,
+            write: Some(b),
+        },
+    );
     assert!(staged.apply(store).is_err());
     assert_eq!(staged.filled, [4, 6, 3, 5, 7]);
     assert!(staged.apply(store).is_err());
