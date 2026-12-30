@@ -620,10 +620,7 @@ class Lower:
 def lower(source, alternate=None):
     # The host never executes or compiles source to Python bytecode. Bound
     # work before parsing, including deep unary, bracket and operator chains.
-    if (
-        len(source) > MAX_SOURCE
-        or sum(not c.isalnum() and not c.isspace() for c in source) > MAX_NODES
-    ):
+    if len(source) > MAX_SOURCE or sum(not c.isalnum() and not c.isspace() for c in source) > MAX_NODES:
         return None
     try:
         # Keep the same byte limit. Unicode identifiers and comments still

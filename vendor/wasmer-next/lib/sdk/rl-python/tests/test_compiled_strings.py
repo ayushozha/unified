@@ -8,7 +8,7 @@ from wasmer_rl._numeric import I64_MIN, MAX_CHARS, MAX_SOURCE, Unsupported, lowe
 from wasmer_rl.compiled import Monty
 
 
-@pytest.mark.parametrize("unit", ["Az", "e\u0301", "猫⛵🐝", "\x00\\\") (unreachable) (;"])
+@pytest.mark.parametrize("unit", ["Az", "e\u0301", "猫⛵🐝", '\x00\\") (unreachable) (;'])
 def test_literal_bytes_and_both_kinds_of_index(unit):
     source = f"label = copies * {unit!r}\nord(label[position])"
     plan = lower(source)
