@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "subfeature_id": "INT-02i",
-  "timestamp_utc": "2026-12-30T00:39:04+00:00",
+  "timestamp_utc": "2026-12-30T00:58:31+00:00",
   "touched_crates": [
     "wasmer-rl-python"
   ],
@@ -10,19 +10,23 @@
     "knowledge-base/CHANGELOG.md",
     "knowledge-base/blast-radius-and-edge-cases.md",
     "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasmer-rl-python/README.md",
     "knowledge-base/memory/MEMORY.md",
     "knowledge-base/memory/mem-135-python-pool.md",
+    "knowledge-base/repo-gap-audit.md",
     "records/INT-02i/01-research.md",
     "records/INT-02i/02-experiment-and-benchmark.json",
+    "records/INT-02i/03-blast-radius.json",
+    "records/INT-02i/03-blast-radius.md",
     "vendor/wasmer-next/lib/sdk/rl-python/monty.md",
     "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
     "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/monty.py",
     "vendor/wasmer-next/lib/sdk/rl-python/src/commands.rs",
     "vendor/wasmer-next/lib/sdk/rl-python/src/commands/rpc.rs",
     "vendor/wasmer-next/lib/sdk/rl-python/src/lib.rs",
-    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_session_host.py",
-    "records/INT-02i/03-blast-radius.json",
-    "records/INT-02i/03-blast-radius.md"
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_session_host.py"
   ],
   "public_symbols_added_or_changed": [
     "wasmer_rl.compiled.Session.__init__ takes a new internal owner argument. Applications use Monty.checkout."
@@ -68,7 +72,7 @@
       "status": "MITIGATED",
       "risk": "MEDIUM",
       "analysis": "A first checkout still opens the compiler. Locking only serializes creation and retrieval of that client. Each checkout still starts CPython.",
-      "verification": "For 30 warm checkouts per wheel, complete p50, p95 and p99 fell from 1,228.81, 1,254.52 and 1,286.01 ms to 181.92, 185.32 and 186.40 ms. The first write p95 rose from 622 to 752 µs. Across 150 later feeds per wheel the medians were 237.96 and 237.71 µs."
+      "verification": "For 30 warm checkouts per wheel, complete p50, p95 and p99 fell from 1,228.81, 1,254.52 and 1,286.01 ms to 181.92, 185.32 and 186.40 ms. The first write p95 rose from 622 to 752 µs. Across 150 later feeds per wheel the medians were 237.96 and 237.71 µs. The warm pool cut median latency on all 41 WASIX programs compared with main. In the ten-block agent task the median fell from 1,196.60 to 179.31 ms across 24 warm observations per wheel. Fresh-pool medians were 1,244.89 and 1,237.69 ms across 12 observations per wheel. The numeric path had higher p95 on idle (425 to 510 µs) and add_two (1,663 to 1,976 µs including first compilations). Both comparisons were inconclusive."
     },
     "clean_revertability": {
       "status": "SAFE",
@@ -103,5 +107,45 @@
   "revert_strategy": "After a non-fast-forward merge use git revert -m 1 <merge_sha>. On the unmerged branch the complete reverse patch can be checked with git diff --binary 2cff8de2..HEAD | git apply --reverse --check.",
   "overall_risk_level": "MEDIUM",
   "approved_for_merge": false,
-  "scope": "Local performance work only. A full separated suite on the final revision and index refresh are pending. No publication or merge approval."
+  "scope": "Local performance work only. A full separated suite on the final revision remains pending. No publication or merge approval.",
+  "external_matrix": {
+    "workloads": "46a2daa8a6273216bd3969d23576bfcfa998b460",
+    "results": [
+      {
+        "reference": "2cff8de29af3993493ab646fd029f4b62b29ae37",
+        "report": "pool-vs-main.csv",
+        "sha256": "3b996acba87759e1c6fecc8c225a4617da35b652d036ffca10b0301c2a3639a5",
+        "matches": 52,
+        "verdicts": {
+          "unclear": 9,
+          "win": 43
+        },
+        "wasix_programs": 41
+      },
+      {
+        "reference": "pydantic-monty 1.7.0",
+        "report": "pool-vs-monty17.csv",
+        "sha256": "a93deaed71b87bc00754adf413cd640892f81b95d23373e27389bcbe673187bd",
+        "matches": 51,
+        "verdicts": {
+          "win": 6,
+          "loss": 44,
+          "unclear": 1
+        },
+        "wasix_programs": 40
+      },
+      {
+        "reference": "pydantic-monty 1.8.0b.4",
+        "report": "pool-vs-monty18.csv",
+        "sha256": "38a635f01b23237e4367b50fd5db36a1359d292e606360e03aaaeb8d7a0b44c0",
+        "matches": 51,
+        "verdicts": {
+          "win": 6,
+          "loss": 45
+        },
+        "wasix_programs": 40
+      }
+    ],
+    "scope": "Across 51 matched cases the pool won six against each of Monty 1.7.0 and 1.8.0b4. All six used the existing numeric backend. Each Monty build still won all 40 matched WASIX Python programs. The additional gc_collect case ran in WASIX and failed on both Monty builds because neither provided the gc module. The three filesystem and seven session tasks were scored separately from those 40 programs."
+  }
 }

@@ -1,6 +1,6 @@
 # INT-02i · Reusing Python compilation across checkouts
 
-Local performance work only. A full separated suite on the final revision and index refresh are pending. No publication or merge approval.
+Local performance work only. A full separated suite on the final revision remains pending. No publication or merge approval.
 
 | Area | Exposure | Evidence |
 | --- | --- | --- |
@@ -12,6 +12,14 @@ Local performance work only. A full separated suite on the final revision and in
 | API and ABI | The supported constructors, checkout parameters, JSON feed format, WASIX ABI and command effect ledger are unchanged. The internal compiled.Session constructor takes the per-checkout owner. | The only in-tree constructor call is compiled.Monty.checkout. The new native class is private. An already admitted checkout remains usable after the pool stops accepting new sessions. |
 | Timing | A first checkout still opens the compiler. Locking only serializes creation and retrieval of that client. Each checkout still starts CPython. | For 30 warm checkouts per wheel, complete p50, p95 and p99 fell from 1,228.81, 1,254.52 and 1,286.01 ms to 181.92, 185.32 and 186.40 ms. The first write p95 rose from 622 to 752 µs. Across 150 later feeds per wheel the medians were 237.96 and 237.71 µs. |
 | Revert | The change has no migration, persistent package cache or external service state. | A reverse patch check against 2cff8de2 succeeded locally. No remote branch or release was changed. |
+
+## Broader workload checks
+
+The warm pool cut median latency on all 41 WASIX programs compared with main. In the ten-block agent task the median fell from 1,196.60 to 179.31 ms across 24 warm observations per wheel. Fresh-pool medians were 1,244.89 and 1,237.69 ms across 12 observations per wheel. The numeric path had higher p95 on idle (425 to 510 µs) and add_two (1,663 to 1,976 µs including first compilations). Both comparisons were inconclusive.
+
+Across 51 matched cases the pool won six against each of Monty 1.7.0 and 1.8.0b4. All six used the existing numeric backend. Each Monty build still won all 40 matched WASIX Python programs. The additional gc_collect case ran in WASIX and failed on both Monty builds because neither provided the gc module. The three filesystem and seven session tasks were scored separately from those 40 programs.
+
+The JSON audit lists exact report hashes for the separate local matrix. The checkout driver reproduces the six-feed experiment.
 
 ## Checks
 
