@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02v · Look up first-export names by index in dense modules
+
+2026-12-30 · Local branch `feat/int-02v-function-names`
+
+Warm open p50 moved from 42.20 to 41.51 ms and complete checkout from 49.26 to 48.59 ms. Cold open p50 was 1,244.17 ms on the control and 1,245.71 ms on the candidate. The standalone trial did not establish a speedup for both warm open and complete checkout. The candidate had lower medians in 9 of 10 passes for open and 9 of 10 for complete checkout. Median footprint after 16 sessions moved from 478.70 to 474.27 MiB and RSS from 683.73 to 677.00 MiB. These are process observations. See the [measurement record](../records/INT-02v/02-experiment-and-benchmark.json).
