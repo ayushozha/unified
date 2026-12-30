@@ -1,0 +1,13 @@
+# INT-02t · Count entries in a temporary integer dictionary
+
+This isolated experiment starts at INT-02p d97a240c, independent of INT-02s. Local main and origin/main are 2cff8de2. I inspected the SDK source and history, INT-02e through INT-02p branches, prior local PR and Linear research, the SDK chapter, generated crate index, EC-127 through EC-130, EC-149 and EC-151 through EC-152. Fresh remote checks are outside this offline experiment. The optional compiler already materializes temporary list comprehensions. Counting a temporary dictionary still requires the interpreter.
+
+Monty at 46a2daa8 contains a dictionary comprehension with duplicate integer keys. The hypothesis is that a metered integer table can reduce warmed latency by performing each key computation, value computation and insertion inside one guest call. First-use compilation may exceed the cost of short tasks. A count derived from a range would skip both collisions and errors in overwritten values.
+
+## Design and bounds
+
+Under vendor/wasmer-next/lib/sdk/rl-python, python/wasmer_rl/_numeric.py lines 133–144, 162–213, 324–427 and 570–617 handle reduction detection, fresh worlds, guarded builtins, private comprehension state, arithmetic, loop execution and fixed memory. compiled.py moves prior JSON globals into the ordinary guest on refusal. CPython 3.13.0rc2 Python/compile.c lines 5434–5443 evaluate each key before its value for MAP_ADD. Objects/dictobject.c do_lookup and insertdict probe occupied cells, use exact matches and replace previous values.
+
+Accept only the length of one immediately consumed, unfiltered dictionary comprehension over a range with checked integer keys and values. The comprehension target is private and range bounds use the outer scope. No stored dictionary escapes and insertion order is unobservable. Use the existing temporary-list page budget. Start from the low key bits and probe linearly, testing the complete signed key in each occupied cell. Stop on a full cycle or fuel exhaustion. A dedicated presence word permits zero and all other integer values. Always store the supplied value, including on replacement. Require fresh zeroed memory and prohibit table overlap with other guest data.
+
+Check raw cells and overwrite order, collisions, negative and extreme keys, empty and reversed ranges, target shadowing, independent fresh worlds, zero steps, failed assertions, overflow and division failures, capacity, fuel, unsupported expressions, shadowed builtins, external effects and later state transfer. Keep the compiler opt-in. No changes to source limits, public APIs, engine, imports or wire format.
