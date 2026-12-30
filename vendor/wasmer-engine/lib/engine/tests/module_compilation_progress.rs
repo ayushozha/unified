@@ -46,6 +46,45 @@ fn test_module_compilation_abort_cranelift() {
     test_module_compilation_abort(engine);
 }
 
+#[cfg(all(feature = "cranelift", feature = "wat", not(target_arch = "wasm32")))]
+#[test]
+fn small_cranelift_pools_preserve_progress_validation_and_traps() {
+    use std::num::NonZero;
+    use wasmer_compiler::{CompilerConfig, DebugInfoLevel};
+    use wasmer_engine::{Instance, Module, Store, imports};
+    use wasmer_types::TrapCode;
+
+    for limit in [1, 8] {
+        let mut compiler = wasmer_engine::sys::Cranelift::new();
+        compiler.num_threads(NonZero::new(limit).unwrap());
+        compiler.debug_info_level(DebugInfoLevel::Source);
+        let engine: Engine = compiler.into();
+        test_module_compilation_abort(engine.clone());
+        test_module_compilation_progress(engine.clone());
+
+        let mut store = Store::new(engine);
+        Module::new(&store, "(module)").unwrap();
+        Module::new(&store, r#"(module (import "host" "f" (func)))"#).unwrap();
+        assert!(Module::new(&store, "(module (func (result i32) f32.const 1))").is_err());
+
+        let module = Module::new(
+            &store,
+            r#"(module (func (export "div") (param i32) (result i32)
+                i32.const 42 local.get 0 i32.div_s))"#,
+        )
+        .unwrap();
+        let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+        let div = instance
+            .exports
+            .get_typed_function::<i32, i32>(&store, "div")
+            .unwrap();
+        let error = div.call(&mut store, 0).unwrap_err();
+        assert_eq!(error.trap_code(), Some(TrapCode::IntegerDivisionByZero));
+        assert_eq!(error.trace().len(), 1);
+        assert_eq!(div.call(&mut store, 2).unwrap(), 21);
+    }
+}
+
 #[cfg(feature = "llvm")]
 #[test]
 fn test_module_compilation_progress_llvm() {

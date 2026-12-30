@@ -548,3 +548,26 @@ fn translate_ir_trapcode(trap: ir::TrapCode) -> TrapCode {
         unimplemented!("Trap code {trap:?} not supported")
     }
 }
+
+#[test]
+fn worker_count_respects_code_objects_and_configured_limit() {
+    use std::num::NonZero;
+    use wasmer_types::FunctionType;
+
+    let mut config = Cranelift::new();
+    config.num_threads(NonZero::new(4).unwrap());
+    let compiler = CraneliftCompiler::new(config);
+    let mut module = ModuleInfo::new();
+    assert_eq!(compiler.worker_count(&module), 1);
+
+    let signature = module.signatures.push(FunctionType::new([], []));
+    module.functions.push(signature);
+    module.num_imported_functions = 1;
+    assert_eq!(compiler.worker_count(&module), 2);
+
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module), 3);
+    module.functions.push(signature);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module), 4);
+}
