@@ -309,6 +309,26 @@ mod test {
     use wasmer_types::Type;
 
     #[test]
+    fn registration_moves_owned_import_names() {
+        let mut store = Store::default();
+        let value = Global::new(&mut store, Value::I32(7)).unwrap();
+        let mut names = crate::Imports::new();
+        let field = String::from("first");
+        let saved_field = field.as_ptr();
+        names.register_namespace("env", [(field, value.clone().into())]);
+        let (namespace, field) = (String::from("other"), String::from("second"));
+        let saved_pair = (namespace.as_ptr(), field.as_ptr());
+        names.extend([((namespace, field), value.into())]);
+
+        let (ns, field, _) = names.iter().find(|(ns, _, _)| *ns == "env").unwrap();
+        assert_eq!((ns, field), ("env", "first"));
+        assert_eq!(field.as_ptr(), saved_field);
+        let (ns, field, _) = names.iter().find(|(ns, _, _)| *ns == "other").unwrap();
+        assert_eq!((ns, field), ("other", "second"));
+        assert_eq!((ns.as_ptr(), field.as_ptr()), saved_pair);
+    }
+
+    #[test]
     fn namespace() {
         let mut store = Store::default();
         let g1 = Global::new(&mut store, Value::I32(0)).unwrap();
