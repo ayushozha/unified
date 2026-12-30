@@ -4135,7 +4135,8 @@
         "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
         "benchmarks/wlk/reactor_sessions.py",
         "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_lists.py",
-        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_state.py"
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_state.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_strings.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
@@ -4145,7 +4146,7 @@
         "records/INT-02d/02-experiment-and-benchmark.json",
         "records/INT-02m/02-experiment-and-benchmark.json"
       ],
-      "gaps": "The optional compiler also handles a named list of up to 31 integers per feed. Aliases and larger lists still use WASIX. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "The optional compiler supports a small integer list or one literal-derived string per feed. Aliases, larger lists and arbitrary string operations still use WASIX. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
     {
       "id": "INT-03",

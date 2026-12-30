@@ -155,3 +155,7 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 ## 2026-12-30 · INT-02o · Local persistent integer list experiment
 
 `feat/int-02o-session-lists` adds one named list per feed to the optional integer compiler. Each append and ordered reduction runs on the full list in a fresh Wasm page. Larger lists and aliases stay in WASIX. The existing INT-02 status is unchanged.
+
+## 2026-12-30 · INT-02p · Local Unicode indexing experiment
+
+`feat/int-02p-checked-strings` materializes literal-derived text in one page of guest memory. Checked integer loops can index Unicode code points and call `ord` and `len`. The adapter checks the full JSON request before committing text and later scalar writes. The existing INT-02 status is unchanged.
