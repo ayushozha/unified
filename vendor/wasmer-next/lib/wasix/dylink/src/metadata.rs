@@ -60,11 +60,63 @@ pub struct Module {
     /// The active element segments.
     elements: Vec<Segment>,
     /// The first export name of each exported function.
-    function_names: BTreeMap<u32, String>,
+    function_names: FunctionNames,
     /// Tables the module defines itself.
     pub(crate) defined_tables: u32,
     /// How each global the module defines starts.
     initial: Vec<Initial>,
+}
+
+/// The first alias of each exported function, indexed directly when the
+/// range (including holes) fits in the existing map's key/value storage.
+#[derive(Clone, Debug)]
+enum FunctionNames {
+    Sparse(BTreeMap<u32, String>),
+    Dense {
+        first: u32,
+        names: Box<[Option<Box<str>>]>,
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        charge: usize,
+    },
+}
+
+impl FunctionNames {
+    fn new(names: BTreeMap<u32, String>) -> Self {
+        let Some(((&first, _), (&last, _))) = names.first_key_value().zip(names.last_key_value())
+        else {
+            return Self::Sparse(names);
+        };
+        let budget = names.len().saturating_mul(size_of::<(u32, String)>());
+        let max_offset = (last - first) as usize;
+        let mut slots = Vec::new();
+        // Check the offset before adding one, even for a full u32 span.
+        if max_offset >= budget / size_of::<Option<Box<str>>>()
+            || slots.try_reserve_exact(max_offset + 1).is_err()
+        {
+            return Self::Sparse(names);
+        }
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        let charge = Self::tree_bytes(&names);
+        slots.resize_with(max_offset + 1, || None);
+        for (index, name) in names {
+            slots[(index - first) as usize] = Some(name.into_boxed_str());
+        }
+        Self::Dense {
+            first,
+            names: slots.into_boxed_slice(),
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            charge,
+        }
+    }
+
+    // Keep the original conservative admission charge when compacting.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    fn tree_bytes(names: &BTreeMap<u32, String>) -> usize {
+        names
+            .values()
+            .map(|name| 12 * size_of::<(u32, String, usize)>() + name.capacity())
+            .sum()
+    }
 }
 
 /// How a defined global starts, as far as the planner follows it.
@@ -383,7 +435,7 @@ impl Module {
             omitted_weak_imports: import_flags,
             start,
             elements,
-            function_names,
+            function_names: FunctionNames::new(function_names),
             defined_tables,
             initial,
         })
@@ -412,7 +464,12 @@ impl Module {
 
     /// The name the module exports its function `index` by, if it exports it.
     pub(crate) fn function_name(&self, index: u32) -> Option<&str> {
-        self.function_names.get(&index).map(String::as_str)
+        match &self.function_names {
+            FunctionNames::Sparse(names) => names.get(&index).map(String::as_str),
+            FunctionNames::Dense { first, names, .. } => {
+                names.get(index.checked_sub(*first)? as usize)?.as_deref()
+            }
+        }
     }
 
     /// Where the engine puts the module's active element segments when it instantiates it,
@@ -488,11 +545,10 @@ impl Module {
                 .iter()
                 .map(|segment| segment.functions.capacity() * size_of::<Option<u32>>())
                 .sum::<usize>()
-            + self
-                .function_names
-                .values()
-                .map(|name| 12 * size_of::<(u32, String, usize)>() + name.capacity())
-                .sum::<usize>()
+            + match &self.function_names {
+                FunctionNames::Sparse(names) => FunctionNames::tree_bytes(names),
+                FunctionNames::Dense { charge, .. } => *charge,
+            }
             + self
                 .omitted_weak_imports
                 .keys()
