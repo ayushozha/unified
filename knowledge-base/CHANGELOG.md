@@ -163,3 +163,5 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 ## 2026-12-30 · INT-02s · Conditional text updates
 
 `feat/int-02s-conditional-text` checks one integer comparison at a time and allows in-place guest writes for unaliased, literal-derived text. A skipped branch cannot introduce a new variable. Each executed store consumes guest fuel. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated conditional workloads. Only the growing-index case recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02s/03-blast-radius.md)
