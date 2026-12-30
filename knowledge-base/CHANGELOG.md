@@ -145,3 +145,7 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## 2026-12-29 · INT-02m · Local list reduction experiment
+
+`feat/int-02m-list-reductions` adds bounded temporary list reductions to the optional Monty compiler. Both the main native extension and the experimental build passed all 79 compiler tests and all 600 independent result and variable binding checks. INT-02 keeps its existing status.
