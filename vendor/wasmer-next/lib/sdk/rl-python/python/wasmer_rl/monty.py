@@ -133,8 +133,10 @@ class _Sessions:
             if self._host is None:
                 if deadline - monotonic() < 0.001:
                     raise TimeoutError("guest session expired")
-                package = self._package if self._package is not None else _verified_package(None)
-                self._host = _SessionHost(package, MAX_MESSAGE)
+                # Avoid retaining the temporary WebC in this suspended generator.
+                self._host = _SessionHost(
+                    self._package if self._package is not None else _verified_package(None), MAX_MESSAGE
+                )
         remaining = deadline - monotonic()
         if remaining < 0.001:
             raise TimeoutError("guest session expired")
