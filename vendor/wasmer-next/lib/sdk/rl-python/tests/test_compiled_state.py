@@ -117,7 +117,8 @@ def test_shadowed_reductions_and_mixed_effects_run_once():
             assert s.backend == "wasix"
         with pool.checkout() as s:
             s.feed_run("costs = [9]")
-            assert s.feed_run("costs.append(2)\nnotify(sum(costs))", external_lookup={"notify": consume}) == 41
+            code = "costs.append(2)\nnotify(sum(costs))"
+            assert s.feed_run(code, external_lookup={"notify": consume}) == 41
         with pool.checkout() as s:
             s.feed_run("costs = []\nlen = 5")
             with pytest.raises(monty.MontyRuntimeError, match="TypeError"):
