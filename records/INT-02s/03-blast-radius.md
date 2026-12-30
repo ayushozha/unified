@@ -64,6 +64,35 @@ During the density study, macOS reported 0 new compressions, 97 decompressions, 
 
 The local replay script checks source and manifest hashes and creates a new output directory alongside the archive. The JSON record retains source digests, individual cumulative medians, upper percentiles, throughput and exact input identities.
 
+## Original matched programs
+
+The original suite scores 51 matched cases per version across seven session tests, 41 programs and three mounted-file cases. The table below uses unchanged source from the program comparison. Two processes reversed the source order. After an assertion precheck in an open pool, each source ran once and then five more times. Each timed call includes a checkout, feed and close. The scored median includes all 12 observations. Both upper percentiles are the largest observation at this sample size. First-use and accumulated medians use only two processes. They describe these runs, excluding process launch and pool creation.
+
+| SDK build | Monty 1.7.0 wins / losses / unclear | Monty 1.8.0b.4 wins / losses / unclear |
+|---|---:|---:|
+| formatted | 10 / 40 / 1 | 10 / 41 / 0 |
+| strings | 11 / 39 / 1 | 11 / 40 / 0 |
+| language | 12 / 38 / 1 | 12 / 39 / 0 |
+
+Here formatted is the earlier SDK and strings is the isolated change at 37d69848. The combined run is labeled language.
+
+| Program | Build | First µs | Later µs | Scored µs | p95 and p99 µs | Six checkouts ms |
+|---|---|---:|---:|---:|---:|---:|
+| loop_mod_13 | formatted | 53,358.52 | 52,543.85 | 52,573.54 | 53,815.12 | 315.325 |
+| loop_mod_13 | strings | 2,916.71 | 31.00 | 31.38 | 3,102.04 | 3.085 |
+| loop_mod_13 | language | 2,917.25 | 29.65 | 32.21 | 3,376.62 | 3.083 |
+| loop_mod_13 | monty17 | 167.17 | 119.06 | 119.98 | 167.96 | 0.766 |
+| loop_mod_13 | monty18 | 151.06 | 120.69 | 129.00 | 161.46 | 0.761 |
+
+The table shows the earliest checkout count at which the cumulative median became lower and stayed lower through checkout six. An em dash means no sustained lead was observed. The separate held-out workloads use different sources and inputs.
+
+| Program | SDK | vs 1.7.0 | vs 1.8.0b.4 |
+|---|---|---:|---:|
+| loop_mod_13 | strings | — | — |
+| loop_mod_13 | language | — | — |
+
+This supplement is derived from archived runs. The replay script covers the separate controls and density study. Archived raw samples, manifest differences and comparison report hashes are included in the experiment record.
+
 ## Reversal
 
 From the isolated worktree the following command stages the reverse diff.
