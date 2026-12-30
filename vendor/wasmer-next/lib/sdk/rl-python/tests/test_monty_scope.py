@@ -127,14 +127,16 @@ def test_change_during_code_inspection_is_preserved():
     code = """
 import sys
 cls = type(globals())
+edits = []
 def changed(self, key):
     return 37
 def change(event, args):
-    if event == 'object.__getattr__' and args[1] == '__code__':
+    if event == 'object.__getattr__' and args[1] == '__code__' and not edits:
+        edits.append(1)
         cls.__missing__ = changed
 sys.addaudithook(change)
 """
     with Monty() as pool, pool.checkout() as s:
         s.feed_run(code, external_lookup={"unused": 9})
-        assert s.feed_run("missing") == 37
+        assert s.feed_run("changed.__code__\nmissing") == 37
         assert s.feed_run("missing", external_lookup={"missing": 29}) == 37
