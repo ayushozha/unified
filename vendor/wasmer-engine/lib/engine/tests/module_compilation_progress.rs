@@ -19,7 +19,7 @@ fn test_module_compilation_progress_singlepass() {
 #[cfg(feature = "singlepass")]
 #[test]
 fn test_module_compilation_abort_singlepass() {
-    let compiler = wasmer_engine::sys::Cranelift::default();
+    let compiler = wasmer_engine::sys::Singlepass::default();
     let engine: wasmer_engine::Engine = wasmer_engine::sys::EngineBuilder::new(compiler)
         .engine()
         .into();
