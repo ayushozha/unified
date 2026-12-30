@@ -66,6 +66,17 @@ impl CraneliftCompiler {
         &self.config
     }
 
+    fn worker_count(&self, module: &ModuleInfo) -> usize {
+        // The linker shares this pool. Budget one worker per body or import
+        // trampoline, plus one per signature trampoline. An empty module
+        // still needs a worker to link its metadata.
+        let objects = module
+            .functions
+            .len()
+            .saturating_add(module.signatures.len());
+        self.config.num_threads.get().min(objects.max(1))
+    }
+
     // Helper function to create an easy scope boundary for the thread pool used
     // in [`Self::compile_module`].
     fn compile_module_internal(
@@ -89,9 +100,8 @@ impl CraneliftCompiler {
         let memory_styles = &compile_info.memory_styles;
         let table_styles = &compile_info.table_styles;
         let module = &compile_info.module;
-        let num_threads = self.config.num_threads.get();
         let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(num_threads)
+            .num_threads(self.worker_count(module))
             .build()
             .unwrap();
         let source_map = Arc::new(
