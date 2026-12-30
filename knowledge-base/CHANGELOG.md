@@ -205,3 +205,8 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 `feat/int-02p-checked-strings` materializes literal-derived text in one page of guest memory. Checked integer loops can index Unicode code points and call `ord` and `len`. The adapter checks the full JSON request before committing text and later scalar writes. The existing INT-02 status is unchanged.
 
 Six additional text controls beat both Monty versions on repeated checkouts. Four recovered the initial cost against 1.7.0 and three against 1.8.0b.4 by checkout 13. A later slice still starts WASIX. [Measured results](../records/INT-02p/03-blast-radius.md)
+## 2026-12-30 · INT-02s · Conditional text updates
+
+`feat/int-02s-conditional-text` checks one integer comparison at a time and allows in-place guest writes for unaliased, literal-derived text. A skipped branch cannot introduce a new variable. Each executed store consumes guest fuel. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated conditional workloads. Only the growing-index case recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02s/03-blast-radius.md)

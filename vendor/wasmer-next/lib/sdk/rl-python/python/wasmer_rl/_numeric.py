@@ -224,6 +224,7 @@ class Lower:
         self.private = {}
         self.array = None
         self.text_data = None
+        self.text_stores = 0
         self.initialize = False
         self.stream = None
         self.body = []
@@ -284,12 +285,25 @@ class Lower:
             return self.binary(type(node.op), self.expr(node.left), self.expr(node.right))
         raise Unsupported
 
+    def comparison(self, test):
+        if not isinstance(test, ast.Compare) or len(test.ops) != 1 or type(test.ops[0]) not in _COMPARE:
+            raise Unsupported
+        left, right = self.value(test.left), self.value(test.comparators[0])
+        return f"(i64.{_COMPARE[type(test.ops[0])]} {left} {right})"
+
     def statement(self, node):
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = name(node.targets[0])
             literal = text_literal(node.value)
             if literal is not None:
                 self.text(target, *literal)
+            elif (
+                target == self.array
+                and isinstance(node.value, ast.BinOp)
+                and isinstance(node.value.op, ast.Add)
+                and name(node.value.left) == target
+            ):
+                self.extend_text(node.value.right)
             elif isinstance(node.value, ast.List):
                 if len(node.value.elts) > MAX_ITEMS:
                     raise Unsupported
@@ -302,15 +316,27 @@ class Lower:
                 self.write(target, self.value(node.value))
         elif isinstance(node, ast.AugAssign):
             key = name(node.target)
-            self.write(key, self.binary(type(node.op), self.read(key), self.value(node.value)))
-        elif isinstance(node, ast.Assert) and node.msg is None and isinstance(node.test, ast.Compare):
-            test = node.test
-            if len(test.ops) != 1 or type(test.ops[0]) not in _COMPARE:
-                raise Unsupported
-            left, right = self.value(test.left), self.value(test.comparators[0])
+            if key == self.array and isinstance(node.op, ast.Add):
+                self.extend_text(node.value)
+            else:
+                self.write(key, self.binary(type(node.op), self.read(key), self.value(node.value)))
+        elif isinstance(node, ast.If) and self.text_data is not None:
+            self.body.append(f"(if {self.comparison(node.test)}")
+            # A skipped arm must never publish an uninitialized local.
+            assigned = len(self.writes)
+            for label, arm in (("then", node.body), ("else", node.orelse)):
+                if arm:
+                    self.body.append(f"({label}")
+                    for sub in arm:
+                        self.statement(sub)
+                    if len(self.writes) != assigned:
+                        raise Unsupported
+                    self.body.append(")")
+            self.body.append(")")
+        elif isinstance(node, ast.Assert) and node.msg is None:
+            check = self.comparison(node.test)
             if not self.reducers:
                 raise Unsupported
-            check = f"(i64.{_COMPARE[type(test.ops[0])]} {left} {right})"
             self.body.append(f"(if (i32.eqz {check}) (then unreachable))")
         elif isinstance(node, ast.Expr) and self.stream is not None:
             self.record(node.value)
@@ -435,6 +461,29 @@ class Lower:
         self.write(key, f"(call $repeat (i64.const {len(literal)}) {repeats})")
         self.array = key
         self.initialize = True
+
+    def extend_text(self, node):
+        # Only this local can reference the live prefix. Read any indexed
+        # character using the old length and publish the new length last.
+        if self.text_data is None:
+            raise Unsupported
+        if isinstance(node, ast.Subscript):
+            chars = [f"(i32.wrap_i64 {self.codepoint(node)})"]
+        elif isinstance(node, ast.Constant) and type(node.value) is str:
+            data = node.value.encode(TEXT_CODEC)
+            chars = [f"(i32.const {cp})" for (cp,) in struct.iter_unpack("<I", data)]
+        else:
+            raise Unsupported
+        self.text_stores += len(chars)
+        if self.text_stores > MAX_NODES:
+            raise Unsupported
+        count = self.slot(self.array)
+        size = f"(local.get {count})"
+        self.body.append(f"(if (i64.gt_u {size} (i64.const {MAX_CHARS - len(chars)})) (then unreachable))")
+        address = f"(i32.mul (i32.wrap_i64 {size}) (i32.const {CHAR_BYTES}))"
+        for pos, char in enumerate(chars):
+            self.body.append(f"(i32.store offset={pos * CHAR_BYTES} {address} {char})")
+        self.body.append(f"(local.set {count} (i64.add {size} (i64.const {len(chars)})))")
 
     def codepoint(self, node):
         if self.text_data is None or name(node.value) != self.array:
