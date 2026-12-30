@@ -4144,7 +4144,8 @@
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
         "records/INT-02d/02-experiment-and-benchmark.json",
-        "records/INT-02m/02-experiment-and-benchmark.json"
+        "records/INT-02m/02-experiment-and-benchmark.json",
+        "records/INT-02p/02-experiment-and-benchmark.json"
       ],
       "gaps": "The optional compiler supports a small integer list or one literal-derived string per feed. Aliases, larger lists and arbitrary string operations still use WASIX. Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
     },
