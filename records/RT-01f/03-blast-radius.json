@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01f",
+  "timestamp_utc": "2026-12-30T01:13:31+00:00",
+  "touched_crates": [
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/engine/src/entities/imports.rs",
+    "vendor/wasmer-engine/lib/engine/tests/async_allocations.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Owned names move into the map. The borrowed tuple lives only during lookup. No pointer or name escapes the map borrow.",
+      "verification": "The primary driver peaked at sampled values of 63.47 MiB physical and 73.03 MiB RSS. Main reached 58.09 and 67.58 MiB. Memory samples cover a driver process. They do not quantify retained memory per operation."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Borrowed lookup keeps the existing key boundaries and map. The resolved function is still a tracked handle. Missing imports preserve the owned error details.",
+      "verification": "All 14 guest output lines matched the same SHA-256. See the named lifetime or import checks in the experiment record. No cross-process snapshot claim is made."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The lookup must hash both name components exactly as the owned key does. A missing field must return the first missing import and its full signature.",
+      "verification": "The focused checks covered entities::imports::test::registration_moves_owned_import_names, first_missing_import_preserves_its_signature, resolving_native_imports_allocates_only_the_result."
+    },
+    "cross_platform_parity": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Only macOS arm64 has been checked.",
+      "verification": "Linux arm64 and x86_64 remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The change affects native code shared by compiler backends.",
+      "verification": "Only Cranelift ran the import benchmark. LLVM and Singlepass import workloads remain untested."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The public Imports methods and key ownership rules are unchanged. Native lookups borrow names. Other backends keep their own resolution paths.",
+      "verification": "Reviewed the native path and checked the Rust release tests. A separate C API and WASIX run remains outstanding."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Borrowing import names cut setup time by 28.47%, 30.19% and 29.39% against main at 10, 100 and 1,000 imports. All three sizes beat alpha 5 by 4.19%, 13.66% and 11.18%. The highest sampled process footprint was 63.47 MiB against 58.09 MiB on main. Criterion adjusts the iteration count, so this difference cannot establish memory use per link.",
+      "verification": "The primary case had p50, p95 and p99 batch averages of 314788.366, 319681.585 and 322656.250 ns. Main measured 446546.332, 453579.917 and 457915.802 ns."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This branch starts directly on main. It has no runtime migration or external state.",
+      "verification": "The complete code and test diff applied in reverse with git apply --reverse --check. No rollback was executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine --lib --test function_env --test async_allocations --test import_function --test instance --test call_wrapper --test dynamic_function_results --test typed_functions --test host_call_stack",
+      "passed": true,
+      "summary": "87 passed, none failed or ignored. Main passed 84. The isolated candidate adds entities::imports::test::registration_moves_owned_import_names, first_missing_import_preserves_its_signature, resolving_native_imports_allocates_only_the_result."
+    },
+    {
+      "command": "git diff 2cff8de29af3993493ab646fd029f4b62b29ae37...27bc66fa67c978cde8ee14cd42e15afd36018cda | git apply --reverse --check",
+      "passed": true,
+      "summary": "The code and tests could be removed cleanly at the measured revision."
+    }
+  ],
+  "revert_strategy": "On this isolated branch with a clean working tree, stage a rollback using git revert --no-commit 2cff8de29af3993493ab646fd029f4b62b29ae37..HEAD. After an eventual merge revert its first-parent merge commit instead.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}
