@@ -213,6 +213,13 @@ preserves guest table signatures, so ordinary CLI commands can cache reflected s
 The lifetime promise and late-library restriction are described under
 [function table stability](execution.md#function-table-stability).
 
+For `execve`, the native SDK keeps the last table scan in each `CompilationOwner`.
+The engine, compiled module, immutable byte range and live byte owner must all
+match. A weak reference lets the package go away. Concurrent loads of the same
+image share the scan. Every launch still validates the module and checks its
+own hooks. Loaders without a `Loader::table_analysis_cache` and files read into
+private buffers scan the original bytes on each launch.
+
 Compiled sys artifacts hold code pointers into the engine that compiled them, so
 the compiler state drops the module cache before its engines.
 
