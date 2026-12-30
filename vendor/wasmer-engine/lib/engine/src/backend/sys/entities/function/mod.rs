@@ -908,15 +908,17 @@ unsafe fn write_raw_results(results: &[RawValue], values_vec: *mut RawValue) {
 /// # Safety
 /// Called on the Wasm stack, by the trampoline of `env`'s function.
 #[cfg(feature = "async")]
-pub(crate) unsafe fn call_typed_async<T, F, Args, Rets>(
+pub(crate) unsafe fn call_typed_async<T, F, Args, Rets, OwnedFuture>(
     env: &AsyncFunction<AsyncHost<F>, T>,
     args: impl FnOnce(&mut StoreMut<'_>) -> Args,
+    make_future: impl FnOnce(Rc<F>, AsyncEnv<T>, Args) -> OwnedFuture,
 ) -> Rets::CStruct
 where
     T: 'static,
     F: AsyncHostFunction<T, Args, Rets>,
     Args: WasmTypeList + 'static,
     Rets: WasmTypeList + 'static,
+    OwnedFuture: Future<Output = Result<Rets, RuntimeError>> + 'static,
 {
     let store_id = env.store_id;
     // Asked here, on the Wasm stack: whether this is the stack of a
@@ -933,7 +935,7 @@ where
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
             let cx = AsyncEnv::registered(&env.env, store_id);
-            let into_pending = |future: Pin<Box<_>>| -> RawHostFuture {
+            let into_pending = |future: Pin<Box<OwnedFuture>>| -> RawHostFuture {
                 Box::pin(async move {
                     let rets: Rets = future.await?;
                     let slice = WithSlice::enter(store_id);
@@ -960,13 +962,10 @@ where
             let wait = if !suspendable && fits(&inline) {
                 poll_on_stack(store, inline(cx, args))
             } else {
-                // A pending future must stay at the address of its first poll.
-                let mut cx = cx;
-                let func = Rc::clone(&env.func.func);
-                let future = env
-                    .func
-                    .block
-                    .place(async move { func.invoke(&mut cx, args).await });
+                // The trampoline builds one owned future. Only its first
+                // poll invokes the callback, at the address it can keep.
+                let future = make_future(Rc::clone(&env.func.func), cx, args);
+                let future = env.func.block.place(future);
                 wait_for_host_future(store, future, suspendable, into_pending)
             };
             match wait {
@@ -1728,21 +1727,28 @@ macro_rules! impl_host_function {
 
             fn function_callback(&self) -> VMFunctionCallback {
                 #[allow(unused_variables, clippy::unused_unit)]
-                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, Func>( env: &AsyncFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
+                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &AsyncFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
                 where
                     T: 'static,
                     $( $x: FromToNativeWasmType + 'static, )*
                     Rets: WasmTypeList + 'static,
+                    RetsAsResult: IntoResult<Rets> + 'static,
                     ( $( $x ),* ): WasmTypeList + 'static,
-                    Func: AsyncHostFunction<T, ( $( $x ),* ), Rets>,
+                    Func: for<'e> AsyncFn(&'e mut AsyncEnv<T>, $( $x ),*) -> RetsAsResult + 'static,
                 {
                     unsafe {
-                        call_typed_async(env, |store: &mut StoreMut<'_>| {
-                            ( $( FromToNativeWasmType::from_native(NativeWasmTypeInto::from_abi(&mut *store, $x)) ),* )
-                        })
+                        call_typed_async(
+                            env,
+                            |store: &mut StoreMut<'_>| {
+                                ( $( FromToNativeWasmType::from_native(NativeWasmTypeInto::from_abi(&mut *store, $x)) ),* )
+                            },
+                            |func: Rc<Func>, mut cx: AsyncEnv<T>, ( $( $x ),* ): ( $( $x ),* )| async move {
+                                typed_results::<_, Rets>(func(&mut cx, $( $x ),*).await)
+                            },
+                        )
                     }
                 }
-                func_wrapper::< T, $( $x, )* Rets, Self > as _
+                func_wrapper::< T, $( $x, )* Rets, RetsAsResult, Self > as _
             }
 
             /// The guest calls the trampoline as it calls the one of a
