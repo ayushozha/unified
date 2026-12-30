@@ -15,6 +15,36 @@ Local comparison on macOS arm64 with a fixed jointfinal release control. The sta
 
 The standalone performance gate remains open because the comparison was inconclusive. All measured correctness checks passed.
 
+## Follow-up with ten paired passes
+
+Q stages the table index and its write together. R reuses an immutable layout after validating its inputs. The control is jointfinal.
+
+The original six-pass verdict above stands for that series. This independent ten-pass comparison uses the same binaries and keeps both sample sets separate. Ten paired passes ran in alternating order across five builds. Each new process used one pool and 16 fresh interpreters. The first checkout was cold. Full time includes open, a checked state change, five feeds and close. Timings omit pool creation and destruction. The experiment does not measure first-time package download.
+
+Q alone lowered warm open from 42.20 to 41.22 ms, a 2.32% reduction. Open now passed the comparison rule. Full checkout moved from 49.26 to 48.28 ms and remained inconclusive. In each standalone comparison, all ten opening medians and nine full medians improved. The scoring rule requires consistent direction across all paired processes.
+
+Q and R together lowered warm open from 42.20 to 37.87 ms and full checkout from 49.26 to 44.86 ms. Against R alone, adding Q reduced open by 3.07% and full time by 2.64%. All ten medians improved for both phases against either control. Cold open for Q and R together beat each control in only five of ten processes. The combined warm close improved against jointfinal. Its seed and later feed results were inconclusive. These runs do not establish a cold-start improvement.
+
+Times are p50 / p95 / p99. Cold tails both equal the maximum of ten first checkouts. Warm counts are 150 checkouts and 750 later feeds per build. The last column gives median process footprint and resident memory after 16 sessions.
+
+| Build | Cold open (ms) | Cold full (ms) | Warm open (ms) | Warm full (ms) |
+| --- | --- | --- | --- | --- |
+| Control | 1244.17 / 1310.88 / 1310.88 | 1251.87 / 1318.45 / 1318.45 | 42.20 / 43.45 / 44.94 | 49.26 / 51.12 / 52.55 |
+| Q only | 1244.05 / 1273.96 / 1273.96 | 1251.93 / 1282.02 / 1282.02 | 41.22 / 42.69 / 43.13 | 48.28 / 49.90 / 50.45 |
+| R only | 1248.54 / 1268.66 / 1268.66 | 1256.32 / 1276.27 / 1276.27 | 39.07 / 41.55 / 43.08 | 46.07 / 49.72 / 51.58 |
+| Q + R | 1239.81 / 1282.49 / 1282.49 | 1247.54 / 1290.45 / 1290.45 | 37.87 / 39.18 / 40.41 | 44.86 / 46.13 / 47.70 |
+
+| Build | Seed (µs) | Later feed (µs) | Close (ms) | Footprint / RSS (MiB) |
+| --- | --- | --- | --- | --- |
+| Control | 488.00 / 582.71 / 663.71 | 224.48 / 299.67 / 320.67 | 5.43 / 5.80 / 6.25 | 478.70 / 683.73 |
+| Q only | 489.54 / 582.50 / 620.38 | 224.79 / 297.58 / 323.75 | 5.43 / 5.60 / 5.82 | 472.13 / 677.06 |
+| R only | 487.23 / 598.71 / 944.29 | 227.92 / 308.17 / 341.46 | 5.36 / 5.86 / 6.57 | 472.91 / 679.57 |
+| Q + R | 477.40 / 549.96 / 645.75 | 224.31 / 297.12 / 328.67 | 5.35 / 5.49 / 5.75 | 471.41 / 679.29 |
+
+Relative to R alone, Q and R together moved warm open p99 from 43.08 to 40.41 ms and full p99 from 51.58 to 47.70 ms. Relative to jointfinal, later feed p99 rose from 320.67 to 328.67 µs. These tails are descriptive.
+
+Recomputed all five phase scores per comparison from the raw driver files. Verified source and wheel hashes, first checkouts, footprint and RSS. All sessions completed with checked results, stable thread counts and restored descriptor counts. No system compressions were recorded in the process windows. The shared versus layout report was generated separately from the same runs with PYTHONPATH=tools. That comparison adds no samples.
+
 ## Validation
 
 The optional engine tests on untouched main lack a Store import and Root::prepare_test_code. The control and candidate contain the same isolated helper repair with no change to production execution or existing assertions. SHA-256 693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d.
