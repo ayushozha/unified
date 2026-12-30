@@ -193,3 +193,38 @@ impl<T> From<FunctionEnv<T>> for crate::FunctionEnv<T> {
         Self(crate::BackendFunctionEnv::Sys(value))
     }
 }
+
+#[cfg(all(test, feature = "cranelift", not(feature = "v8-default")))]
+mod tests {
+    use crate::{BackendFunctionEnvMut, Function, FunctionEnv, FunctionEnvMut, Store, Type, Value};
+    use std::borrow::Cow;
+
+    fn borrowed(ctx: &FunctionEnvMut<'_, i32>) -> bool {
+        match &ctx.0 {
+            BackendFunctionEnvMut::Sys(view) => matches!(view.func_env, Cow::Borrowed(_)),
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn synchronous_views_and_reborrows_borrow_the_owner() {
+        let mut store = Store::default();
+        let state = FunctionEnv::new(&mut store, 3i32);
+        let typed =
+            Function::new_typed_with_env(&mut store, &state, |mut env: FunctionEnvMut<'_, i32>| {
+                i32::from(borrowed(&env) && borrowed(&env.as_mut()))
+            });
+        let dynamic =
+            Function::new_with_env(&mut store, &state, ([], [Type::I32]), |mut env, _| {
+                Ok(vec![Value::I32(i32::from(
+                    borrowed(&env) && borrowed(&env.as_mut()),
+                ))])
+            });
+        for callback in [typed, dynamic] {
+            assert_eq!(callback.call(&mut store, &[]).unwrap()[0].unwrap_i32(), 1);
+        }
+        let mut taken = state.into_mut(&mut store);
+        assert!(!borrowed(&taken));
+        assert!(borrowed(&taken.as_mut()));
+    }
+}
