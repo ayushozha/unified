@@ -200,3 +200,8 @@ On the unchanged main native extension, repeat checkouts for the original empty 
 `feat/int-02o-session-lists` adds one named list per feed to the optional integer compiler. Each append and ordered reduction runs on the full list in a fresh Wasm page. Larger lists and aliases stay in WASIX. The existing INT-02 status is unchanged.
 
 [The six-round density comparison](../records/INT-02o/03-blast-radius.md) measured median updates of 16.96 µs against 96.62 µs on the previous combined build. The same 32 active sessions used 23.34 MiB of physical memory and 45.73 MiB of RSS. Checkout p95 remained slower than both Monty versions on all six separate interaction controls.
+## 2026-12-30 · INT-02p · Local Unicode indexing experiment
+
+`feat/int-02p-checked-strings` materializes literal-derived text in one page of guest memory. Checked integer loops can index Unicode code points and call `ord` and `len`. The adapter checks the full JSON request before committing text and later scalar writes. The existing INT-02 status is unchanged.
+
+Six additional text controls beat both Monty versions on repeated checkouts. Four recovered the initial cost against 1.7.0 and three against 1.8.0b.4 by checkout 13. A later slice still starts WASIX. [Measured results](../records/INT-02p/03-blast-radius.md)

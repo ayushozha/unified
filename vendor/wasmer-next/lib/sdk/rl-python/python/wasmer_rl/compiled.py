@@ -73,6 +73,7 @@ class Session:
         self._stack = None
         self._guest = None
         self._scope = {}
+        self._has_text = False
         self._remaining = pool._exchanges
         self._bytes = TRACE_LIMIT
         self._history = []
@@ -177,9 +178,14 @@ class Session:
                 extra = 3 if fold else 0
                 if plan is None or len(scope) + len(plan.writes) + extra > MAX_GLOBALS:
                     raise Unsupported
+                if self._has_text and plan.tool:
+                    # A tool reply could expand the state after an effect.
+                    # Let the ordinary guest own that feed from the start.
+                    raise Unsupported
                 updates, values = plan.run(scope, bindings)
-                if plan.array:
-                    # Keep the updated state transferable to the usual guest.
+                if plan.array or self._has_text:
+                    # Include prior globals and later scalar writes. A future
+                    # larger request must still fit the single-message limit.
                     try:
                         sdk._request(code, scope | updates, bindings, print_callback, self._filename)
                     except sdk.MessageLimitError as exc:
@@ -195,6 +201,8 @@ class Session:
             self._record("feed", request)
             scope.update(updates)
             self._scope = scope
+            if plan.text or self._has_text:
+                self._has_text = any(type(value) is str for value in scope.values())
             if plan.row:
                 self._ensure_credit(len(values) // plan.row.size)
                 if fold:

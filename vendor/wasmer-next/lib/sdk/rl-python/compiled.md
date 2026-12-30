@@ -11,7 +11,7 @@ with Monty() as pool, pool.checkout() as session:
     assert session.backend == "wasm"
 ```
 
-The adapter parses at most 2,048 ASCII characters and 192 syntax nodes. It accepts integer locals, assignments, arithmetic, bitwise operations, nonempty range loops and a terminal call to a currently authorized tool. It emits a checked, metered Wasm function. The host never executes Python source. A pool shares up to 64 immutable programs. Each feed supplies new input and permissions. A checkout owns the globals and a deadline. A numeric turn has an eight-million unit fuel limit. Timeout checks surround the bounded run.
+The adapter parses at most 2,048 UTF-8 bytes and 192 syntax nodes. Non-ASCII text is allowed only inside string literals. It accepts integer locals, assignments, arithmetic, bitwise operations, nonempty range loops and a terminal call to a currently authorized tool. It emits a checked, metered Wasm function. The host never executes Python source. A pool shares up to 64 immutable programs. Each feed supplies new input and permissions. A checkout owns the globals and a deadline. A numeric turn has an eight-million unit fuel limit. Timeout checks surround the bounded run.
 
 The first unsupported feed, including wider arithmetic or a zero-trip `for` statement, starts the usual WASIX checkout and transfers the current JSON globals. Keep the pinned Python WebC package available through `WASMER_TEST_FILES` for this case. A feed can switch before its first effect. The adapter never retries a host call. It cannot transfer object identity through JSON. Tool values are snapshots. Use the original sandbox when code depends on object identity, tracebacks or dynamic name resolution. The closed session exposes the numeric transcript and optional WASIX tape as two separate entries. The numeric transcript has no binary replay contract.
 
@@ -43,6 +43,30 @@ with Monty() as pool, pool.checkout() as session:
 Each feed restores the complete list into a fresh private Wasm page. A sum reads every live row in order. An append updates the rows and length inside the same metered call. The checkout receives the new values after the call succeeds. A cached program holds no checkout state.
 
 The existing 64-parameter budget reserves 32 slots for scalar inputs and one for the count, leaving 31 list entries. The adapter checks that the updated globals still fit in a WASIX request. A larger list, aliases, a list passed directly as an input, a bare list read in a separate feed, mixed host calls, loops over the list or assigning the result of `append` switch the session to WASIX. If a later expression fails, Python runs the original feed against the earlier state so its partial changes remain visible.
+
+## Read characters from a literal or repeated string
+
+One feed can define a string from a literal, optionally repeat it by an integer expression and use its length and indexed Unicode code points. Negative indexes count from the end. A direct final index returns one character.
+
+```python
+with Monty() as pool, pool.checkout() as session:
+    code = """
+message = 'A猫🚲' * n
+total = 0
+for position in range(0, len(message), 3):
+    total += ord(message[position])
+total
+"""
+    assert session.feed_run(code, inputs={"n": 4}) == 260
+    assert session.feed_run("position") == 9
+    assert session.backend == "wasm"
+    assert session.feed_run("message[-1]") == "🚲"
+    assert session.backend == "wasix"
+```
+
+The guest stores one four-byte value per Unicode code point. Combining marks count separately. A 64 KiB page holds at most 16,384 code points. Repetition, index checks, character loads and the enclosing arithmetic share the normal fuel limit. The checkout retains the completed string and final integer globals. Reading a previous feed's string without redefining it, taking a slice or invoking a tool after saving text uses WASIX. A shadowed builtin, invalid index, failed assertion, unpaired surrogate or oversized result also delegates to the interpreter.
+
+The SDK checks the projected globals, current inputs, bindings and code against the 65,536-byte request limit. This includes later scalar updates while text remains in scope. JSON escaping can use several bytes per character. A future request can be larger than the one that created the string. If combining it with the saved state exceeds the limit during transfer, the SDK raises `MessageLimitError` before execution. Earlier values remain available to a smaller request.
 
 ## Reproduce the measurements
 
