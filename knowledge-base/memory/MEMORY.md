@@ -140,3 +140,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-480-multi-agent-switch.md](mem-480-multi-agent-switch.md) | **RL-16** · One sandbox per agent on one virtual switch, explicit grants, seeded message order through the admission hook, PettingZoo-style parallel and turn-based APIs. |
 | [mem-420-inference-bridge.md](mem-420-inference-bridge.md) | **ACC-01** · Park worlds in memory and share streamed HTTP calls to one inference server. Resend only what the server did not run. Measured on a stand-in server only. |
 | [mem-518-typed-async-owner.md](mem-518-typed-async-owner.md) | **RT-01h** · A typed async registration holds one tracked environment. The callback and escaped handles share it on the owner thread. |
+| [mem-520-deferred-drop.md](mem-520-deferred-drop.md) | **RT-01j** · A deferred callback may exchange its registered handle for a direct one. Drop the actual owner left by the callback after preparing the outcome. |

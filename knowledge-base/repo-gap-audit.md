@@ -237,7 +237,7 @@
 
 | ID | Capability | Tier | Status | Code Locations / Evidence | Open Gap to Close |
 | --- | --- | --- | --- | --- | --- |
-| `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `records/INF-09a/02-experiment-and-benchmark.json` | Eliminate remaining stdout string parsing via binary buffers. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. |
+| `RT-01` | Low-latency execution | `P0-Launch` | **Validated** | `benchmarks/omniworld/`, `benchmarks/forge-1m/`, `records/INF-09a/02-experiment-and-benchmark.json` | Eliminate remaining stdout string parsing via binary buffers. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01j is a local experiment. Check Linux and other compilers. Deferred calls still trailed alpha 5 and one control regressed against main. |
 | `RT-02` | Predictable tail latency | `P0-Launch` | **Validated** | `benchmarks/omniworld/results/wasmer8_omniworld_results.json`, `benchmarks/omniworld/engine/src/live_load/tests.rs`, `benchmarks/omniworld/engine/src/live_load/tests/arrivals.rs` | The local rate sweep covers a finite stream. A sustained 24-hour deployment test is still required for a service objective. |
 | `RT-03` | Preallocated memory | `P1` | **Validated** | `benchmarks/omniworld/engine/src/py_vm.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory/pool.rs`, `vendor/wasmer-engine/lib/vm/src/cow_memory.rs` |  |
 | `RT-04` | CPU affinity | `P1` | **Validated** | `vendor/wasmer-next/lib/sdk/world/Cargo.toml`, `vendor/wasmer-next/lib/sdk/world/src/lib.rs`, `vendor/wasmer-next/lib/sdk/world/src/batch.rs` |  |
