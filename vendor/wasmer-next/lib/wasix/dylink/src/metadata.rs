@@ -1003,3 +1003,73 @@ mod compiled {
         }
     }
 }
+
+#[cfg(test)]
+mod function_name_tests {
+    use super::*;
+
+    fn parse(wat: &str) -> Module {
+        Module::parse(&crate::tests::bytes(wat, [0; 4], &[], &[], &[])).unwrap()
+    }
+
+    #[test]
+    fn dense_names_keep_the_first_alias_empty_names_and_holes() {
+        let module = parse(
+            r#"(module
+                (func)
+                (func (export "z") (export "a"))
+                (func)
+                (func (export "")))"#,
+        );
+        assert!(matches!(
+            &module.function_names,
+            FunctionNames::Dense { first: 1, .. }
+        ));
+        assert_eq!(module.function_name(1), Some("z"));
+        assert_eq!(module.function_name(3), Some(""));
+        for index in [0, 2, 4, u32::MAX] {
+            assert_eq!(module.function_name(index), None);
+        }
+    }
+
+    #[test]
+    fn sparse_names_and_extreme_spans_keep_the_original_tree() {
+        let module = parse(
+            r#"(module
+                (func (export "z") (export "a"))
+                (func) (func) (func) (func)
+                (func (export "end")))"#,
+        );
+        assert!(matches!(&module.function_names, FunctionNames::Sparse(_)));
+        assert_eq!(module.function_name(0), Some("z"));
+        assert_eq!(module.function_name(4), None);
+        assert_eq!(module.function_name(5), Some("end"));
+        for names in [
+            BTreeMap::new(),
+            BTreeMap::from([(0, "first".to_owned()), (u32::MAX, "last".to_owned())]),
+        ] {
+            assert!(matches!(
+                FunctionNames::new(names),
+                FunctionNames::Sparse(_)
+            ));
+        }
+    }
+
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    #[test]
+    fn compact_names_charge_the_previous_tree_including_spare_string_capacity() {
+        let mut first = String::with_capacity(64);
+        first.push('x');
+        let names = BTreeMap::from([(0, first), (3, String::from("last"))]);
+        let expected = 2 * 12 * size_of::<(u32, String, usize)>()
+            + names.values().map(String::capacity).sum::<usize>();
+        let mut module = parse("(module)");
+        let empty = module.retained_bytes();
+        module.function_names = FunctionNames::new(names);
+        let FunctionNames::Dense { names, .. } = &module.function_names else {
+            panic!("two names in four slots fit in the original key and value storage")
+        };
+        assert!(size_of_val(names.as_ref()) <= 2 * size_of::<(u32, String)>());
+        assert_eq!(module.retained_bytes() - empty, expected);
+    }
+}
