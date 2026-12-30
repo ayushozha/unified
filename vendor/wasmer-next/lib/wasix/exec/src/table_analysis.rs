@@ -2,10 +2,13 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
+use wasmer::{EngineId, Module};
 use wasmparser::{
     ConstExpr, ElementItems, ElementKind, ExternalKind, Operator, Parser, Payload, TableInit,
     TypeRef,
 };
+use wlk_syscalls::{Image, ImageId};
 
 /// A load-time proof for a static table and for a loader-owned shared table, respectively.
 /// Missing source or an unrecognized shape is conservatively unproven.
@@ -13,6 +16,60 @@ use wasmparser::{
 pub struct TableAnalysis {
     pub static_table: bool,
     pub dynamic_table: bool,
+}
+
+/// One raw table scan for the last immutable executable loaded by this owner.
+/// Process-local table promises and instantiation hooks are never shared.
+#[derive(Default)]
+pub struct TableAnalysisCache(Mutex<Option<Entry>>);
+
+struct Entry {
+    owner: Weak<dyn AsRef<[u8]> + Send + Sync>,
+    bytes: ImageId,
+    engine: EngineId,
+    module: String,
+    analysis: Arc<OnceLock<TableAnalysis>>,
+}
+
+impl TableAnalysisCache {
+    pub(crate) fn scan(&self, engine: EngineId, module: &Module, image: &Image) -> TableAnalysis {
+        let Some(slot) = self.slot(engine, module.info().id.id(), image) else {
+            return TableAnalysis::scan(image.bytes());
+        };
+        // Peers with the same key share the work. A different image can replace
+        // the slot without waiting on this scan or changing its result.
+        *slot.get_or_init(|| TableAnalysis::scan(image.bytes()))
+    }
+
+    fn slot(
+        &self,
+        engine: EngineId,
+        module: String,
+        image: &Image,
+    ) -> Option<Arc<OnceLock<TableAnalysis>>> {
+        // Only shared immutable images have an identity. Match both the byte
+        // range and its live owner so address reuse cannot select a stale scan.
+        let bytes = image.identity()?;
+        let owner = Arc::downgrade(&image.keep_alive());
+        let mut current = self.0.lock().ok()?;
+        if let Some(entry) = current.as_ref()
+            && entry.bytes == bytes
+            && entry.owner.ptr_eq(&owner)
+            && entry.engine == engine
+            && entry.module == module
+        {
+            return Some(entry.analysis.clone());
+        }
+        let analysis = Arc::new(OnceLock::new());
+        *current = Some(Entry {
+            owner,
+            bytes,
+            engine,
+            module,
+            analysis: analysis.clone(),
+        });
+        Some(analysis)
+    }
 }
 
 impl TableAnalysis {
@@ -188,6 +245,91 @@ impl TableStability {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "sys")]
+    #[test]
+    fn analysis_cache_matches_owner_engine_and_module_and_releases_old_entries() {
+        let cache = TableAnalysisCache::default();
+        let engine = wasmer::Engine::default().id();
+        let other = wasmer::Engine::default().id();
+        let bytes = b"\0asm\x01\0\0\0".as_slice();
+        let image = Image::shared(Arc::new(bytes));
+        let owner = Arc::downgrade(&image.keep_alive());
+        let same_bytes = Image::shared(Arc::new(bytes));
+        assert_eq!(image.identity(), same_bytes.identity());
+        let slot =
+            |engine, name: &str, image: &Image| cache.slot(engine, name.into(), image).unwrap();
+        let first = slot(engine, "a", &image);
+        assert!(Arc::ptr_eq(&first, &slot(engine, "a", &image.clone())));
+        let second = slot(engine, "a", &same_bytes);
+        assert!(!Arc::ptr_eq(&first, &second));
+        let third = slot(other, "a", &same_bytes);
+        assert!(!Arc::ptr_eq(&second, &third));
+        let fourth = slot(other, "b", &same_bytes);
+        assert!(!Arc::ptr_eq(&third, &fourth));
+        assert_eq!(Arc::strong_count(&first), 1);
+        assert_eq!(Arc::strong_count(&fourth), 2);
+        let _ = slot(engine, "a", &image);
+        drop(image);
+        assert!(owner.upgrade().is_none());
+        assert!(
+            cache
+                .slot(engine, "a".into(), &Image::copied(bytes.to_vec()))
+                .is_none()
+        );
+    }
+
+    #[cfg(feature = "sys")]
+    #[test]
+    fn analysis_cache_uses_actual_bytes_even_with_the_same_recorded_hash() {
+        let cache = TableAnalysisCache::default();
+        let engine = wasmer::Engine::default();
+        let table = r#"(table (export "__indirect_function_table") 1 funcref)"#;
+        let stable = Image::shared(Arc::new(
+            wat::parse_str(format!("(module {table})")).unwrap(),
+        ));
+        let writer = wat::parse_str(format!(
+            "(module {table} (func i32.const 0 ref.null func table.set 0))"
+        ))
+        .unwrap();
+        let module = Module::new(&engine, stable.bytes()).unwrap();
+        let scan = |image: &Image| cache.scan(engine.id(), &module, image);
+        assert!(scan(&stable).static_table);
+        let alias = Image::shared(Arc::new(writer)).with_content_hash(stable.content_hash_cell());
+        assert_eq!(stable.content_hash(), alias.content_hash());
+        assert!(!scan(&alias).static_table);
+        assert!(!scan(&Image::shared(Arc::new(vec![0u8]))).dynamic_table);
+        assert!(scan(&stable).static_table);
+    }
+
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    #[test]
+    fn concurrent_admissions_share_one_analysis_slot() {
+        let cache = TableAnalysisCache::default();
+        let engine = wasmer::Engine::default().id();
+        let image = Image::shared(Arc::new(wat::parse_str("(module)").unwrap()));
+        let ready = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..4)
+                .map(|_| {
+                    scope.spawn(|| {
+                        ready.wait();
+                        let slot = cache.slot(engine, "a".into(), &image).unwrap();
+                        assert!(
+                            slot.get_or_init(|| TableAnalysis::scan(image.bytes()))
+                                .dynamic_table
+                        );
+                        slot
+                    })
+                })
+                .collect();
+            let mut workers = workers.into_iter();
+            let shared = workers.next().unwrap().join().unwrap();
+            for worker in workers {
+                assert!(Arc::ptr_eq(&worker.join().unwrap(), &shared));
+            }
+        });
+    }
 
     #[test]
     fn scan_tracks_writers_and_external_aliases() {

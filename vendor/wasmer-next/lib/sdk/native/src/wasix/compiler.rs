@@ -37,6 +37,9 @@ pub(crate) struct CompilationOwner {
     /// The features packages record for their modules, by the module's hash: they pick a
     /// recorded module's engine.
     recorded: Mutex<HashMap<ContentHash, Features>>,
+    /// A changed engine profile gets its own slot, just like its compiled modules.
+    #[cfg(feature = "sys")]
+    table_analysis: wasix_runtime::TableAnalysisCache,
 }
 impl CompilationOwner {
     /// Engines come from the client's runtime.
@@ -46,6 +49,8 @@ impl CompilationOwner {
             make_engine: Box::new(move |features| runtime.engine(features)),
             fingerprint: String::new(),
             recorded: Mutex::default(),
+            #[cfg(feature = "sys")]
+            table_analysis: Default::default(),
         })
     }
     /// The engines of one command: the runtime's, each passed through `changes`
@@ -72,6 +77,8 @@ impl CompilationOwner {
             }),
             fingerprint,
             recorded: Mutex::default(),
+            #[cfg(feature = "sys")]
+            table_analysis: Default::default(),
         })
     }
     fn engine_with(&self, features: Features) -> anyhow::Result<Engine> {
@@ -385,6 +392,11 @@ fn command_cache(client: &ClientInner) -> Arc<dyn ModuleCache> {
 }
 
 impl Loader for NativeLoader {
+    #[cfg(feature = "sys")]
+    fn table_analysis_cache(&self) -> Option<&wasix_runtime::TableAnalysisCache> {
+        Some(&self.engines.table_analysis)
+    }
+
     fn load<'a>(
         &'a self,
         engine: &'a Engine,
@@ -430,6 +442,7 @@ mod recorded_features {
             }),
             fingerprint: String::new(),
             recorded: Mutex::default(),
+            table_analysis: Default::default(),
         });
         let compiler = Arc::new(WasixCompiler::default());
         let loader = NativeLoader {
@@ -444,6 +457,30 @@ mod recorded_features {
     fn load(loader: &NativeLoader, wasm: &[u8]) -> Result<(), LoadError> {
         let (hint, image) = (Engine::default(), Image::copied(wasm.to_vec()));
         futures::executor::block_on(loader.load_image(&hint, &image)).map(drop)
+    }
+
+    #[test]
+    fn table_analysis_is_owner_local_and_cached_programs_still_run_validation() {
+        let (mut first, _) = loader();
+        let (other, _) = loader();
+        assert!(!std::ptr::eq(
+            first.table_analysis_cache().unwrap(),
+            other.table_analysis_cache().unwrap(),
+        ));
+        let image = Image::shared(Arc::new(wat::parse_str("(module)").unwrap()));
+        let hint = Engine::default();
+        let admit = |loader: &NativeLoader| futures::executor::block_on(loader.load(&hint, &image));
+        let (engine, module) = admit(&first).unwrap();
+        let (again, cached) = admit(&first).unwrap();
+        assert_eq!(engine.id(), again.id());
+        assert_eq!(module.info().id.id(), cached.info().id.id());
+        first.validate = Some(ModuleValidator::new(|_| anyhow::bail!("rejected on reuse")));
+        assert!(
+            admit(&first)
+                .unwrap_err()
+                .to_string()
+                .contains("rejected on reuse")
+        );
     }
 
     /// The engine of a module whose package records its features is picked by the record,
