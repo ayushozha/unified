@@ -54,7 +54,7 @@ fn small_cranelift_pools_preserve_progress_validation_and_traps() {
     use wasmer_engine::{Instance, Module, Store, imports};
     use wasmer_types::TrapCode;
 
-    for limit in [1, 8] {
+    let division_frames = |limit| {
         let mut compiler = wasmer_engine::sys::Cranelift::new();
         compiler.num_threads(NonZero::new(limit).unwrap());
         compiler.debug_info_level(DebugInfoLevel::Source);
@@ -80,9 +80,49 @@ fn small_cranelift_pools_preserve_progress_validation_and_traps() {
             .unwrap();
         let error = div.call(&mut store, 0).unwrap_err();
         assert_eq!(error.trap_code(), Some(TrapCode::IntegerDivisionByZero));
-        assert_eq!(error.trace().len(), 1);
         assert_eq!(div.call(&mut store, 2).unwrap(), 21);
-    }
+        error
+            .trace()
+            .iter()
+            .map(|frame| (frame.func_index(), frame.module_offset()))
+            .collect::<Vec<_>>()
+    };
+
+    // A leaf division can lack an unwind frame on Darwin. Compare against
+    // the unchanged single-worker path, including any source offsets.
+    assert_eq!(division_frames(1), division_frames(8));
+}
+
+#[cfg(all(feature = "cranelift", feature = "wat", not(target_arch = "wasm32")))]
+#[test]
+fn a_small_cranelift_pool_keeps_both_guest_trap_frames() {
+    use std::num::NonZero;
+    use wasmer_engine::{Instance, Module, Store, imports};
+    use wasmer_types::TrapCode;
+
+    let mut compiler = wasmer_engine::sys::Cranelift::new();
+    compiler.num_threads(NonZero::new(8).unwrap());
+    let engine: Engine = compiler.into();
+    let mut store = Store::new(engine);
+    // As in artifact_lifetime, the caller needs the generated unwind records.
+    let module = Module::new(
+        &store,
+        r#"(module
+            (func (export "run") (result i32) i32.const 42)
+            (func $leaf unreachable)
+            (func (export "trap") call $leaf))"#,
+    )
+    .unwrap();
+    let instance = Instance::new(&mut store, &module, &imports! {}).unwrap();
+    let trap = instance
+        .exports
+        .get_typed_function::<(), ()>(&store, "trap")
+        .unwrap();
+    let error = trap.call(&mut store).unwrap_err();
+    assert_eq!(error.trap_code(), Some(TrapCode::UnreachableCodeReached));
+    assert_eq!(error.trace().len(), 2, "{error:?}");
+    assert_eq!(error.trace()[0].func_index(), 1);
+    assert_eq!(error.trace()[1].func_index(), 2);
 }
 
 #[cfg(feature = "llvm")]
