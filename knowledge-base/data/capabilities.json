@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-30T06:35:22Z",
+  "updated_at_utc": "2026-12-30T07:37:09Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -2832,9 +2832,10 @@
       "evidence": [
         "records/INF-09a/02-experiment-and-benchmark.json",
         "records/RT-01e/02-experiment-and-benchmark.json",
-        "records/RT-01l/02-experiment-and-benchmark.json"
+        "records/RT-01l/02-experiment-and-benchmark.json",
+        "records/RT-01n/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01e is a local experiment. Investigate three call regressions and the remaining gap to alpha 5 on callbacks reading host state. RT-01l is a local experiment. Check compiler tiers and native Linux performance before promotion. Recheck the 0.95% regression in the typed addition control. The environment path still took 2.47% longer than alpha 5."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01e is a local experiment. Investigate three call regressions and the remaining gap to alpha 5 on callbacks reading host state. RT-01l is a local experiment. Check compiler tiers and native Linux performance before promotion. Recheck the 0.95% regression in the typed addition control. The environment path still took 2.47% longer than alpha 5. RT-01n is a local experiment. Check 20-argument performance before promotion. It was 3.03% slower than main. The new stack frame uses 16 extra bytes on this macOS build. Verify LLVM and Singlepass."
     },
     {
       "id": "RT-02",
