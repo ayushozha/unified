@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "ENG-06e",
+  "timestamp_utc": "2026-12-30T05:52:35+00:00",
+  "touched_crates": [
+    "wasmer-compiler-cranelift",
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/compiler.rs",
+    "vendor/wasmer-engine/lib/compiler-cranelift/src/config.rs",
+    "vendor/wasmer-engine/lib/engine/tests/module_compilation_progress.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The compiler still creates and drops a private pool per module. One worker remains for modules without code. Saturating arithmetic keeps the bound within the configured maximum.",
+      "verification": "The driver reached sampled peaks of 263.66 MiB physical and 281.08 MiB RSS. Combined parent reached 244.03 and 261.48 MiB. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "No worker state is shared between compilations. Source map generation, cancellation, validation, trap metadata and artifact keys use their existing paths.",
+      "verification": "Single-worker and larger limits covered an abort, completion on retry, import-only and empty modules, invalid Wasm and a division trap with matching frame indices and source offsets. An independent nested trap verified two frames in order. A valid call succeeded after the trap."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The patch adds no unsafe operations or permissions. Existing access checks stay in force.",
+      "verification": "Invalid Wasm was rejected. A runtime division by zero raised the expected trap before a successful retry."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Correctness was checked on macOS arm64 and both Linux guests.",
+      "verification": "Linux arm64 and x86_64 each passed 197 engine checks under QEMU. Only macOS has native timings."
+    },
+    "compiler_tier_compatibility": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Only the native Cranelift backend changes.",
+      "verification": "Cranelift passed. LLVM and Singlepass remain unverified."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The num_threads setting remains the upper bound for the private pool. Small modules can use fewer workers. Other parallel iterators outside the pool are unchanged. Public types and binary interfaces are unchanged.",
+      "verification": "The Rust release checks passed. Separate C API and WASIX checks remain outstanding."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Compiling counter took 195.93 µs, 78.27% less time than the combined parent at 901.63 µs. Alpha 5 took 910.03 µs and Wasmer 7.6 took 385.16 µs. All six small labels were faster than all three baselines. The median across those labels fell from 910.01 to 204.48 µs versus the combined parent. The 11.56 ms argon2 result was inconclusive versus that parent and alpha 5, and 7.28% slower than 7.6.",
+      "verification": "The primary case had p50, p95 and p99 batch averages of 194.77, 207.93, 230.25 µs, respectively. Combined parent measured 903.53, 948.04, 982.28 µs. Individual compilation tails remain unmeasured."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This isolated branch starts from main. There is no persistent state to migrate.",
+      "verification": "The complete source and test diff applied in reverse using git apply --reverse --check. No rollback was executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine --lib --test function_env --test async_allocations --test import_function --test instance --test call_wrapper --test dynamic_function_results --test typed_functions --test host_call_stack",
+      "passed": true,
+      "summary": "98 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --release --locked -p wasmer-engine --test async_contract --test async_owning_thread --test async_activation --test interrupt_async --test async_regressions --test async_allocations",
+      "passed": true,
+      "summary": "96 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine -p wasmer-vm --lib --tests --no-fail-fast",
+      "passed": true,
+      "summary": "Full native release suites for the engine and VM passed 460 checks with 0 ignored. These checks overlap the targeted suites."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --release --locked --offline -p wasmer-compiler-cranelift --lib worker_count_respects_code_objects_and_configured_limit",
+      "passed": true,
+      "summary": "One compiler test passed."
+    },
+    {
+      "command": "git diff 2cff8de29af3993493ab646fd029f4b62b29ae37...868d592fab58086b1e08f58c42b0765d705c101b | git apply --reverse --check",
+      "passed": true,
+      "summary": "The complete isolated code and test diff applied in reverse without writing files."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh aarch64 engine widthok",
+      "passed": true,
+      "summary": "Linux aarch64 passed 197 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh x86_64 engine widthok",
+      "passed": true,
+      "summary": "Linux x86_64 passed 197 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    }
+  ],
+  "revert_strategy": "With a clean isolated branch, stage a rollback using git revert --no-commit 2cff8de29af3993493ab646fd029f4b62b29ae37..HEAD. After an eventual merge revert the merge commit against its first parent.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}
