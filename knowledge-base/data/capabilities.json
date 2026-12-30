@@ -4154,7 +4154,8 @@
         "vendor/wasmer-next/lib/wasix/dylink/src/runtime/forward.rs",
         "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
         "vendor/wasmer-next/lib/wasix/dylink/src/runtime/mod.rs",
-        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty_scope.py"
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty_scope.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_lists.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
@@ -4167,9 +4168,10 @@
         "records/INT-02k/02-experiment-and-benchmark.json",
         "records/INT-02l/02-experiment-and-benchmark.json",
         "records/INT-02r/02-experiment-and-benchmark.json",
-        "records/INT-02n/02-experiment-and-benchmark.json"
+        "records/INT-02n/02-experiment-and-benchmark.json",
+        "records/INT-02m/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter. Native WASIX reuses one immutable executable scan per compilation owner. Dynamic libraries still require separate preparation. Native SDK clients share immutable library preparation within 64 MiB of charged entries. New clients still pay for compilation and preparation. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout. The local lookup experiment skips the Python callback only before the first external grant."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter. Native WASIX reuses one immutable executable scan per compilation owner. Dynamic libraries still require separate preparation. Native SDK clients share immutable library preparation within 64 MiB of charged entries. New clients still pay for compilation and preparation. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout. The local lookup experiment skips the Python callback only before the first external grant. The optional compiler reduces temporary integer lists over a single unfiltered range. Other list operations still use WASIX."
     },
     {
       "id": "INT-03",

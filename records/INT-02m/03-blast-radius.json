@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02m",
+  "timestamp_utc": "2026-12-30T02:34:16+00:00",
+  "touched_crates": [
+    "wasmer-rl-python"
+  ],
+  "touched_files": [
+    "vendor/wasmer-next/lib/sdk/rl-python/compiled.md",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_lists.py"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "List storage is private to a fresh world. The 32-page limit includes the length and any shared empty tuple. A full row must fit before any column is stored. Large ranges can still pay the interpreter fallback cost.",
+      "verification": "Read scalar, tuple and empty tuple bytes from snapshots. Check the exact one-page limit and the next rejected append. Check that a new world starts empty."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only the comprehension element can see its private induction local. Every reduction resets the count. Successful assignments publish only after the entire call.",
+      "verification": "All 600 signed-range and binding checks passed on each of two builds. A false assertion after an increment preserved a single increment and kept the iterator out of the global scope."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "No imports, dynamically supplied identifiers, callbacks or Python bytecode execution on the host. The original source length, syntax limits and fuel budget remain.",
+      "verification": "Changing grants, shadowed builtins, rejected element calls, mixed effects, traps and fuel exhaustion are covered by the compiler tests."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The code emits portable Wasm operations on fixed-width integers. Platform results are limited to ARM64 macOS.",
+      "verification": "Checked the same Python change on the unchanged macOS native extension and the optimized native build. Linux x86_64 and Linux arm64 remain untested."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The existing Program path selects Cranelift with fuel. No backend, ABI or instruction accounting changes.",
+      "verification": "All listed tests exercised the existing Program API. LLVM and Singlepass were not tested."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Only the optional integer compiler accepts new source forms. The default WASIX adapter and public checkout contract remain unchanged.",
+      "verification": "The installed Python manifests differ only in _numeric.py. Both sides use a byte-identical native extension."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The first use includes compilation. A failed guard or trap may add speculative work before the ordinary WASIX feed. Measurements include two unmodified tuple programs and six separate controls.",
+      "verification": "The original programs each had six first uses and 30 subsequent checkouts. The six controls had four first uses and 48 subsequent checkouts each."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The work changes no persisted state or public ABI. Existing signed integer, callback and record paths remain available.",
+      "verification": "The binary diff from the base through a0b67e6c passed git apply --reverse --check."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "tools/sdk-tests.sh listmain tests/test_compiled_lists.py tests/test_compiled.py tests/test_compiled_loops.py tests/test_compiled_records.py",
+      "passed": true,
+      "summary": "79 passed using the frozen installed extension."
+    },
+    {
+      "command": "tools/sdk-tests.sh listfast tests/test_compiled_lists.py tests/test_compiled.py tests/test_compiled_loops.py tests/test_compiled_records.py",
+      "passed": true,
+      "summary": "79 passed using the frozen installed extension."
+    },
+    {
+      "command": "PYTHONPATH=sdk/listmain python3.14 -B tools/list-properties.py listmain",
+      "passed": true,
+      "summary": "All 600 result and persisted-binding checks agreed with Python."
+    },
+    {
+      "command": "PYTHONPATH=sdk/listfast python3.14 -B tools/list-properties.py listfast",
+      "passed": true,
+      "summary": "All 600 result and persisted-binding checks agreed with Python."
+    },
+    {
+      "command": "python -m pytest tests/test_compiled_lists.py",
+      "passed": true,
+      "summary": "The test-only edit at 9178316f passed all 11 checks on frozen jointfinal in 9.67 seconds. Ruff and the 110-column format check passed. The measured Python source is unchanged from b2f22ae1."
+    }
+  ],
+  "revert_strategy": "From this isolated branch, run git diff --binary 2cff8de2 HEAD | git apply --reverse --index. After a non-fast-forward merge, use git revert -m 1 <merge_sha>.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}

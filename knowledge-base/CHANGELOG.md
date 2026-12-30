@@ -189,3 +189,8 @@ The ten-pass follow-up used the same binaries. R alone lowered warm open from 42
 `feat/int-02n-scope-lookups` delays the guest's missing-name hook until the first feed that grants an external name. The jointfinal native build with this change passed 52 checks. The same 10 new controls also passed on unmodified main. INT-02 keeps its existing status.
 
 [Nine isolated controls](../records/INT-02n/03-blast-radius.md) showed 34.4–36.6% lower median times on four loops that call builtins before any grant. The five other comparisons were inconclusive. The native binary was identical on both sides.
+## 2026-12-29 · INT-02m · Local list reduction experiment
+
+`feat/int-02m-list-reductions` adds bounded temporary list reductions to the optional Monty compiler. Both the main native extension and the experimental build passed all 79 compiler tests and all 600 independent result and variable binding checks. INT-02 keeps its existing status.
+
+On the unchanged main native extension, repeat checkouts for the original empty tuple and pair programs took 314 µs and 619 µs at the median. They beat both Monty versions on first and repeat checkouts. [The measurements](../records/INT-02m/03-blast-radius.md) separate those two programs from the six independent controls.
