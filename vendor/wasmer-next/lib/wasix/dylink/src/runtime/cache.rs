@@ -54,19 +54,24 @@ impl SourceKey {
 pub(super) enum Key {
     Main(String, bool),
     Side(SourceKey, EngineId, bool),
+    // Exact generated code, including signatures, slots and table limits.
+    Forward(EngineId, String, Arc<[u8]>),
 }
 
 impl Key {
-    fn heap_bytes(&self) -> usize {
-        match self {
+    fn entry_bytes(&self) -> usize {
+        let heap = match self {
             Self::Main(id, _) => id.capacity(),
             Self::Side(..) => 0,
-        }
+            Self::Forward(_, profile, bytes) => profile.capacity().saturating_add(bytes.len()),
+        };
+        size_of::<(Self, Resident, Payload)>().saturating_add(heap)
     }
 }
 
 pub(super) enum Payload {
     Library(Box<Library>),
+    Forward(Box<Module>),
 }
 
 struct Resident {
@@ -141,6 +146,7 @@ pub(super) fn memory_styles(engine: &Engine, library: &Library) -> Option<Vec<Me
 /// still use their own references to the parsed state.
 pub struct DylinkCache {
     shared: Arc<Shared>,
+    forwarders: bool,
 }
 
 impl std::fmt::Debug for DylinkCache {
@@ -156,6 +162,7 @@ impl DylinkCache {
     /// Creates an empty cache. A positive idle timeout starts its expiry worker.
     pub fn new(config: DylinkCacheConfig) -> Self {
         let cache = Self {
+            forwarders: false,
             shared: Arc::new(Shared {
                 config,
                 state: Mutex::default(),
@@ -169,6 +176,37 @@ impl DylinkCache {
             std::thread::spawn(move || expire_idle(&shared, idle));
         }
         cache
+    }
+
+    /// Reuse validated, generated forwarder modules within this native cache's
+    /// byte budget. Each Store still creates its own instance and table imports.
+    pub fn with_forwarders(mut self) -> Self {
+        self.forwarders = true;
+        self
+    }
+
+    pub(super) fn forwarder(&self, engine: &Engine, bytes: &[u8]) -> Result<Option<Module>> {
+        if !self.forwarders
+            || !self.enabled()
+            || !engine.is_sys()
+            || bytes.len() > self.shared.config.max_bytes
+        {
+            return Ok(None);
+        }
+        let key = Key::Forward(engine.id(), engine.deterministic_id(), Arc::from(bytes));
+        let value = self.get_or_prepare(key, None, || {
+            let module = Module::new(engine, bytes).map_err(super::failure)?;
+            // Decline retention if the engine cannot account for this native image.
+            let size = module
+                .sys_artifact()
+                .and_then(|artifact| artifact.size().ok())
+                .map(|size| size.saturating_add(size_of::<Module>()));
+            Ok((Payload::Forward(Box::new(module)), size))
+        })?;
+        match value.as_ref() {
+            Payload::Forward(module) => Ok(Some((**module).clone())),
+            Payload::Library(_) => Err(super::failure("expected a forwarder module")),
+        }
     }
 
     /// Takes a snapshot of preparation counters and current resident entries.
@@ -215,13 +253,20 @@ impl DylinkCache {
         if !self.enabled() {
             return prepare();
         }
+        let budget = self
+            .shared
+            .config
+            .max_bytes
+            .saturating_sub(key.entry_bytes());
         let value = self.get_or_prepare(key, owner, || {
-            let library = prepare()?;
-            let bytes = library.retained_bytes();
+            let mut library = prepare()?;
+            let bytes = library.prepare_for_cache(budget);
             Ok((Payload::Library(Box::new(library)), Some(bytes)))
         })?;
-        let Payload::Library(library) = value.as_ref();
-        Ok((**library).clone())
+        match value.as_ref() {
+            Payload::Library(library) => Ok((**library).clone()),
+            Payload::Forward(_) => Err(super::failure("expected library metadata")),
+        }
     }
 
     fn get_or_prepare(
@@ -285,9 +330,8 @@ impl DylinkCache {
         state.flights.remove(&key);
         let (value, bytes) = output?;
         let value = Arc::new(value);
-        if let Some(bytes) = bytes.map(|bytes| {
-            bytes.saturating_add(size_of::<(Key, Resident, Payload)>() + key.heap_bytes())
-        }) && bytes <= config.max_bytes
+        if let Some(bytes) = bytes.map(|bytes| bytes.saturating_add(key.entry_bytes()))
+            && bytes <= config.max_bytes
             && config.time_to_idle != Some(Duration::ZERO)
         {
             while state.stats.bytes > config.max_bytes - bytes

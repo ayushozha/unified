@@ -65,7 +65,7 @@ use std::{
 pub use shared_buffer::OwnedBuffer;
 #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
 pub use wasix_dylink::{DylinkCache, DylinkCacheConfig, DylinkCacheStats};
-pub use wasix_exec::table_analysis::TableAnalysis;
+pub use wasix_exec::table_analysis::{TableAnalysis, TableAnalysisCache};
 use wasix_exec::{Abis, Wasixv2};
 pub use wasix_exec::{
     Abort, Compile, ExecEnv, ExecError, Image, ImageId, InstanceAttachment, InstantiationHook,

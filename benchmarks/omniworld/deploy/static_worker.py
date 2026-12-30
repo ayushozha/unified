@@ -37,13 +37,26 @@ def verify_binary(exe, target):
         raise ValueError("expected a statically linked program without a loader or shared libraries")
 
 
-def build(target):
+def build(target, issuer=None, deployment=None):
+    if (issuer is None) != (deployment is None):
+        raise ValueError("supply both the issuer public key and the deployment name")
+    env = os.environ.copy()
+    for key in ("UNIFIED_BYOC_ISSUER", "UNIFIED_BYOC_DEPLOYMENT"):
+        env.pop(key, None)
+    features = []
+    if issuer is not None:
+        from issue_license import check_deployment, issuer_key
+
+        env["UNIFIED_BYOC_DEPLOYMENT"] = check_deployment(deployment)
+        env["UNIFIED_BYOC_ISSUER"] = issuer_key(issuer)
+        features = ["--features", "byoc"]
     output = subprocess.run(
         [
             "cargo",
             "+nightly",
             "rustc",
             "--locked",
+            *features,
             "--release",
             "--target",
             target,
@@ -55,6 +68,7 @@ def build(target):
             "target-feature=+crt-static",
         ],
         cwd=ENGINE,
+        env=env,
         check=True,
         text=True,
         stdout=subprocess.PIPE,
@@ -118,5 +132,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=MACHINES)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--issuer", type=Path, help="Ed25519 public key for an offline licensed worker")
+    parser.add_argument("--deployment", help="deployment name to bind into the licensed worker")
     args = parser.parse_args()
-    package(args.target, build(args.target), Path(os.environ["UNIFIED_OMNI_FIXTURES"]), args.destination)
+    package(
+        args.target,
+        build(args.target, args.issuer, args.deployment),
+        Path(os.environ["UNIFIED_OMNI_FIXTURES"]),
+        args.destination,
+    )

@@ -94,11 +94,7 @@ pub fn resolve_imports(
         .iter()
         .filter(|(_, import_index)| !matches!(import_index, ImportIndex::Tag(_)))
     {
-        let ResolvedImport {
-            resolved,
-            import_extern,
-            extern_type,
-        } = resolve_import(module, imports, context, import_key, import_index)?;
+        let resolved = resolve_import(module, imports, context, import_key, import_index)?;
         match *resolved {
             VMExtern::Function(handle) => {
                 let f = handle.get_mut(context);
@@ -141,7 +137,10 @@ pub fn resolve_imports(
                             return Err(LinkError::Import(
                                 import_key.module.to_string(),
                                 import_key.field.to_string(),
-                                ImportError::IncompatibleType(import_extern, extern_type),
+                                ImportError::IncompatibleType(
+                                    get_extern_from_import(module, import_index),
+                                    get_extern_type(context, resolved),
+                                ),
                             ));
                         }
 
@@ -233,11 +232,7 @@ pub fn resolve_tags(
         .iter()
         .filter(|(_, import_index)| matches!(import_index, ImportIndex::Tag(_)))
     {
-        let ResolvedImport {
-            resolved,
-            import_extern,
-            extern_type,
-        } = resolve_import(module, imports, context, import_key, import_index)?;
+        let resolved = resolve_import(module, imports, context, import_key, import_index)?;
         match *resolved {
             VMExtern::Tag(handle) => {
                 let t = handle.get(context);
@@ -257,7 +252,10 @@ pub fn resolve_tags(
                             return Err(LinkError::Import(
                                 import_key.module.to_string(),
                                 import_key.field.to_string(),
-                                ImportError::IncompatibleType(import_extern, extern_type),
+                                ImportError::IncompatibleType(
+                                    get_extern_from_import(module, import_index),
+                                    get_extern_type(context, resolved),
+                                ),
                             ));
                         }
 
@@ -295,30 +293,36 @@ pub fn resolve_tags(
     Ok(tags.into_boxed_slice())
 }
 
-struct ResolvedImport<'a> {
-    resolved: &'a VMExtern,
-    import_extern: ExternType,
-    extern_type: ExternType,
-}
-
 #[allow(clippy::result_large_err)]
 fn resolve_import<'a>(
     module: &ModuleInfo,
     imports: &'a [VMExtern],
-    context: &mut StoreObjects,
+    context: &StoreObjects,
     import: &wasmer_types::ImportKey,
     import_index: &ImportIndex,
-) -> Result<ResolvedImport<'a>, LinkError> {
-    let import_extern = get_extern_from_import(module, import_index);
-    let resolved = if let Some(r) = imports.get(import.import_idx as usize) {
-        r
-    } else {
+) -> Result<&'a VMExtern, LinkError> {
+    let Some(resolved) = imports.get(import.import_idx as usize) else {
         return Err(LinkError::Import(
             import.module.to_string(),
             import.field.to_string(),
-            ImportError::UnknownImport(import_extern),
+            ImportError::UnknownImport(get_extern_from_import(module, import_index)),
         ));
     };
+    // Function compatibility is exact equality in ExternType::is_compatible_with.
+    // Compare both lists in place before building owned types for diagnostics.
+    if let (ImportIndex::Function(index), VMExtern::Function(handle)) = (import_index, resolved) {
+        let expected = module
+            .functions
+            .get(*index)
+            .and_then(|signature| module.signatures.get(*signature))
+            .ok_or_else(|| {
+                LinkError::Resource(format!("Missing signature for function {index:?}"))
+            })?;
+        if expected == &handle.get(context).signature {
+            return Ok(resolved);
+        }
+    }
+    let import_extern = get_extern_from_import(module, import_index);
     let extern_type = get_extern_type(context, resolved);
     let runtime_size = get_runtime_size(context, resolved);
     if !extern_type.is_compatible_with(&import_extern, runtime_size) {
@@ -328,9 +332,5 @@ fn resolve_import<'a>(
             ImportError::IncompatibleType(import_extern, extern_type),
         ));
     }
-    Ok(ResolvedImport {
-        resolved,
-        import_extern,
-        extern_type,
-    })
+    Ok(resolved)
 }

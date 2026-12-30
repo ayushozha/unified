@@ -141,7 +141,78 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 | 2026-12-23 | `feat/acc-03-cpu-governor` | `ACC-03` (`Not Implemented -> Implemented`) | Added `wlk-cpu-governor` and `wasmer-rolloutd`: topology and GPU-affinity discovery, a pure reserve planner, a cgroup v2 writer that freezes the pool when limits are not granted, and a pressure loop. In a 4-CPU Linux guest a reserved workload kept 99% of its speed beside 8 busy threads, against 42% unprotected; `nice 19` and `cpu.weight=1` did as well at less cost to the pool. A plan takes 9.9 µs at p50 for a 224-thread, 8-GPU machine. GPU discovery is tested on fixtures only; NCCL starvation is not measured. |
 | 2026-12-22 | `feat/rl-16-multi-agent-switch` | `RL-16` (`Partially Implemented` to `Implemented`) | Added multi-agent environments: each agent and a referee run in their own sandbox and network namespace on one virtual switch and reach only granted peers and ports. A seed fixes message order; failed agents are truncated and the others go on. `wasmer_rl.multi_agent` follows PettingZoo's parallel and turn-based APIs. With 64 agents, seeded steps ran at 240/s on the switch and 176/s over host loopback, and a message took 9.1 µs against 24.5 µs at p50, on a contended machine. |
 | 2026-12-23 | Local `feat/acc-01-inference-bridge` | `ACC-01` (`Not Implemented -> Implemented`) | Added `wasmer-inference-bridge`, which parks worlds on one OpenAI-compatible server. All 23 tests passed, including 12,000 worlds parked at once and 1,000 Wasm worlds. On a stand-in server with 30,000 worlds it lost no request and answered 8,873/s with 1,964 HTTP calls. A plain client behind a semaphore answered 9,208/s with 30,000 calls and less memory. Real vLLM, SGLang and GPUs were not measured. |
+| 2026-12-29 | Local `feat/rt-01f-import-resolution` | `RT-01f` (RT-01 status unchanged) | Borrowing import names cut setup time by 28.47%, 30.19% and 29.39% against main at 10, 100 and 1,000 imports. Check Linux and other compiler tiers before promoting borrowed name lookup. |
+| 2026-12-29 | Local `feat/rt-01g-import-signatures` | `RT-01g` (RT-01 status unchanged) | Comparing exact function signatures by reference cut setup time by 18.86%, 20.13% and 19.47% against main at 10, 100 and 1,000 imports. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. |
+| 2026-12-29 | Local `feat/rt-01h-typed-async-owner` | `RT-01h` (RT-01 status unchanged) | Sharing the registered environment reduced time for 10,000 ready async imports from 163.54 to 148.33 µs (9.30%). Ready deferred imports fell from 86.18 to 69.95 µs (18.82%). Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. |
+| 2026-12-29 | Local `feat/rt-01i-bounded-first-poll` | `RT-01i` (RT-01 status unchanged) | With RT-01h, 10,000 ready async imports under call took 96.95 µs, down 34.64% from 148.33 µs on RT-01h alone, 40.72% from 163.54 µs on main and 22.53% from 125.14 µs on alpha 5. Check Linux and other compilers. Investigate the slower suspendable and synchronous control rows before promotion. |
+| 2026-12-29 | Local `feat/rt-01k-typed-future` | `RT-01k` (RT-01 status unchanged) | On 10,000 ready imports through call_async, the modified build took 142.36 µs and the combined parent took 149.37 µs (4.69% less time). Alpha 5 took 124.30 µs. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5. |
+| 2026-12-29 | Local `feat/rt-01j-deferred-drop` | `RT-01j` (RT-01 status unchanged) | With RT-01h, 10,000 ready deferred imports under call took 58.62 µs, down 16.21% from 69.95 µs on RT-01h alone and 31.98% from 86.18 µs on main. The call_async case improved 13.98% against RT-01h. Check Linux and other compilers. Deferred calls still trailed alpha 5 and one control regressed against main. |
+| 2026-12-29 | Local `feat/rt-01e-sync-host` | `RT-01e` (RT-01 status unchanged) | A typed callback reading host state fell from 9.731 to 7.270 ns on the native stack and from 7.571 to 5.171 ns on the Wasm stack. Investigate three call regressions and the remaining gap to alpha 5 on callbacks reading host state. |
+| 2026-12-29 | Local `feat/rt-01l-dynamic-arguments` | `RT-01l` (RT-01 status unchanged) | One dynamic import took 28.684 ns, compared with 30.535 ns for the combined parent (6.06% less time). Alpha 5 took 28.225 ns. Check compiler tiers and native Linux performance before promotion. Recheck the 0.95% regression in the typed addition control. The environment path still took 2.47% longer than alpha 5. |
+| 2026-12-29 | Local `feat/rt-01n-call-buffer` | `RT-01n` (RT-01 status unchanged) | A two-input addition through Function::call took 36.720 ns, compared with 41.094 ns for the RT-01l parent (10.64% less time). Alpha 5 took 38.677 ns. Check 20-argument performance before promotion. It was 3.03% slower than main. The new stack frame uses 16 extra bytes on this macOS build. Verify LLVM and Singlepass. |
+| 2026-12-29 | Local `feat/eng-06e-compiler-width` | `ENG-06e` (ENG-06 status unchanged) | Compiling counter took 195.93 µs, 78.27% less time than the combined parent at 901.63 µs. Alpha 5 took 910.03 µs and Wasmer 7.6 took 385.16 µs. Check compiler tiers and native Linux performance before promotion. Six tiny labels improved. The 16 to 1024 function sweep showed no clear default gain. The zero-frame division trap also reproduced on unchanged main. |
+| 2026-12-29 | Local `feat/eng-06g-stage-width` | `ENG-06g` (ENG-06 status unchanged) | Steady-state compilation of the counter module changed from 196.44 to 176.22 µs (-10.29%, win). Check compiler tiers and native Linux performance before promotion. Keep the 19-input memory increase visible. The median sampled process peak rose by 2.28 MiB of footprint and 2.34 MiB of resident memory. |
+| 2026-12-30 | Local `feat/rt-01o-memory-warnings` | `RT-01o` (RT-01 status unchanged) | Moving warning formatting into cold functions reduced a 24-byte read from 1.878 to 1.595 ns on main (15.08%) and from 1.934 to 1.597 ns on the combined build (17.45%). A 256-byte read against alpha 5 and both large frame copies remain inconclusive in the official test. Rejected requests cost another 0.70–0.88 ns against main in a separate boundary test. The existing Singlepass failure keeps the gate closed. |
 
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02i · Share an offline Python client within a pool
+
+2026-12-29 · Local branch `feat/int-02i-python-pool`
+
+A fresh WASIX sandbox can reuse modules compiled by an earlier checkout. In [30 warm checkouts per build](../records/INT-02i/02-experiment-and-benchmark.json), a session with six feeds took 182 ms at the median, down from 1,229 ms. Cold startup remained around 1.2 seconds. Separate workspaces, grants and callback recordings remain per checkout. The INT-02 capability status is unchanged.
+## INT-02j · Reuse table analysis for one immutable executable
+
+2026-12-29 · Local branch `feat/int-02j-image-analysis`
+
+The native SDK can reuse a scan of the same executable while checking validation and instantiation hooks on every launch. In [30 warm checkouts per build](../records/INT-02j/02-experiment-and-benchmark.json), median opening time fell from 172.57 to 146.03 ms. Both releases used the same Python pool. Cold launches remained around 1.2 seconds. No capability status changed.
+## INT-02k · Share library preparation within a native SDK client
+
+2026-12-29 · Local branch `feat/int-02k-sdk-dylink`
+
+With the same Python pool and executable analysis, median warm opening time fell from 146.03 to 71.86 ms. Complete checkout time fell from 155.46 to 79.18 ms. The baseline ran about 85 minutes earlier. Later feeds showed no clear change and the first open remained around 1.2 seconds. [Release evidence](../records/INT-02k/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.
+## INT-02l · Reuse compiled forwarding modules
+
+2026-12-29 · Local branch `feat/int-02l-forwarders`
+
+With library reuse on both sides, median time to open a warm Python sandbox fell from 71.86 to 47.95 ms. A complete checkout fell from 79.18 to 54.72 ms. Median physical footprint after 16 sessions rose by 14.35 MiB. The first open remained around 1.2 seconds. [Release evidence](../records/INT-02l/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.
+## INT-02r · Reuse a checked table layout on matching library copies
+
+2026-12-30 · Local branch `feat/int-02r-slot-layout`
+
+Warm open p50 fell from 40.92 to 37.93 ms and complete checkout from 47.81 to 44.35 ms. Warm open and complete checkout medians decreased in all six passes. The changes cleared the comparison rule for both phases. No later-feed speedup was established. Median footprint after 16 sessions moved from 479.16 to 473.84 MiB and RSS from 690.71 to 678.66 MiB. These are process observations. See the [measurement record](../records/INT-02r/02-experiment-and-benchmark.json).
+
+The ten-pass follow-up used the same binaries. R alone lowered warm open from 42.20 to 39.07 ms, a 7.41% reduction. The open result repeated. Full checkout moved from 49.26 to 46.07 ms. Its earlier clear win did not repeat. Q and R together lowered warm open from 42.20 to 37.87 ms and full checkout from 49.26 to 44.86 ms. Against R alone, adding Q reduced open by 3.07% and full time by 2.64%. All ten medians improved for both phases against either control. Cold open was lower in only five of ten combined runs against either control.
+## 2026-12-30 · INT-02n · Local lookup experiment
+
+`feat/int-02n-scope-lookups` delays the guest's missing-name hook until the first feed that grants an external name. The jointfinal native build with this change passed 52 checks. The same 10 new controls also passed on unmodified main. INT-02 keeps its existing status.
+
+[Nine isolated controls](../records/INT-02n/03-blast-radius.md) showed 34.4–36.6% lower median times on four loops that call builtins before any grant. The five other comparisons were inconclusive. The native binary was identical on both sides.
+## 2026-12-29 · INT-02m · Local list reduction experiment
+
+`feat/int-02m-list-reductions` adds bounded temporary list reductions to the optional Monty compiler. Both the main native extension and the experimental build passed all 79 compiler tests and all 600 independent result and variable binding checks. INT-02 keeps its existing status.
+
+On the unchanged main native extension, repeat checkouts for the original empty tuple and pair programs took 314 µs and 619 µs at the median. They beat both Monty versions on first and repeat checkouts. [The measurements](../records/INT-02m/03-blast-radius.md) separate those two programs from the six independent controls.
+
+## 2026-12-30 · INT-02o · Local persistent integer list experiment
+
+`feat/int-02o-session-lists` adds one named list per feed to the optional integer compiler. Each append and ordered reduction runs on the full list in a fresh Wasm page. Larger lists and aliases stay in WASIX. The existing INT-02 status is unchanged.
+
+[The six-round density comparison](../records/INT-02o/03-blast-radius.md) measured median updates of 16.96 µs against 96.62 µs on the previous combined build. The same 32 active sessions used 23.34 MiB of physical memory and 45.73 MiB of RSS. Checkout p95 remained slower than both Monty versions on all six separate interaction controls.
+## 2026-12-30 · INT-02p · Local Unicode indexing experiment
+
+`feat/int-02p-checked-strings` materializes literal-derived text in one page of guest memory. Checked integer loops can index Unicode code points and call `ord` and `len`. The adapter checks the full JSON request before committing text and later scalar writes. The existing INT-02 status is unchanged.
+
+Six additional text controls beat both Monty versions on repeated checkouts. Four recovered the initial cost against 1.7.0 and three against 1.8.0b.4 by checkout 13. A later slice still starts WASIX. [Measured results](../records/INT-02p/03-blast-radius.md)
+## 2026-12-30 · INT-02s · Conditional text updates
+
+`feat/int-02s-conditional-text` checks one integer comparison at a time and allows in-place guest writes for unaliased, literal-derived text. A skipped branch cannot introduce a new variable. Each executed store consumes guest fuel. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated conditional workloads. Only the growing-index case recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02s/03-blast-radius.md)
+## 2026-12-30 · INT-02t · Temporary dictionary counts
+
+`feat/int-02t-dictionary-reductions` evaluates each integer key and value in a single private table inside the optional compiler. Duplicate keys replace earlier values. The generator variable stays private and the table never leaves the guest. The existing INT-02 status is unchanged.
+
+The combined conditional and dictionary build beat both Monty versions on four repeated dictionary workloads. None recovered its first-use cost within 13 checkouts. [Measured results](../records/INT-02t/03-blast-radius.md)

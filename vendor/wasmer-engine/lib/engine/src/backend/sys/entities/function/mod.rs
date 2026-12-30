@@ -10,7 +10,9 @@ use crate::{
     AsyncEnv, AsyncHostFunction, Deferred, PollScope, PollStore, ReturnsDeferred, ReturnsFuture,
     WithSlice,
     entities::function::deferred::DeferredState,
-    sys::async_runtime::{FutureBlock, HostWait, take_host_result, wait_for_host_future},
+    sys::async_runtime::{
+        FutureBlock, HostWait, poll_on_stack, take_host_result, wait_for_host_future,
+    },
 };
 use crate::{
     BackendFunction, CallWrapper, FunctionEnv, FunctionEnvMut, FunctionType, HostFunction,
@@ -21,7 +23,7 @@ use crate::{
     utils::{FromToNativeWasmType, IntoResult, NativeWasmTypeInto, WasmTypeList},
     vm::{VMExtern, VMExternFunction},
 };
-use smallvec::{SmallVec, smallvec};
+use smallvec::SmallVec;
 use std::panic::{self, AssertUnwindSafe};
 use std::{
     any::Any,
@@ -42,10 +44,9 @@ use wasmer_vm::{
 };
 use wasmer_vm::{Trap, TrapCode, interrupt_registry, raise_lib_trap};
 
-/// The values of a synchronous call (its arguments and results, raw or not,
-/// and the types of its results), inline for as many as most signatures
-/// have, so that a call does not allocate for them.
-type InlineValues<T> = SmallVec<[T; 8]>;
+/// Keep the values and result types of common synchronous calls on the stack.
+const INLINE_VALUE_CAPACITY: usize = 8;
+type InlineValues<T> = SmallVec<[T; INLINE_VALUE_CAPACITY]>;
 
 /// The results of an async import as its trampoline takes them, inline for
 /// the usual few, so that a call does not allocate for them.
@@ -97,20 +98,32 @@ impl Function {
             unsafe {
                 let mut store_wrapper = StoreContext::get_current(store_id);
                 let mut store_mut = store_wrapper.as_mut();
-                let mut args = InlineValues::<Value>::new();
-                for (i, ty) in func_ty.params().iter().enumerate() {
-                    args.push(Value::from_raw(
-                        &mut store_mut,
-                        *ty,
-                        values_vec.add(i).read_unaligned(),
-                    ));
-                }
+                let mut read =
+                    |i, ty| Value::from_raw(&mut store_mut, ty, values_vec.add(i).read_unaligned());
+                // Keep each call's arguments local across re-entry. Empty and
+                // single-argument calls need no SmallVec.
+                let single;
+                let mut many;
+                let args: &[Value] = match func_ty.params() {
+                    [] => &[],
+                    [ty] => {
+                        single = [read(0, *ty)];
+                        &single
+                    }
+                    params => {
+                        many = InlineValues::<Value>::new();
+                        for (i, ty) in params.iter().enumerate() {
+                            many.push(read(i, *ty));
+                        }
+                        &many
+                    }
+                };
                 let env = env::FunctionEnvMut {
                     store_mut,
-                    func_env: func_env.clone(),
+                    func_env: std::borrow::Cow::Borrowed(&func_env),
                 }
                 .into();
-                let result = func(env, &args);
+                let result = func(env, args);
                 HostCallOutcome::Ready(result, store_wrapper)
             }
         };
@@ -363,9 +376,9 @@ impl Function {
         let func_ptr = <F as AsyncHostTrampolines<T, Args, Rets, Kind>>::function_callback(&func);
         // Its future may suspend the coroutine the call came from, which it
         // must do from the native stack: it always runs there.
-        let host_data = Box::new(StaticFunction {
+        let host_data = Box::new(AsyncFunction {
             store_id: store.objects_mut().id(),
-            env: env.clone(),
+            env: Rc::new(env.clone()),
             func: <F as AsyncHostTrampolines<T, Args, Rets, Kind>>::into_host(func),
             on_native_stack: AtomicBool::new(true),
         });
@@ -434,12 +447,22 @@ impl Function {
             )));
         }
 
-        let mut values_vec: InlineValues<RawValue> =
-            smallvec![RawValue::from(0i32); max(params.len(), signature.results().len())];
+        // The trampoline overwrites the arguments with the results. Borrow
+        // the final buffer directly so a short call need not move a SmallVec.
+        let slots = max(params.len(), signature.results().len());
+        let zero = RawValue::from(0i32);
+        let mut inline;
+        let mut spilled;
+        let values: &mut [RawValue] = if slots <= INLINE_VALUE_CAPACITY {
+            inline = [zero; INLINE_VALUE_CAPACITY];
+            &mut inline[..slots]
+        } else {
+            spilled = vec![zero; slots];
+            &mut spilled
+        };
 
-        // Store the argument values into `values_vec`.
         let param_tys = signature.params().iter();
-        for ((arg, slot), ty) in params.iter().zip(&mut values_vec).zip(param_tys) {
+        for ((arg, slot), ty) in params.iter().zip(values.iter_mut()).zip(param_tys) {
             if arg.ty() != *ty {
                 let param_types = format_types_for_error_message(params);
                 return Err(RuntimeError::new(format!(
@@ -461,8 +484,8 @@ impl Function {
         let result_types: InlineValues<Type> = signature.results().iter().copied().collect();
 
         // Invoke the call
-        self.call_wasm_raw(store, wrapper, trampoline, &mut values_vec)?;
-        Ok(unsafe { results_from_raw(store, &result_types, &values_vec) })
+        self.call_wasm_raw(store, wrapper, trampoline, values)?;
+        Ok(unsafe { results_from_raw(store, &result_types, values) })
     }
 
     /// Calls the function with its arguments in `params`, which must also have
@@ -655,6 +678,9 @@ impl Function {
     }
 
     pub(crate) unsafe fn from_vm_funcref(store: &mut impl AsStoreMut, funcref: VMFuncRef) -> Self {
+        if let Some(handle) = store.objects_mut().as_sys_mut().retain_guest_funcref(funcref) {
+            return Self { handle };
+        }
         let signature = {
             let anyfunc = unsafe { funcref.0.as_ref() };
             store
@@ -906,15 +932,17 @@ unsafe fn write_raw_results(results: &[RawValue], values_vec: *mut RawValue) {
 /// # Safety
 /// Called on the Wasm stack, by the trampoline of `env`'s function.
 #[cfg(feature = "async")]
-pub(crate) unsafe fn call_typed_async<T, F, Args, Rets>(
-    env: &StaticFunction<AsyncHost<F>, T>,
+pub(crate) unsafe fn call_typed_async<T, F, Args, Rets, OwnedFuture>(
+    env: &AsyncFunction<AsyncHost<F>, T>,
     args: impl FnOnce(&mut StoreMut<'_>) -> Args,
+    make_future: impl FnOnce(Rc<F>, AsyncEnv<T>, Args) -> OwnedFuture,
 ) -> Rets::CStruct
 where
     T: 'static,
     F: AsyncHostFunction<T, Args, Rets>,
     Args: WasmTypeList + 'static,
     Rets: WasmTypeList + 'static,
+    OwnedFuture: Future<Output = Result<Rets, RuntimeError>> + 'static,
 {
     let store_id = env.store_id;
     // Asked here, on the Wasm stack: whether this is the stack of a
@@ -930,14 +958,8 @@ where
             let mut store = unsafe { StoreContext::get_current(store_id) };
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
-            let mut cx = AsyncEnv::new(env.env.clone(), store_id);
-            let func = Rc::clone(&env.func.func);
-            // In the block of the last call's future, if that one was ready.
-            let future = env
-                .func
-                .block
-                .place(async move { func.invoke(&mut cx, args).await });
-            let into_pending = |future: Pin<Box<_>>| -> RawHostFuture {
+            let cx = AsyncEnv::registered(&env.env, store_id);
+            let into_pending = |future: Pin<Box<OwnedFuture>>| -> RawHostFuture {
                 Box::pin(async move {
                     let rets: Rets = future.await?;
                     let slice = WithSlice::enter(store_id);
@@ -946,7 +968,31 @@ where
                     typed_results_into_raw(rets, &mut store)
                 })
             };
-            match wait_for_host_future(store, future, suspendable, into_pending) {
+            // Measure the whole wrapper before constructing it. Keep the
+            // conservative bound from Tokio because host calls can nest.
+            #[inline]
+            fn fits<E, A, Fut>(_: &impl FnOnce(E, A) -> Fut) -> bool {
+                const MAX_INLINE_FUTURE: usize = 2 * 1024;
+                std::mem::size_of::<Fut>() <= MAX_INLINE_FUTURE
+            }
+
+            // A synchronous poll ends before this registration can be released.
+            // Borrow only the callback. The handle stays owned, and invocation
+            // and destruction both take place inside the poll scope.
+            let callback = env.func.func.as_ref();
+            let inline = move |mut cx: AsyncEnv<T>, args: Args| async move {
+                callback.invoke(&mut cx, args).await
+            };
+            let wait = if !suspendable && fits(&inline) {
+                poll_on_stack(store, inline(cx, args))
+            } else {
+                // The trampoline builds one owned future. Only its first
+                // poll invokes the callback, at the address it can keep.
+                let future = make_future(Rc::clone(&env.func.func), cx, args);
+                let future = env.func.block.place(future);
+                wait_for_host_future(store, future, suspendable, into_pending)
+            };
+            match wait {
                 // Safety: the pointer of the active entry, whose borrow the
                 // poll gave back.
                 HostWait::Ready(result) => Some(typed_invocation_result(
@@ -1044,7 +1090,7 @@ where
 /// Called on the Wasm stack, by the trampoline of `env`'s function.
 #[cfg(feature = "async")]
 pub(crate) unsafe fn call_typed_deferred<T, F, Args, Rets, R>(
-    env: &StaticFunction<F, T>,
+    env: &AsyncFunction<F, T>,
     args: impl FnOnce(&mut StoreMut<'_>) -> Args,
     call: impl FnOnce(&F, &mut AsyncEnv<T>, Args) -> Deferred<R>,
 ) -> Rets::CStruct
@@ -1068,14 +1114,14 @@ where
             let mut store = unsafe { StoreContext::get_current(store_id) };
             let store_ptr = store.as_ptr();
             let args = args(&mut store.as_mut());
-            let mut cx = AsyncEnv::new(env.env.clone(), store_id);
+            let mut cx = AsyncEnv::registered(&env.env, store_id);
             let deferred = {
                 // The entry's pointer is used only in the slices the function
                 // takes, while the borrow in `store` stands.
                 let _published = PollScope::enter(Some(PollStore::exclusive(store_id, store_ptr)));
                 call(&env.func, &mut cx, args)
             };
-            match deferred.0 {
+            let outcome = match deferred.0 {
                 DeferredState::Ready(results) => Called::Over(typed_invocation_result(
                     typed_results(results),
                     &store.as_ref(),
@@ -1083,7 +1129,9 @@ where
                     store_id,
                 )),
                 DeferredState::Pending(future) => Called::Waits(future),
-            }
+            };
+            cx.finish_deferred();
+            outcome
         }))
     });
     let result: FirstPoll<Rets> = match called {
@@ -1226,10 +1274,10 @@ impl<F> DynamicFunction<F>
 where
     F: Fn(*mut RawValue) -> HostCallOutcome + 'static,
 {
-    // This function wraps our func, to make it compatible with the
-    // reverse trampoline signature
+    // A host call can re-enter this same callback. The registration is
+    // shared, while each call gets its own store borrow and values.
     unsafe extern "C-unwind" fn func_wrapper(
-        this: &mut VMDynamicFunctionContext<Self>,
+        this: &VMDynamicFunctionContext<Self>,
         values_vec: *mut RawValue,
     ) {
         // Asked here, on the Wasm stack: whether this is the stack of a
@@ -1330,10 +1378,10 @@ where
         _body: VMFunctionCallback,
         args: *mut RawValue,
     ) {
-        // The VMFunctionCallback is null here: it is only filled in later
-        // by the engine linker.
+        // SAFETY: the registered function owns the boxed dynamic context
+        // throughout the call. Nested calls can share this read-only view.
         unsafe {
-            let dynamic_function = &mut *(vmctx as *mut VMDynamicFunctionContext<Self>);
+            let dynamic_function = &*vmctx.cast::<VMDynamicFunctionContext<Self>>();
             Self::func_wrapper(dynamic_function, args);
         }
     }
@@ -1350,9 +1398,15 @@ pub(crate) struct AsyncHost<F> {
 /// Represents a low-level Wasm static host function. See
 /// [`crate::Function::new_typed`] and
 /// [`crate::Function::new_typed_with_env`] to learn more.
-pub(crate) struct StaticFunction<F, T> {
+pub(crate) type StaticFunction<F, T> = FunctionState<F, FunctionEnv<T>>;
+
+#[cfg(feature = "async")]
+pub(crate) type AsyncFunction<F, T> = FunctionState<F, Rc<FunctionEnv<T>>>;
+
+/// The registration and both trampolines agree on the environment owner.
+pub(crate) struct FunctionState<F, E> {
     pub(crate) store_id: StoreId,
-    pub(crate) env: FunctionEnv<T>,
+    pub(crate) env: E,
     pub(crate) func: F,
     /// Whether every call runs on the native stack: true unless
     /// [`crate::Function::set_calls_on_native_stack`] sets it to false (see
@@ -1592,7 +1646,7 @@ macro_rules! impl_host_function {
                         )*
                         let f_env = crate::backend::sys::function::env::FunctionEnvMut {
                             store_mut: store,
-                            func_env: env.env.as_sys().clone(),
+                            func_env: std::borrow::Cow::Borrowed(env.env.as_sys()),
                         }.into();
                         let result = (env.func)(f_env, $($x),* ).into_result();
                         // The host function was given the store with its
@@ -1699,21 +1753,28 @@ macro_rules! impl_host_function {
 
             fn function_callback(&self) -> VMFunctionCallback {
                 #[allow(unused_variables, clippy::unused_unit)]
-                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, Func>( env: &StaticFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
+                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &AsyncFunction<AsyncHost<Func>, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
                 where
                     T: 'static,
                     $( $x: FromToNativeWasmType + 'static, )*
                     Rets: WasmTypeList + 'static,
+                    RetsAsResult: IntoResult<Rets> + 'static,
                     ( $( $x ),* ): WasmTypeList + 'static,
-                    Func: AsyncHostFunction<T, ( $( $x ),* ), Rets>,
+                    Func: for<'e> AsyncFn(&'e mut AsyncEnv<T>, $( $x ),*) -> RetsAsResult + 'static,
                 {
                     unsafe {
-                        call_typed_async(env, |store: &mut StoreMut<'_>| {
-                            ( $( FromToNativeWasmType::from_native(NativeWasmTypeInto::from_abi(&mut *store, $x)) ),* )
-                        })
+                        call_typed_async(
+                            env,
+                            |store: &mut StoreMut<'_>| {
+                                ( $( FromToNativeWasmType::from_native(NativeWasmTypeInto::from_abi(&mut *store, $x)) ),* )
+                            },
+                            |func: Rc<Func>, mut cx: AsyncEnv<T>, ( $( $x ),* ): ( $( $x ),* )| async move {
+                                typed_results::<_, Rets>(func(&mut cx, $( $x ),*).await)
+                            },
+                        )
                     }
                 }
-                func_wrapper::< T, $( $x, )* Rets, Self > as _
+                func_wrapper::< T, $( $x, )* Rets, RetsAsResult, Self > as _
             }
 
             /// The guest calls the trampoline as it calls the one of a
@@ -1743,7 +1804,7 @@ macro_rules! impl_host_function {
 
             fn function_callback(&self) -> VMFunctionCallback {
                 #[allow(unused_variables, clippy::unused_unit)]
-                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &StaticFunction<Func, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
+                unsafe extern "C-unwind" fn func_wrapper<T, $( $x, )* Rets, RetsAsResult, Func>( env: &AsyncFunction<Func, T>, $( $x: <$x::Native as NativeWasmType>::Abi, )* ) -> Rets::CStruct
                 where
                     T: 'static,
                     $( $x: FromToNativeWasmType + 'static, )*
@@ -1802,3 +1863,55 @@ impl_host_function!([C] S23, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, 
 impl_host_function!([C] S24, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24);
 impl_host_function!([C] S25, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25);
 impl_host_function!([C] S26, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26);
+
+#[cfg(all(
+    test,
+    feature = "async",
+    feature = "cranelift",
+    not(feature = "v8-default")
+))]
+mod first_poll_tests {
+    use super::*;
+    use crate::{Function, Store};
+
+    fn retained_block<F: AsyncHostFunction<i32, (), i32, ReturnsFuture>>(body: F) -> bool {
+        let mut store = Store::default();
+        let env = FunctionEnv::new(&mut store, 10);
+        let f = Function::new_typed_async(&mut store, &env, body);
+        for n in 11..14 {
+            assert_eq!(f.call(&mut store, &[]).unwrap()[0].unwrap_i32(), n);
+        }
+        let vm = f
+            .as_sys()
+            .handle
+            .get(store.as_store_ref().objects().as_sys());
+        let data = vm.host_data.downcast_ref::<HostFunctionData>().unwrap();
+        let registered = data
+            ._state
+            .downcast_ref::<AsyncFunction<AsyncHost<F>, i32>>()
+            .unwrap();
+        registered.func.block.has_spare()
+    }
+
+    #[test]
+    fn synchronous_entries_leave_no_retained_future_storage() {
+        assert!(!retained_block(async |cx: &mut AsyncEnv<i32>| {
+            cx.with(|mut env| {
+                *env.data_mut() += 1;
+                *env.data()
+            })
+        }));
+    }
+
+    #[test]
+    fn large_futures_keep_the_existing_heap_block() {
+        assert!(retained_block(async |cx: &mut AsyncEnv<i32>| {
+            let scratch = std::hint::black_box([1u8; 4096]);
+            std::future::ready(()).await;
+            cx.with(|mut env| {
+                *env.data_mut() += i32::from(std::hint::black_box(&scratch)[0]);
+                *env.data()
+            })
+        }));
+    }
+}

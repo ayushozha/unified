@@ -389,11 +389,14 @@ impl Root {
             table_stability: wasix_exec::table_analysis::TableStability::new(proven),
             policy,
             #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            forward_code: Arc::new(forward::Cache::with_shared(cache.clone())),
+            #[cfg(not(all(feature = "sys", not(target_arch = "wasm32"))))]
+            forward_code: Arc::default(),
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
             cache,
             declarations: OnceLock::new(),
             owner: Arc::new(()),
             artifacts: Mutex::default(),
-            forward_code: Arc::default(),
             cleanup: Mutex::default(),
             gate: OnceLock::new(),
             host: OnceLock::new(),
@@ -1301,7 +1304,7 @@ impl Local {
                     .unwrap_or(0) as u32;
                 known[index] = true;
             }
-            for (function, slot) in &lib.slots {
+            for (function, slot) in lib.slots.iter() {
                 // The engine filled the element segments' slots with their functions.
                 if lib.placed.get(slot) == Some(function) {
                     continue;
@@ -1632,7 +1635,7 @@ impl<S: Syscalls + Control + Send + Sync + 'static> StoreImage<S> {
             table.grow(store, graph.cursor - size, Value::FuncRef(None))?;
         }
         let instance = &local.instances[0];
-        for (index, slot) in &main.slots {
+        for (index, slot) in main.slots.iter() {
             if main.placed.get(slot) == Some(index) {
                 continue;
             }

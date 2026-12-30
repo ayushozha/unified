@@ -1,0 +1,8 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+compile,medium_benches/exec/cranelift/argon2,privatepool,workerpair,2,80,11657995.0125,11298190.517500002,0.9691366744783982,win/win,win
+compile,small_benches/exec/cranelift/bulk_ops,privatepool,workerpair,2,120,224519.62625524995,204573.6155421578,0.9111613935682571,win/win,win
+compile,small_benches/exec/cranelift/counter,privatepool,workerpair,2,120,201074.27187485888,180522.9282412694,0.8977922762471577,win/win,win
+compile,small_benches/exec/cranelift/fib_iter,privatepool,workerpair,2,120,211222.94472722756,189525.36772795016,0.8972764202899568,win/win,win
+compile,small_benches/exec/cranelift/fib_rec,privatepool,workerpair,2,120,210623.41968229238,188262.8065641512,0.8938360551173735,win/win,win
+compile,small_benches/exec/cranelift/matmul,privatepool,workerpair,2,120,247519.1826581764,227168.97291017475,0.9177833025729353,win/win,win
+compile,small_benches/exec/cranelift/primes,privatepool,workerpair,2,120,201711.14872645983,182599.3220306643,0.9052515103083715,win/win,win

@@ -78,3 +78,83 @@ fn unit_native_function_env() -> Result<(), String> {
 
     Ok(())
 }
+
+#[cfg(all(
+    feature = "sys",
+    feature = "wat",
+    any(feature = "cranelift", feature = "singlepass", feature = "llvm"),
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+mod native_imports {
+    use super::*;
+    use wasmer_types::ImportError;
+
+    // The function number differs from its position in the imports.
+    const GUEST: &str = r#"(module
+        (import "h" "offset" (global i32))
+        (import "h" "double" (func $double (param i32) (result i32)))
+        (func (export "run") (param i32) (result i32)
+            (i32.add (global.get 0) (call $double (local.get 0)))))"#;
+
+    #[test]
+    fn typed_and_dynamic_functions_link_and_run() {
+        let mut store = Store::default();
+        let module = Module::new(&store, GUEST).unwrap();
+        let offset = Global::new(&mut store, Value::I32(4)).unwrap();
+        let typed = Function::new_typed(&mut store, |x: i32| x * 2);
+        let ty = FunctionType::new([Type::I32], [Type::I32]);
+        let dynamic = Function::new(&mut store, ty, |args| {
+            Ok(vec![Value::I32(args[0].unwrap_i32() * 2)])
+        });
+        for function in [typed, dynamic] {
+            let imports = imports! {"h" => {"offset" => offset.clone(), "double" => function}};
+            let instance = Instance::new(&mut store, &module, &imports).unwrap();
+            let run = instance
+                .exports
+                .get_typed_function::<i32, i32>(&store, "run")
+                .unwrap();
+            assert_eq!(run.call(&mut store, 19).unwrap(), 42);
+        }
+    }
+
+    #[test]
+    fn bad_imports_report_the_expected_and_supplied_types() {
+        let mut store = Store::default();
+        let module = Module::new(&store, GUEST).unwrap();
+        let expected = module.imports().nth(1).unwrap();
+        let offset = Extern::Global(Global::new(&mut store, Value::I32(4)).unwrap());
+        let wrong_arg = Function::new_typed(&mut store, |_: i64| 0_i32);
+        let wrong_result = Function::new_typed(&mut store, |_: i32| 0_i64);
+        for supplied in [wrong_arg.into(), wrong_result.into(), offset.clone()] {
+            let ty = supplied.ty(&store);
+            let error = Instance::new_by_index(&mut store, &module, &[offset.clone(), supplied])
+                .unwrap_err();
+            let InstantiationError::Link(LinkError::Import(
+                ns,
+                name,
+                ImportError::IncompatibleType(want, got),
+            )) = error
+            else {
+                panic!("unexpected error {error:?}");
+            };
+            assert_eq!(
+                (ns.as_str(), name.as_str()),
+                (expected.module(), expected.name())
+            );
+            assert_eq!(&want, expected.ty());
+            assert_eq!(got, ty);
+        }
+        let error = Instance::new_by_index(&mut store, &module, &[offset]).unwrap_err();
+        let InstantiationError::Link(LinkError::Import(ns, name, ImportError::UnknownImport(want))) =
+            error
+        else {
+            panic!("unexpected error {error:?}");
+        };
+        assert_eq!(
+            (ns.as_str(), name.as_str()),
+            (expected.module(), expected.name())
+        );
+        assert_eq!(&want, expected.ty());
+    }
+}

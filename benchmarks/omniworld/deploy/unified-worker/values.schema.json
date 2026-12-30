@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "image",
+    "inputSecret",
+    "imagePullPolicy",
+    "cpus",
+    "memory",
+    "scratch",
+    "deadlineSeconds"
+  ],
+  "properties": {
+    "image": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$"
+    },
+    "inputSecret": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+    },
+    "imagePullPolicy": {
+      "enum": [
+        "Never",
+        "IfNotPresent"
+      ]
+    },
+    "cpus": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "memory": {
+      "$ref": "#/definitions/quantity"
+    },
+    "scratch": {
+      "$ref": "#/definitions/quantity"
+    },
+    "deadlineSeconds": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "definitions": {
+    "quantity": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$"
+    }
+  }
+}

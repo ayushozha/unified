@@ -1074,7 +1074,7 @@ where
         return Ok(Ended::Exited(exit_status(&**syscalls, task)));
     };
     let (image_engine, module) = loaded.map_err(ExecError::Load)?;
-    let abis = Arc::new(abis.with_image_source(&module, image.bytes()));
+    let abis = Arc::new(abis.with_loaded_image(&image_engine, &module, &image));
     drop(image);
     *engine = image_engine;
     // Boxed for the reason `run_with_abis_profiled` boxes its run: `execution` and every

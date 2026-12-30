@@ -3,6 +3,7 @@
 mod commands;
 mod frames;
 mod multi_agent;
+mod reactor;
 use commands::{CommandWorld, DEFAULT_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS};
 use pyo3::{
     IntoPyObjectExt,
@@ -120,6 +121,19 @@ impl Program {
             self.0.verify_parity(input, expected_runs)?.json()
         })
         .map_err(exception)
+    }
+
+    /// Verify a concatenation of WPR1 episodes directly from immutable bytes.
+    #[pyo3(signature = (data, *, expected_runs=None))]
+    fn verify_parity_frames(
+        &self,
+        data: &Bound<'_, PyBytes>,
+        expected_runs: Option<usize>,
+    ) -> PyResult<String> {
+        let frames = data.as_bytes();
+        data.py()
+            .detach(|| self.0.verify_parity_frames(frames, expected_runs)?.json())
+            .map_err(exception)
     }
 
     fn create(&self) -> World {
@@ -343,6 +357,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<CommandWorld>()?;
     module.add_class::<multi_agent::AgentWorlds>()?;
     module.add_class::<commands::RpcCancellation>()?;
+    module.add_class::<commands::SessionHost>()?;
     #[cfg(unix)]
     module.add_class::<commands::EffectLedger>()?;
     #[cfg(unix)]
@@ -350,6 +365,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<AgentBudget>()?;
     module.add_class::<WorldBuilder>()?;
     module.add_class::<Program>()?;
+    module.add_class::<reactor::Guest>()?;
+    module.add_class::<reactor::Channel>()?;
     module.add_class::<World>()?;
     module.add_class::<Pool>()?;
     module.add_class::<Snapshot>()?;

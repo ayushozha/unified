@@ -1,0 +1,13 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+async_import,async_import/cranelift/async_import/call,unified,asynch,2,60,163536.52603648865,148332.99017354933,0.9070327820248116,win/win,win
+async_import,async_import/cranelift/async_import/call_async,unified,asynch,2,60,165066.2652934955,149433.7752151339,0.9052956698901118,win/win,win
+async_import,async_import/cranelift/deferred_import/call,unified,asynch,2,60,86176.01860805808,69954.43400547214,0.8117621948124081,win/win,win
+async_import,async_import/cranelift/deferred_import/call_async,unified,asynch,2,60,86178.0939269114,69015.96467697868,0.8008527635284192,win/win,win
+async_import,async_import/cranelift/sync_import/call,unified,asynch,2,60,87261.90968971839,86572.96267292926,0.9921048368155264,win/unclear,unclear
+async_import,async_import/cranelift/sync_import/call_async,unified,asynch,2,60,86568.5926800078,87064.0982651972,1.0057238493759624,unclear/loss,unclear
+async_import,async_import/cranelift/async_import/call,alpha5,asynch,2,60,125143.79386567953,148332.99017354933,1.1853004099648716,loss/loss,loss
+async_import,async_import/cranelift/async_import/call_async,alpha5,asynch,2,60,124707.87469999594,149433.7752151339,1.1982705629024626,loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call,alpha5,asynch,2,60,46412.123172168926,69954.43400547214,1.5072448581154414,loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call_async,alpha5,asynch,2,60,46417.33220291607,69015.96467697868,1.486857632732346,loss/loss,loss
+async_import,async_import/cranelift/sync_import/call,alpha5,asynch,2,60,43312.741654856334,86572.96267292926,1.9987874090907956,loss/loss,loss
+async_import,async_import/cranelift/sync_import/call_async,alpha5,asynch,2,60,43419.597748995955,87064.0982651972,2.00517975243588,loss/loss,loss

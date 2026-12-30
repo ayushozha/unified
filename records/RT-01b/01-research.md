@@ -1,0 +1,13 @@
+# RT-01b · Share the ownership of an async import's environment
+
+The private main 81d8d915 includes tracked StoreHandle leases from [PR 5](https://github.com/ayushozha/unified/pull/5). Of the ten merged PRs, none deals with eliminating repeated tracking in async host imports. There are no open PRs and no separate production branch. A Linear query for AsyncEnv returned no issues. This work continues the local synchronous change 40aff155. The existing engine index and tests cover the poll and suspension paths.
+
+The [unmodified Cranelift benchmark](https://github.com/wasmerio/wasmer-engine/blob/19af563a69eea5bd4828c4495022385557bfe59f/benches/async_import.rs) performs 10,000 typed host imports per call. In the two orders on the earlier table repair, the median of the estimates for the immediate deferred return took 92.39 µs versus 64.50 µs with alpha 4. A future that resolves on the first poll took 185.22 versus 144.50 µs. In both cases the callback ignores its environment. The public alpha 5 release is still unavailable.
+
+## Findings and scope
+
+In vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs, Function::new_async, call_typed_async and call_typed_deferred create an AsyncEnv by cloning FunctionEnv per invocation. In lib/vm/src/store.rs, StoreHandle::clone increments both an atomic host count and an Arc. Drop decrements both. The counts are essential when a callback escapes. In src/entities/function/async_host.rs, AsyncEnv is already thread-bound. A pending callback can move a clone into a longer-lived future. In src/entities/function/env/inner.rs, BackendFunctionEnv::on_store makes another owned copy inside the only caller, AsyncEnv::in_slice. Its caller only exposes the view during a closure.
+
+Use the same thread-local Rc ownership already used by AsyncHost for a future. Create one tracked environment owner per host function. Clone the owner reference for each callback. Preserve independently owned handles on explicit escape and borrow within the poll slice when possible. Keep the function and typed trampoline representations identical at creation and invocation, including the deferred specialization. Never borrow from a released store, remove generation checks, expose an untracked pointer or change the guest ABI. Keep the no-async build usable.
+
+Test shared ownership, a suspended callback, escaping handles, drop, nested calls and cancellation. Compare real guest import loops with output checks. Repeat original workloads in reverse order and separate plain sync, deferred-ready and future-ready results. Check full engine tests after combining the independent table repair, and track the extra allocation per registered async environment.

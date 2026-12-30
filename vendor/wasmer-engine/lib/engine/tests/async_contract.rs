@@ -125,6 +125,71 @@ fn a_pending_import_traps_on_a_sync_entry() {
 }
 
 #[test]
+fn a_synchronous_first_poll_can_reenter_its_own_registration() {
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let saved = Rc::new(RefCell::new(None::<Function>));
+    let active = saved.clone();
+    let call = Function::new_typed_async(&mut store, &env, async move |cx: &mut AsyncEnv<i32>| {
+        let nested = active.borrow_mut().take();
+        cx.with(|mut env| {
+            let Some(nested) = nested else { return 41_i32 };
+            let result = nested.call(&mut env, &[]).unwrap()[0].unwrap_i32();
+            drop(nested);
+            assert_eq!(env.as_store_mut().reclaim(), 0);
+            result + 1
+        })
+    });
+    *saved.borrow_mut() = Some(call.clone());
+    assert_eq!(call.call(&mut store, &[]).unwrap()[0].unwrap_i32(), 42);
+    drop(call);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+}
+
+/// Both a completed body and a cancelled first poll must drop their
+/// locals while their own store is still reachable.
+#[test]
+fn a_sync_first_poll_keeps_its_store_in_reach_during_drop() {
+    struct RecordDrop(AsyncEnv<i32>);
+    impl Drop for RecordDrop {
+        fn drop(&mut self) {
+            let _ = self.0.with_if_in_reach(|mut env| *env.data_mut() += 1);
+        }
+    }
+
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let run = Function::new_typed_async(
+        &mut store,
+        &env,
+        async |cx: &mut AsyncEnv<i32>, mode: i32| -> Result<i32, RuntimeError> {
+            let _record = RecordDrop(cx.clone());
+            match mode {
+                0 => Ok(7),
+                1 => std::future::pending().await,
+                2 => Err(RuntimeError::new("host error")),
+                _ => panic!("host panic"),
+            }
+        },
+    );
+    let result = run.call(&mut store, &[Value::I32(0)]).unwrap();
+    assert_eq!(result[0].unwrap_i32(), 7);
+    assert_eq!(*env.as_ref(&store), 1);
+    let error = run.call(&mut store, &[Value::I32(1)]).unwrap_err();
+    assert_eq!(error.to_trap(), Some(TrapCode::YieldOutsideAsyncContext));
+    assert_eq!(*env.as_ref(&store), 2);
+    let error = run.call(&mut store, &[Value::I32(2)]).unwrap_err();
+    assert_eq!(error.message(), "host error");
+    assert_eq!(*env.as_ref(&store), 3);
+    let panic = catch_unwind(AssertUnwindSafe(|| run.call(&mut store, &[Value::I32(3)])));
+    assert!(panic.is_err());
+    assert_eq!(*env.as_ref(&store), 4);
+    assert!(run.call(&mut store, &[Value::I32(0)]).is_ok());
+    assert_eq!(*env.as_ref(&store), 5);
+}
+
+#[test]
 fn a_call_borrows_the_store_and_suspends() {
     let (mut store, run, gate, env) = guest();
     let params = [Value::I32(4)];
@@ -272,6 +337,83 @@ fn a_typed_import_converts_its_arguments_and_results() {
     check(&mut store, &results.unwrap());
 }
 
+/// A host error keeps its concrete type on both sides of a suspension.
+#[test]
+fn a_typed_import_preserves_its_host_error_on_resume() {
+    let mut store = Store::default();
+    let env = FunctionEnv::new(&mut store, 0_i32);
+    let gate = Rc::new(Cell::new(false));
+    let ready = gate.clone();
+    let run = Function::new_typed_async(
+        &mut store,
+        &env,
+        async move |cx: &mut AsyncEnv<i32>, x: i32| -> Result<i32, std::io::Error> {
+            Gate(ready.clone()).await;
+            cx.with(|mut env| *env.data_mut() += x);
+            Err(std::io::Error::other("typed host error"))
+        },
+    );
+
+    for immediate in [true, false] {
+        gate.set(immediate);
+        let params = [Value::I32(3)];
+        let mut call = Box::pin(run.call_async(&mut store, &params));
+        if !immediate {
+            assert!(poll(&mut call).is_pending());
+            gate.set(true);
+        }
+        let Poll::Ready(Err(error)) = poll(&mut call) else {
+            panic!("the host error did not reach the caller");
+        };
+        assert!(error.is::<std::io::Error>());
+        assert_eq!(error.message(), "typed host error");
+    }
+    assert_eq!(*env.as_ref(&store), 6);
+}
+
+/// A host can exchange its registered handle for a direct one before
+/// yielding. Only the saved handle remains after completion or cancellation.
+#[test]
+fn a_typed_import_can_swap_its_environment_before_waiting() {
+    for resume in [false, true] {
+        let mut store = Store::default();
+        let original = FunctionEnv::new(&mut store, 11_i32);
+        let replacement = FunctionEnv::new(&mut store, 29_i32);
+        let saved = Rc::new(RefCell::new(replacement.async_env()));
+        let slot = saved.clone();
+        let gate = Rc::new(Cell::new(false));
+        let ready = gate.clone();
+        let run = Function::new_typed_async(
+            &mut store,
+            &original,
+            async move |cx: &mut AsyncEnv<i32>| {
+                std::mem::swap(cx, &mut *slot.borrow_mut());
+                Gate(ready.clone()).await;
+                cx.with(|env| *env.data())
+            },
+        );
+        drop(original);
+        drop(replacement);
+        let mut call = Box::pin(run.call_async(&mut store, &[]));
+        assert!(poll(&mut call).is_pending());
+        if resume {
+            gate.set(true);
+            let Poll::Ready(Ok(results)) = poll(&mut call) else {
+                panic!("the host result did not reach the caller");
+            };
+            assert_eq!(results[0].unwrap_i32(), 29);
+        }
+        drop(call);
+        drop(run);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_functions, 0);
+        assert_eq!(store.object_stats().live_function_environments, 1);
+        drop(saved);
+        store.reclaim();
+        assert_eq!(store.object_stats().live_function_environments, 0);
+    }
+}
+
 /// A typed async host function is a static function, as a typed sync one
 /// is: a guest can call it through a table, and wait in it.
 #[test]
@@ -347,6 +489,93 @@ fn a_deferred_function_that_is_ready_never_waits() {
     let error = double.call(&mut store, &[Value::I32(-1)]).unwrap_err();
     assert_eq!(error.message(), "negative");
     assert_eq!(env.as_ref(&store).value, 3);
+}
+
+/// The caller can exchange its registered handle for a direct one.
+#[test]
+fn a_deferred_callback_can_swap_its_environment() {
+    let mut store = Store::default();
+    let original = FunctionEnv::new(&mut store, 11_i32);
+    let replacement = FunctionEnv::new(&mut store, 29_i32);
+    let saved = Rc::new(RefCell::new(replacement.async_env()));
+    let slot = saved.clone();
+    let run = Function::new_typed_async(&mut store, &original, move |cx: &mut AsyncEnv<i32>| {
+        std::mem::swap(cx, &mut *slot.borrow_mut());
+        Deferred::ready(cx.with(|env| *env.data()))
+    });
+    drop(original);
+    drop(replacement);
+    let result = run.call(&mut store, &[]).unwrap();
+    assert_eq!(result[0].unwrap_i32(), 29);
+    drop(run);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+    assert_eq!(store.object_stats().live_function_environments, 1);
+    drop(saved);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_function_environments, 0);
+}
+
+/// The last escaped clone must keep its slot live after the registered
+/// function is gone, even if its suspended call was cancelled.
+#[test]
+fn an_escaped_async_handle_outlives_its_registration() {
+    fn read(store: &mut Store, handle: &AsyncEnv<i32>) -> i32 {
+        let env = FunctionEnv::new(store, ());
+        let handle = RefCell::new(handle.clone());
+        let reader = Function::new_typed_async(store, &env, move |_: &mut AsyncEnv<()>| {
+            let value = handle.borrow_mut().with_if_in_reach(|env| *env.data());
+            Deferred::ready(value.unwrap_or(-1))
+        });
+        reader.call(store, &[]).unwrap()[0].unwrap_i32()
+    }
+
+    for deferred in [false, true] {
+        for resume in [false, true] {
+            let mut store = Store::default();
+            let env = FunctionEnv::new(&mut store, 7_i32);
+            let escaped = Rc::new(RefCell::new(None));
+            let saved = escaped.clone();
+            let gate = Rc::new(Cell::new(false));
+            let ready = gate.clone();
+            let wait = if deferred {
+                Function::new_typed_async(&mut store, &env, move |cx: &mut AsyncEnv<i32>| {
+                    assert!(saved.replace(Some(cx.clone())).is_none());
+                    let mut pending = cx.clone();
+                    let gate = Gate(ready.clone());
+                    Deferred::pending(async move {
+                        gate.await;
+                        pending.with(|mut env| *env.data_mut() += 1);
+                    })
+                })
+            } else {
+                Function::new_typed_async(&mut store, &env, async move |cx: &mut AsyncEnv<i32>| {
+                    assert!(saved.replace(Some(cx.clone())).is_none());
+                    Gate(ready.clone()).await;
+                    cx.with(|mut env| *env.data_mut() += 1);
+                })
+            };
+            drop(env);
+            let mut call = Box::pin(wait.call_async(&mut store, &[]));
+            assert!(poll(&mut call).is_pending());
+            let mut retained = escaped.take().unwrap();
+            if resume {
+                gate.set(true);
+                assert!(matches!(poll(&mut call), Poll::Ready(Ok(_))));
+            }
+            drop(call);
+            drop(wait);
+            store.reclaim();
+            assert_eq!(store.object_stats().live_functions, 0);
+            assert_eq!(store.object_stats().live_function_environments, 1);
+            assert_eq!(retained.with_if_in_reach(|_| ()), None);
+            assert_eq!(read(&mut Store::default(), &retained), -1);
+            assert_eq!(read(&mut store, &retained), if resume { 8 } else { 7 });
+            drop(retained);
+            store.reclaim();
+            assert_eq!(store.object_stats().live_function_environments, 0);
+        }
+    }
 }
 
 /// A guest waits for the future of a function that returns

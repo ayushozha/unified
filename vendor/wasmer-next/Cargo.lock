@@ -8516,6 +8516,7 @@ name = "wasmer-world"
 version = "8.0.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
+ "crossbeam-queue",
  "futures",
  "libc",
  "rayon",

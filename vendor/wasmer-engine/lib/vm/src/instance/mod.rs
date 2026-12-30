@@ -1570,6 +1570,17 @@ impl VMInstance {
         self.instance().funcrefs.values().as_slice()
     }
 
+    /// Match only an exact element of the local function array. Do not
+    /// dereference the input or subtract pointers across allocations.
+    pub(crate) fn local_funcref_index(&self, reference: VMFuncRef) -> Option<LocalFunctionIndex> {
+        let locals = self.local_funcrefs_slice();
+        let address = reference.0.as_ptr().addr();
+        let offset = address.checked_sub(locals.as_ptr().addr())?;
+        let index = offset / mem::size_of::<VMCallerCheckedAnyfunc>();
+        let candidate = locals.get(index)?;
+        (NonNull::from(candidate) == reference.0).then(|| LocalFunctionIndex::new(index))
+    }
+
     /// Returns the contiguous slice of imported `VMCallerCheckedAnyfunc` pointers
     /// bound to this instance (`FunctionIndex(0)..num_imported_functions`).
     pub(crate) fn imported_funcrefs_slice(&self) -> &[NonNull<VMCallerCheckedAnyfunc>] {

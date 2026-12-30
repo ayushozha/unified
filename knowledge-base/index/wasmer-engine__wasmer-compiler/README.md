@@ -1,13 +1,15 @@
 # Crate Index: `wasmer-compiler` (`vendor/wasmer-engine/lib/compiler`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `40` · **Lines:** `10193` · **Functions:** `501` (`227` public)
+- **Source tree:** `wasmer-engine` · **Files:** `42` · **Lines:** `10290` · **Functions:** `504` (`227` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
 | `src/abi.rs` | 228 | 6 (4) | — | Shared WebAssembly return-value ABI classification. |
 | `src/artifact_builders/artifact_builder.rs` | 188 | 14 (5) | `panics` | Define `ArtifactBuild` to allow compiling and instantiating to be |
 | `src/artifact_builders/mod.rs` | 6 | 0 (0) | — | Generic Artifact abstraction for Wasmer Engines. |
-| `src/compiler.rs` | 992 | 51 (6) | `tables`, `locks`, `panics` | This module mainly outputs the `Compiler` trait that custom |
+| `src/compiler/buckets/tests.rs` | 75 | 3 (0) | — | — |
+| `src/compiler/buckets.rs` | 55 | 1 (1) | — | Deterministic grouping for parallel code generation. |
+| `src/compiler.rs` | 959 | 50 (5) | `tables`, `locks`, `panics` | This module mainly outputs the `Compiler` trait that custom |
 | `src/constants.rs` | 82 | 0 (0) | — | Least Exact Float (32 bits) greater-than-or-equal-to i32::MIN when rounding towards zero. |
 | `src/dwarf.rs` | 511 | 25 (6) | — | DWARF / `.eh_frame` emission helpers shared by the object-based compiler |
 | `src/elf.rs` | 305 | 8 (8) | — | Helpers shared by the object-based compiler backends (Cranelift and |

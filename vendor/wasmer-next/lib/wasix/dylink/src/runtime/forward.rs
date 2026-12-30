@@ -22,8 +22,27 @@ pub(super) fn name(index: usize) -> String {
 #[derive(Default)]
 pub(super) struct Cache {
     modules: Mutex<BTreeMap<Key, wasmer::Module>>,
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    shared: Option<std::sync::Arc<super::DylinkCache>>,
 }
 impl Cache {
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    pub(super) fn with_shared(shared: Option<std::sync::Arc<super::DylinkCache>>) -> Self {
+        Self {
+            shared,
+            ..Self::default()
+        }
+    }
+    fn forward_module(&self, store: &impl AsStoreRef, bytes: &[u8]) -> Result<wasmer::Module> {
+        #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+        if let Some(cache) = &self.shared
+            && let Some(module) = cache.forwarder(store.as_store_ref().engine(), bytes)?
+        {
+            return Ok(module);
+        }
+        self.module(store, bytes)
+    }
+
     pub fn clear(&self) {
         lock(&self.modules).clear();
     }
@@ -154,7 +173,7 @@ pub(super) fn instantiate_targets(
     module.section(&exports);
     module.section(&code);
     let bytes = module.finish();
-    let module = cache.module(&store.as_store_ref(), &bytes)?;
+    let module = cache.forward_module(&store.as_store_ref(), &bytes)?;
     let mut imports = imports.clone();
     imports.define("env", "__indirect_function_table", table.clone());
     Instance::new(store, &module, &imports).map_err(failure)
@@ -222,6 +241,58 @@ mod tests {
     fn signature() -> FuncType {
         FuncType::new([wasmparser::ValType::I32], [wasmparser::ValType::I32])
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn shared_forwarders_rebind_tables_and_separate_slots_and_engines() {
+        use super::super::{DylinkCache, DylinkCacheConfig};
+        let max_bytes = 8 * 1024 * 1024;
+        let shared = Arc::new(
+            DylinkCache::new(DylinkCacheConfig {
+                max_bytes,
+                max_entries: Some(1),
+                ..Default::default()
+            })
+            .with_forwarders(),
+        );
+        let (first, compiled) = engine();
+        let (other, compiled_other) = engine();
+        let run = |engine: &Engine, offset: i32, slot: u32| {
+            let cache = Cache::with_shared(Some(shared.clone()));
+            let (mut store, table, imports) = fixture(engine, 5, 8, offset);
+            let different = HostFunction::new_typed(&mut store, |n: i32| n + 100);
+            table
+                .set(&mut store, 4, Value::FuncRef(Some(different)))
+                .unwrap();
+            let instance =
+                instantiate(&cache, &mut store, &table, &imports, &[(signature(), slot)]).unwrap();
+            let function = instance
+                .exports
+                .get_typed_function::<i32, i32>(&store, &name(0))
+                .unwrap();
+            function.call(&mut store, 2).unwrap()
+        };
+        assert_eq!(run(&first, 10, 3), 12);
+        assert_eq!(run(&first, 20, 3), 22);
+        assert_eq!(compiled.load(Ordering::Relaxed), 1);
+        assert_eq!(run(&first, 20, 4), 102);
+        assert_eq!(compiled.load(Ordering::Relaxed), 2);
+        assert_eq!(run(&other, 30, 4), 102);
+        assert_eq!(compiled_other.load(Ordering::Relaxed), 1);
+        let stats = shared.stats();
+        assert_eq!((stats.entries, stats.hits, stats.evictions), (1, 1, 2));
+        assert!(stats.bytes > 0 && stats.bytes <= max_bytes);
+        assert!(shared.forwarder(&first, b"malformed").is_err());
+        assert_eq!(shared.stats().entries, 1);
+        let tiny = DylinkCache::new(DylinkCacheConfig {
+            max_bytes: 8,
+            ..Default::default()
+        })
+        .with_forwarders();
+        let source = wat::parse_str("(module)").unwrap();
+        assert!(tiny.forwarder(&first, &source).unwrap().is_some());
+        assert_eq!(tiny.stats().entries, 0);
+    }
+
     #[test]
     fn cached_forwarder_compiles_once_but_uses_each_stores_own_function_table() {
         let (engine, compilations) = engine();

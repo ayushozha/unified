@@ -1,0 +1,17 @@
+# INT-02n · Skip the guest lookup callback when a feed has no grants
+
+The base is 2cff8de2, matching local main and origin/main. I checked the SDK source and its local history, INT-02 and the INT-02i through INT-02m branches, the SDK knowledge base, EC-60 and the prior Monty PR and Linear searches. The active offline measurement window excludes fresh network checks. The optimized native trial and main have identical _monty_guest.py sources. INT-02i shares the immutable client preparation. INT-02m covers a limited class of pure list reductions. Neither changes missing-name resolution inside the WASIX interpreter.
+
+Under vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl, _monty_guest.py lines 29–36 call Scope.__missing__ on absent globals. Lines 59–88 execute statements and the final expression in a single persistent scope. monty.py lines 43–80 and 166–213 validate this feed's lookup map and handle replies. Existing tests in tests/test_monty.py cover late grants and revoked aliases.
+
+In the local CPython 3.13.0rc2 sources, Python/bytecodes.c lines 1413–1441 and 1460–1496 resolve names through globals and builtins. Objects/abstract.c lines 204–220 check for an exact dict. A subclass goes through Objects/dictobject.c lines 3300–3333, which calls the optional missing-key hook and otherwise reports a normal KeyError from C. Objects/funcobject.c lines 192–193 retain each function's globals and builtins. The experiment removes an extra Python method call and traceback for an ordinary missing key. The C-level subclass lookup remains.
+
+## Decision and scope
+
+Keep the same class, dictionary and closures. Use the original hook for feeds with external bindings. For empty bindings let CPython handle missing keys directly. Compare the raw class attribute by identity before every change and stop managing it if guest code replaces or removes the active hook. A private implementation detail is observable through reflection. The class lacks its default missing-key hook while grants are empty. Builtins must remain absent from direct dictionary reads. Inserting them into the scope would break membership checks, late grants and shadowing. Replacing the dictionary would strand functions defined in earlier feeds.
+
+Check ordinary builtins, lexical closures, late and revoked lookups, user globals, errors, cancellation and guest overrides. No host calls, package bytes, source limits, exchange accounting or transport rules change. Compare unmodified programs against the same native extension and full guest. Include controls without builtin calls and with external lookups. Separate per-feed timing, first checkout, physical footprint and RSS. A win on builtin-heavy loops alone cannot establish a general checkout improvement.
+
+## One-way alternative
+
+The reversible trial at c1d77817 checks the function's code before detaching the hook. CPython's Objects/funcobject.c lines 588–598 issue an audit event for that access. The smaller trial starts with the hook detached and installs it at most once, before the first feed with external bindings. An observed guest override permanently cancels installation. Once installed the hook keeps checking the current bindings, even on subsequent empty feeds. This gives up the speedup after the first grant and avoids inspecting guest function metadata. The default hook is absent on the globals class before the first grant, which remains observable through reflection.

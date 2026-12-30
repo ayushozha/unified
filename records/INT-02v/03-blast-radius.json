@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02v",
+  "timestamp_utc": "2026-12-30T07:11:37+00:00",
+  "touched_crates": [
+    "wasix-dylink"
+  ],
+  "touched_files": [
+    "knowledge-base/CHANGELOG.md",
+    "knowledge-base/blast-radius-and-edge-cases.md",
+    "knowledge-base/data/capabilities.json",
+    "knowledge-base/index/crates.md",
+    "knowledge-base/index/index.json",
+    "knowledge-base/index/wasmer-next__wasix-dylink/README.md",
+    "knowledge-base/memory/MEMORY.md",
+    "knowledge-base/memory/mem-158-function-names.md",
+    "knowledge-base/repo-gap-audit.md",
+    "records/INT-02v/01-research.md",
+    "records/INT-02v/02-experiment-and-benchmark.json",
+    "records/INT-02v/03-blast-radius.json",
+    "records/INT-02v/03-blast-radius.md",
+    "vendor/wasmer-next/lib/wasix/dylink/src/metadata.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Only immutable metadata owns the optional names. Conversion briefly retains the original map and an empty slot array. The native policy still charges the original tree allocation estimate with spare string capacity. The enclosing size calculation includes the enum. Cache limits are unchanged.",
+      "verification": "Median footprint after 16 sessions moved from 478.70 to 474.27 MiB and RSS from 683.73 to 677.00 MiB. These are process observations. The accounting test covers excess string capacity and the retained charge."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Collect first aliases in declaration order. Compact only if the entire index range fits the original key and value payload. Use checked offsets, bounds checks and an explicit missing entry. Empty, sparse or unreserved ranges retain the ordered map.",
+      "verification": "The alias test exports z before a and checks the empty name, missing prefix, interior hole, end and maximum index. All runtime handles still come from the current instance."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Validate metadata as before. Test the range before adding one or reserving storage. A failed reservation keeps the tree. The final typed export lookup remains in the graph.",
+      "verification": "The extreme-span test uses both zero and the maximum u32 index without a dense allocation. The isolation checks cover fresh globals and files in every new session. Reservation failure was not injected."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Index storage depends on the target sizes of the original map entry and optional string. Native cache accounting retains its original build guard.",
+      "verification": "Release timings cover macOS arm64. The Linux dylink suites passed 84 tests with 1 ignored on each architecture, arm64 under HVF and x86_64 under TCG. Browser behavior and Linux checkout timings remain unverified."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The raw and compiled module paths share the metadata builder. This introduces no compiler flag or machine code format change.",
+      "verification": "The new raw-module tests and existing engine tests use the same builder. No separate compiler tier sweep was run."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The enum and metadata field are private. The internal function still takes a u32 index and returns an optional borrowed string.",
+      "verification": "The release overlays have identical guest files and no SDK source change."
+    },
+    "hot_path_latency_impact": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Dense name lookups use a checked array access after the first conversion. Sparse modules still search the tree. The second lookup in the live instance remains.",
+      "verification": "Warm open p50, p95 and p99 moved from 42.20, 43.45, 44.94 ms to 41.51, 43.06, 44.53 ms. Full checkout moved from 49.26, 51.12, 52.55 ms to 48.59, 50.18, 52.22 ms. The median later feed moved from 224.5 to 226.5 µs. The standalone trial did not establish a speedup for both warm open and complete checkout. The candidate had lower medians in 9 of 10 passes for open and 9 of 10 for complete checkout."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "NONE",
+      "analysis": "The independent production and test diff is 2cff8de2..5278094f. No persistent state or migration is introduced.",
+      "verification": "A temporary copy of the jointfinal control accepted and reversed the exact patch byte for byte. The measurement source manifest also records the combined patch digest."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --release -p wasix-exec --lib",
+      "passed": true,
+      "summary": "118 passed, 0 failed, 2 ignored, 0 measured, 0 filtered out",
+      "output_sha256": "814e7977345a2be6da5a937ac84947bf9ccc2259e16a88a74191f858f31fa32b"
+    },
+    {
+      "command": "cargo +nightly test --locked --release -p wasmer-sdk --lib",
+      "passed": true,
+      "summary": "189 passed, 0 failed, 0 ignored, 0 measured, 0 filtered out",
+      "output_sha256": "e4ec0adb707c587cf8127a29ac5ffe3b8bd4ca9627a20e36c1e3984b601c1394"
+    },
+    {
+      "command": "cargo +nightly test --locked --release -p wasix-dylink --features engine-tests --lib",
+      "passed": true,
+      "summary": "84 passed, 0 failed, 1 ignored, 0 measured, 0 filtered out",
+      "output_sha256": "15cb45ce3a962d3edca639148d9393458521408b4544f0994a86e7497667f578"
+    },
+    {
+      "command": "cargo +nightly test --locked --release -p wasix-runtime --lib -- dylink_cache_reuses_preparation_across_machines_and_isolates_engines --include-ignored",
+      "passed": true,
+      "summary": "1 passed, 0 failed, 0 ignored, 0 measured, 33 filtered out",
+      "output_sha256": "be525a62bf7b33ddd959027da5be15266db7f852d1fca79d473c8a90cb81dad5"
+    }
+  ],
+  "validation_history": "The optional engine tests on untouched main lack a Store import and Root::prepare_test_code. The control and candidate contain the same isolated helper repair with no change to production execution or existing assertions. SHA-256 693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d. The four macOS package checks ran on the release overlay. The runtime test was filtered to the existing machine and engine isolation case.",
+  "revert_strategy": "After a non-fast-forward merge use git revert -m 1 <merge_sha>. Before merge verify the release overlay with git diff --binary 2cff8de2..5278094f -- vendor/wasmer-next/lib | git apply --reverse --check.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false,
+  "scope": "Local comparison on macOS arm64 with a fixed jointfinal release control. The standalone trial did not establish a speedup for both warm open and complete checkout. The candidate had lower medians in 9 of 10 passes for open and 9 of 10 for complete checkout. No merge approval has been given.",
+  "measured_source_paths": [
+    "vendor/wasmer-next/lib/wasix/dylink/src/metadata.rs"
+  ]
+}

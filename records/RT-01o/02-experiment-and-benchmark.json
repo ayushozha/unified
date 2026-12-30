@@ -1,0 +1,327 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01o",
+  "capability_ids": [
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-30T09:19:52+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/RT-01o/reproduce.sh",
+  "objective": "Reduce successful native memory access overhead by placing warning formatting outside the copy path. The primary comparison is the 24-byte read on main with and without the isolated patch.",
+  "protocol": [
+    "Set UNIFIED_PERF_ROOT to relocate the frozen local macOS release bundle. The runner requires the original binaries, manifests, checked guest outputs and study scripts. It verifies the inputs and uses a fresh output directory.",
+    "The original Criterion memory_view driver used Cranelift, a 0.5 second warmup and a 1.5 second measurement with 48 samples per process. Four passes alternated order over all six builds. A win or loss requires disjoint confidence intervals in the same direction in all four passes. The score excludes two raw memcpy controls.",
+    "Timing points are the median of the four estimates. Latency percentiles pool 192 per-iteration averages from Criterion batches. The mean is the average of the four process means. An individual copy tail is unmeasured. The isolated trial concerns the 24-byte read with the direct release checks. A failing Singlepass test still blocks the overall verdict.",
+    "The alignment probe is unscored. Each process uses 16 lengths, 64 host offsets, guest residues 0, 3 and 15, and both directions. Per key there are two warmup batches and nine timed batches of 10,000 copies. Expected bytes, guard areas and the guest checksum are checked outside the timer. Four passes alternate case and build order.",
+    "For each matched offset take the median batch time per copy in each pass, then divide candidate by baseline and take the median of four ratios. A length is faster or slower if the median over 192 offset pairs moves by at least 2%, at least 75% of the pairs move in that direction and all four pass medians agree. These are descriptive thresholds.",
+    "The separate boundary probe uses 24-byte reads, uninitialized reads and writes on shared and private memory with no tracing subscriber. It compares an exact-end copy to a request one byte over the limit. Each pass takes the median of 25 batches of 200,000 calls after three warmups. Each call checks its return value. The result table reports the median of four paired differences. No workload error frequency or active logging cost was measured.",
+    "Darwin process memory is sampled every 250 ms. Peak observed physical footprint and RSS include the whole process. Compression and swap counters are system-wide."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37"
+    ],
+    "driver": "memory_view",
+    "case": "memory_view/small/read/24",
+    "criterion_point_ns": 1.8779336601545524,
+    "batches": 192,
+    "p50_ns": 1.8166977211392938,
+    "p95_ns": 2.0947416404619594,
+    "p99_ns": 2.1118144749791274,
+    "mean_ns": 1.856824094921593,
+    "median_iterations_per_second": 550449306.1029859,
+    "max_sampled_ri_phys_footprint_mib": 148.40675354003906,
+    "max_sampled_rss_mib": 150.328125,
+    "binary_sha256": "6c7017978521f6a1a409db15a9dcbf584a6daf372bbf01d7aab57c70f007ebf6",
+    "offset_probe_binary_sha256": "8bd778fd968caa9a170526b75d6a9f77d31d5f35becd8c1b840d6e0dc6272f0e"
+  },
+  "candidate_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "cfdc2d3a4c1a80481f3d92da5da96567d68e8b8c"
+    ],
+    "driver": "memory_view",
+    "case": "memory_view/small/read/24",
+    "criterion_point_ns": 1.5948206797869495,
+    "batches": 192,
+    "p50_ns": 1.5932005195826435,
+    "p95_ns": 1.604034618491868,
+    "p99_ns": 1.6221346753089707,
+    "mean_ns": 1.5942659585284114,
+    "median_iterations_per_second": 627667382.5476539,
+    "max_sampled_ri_phys_footprint_mib": 148.50050354003906,
+    "max_sampled_rss_mib": 150.4375,
+    "binary_sha256": "b1b0a50871e93299943d0e07881b13fa30033f59a678c12d52372029161beda6",
+    "offset_probe_binary_sha256": "d72412c872fd9309c6eb2e1cb793841982ea7a50b4e40949aae6360a467aecaa"
+  },
+  "competitor_comparisons": [
+    {
+      "side": "alpha5",
+      "ref": [
+        "073cda172436825f980e22821117ce7f2299ee22"
+      ],
+      "driver": "memory_view",
+      "case": "memory_view/small/read/24",
+      "criterion_point_ns": 1.8636815883074873,
+      "batches": 192,
+      "p50_ns": 1.8478327812729045,
+      "p95_ns": 2.0871050159633264,
+      "p99_ns": 2.136815616891054,
+      "mean_ns": 1.8770043551911013,
+      "median_iterations_per_second": 541174510.0176957,
+      "max_sampled_ri_phys_footprint_mib": 148.40675354003906,
+      "max_sampled_rss_mib": 150.28125,
+      "binary_sha256": "96bed76d45c1473cc5dfe0d007deabf9495a05757884e325bb4b74db6ffd4a02",
+      "offset_probe_binary_sha256": "28aece3b404ebd3a3eca637abbdf6def4771bda0c2234f5cbb0a3e13c4dd293b"
+    },
+    {
+      "side": "alpha4",
+      "ref": [
+        "19af563a69eea5bd4828c4495022385557bfe59f"
+      ],
+      "driver": "memory_view",
+      "case": "memory_view/small/read/24",
+      "criterion_point_ns": 1.7843428984761174,
+      "batches": 192,
+      "p50_ns": 1.8142167776416223,
+      "p95_ns": 1.9360311563616268,
+      "p99_ns": 2.1086781923139384,
+      "mean_ns": 1.80834747562285,
+      "median_iterations_per_second": 551202046.1523582,
+      "max_sampled_ri_phys_footprint_mib": 148.40675354003906,
+      "max_sampled_rss_mib": 150.359375,
+      "binary_sha256": "f30bd6a99a8516719652c1a70c3e2b0b84452ab7fb2fb6e1ca539fb166e4e716",
+      "offset_probe_binary_sha256": "0def2a121cf81fa04aa787481dab164d52dcac65cb59cc4d4eff83547b8dbe01"
+    },
+    {
+      "side": "best",
+      "ref": [
+        "2cff8de29af3993493ab646fd029f4b62b29ae37",
+        "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+        "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+        "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+        "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+        "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+        "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+        "127a5eb59e745e18308fcccbb292f9b3434aa807",
+        "23055ce06629bc02b241f5c346a845411869cf90",
+        "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+        "d97a240c17fc2c8a335c507b4ad664a53043191b",
+        "37d69848532e1fe6764af598dc8793e1efcd4dd3",
+        "ddcd463c14e92b6ebdb4c3acb0cf349d9b688759",
+        "cd0df04ed22648124548a4cce11efb02e0c452f9",
+        "c6d3424be1d8248939417c6bb0baa3a34af2b1a0",
+        "868d592fab58086b1e08f58c42b0765d705c101b",
+        "a4ced5b42fa35bf08ad6fb983af8f22b54d34590",
+        "25934d6aef69b662fd82daad03edd3e5658ad30f",
+        "88a07721bb6aab8ff9851d92bd2bc8ab9c009bc2"
+      ],
+      "driver": "memory_view",
+      "case": "memory_view/small/read/24",
+      "criterion_point_ns": 1.9343092880057329,
+      "batches": 192,
+      "p50_ns": 1.9091926237085244,
+      "p95_ns": 2.1020111606275234,
+      "p99_ns": 2.116940894654433,
+      "mean_ns": 1.9129274313964384,
+      "median_iterations_per_second": 523781617.20400065,
+      "max_sampled_ri_phys_footprint_mib": 148.39112854003906,
+      "max_sampled_rss_mib": 150.3125,
+      "binary_sha256": "f5fdeb113afb7c9034c37cfac06ef820d5e9171821a287f0bc79b999ecb6495f",
+      "offset_probe_binary_sha256": "d5bb8a3cab687d465a1f0589d13d69d00259a562145de97c443a35c320e5c72e"
+    },
+    {
+      "side": "readcold",
+      "ref": [
+        "2cff8de29af3993493ab646fd029f4b62b29ae37",
+        "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+        "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+        "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+        "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+        "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+        "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+        "127a5eb59e745e18308fcccbb292f9b3434aa807",
+        "23055ce06629bc02b241f5c346a845411869cf90",
+        "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+        "d97a240c17fc2c8a335c507b4ad664a53043191b",
+        "37d69848532e1fe6764af598dc8793e1efcd4dd3",
+        "ddcd463c14e92b6ebdb4c3acb0cf349d9b688759",
+        "cd0df04ed22648124548a4cce11efb02e0c452f9",
+        "c6d3424be1d8248939417c6bb0baa3a34af2b1a0",
+        "868d592fab58086b1e08f58c42b0765d705c101b",
+        "a4ced5b42fa35bf08ad6fb983af8f22b54d34590",
+        "25934d6aef69b662fd82daad03edd3e5658ad30f",
+        "88a07721bb6aab8ff9851d92bd2bc8ab9c009bc2",
+        "cfdc2d3a4c1a80481f3d92da5da96567d68e8b8c"
+      ],
+      "driver": "memory_view",
+      "case": "memory_view/small/read/24",
+      "criterion_point_ns": 1.5967619969834892,
+      "batches": 192,
+      "p50_ns": 1.5957143940714489,
+      "p95_ns": 1.6069724290454954,
+      "p99_ns": 1.6317374495508505,
+      "mean_ns": 1.5967693162644614,
+      "median_iterations_per_second": 626678560.8472894,
+      "max_sampled_ri_phys_footprint_mib": 148.42237854003906,
+      "max_sampled_rss_mib": 150.34375,
+      "binary_sha256": "333c3897d29eee1f0943bd04d06f5ebb069e1565dbef6aa807b6a14a13d69816",
+      "offset_probe_binary_sha256": "66808c533580f497a0d8872fde6f8f3537c0182db7f369cf3a57b52e429a8a9e"
+    }
+  ],
+  "findings": [
+    "Moving warning formatting into cold functions reduced a 24-byte read from 1.878 to 1.595 ns on main (15.08%) and from 1.934 to 1.597 ns on the combined build (17.45%).",
+    "Across the 12 Wasmer memory tests, 8 wins, 0 losses, 4 unclear against main and 9 wins, 0 losses, 3 unclear for the combined build against its parent.",
+    "Each paired trial was faster for 30 of 32 groups and inconclusive for two. Both improved 24-byte and 256-byte reads at all 192 matched offsets. The median 256-byte reduction was 9.53% in isolation and 13.60% in the combined build. Against alpha 5, the combined trial was faster in 26 groups and inconclusive in six. At 256 bytes, it read faster at 186 of 192 offsets with a 5.24% median reduction. This follow-up does not change the official result.",
+    "In the optimized arm64 drivers the 24-byte read inside MemoryBuffer::read executed 25 instructions instead of 34. The local read frame fell from 224 bytes to 16 and the write frame fell from 224 bytes to 64 in both pairs. All 139 instructions in read_large matched after normalizing branch addresses.",
+    "The combined build beat alpha 5 on eight of twelve official memory cases with four inconclusive and no clear loss. The 256-byte read was 6.116 ns against 6.047 ns on alpha 5. Its difference was inconclusive, as were both frame copies and the 4,096-byte write. The 4,096-byte write point estimate rose 5.66% against the combined parent, also inconclusive.",
+    "Peak process physical footprint / RSS in MiB was 148.41 / 150.33 for main and 148.50 / 150.44 for the isolated patch, 148.39 / 150.31 and 148.42 / 150.34 for the combined pair. During the official suite macOS recorded 0 page compressions and 0 swap-outs across the machine. During the alignment suite macOS recorded 0 page compressions and 0 swap-outs across the machine.",
+    "In the separate boundary check, all six valid operations got faster and all six failed operations got slower in every pass. On main, exact-end copies saved 0.18–0.61 ns and one-byte overruns cost an additional 0.70–0.88 ns. In the combined pair, valid copies saved 0.17–0.61 ns and overruns cost an extra 0.70–0.86 ns. These times exclude a tracing subscriber."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Native memory tests",
+      "passed": true,
+      "detail": "Main memory suite with engine unit tests, 63 passed, 0 failed, 0 ignored. The isolated patch in the same suite, 65 passed, 0 failed, 0 ignored. Combined build with the patch across engine and VM, 467 passed, 0 failed, 0 ignored.",
+      "additional_tests": [
+        "test_memory_view_checks_ranges_before_copying",
+        "test_memory_view_bounds_warnings"
+      ]
+    },
+    {
+      "name": "Guest outputs",
+      "passed": true,
+      "detail": "The frozen guest results match byte for byte across all six builds.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Byte and alignment checks",
+      "passed": true,
+      "detail": "Every alignment batch checks both buffers, the neighboring guard bytes and an independent Wasm checksum in an imported shared memory. Only one thread actively copies in this timing probe.",
+      "diagnostic_sha256": "517fc5f6846b1bc61360ef3dcaa368853b817eb729f00903972a8a70580b6f79"
+    },
+    {
+      "name": "Exact end and error returns",
+      "passed": true,
+      "detail": "The separate boundary probe uses 24-byte reads, uninitialized reads and writes on shared and private memory with no tracing subscriber. It compares an exact-end copy to a request one byte over the limit. Each pass takes the median of 25 batches of 200,000 calls after three warmups. Each call checks its return value. The result table reports the median of four paired differences. No workload error frequency or active logging cost was measured.",
+      "diagnostic_sha256": "56df1b8ede814aea4bb8e9a3c8f9d1a0523aacea7354a62200c022f45dead1aa"
+    },
+    {
+      "name": "Cross-platform tests",
+      "passed": true,
+      "detail": "Combined Linux ARM64 guest, 219 passed, 0 failed, 0 ignored. Linux x86_64 guest, 219 passed, 0 failed, 0 ignored. Each ran 20 suites under QEMU including the memory tests. These are correctness checks. Native Linux speed remains unknown."
+    },
+    {
+      "name": "Additional integrated tests",
+      "passed": true,
+      "detail": "Additional combined checks cover the 96-test async subset, 189 SDK tests and both Linux guests. Each guest passed 138 executor and 86 dynamic-linking tests. Two executor and one linking test were ignored on each architecture. These sets overlap other checks."
+    },
+    {
+      "name": "All compiler tier checks",
+      "passed": false,
+      "detail": "Combined macOS Cranelift engine and VM, 467 passed, 0 failed, 0 ignored. Selected engine suites under LLVM, 200 passed, 0 failed, 0 ignored. Singlepass, 199 passed, 1 failed, 0 ignored. Singlepass failed host_functions_fail_with_their_own_error at emitter_arm64.rs:3042 on main, the combined parent and the combined trial. Main also failed table_copy and table_fill, which already passed in the combined parent. Both new memory tests passed even on Singlepass. Timing used Cranelift."
+    },
+    {
+      "name": "Source check",
+      "passed": true,
+      "detail": "The isolated and combined snapshot files exactly match the implementation and tests commit. The native copy file is unchanged.",
+      "copy_sha256": "52075cb35e507241cf69a2c96719f9c10d66bae2bbf805029e122acd95da3d2a",
+      "files_sha256": {
+        "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/memory/mod.rs": "a2b2ee54c01227ea7a8bc96f17f3f6597c12d18250ffec3dd0cf615c22283d12",
+        "vendor/wasmer-engine/lib/engine/tests/memory.rs": "56dce617d14036552b1e42fd674377db713410b86cbec3f036161f780a1759a8"
+      }
+    }
+  ],
+  "test_logs_sha256": {
+    "logs/full-engine-readcold.log": "398ae6c6d6887e030876535047e45a78202e3edd0ce5b8d4479d145aebcb7ed5",
+    "logs/memory-tests-memsolo.log": "e84dc3b56d4918dc09bb58b3d1fc3e3ae1943b2f140e6ca3df8aec19aec566fc",
+    "logs/memory-tests-unified.log": "0bf88f52842a1e2d4f44c56b78342d3b3d2c79ae55da22134202560de698a020",
+    "logs/cross-aarch64-readcold-engine-guest.log": "3428e950f471aa159a320c47103c639fa8c9ad38612d422d9e0997cfca85df37",
+    "reports/cross-aarch64-readcold-engine.json": "50f51887b98b3fa8d8e078bff862f069ea77201bbf1e20ecafcb8e3d363602c5",
+    "logs/cross-x86_64-readcold-engine-guest.log": "b3c02f1495d4babad00273a47130a9860b495d5d416d1f99b16ca59d3a32fc10",
+    "reports/cross-x86_64-readcold-engine.json": "ceb6703ea1a57bbcb0bf7b9d45110d8723d378ea30fead2e380c786ee769d699",
+    "logs/tier-readcold-llvm.jsonl": "cd769e0efadbc4406587ff878c2eaf3dfe6afc7645b954d789de53f7271a24bc",
+    "logs/tier-readcold-singlepass.jsonl": "04caa29ef7454997fd03c5c312ae15e2c047dbd6a35fbcb164b1e537a6200d13",
+    "logs/tier-unified-singlepass.jsonl": "606664ba46746b6a31dded736dc7dba09a69b71adb9b7f02e37c77013dba1948",
+    "logs/tier-best-singlepass.jsonl": "694573f94c3aace6a27f2cacea24fce59785853065d3a67baaccb332f19e4e91",
+    "logs/async-tests-readcold.log": "c602bb83c2b15d8df7e7285c1f2c97b8c7d7a38d8ddd4ace3af07b50c6d4a4f1",
+    "logs/native-tests-readcold-sdk.log": "e1d257dc965ddfce4fb5b0bf4ba398d5d8e56a5e88e270c6629696520ca598d8",
+    "reports/cross-aarch64-readcold-dylink.json": "139ea98a4139ced1e5f46b9416c6d35bc552bfeb5410052f4594f2e3648a22f5",
+    "reports/cross-x86_64-readcold-dylink.json": "6570c5964689302d4c72b6f50440bc467d2fe5c4249fe5a27b917256ed3d0cf8",
+    "reports/cross-aarch64-readcold-exec.json": "78c4c5aaed8a13a00cac732513ced91f91fbe168ba687bfdfaa7ef1eb0572c3c",
+    "reports/cross-x86_64-readcold-exec.json": "0c3b39c101eea5ed5d1ce951a6b91f45b86435bd48516b696409396e58289127"
+  },
+  "inputs_sha256": {
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/mem_offsets.rs": "517fc5f6846b1bc61360ef3dcaa368853b817eb729f00903972a8a70580b6f79",
+    "tools/memory-compare.sh": "6792360d97ee165c0501388c661c7ed35727f31bd71bf30ee17bcf1c4a83ae02",
+    "tools/memory-grid.py": "be57e06e18e8caeb425cb53e51e6fd17aa7512250e54fc98604bbe0f84ba4ce6",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/table-engine.py": "522a326e2236c961926e3cea4321e934ae8d42d3cfd4572d9454b107078f5c33",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/alpha5/mem-offsets.json": "aaa2c4e1a0395ff619022f26107a1bd60ad88496ef01562fbf99be0025dbd644",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/alpha4/manifest.json": "da7ba5675c8ae903c6b153b3fce3d55e098711c2ee69da3825796e0be4c69df8",
+    "bin/alpha4/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/alpha4/mem-offsets.json": "3e1bb30e940b53d377a1ec3da42b8a01e06766aac0ee0f392b0793030d709c13",
+    "sources/alpha4.sha": "7b0a3ff93bf4337358ba73730e1f96bb466600496ccd72fbb3071f3fda7b2d45",
+    "bin/unified/manifest.json": "fe575c51f6184b046bc8bf9e0be0b3b40f2072cc6903331c92a958ab01871c8a",
+    "bin/unified/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/unified/mem-offsets.json": "4d0345c15e202f6d07478eff7912dfd41ff928e65acd1b659c2ca0413b971659",
+    "sources/unified.sha": "674d16bb0402027b67061e70b855cd452ae551e71d7629515faba500a66bd317",
+    "bin/memsolo/manifest.json": "6747bfd3238c54c0654ad10588dd32a9145d3b6f665219784b735873343fd08a",
+    "bin/memsolo/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/memsolo/mem-offsets.json": "785a69ce608de593b7a3e61807de18a7c3d061e289e2e77c8c9e84e335eff668",
+    "sources/memsolo.sha": "3e4c21d5bf48ea7ff19c579026706992b40da4fe4acd3af995c41806722f1321",
+    "bin/best/manifest.json": "19cd55679945370306476a53cdb9af3071a867186792220edb0d46dcdc539065",
+    "bin/best/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/best/mem-offsets.json": "97e45ced510180484d7b734963dc6c4e140571abfdba6bd6a2384e752426f3b5",
+    "sources/best.sha": "2c393104380549bb166c08990efd69591464eda2e2f92082eed9b94d24d08b0d",
+    "bin/readcold/manifest.json": "4850521fc36ce44869949e491bd12a37a3ffc49c0498a06429afbbd456361728",
+    "bin/readcold/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "bin/readcold/mem-offsets.json": "e479f571622a48e059c25ea8eec0df40a0a3036a84abc343e82368b87e2f328c",
+    "sources/readcold.sha": "8f12256be0ea2482d5d207fdd9560c37c73bff590f6eb1f0162486e1ecb40622",
+    "tools/mem_result.rs": "56df1b8ede814aea4bb8e9a3c8f9d1a0523aacea7354a62200c022f45dead1aa",
+    "tools/memory-results.py": "7e04202ce9263e40bcaeb969c10d0235a445f5858416ba0b0da3111b33ee2688",
+    "bin/alpha5/mem-result.json": "f6a09207019ed1a56bc17c270e52284d7704891e55e9dc9556377d8a879dc683",
+    "bin/unified/mem-result.json": "4fe231ebbc70b90bb4b7d68086de7cacaeee24c6b724acb7cf592cd3afb825b0",
+    "bin/memsolo/mem-result.json": "0c0ef41b476e5711cc0684b5679ef03ca6a20a53a84ec0137dabc86d3f2ac3b1",
+    "bin/best/mem-result.json": "b4b59978d25c230cd9c176580e904ae4d35dd2182abdfdc3dd91a3f5587786ec",
+    "bin/readcold/mem-result.json": "4e39a625cf28c7a60d768b1a72d97dd71561c6b09347fc196d656635747bed3d"
+  },
+  "records_sha256": {
+    "assembly.csv": "15dc60fba72da817097893ab198b4b32c1def20e7277ed54e4a3f572e44c1e31",
+    "batches.csv": "7d8bc6f0f68450b5920c1a37f67afb3bbe8159890585988d606b94d78a8609d7",
+    "process-memory.csv": "9085f15414c287fed507e402652273b7d8197aac77e634db9818ab46419d9237",
+    "alignment-memory.csv": "10f292a80ee985e3634b5b10fa6512ea414982ab29e8fc84df8b4e88c324af21",
+    "comparisons.csv": "cc729b9aec6ba0d88b346a8e253830185d776acd7b555eb5d65ef6179fd9850a",
+    "controls.csv": "7eff7c8f098dd5fd098eedb59cca8c6caf1a14388c0fc4b98ffbb9cabf401c89",
+    "alignment.csv": "3bdcef9c64154eceff2aa33853f1f5a3b8050bd86836c9ebad983dc9c86622cf",
+    "reproduce.sh": "efc3deae0e7a29feb5db76190945a4f47f884ef66812c01c6b9a69e2919f62f8",
+    "memory-api-summary.csv": "45ed559cbc3638cf402830632cdaf25b9ddbdc7e6e912368173f45eb4c3bcfcb",
+    "memory-api-trials.csv": "dfdd17bc076c65cdc3ebc9ff6fe46569cd78900ec9a2beda3480c56d09106c79",
+    "memory-api-observations.csv": "9675653088abd20117a0b17096996500bb214ccfb2723bf02f6fc88088b49a77"
+  },
+  "isolated_trial_verdict": "PASS",
+  "verdict": "FAIL",
+  "system_vm_counters": {
+    "official": {
+      "Compressions": 0,
+      "Swapouts": 0
+    },
+    "alignment": {
+      "Compressions": 0,
+      "Swapouts": 0
+    }
+  }
+}

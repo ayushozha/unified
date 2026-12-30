@@ -1,0 +1,1353 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02m",
+  "timestamp_utc": "2026-12-30T02:34:16+00:00",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64.0,
+    "os": "macOS 27.2.1 arm64",
+    "compiler": "rustc 1.102.0-nightly (6905905bb 2026-11-19)",
+    "host_python": "3.14.7"
+  },
+  "reproduce_command": "bash records/INT-02m/reproduce.sh",
+  "method": "The local wrapper stages the frozen drivers and binary manifests in a fresh sibling folder. The trials used the two original drivers directly. For the six independent controls, use four process rounds and 12 additional checkouts per source. Each implementation used one pool per process. Reverse process and case order on alternate trials. Count checkout, feed, result and close. Exclude interpreter import and pool creation. First use is per source in that pool. Warm throughput divides completed checkouts by total warm time. The two original tuple programs run separately in six process rounds per side. Each has a private pool per round. The first stage times one checkout after pool entry, ready_to_first includes entry, and later covers five further checkouts. Program order reverses on alternate rounds and runtime order rotates every two rounds. Medians use the middle or average of two middle samples. Upper percentiles use nearest rank.",
+  "limits": "Darwin proc_pid_rusage sums physical footprint and RSS across each live process tree for the tuple trials, including Monty workers. Live is the idle pool after six checkouts. Shared pages may count more than once in RSS. These are snapshots, not peaks. Compression changes are system-wide. The six independent controls use the optimized native pair. Their 250 ms driver-only polling missed short processes and is excluded. Four first uses per independent control are inconclusive.",
+  "provenance": {
+    "base": "2cff8de29af3993493ab646fd029f4b62b29ae37",
+    "candidate": "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+    "sdk_stack": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90"
+    ],
+    "diagnostic_patches": {
+      "pyfast-4a53cb9b8.patch": "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "pyfast-127a5eb59.patch": "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "pyfast-23055ce06.patch": "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7",
+      "engine-export-lookup.patch": "12d7ff6bfb4057ac54a3a60a7e6d33d00196377750a37f83a6a3bd3065a98782",
+      "sdk-clone-exports.patch": "721e7de24bf6f05c1903169c45e83c7da2786172eb9a1177270e1496e4b3d5fb",
+      "sdk-slot-apply.patch": "0fee75fa05fac5fe8c9ac7910ce0c490bf57326e845cc9261c8510bf94972e81",
+      "sdk-slot-graph.patch": "1cb6dad803b0d34c1a8798d03b3dc7d3ef847abafcb75e87b07a3d8bb56e2410"
+    },
+    "driver_sha256": {
+      "list-control.py": "f863ccbfd41e3583b6ead439694a80d83ba0e864e7c10b0850ff93eb58eadec0",
+      "list-compare.py": "62449d13c81e5342779836a1b2a8c27ebc480ec132500f0f2ac0d78956ebff0c",
+      "list-properties.py": "7949c777b0c78f28bdc386da1d3850cc750d3c382cf87680fbdc22bf28836829",
+      "serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+      "list-overlay.sh": "a3ab05087ae02eb8c93b4dc436cc23a15e62dcbf1983b2c1dfe29a929186c527",
+      "list-trials.py": "9018c5a7eab7298dd0ce612e4d268054c02cc4b24937f5393595a94723525c99",
+      "list-guest.py": "6863a8e0584edecb8504cef9aa80ee0fdb046fe3ed5ac1647224565f16761637"
+    }
+  },
+  "baseline_metrics": {
+    "tag": "main",
+    "programs": {
+      "empty_tuples": {
+        "backend": "wasix",
+        "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+        "start_ns": {
+          "n": 6,
+          "mean": 11367.83,
+          "p50": 11208.0,
+          "p95": 14750,
+          "p99": 14750
+        },
+        "first_ns": {
+          "n": 6,
+          "mean": 1214824347.33,
+          "p50": 1207838021.0,
+          "p95": 1265987125,
+          "p99": 1265987125
+        },
+        "ready_to_first_ns": {
+          "n": 6,
+          "mean": 1214836736.17,
+          "p50": 1207849020.5,
+          "p95": 1265997334,
+          "p99": 1265997334
+        },
+        "later_ns": {
+          "n": 30,
+          "mean": 1186080862.67,
+          "p50": 1184106167.0,
+          "p95": 1208577917,
+          "p99": 1208911542
+        },
+        "warm_checkouts_s": 0.84,
+        "close_ns": {
+          "n": 6,
+          "mean": 3055.67,
+          "p50": 3167.0,
+          "p95": 3333,
+          "p99": 3333
+        },
+        "median_tree_bytes": {
+          "base": {
+            "phys": 356115524.0,
+            "rss": 501997568.0,
+            "processes": 1.0
+          },
+          "first": {
+            "phys": 588924284.0,
+            "rss": 832577536.0,
+            "processes": 1.0
+          },
+          "live": {
+            "phys": 738387624.0,
+            "rss": 1016799232.0,
+            "processes": 1.0
+          },
+          "closed": {
+            "phys": 738387624.0,
+            "rss": 1016799232.0,
+            "processes": 1.0
+          }
+        }
+      },
+      "pair_tuples": {
+        "backend": "wasix",
+        "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+        "start_ns": {
+          "n": 6,
+          "mean": 12222.67,
+          "p50": 12854.5,
+          "p95": 14709,
+          "p99": 14709
+        },
+        "first_ns": {
+          "n": 6,
+          "mean": 1226513764.33,
+          "p50": 1223494438.0,
+          "p95": 1264190959,
+          "p99": 1264190959
+        },
+        "ready_to_first_ns": {
+          "n": 6,
+          "mean": 1226527347.67,
+          "p50": 1223506750.5,
+          "p95": 1264207584,
+          "p99": 1264207584
+        },
+        "later_ns": {
+          "n": 30,
+          "mean": 1202732372.27,
+          "p50": 1199063479.0,
+          "p95": 1226953791,
+          "p99": 1230581083
+        },
+        "warm_checkouts_s": 0.83,
+        "close_ns": {
+          "n": 6,
+          "mean": 3368.17,
+          "p50": 2896.0,
+          "p95": 5584,
+          "p99": 5584
+        },
+        "median_tree_bytes": {
+          "base": {
+            "phys": 353027140.0,
+            "rss": 503234560.0,
+            "processes": 1.0
+          },
+          "first": {
+            "phys": 588998048.0,
+            "rss": 844161024.0,
+            "processes": 1.0
+          },
+          "live": {
+            "phys": 727959160.0,
+            "rss": 1006010368.0,
+            "processes": 1.0
+          },
+          "closed": {
+            "phys": 727959160.0,
+            "rss": 1006010368.0,
+            "processes": 1.0
+          }
+        }
+      }
+    }
+  },
+  "candidate_metrics": {
+    "tag": "listmain",
+    "programs": {
+      "empty_tuples": {
+        "backend": "wasm",
+        "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+        "start_ns": {
+          "n": 6,
+          "mean": 12465.17,
+          "p50": 10771.0,
+          "p95": 20625,
+          "p99": 20625
+        },
+        "first_ns": {
+          "n": 6,
+          "mean": 2608861,
+          "p50": 2395125.0,
+          "p95": 3659000,
+          "p99": 3659000
+        },
+        "ready_to_first_ns": {
+          "n": 6,
+          "mean": 2622388.83,
+          "p50": 2411125.0,
+          "p95": 3669834,
+          "p99": 3669834
+        },
+        "later_ns": {
+          "n": 30,
+          "mean": 316943.03,
+          "p50": 314354.5,
+          "p95": 374375,
+          "p99": 378666
+        },
+        "warm_checkouts_s": 3155.14,
+        "close_ns": {
+          "n": 6,
+          "mean": 42618.33,
+          "p50": 44375.5,
+          "p95": 50791,
+          "p99": 50791
+        },
+        "median_tree_bytes": {
+          "base": {
+            "phys": 22872676.0,
+            "rss": 40239104.0,
+            "processes": 1.0
+          },
+          "first": {
+            "phys": 24724104.0,
+            "rss": 47939584.0,
+            "processes": 1.0
+          },
+          "live": {
+            "phys": 24724104.0,
+            "rss": 47939584.0,
+            "processes": 1.0
+          },
+          "closed": {
+            "phys": 23904904.0,
+            "rss": 47153152.0,
+            "processes": 1.0
+          }
+        }
+      },
+      "pair_tuples": {
+        "backend": "wasm",
+        "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+        "start_ns": {
+          "n": 6,
+          "mean": 11076.67,
+          "p50": 11521.0,
+          "p95": 12709,
+          "p99": 12709
+        },
+        "first_ns": {
+          "n": 6,
+          "mean": 3009027.83,
+          "p50": 2968250.0,
+          "p95": 4480000,
+          "p99": 4480000
+        },
+        "ready_to_first_ns": {
+          "n": 6,
+          "mean": 3021278,
+          "p50": 2980500.5,
+          "p95": 4493084,
+          "p99": 4493084
+        },
+        "later_ns": {
+          "n": 30,
+          "mean": 622390.23,
+          "p50": 619020.5,
+          "p95": 722333,
+          "p99": 723625
+        },
+        "warm_checkouts_s": 1606.71,
+        "close_ns": {
+          "n": 6,
+          "mean": 50771,
+          "p50": 50083.5,
+          "p95": 67542,
+          "p99": 67542
+        },
+        "median_tree_bytes": {
+          "base": {
+            "phys": 22938212.0,
+            "rss": 40304640.0,
+            "processes": 1.0
+          },
+          "first": {
+            "phys": 25764488.0,
+            "rss": 49020928.0,
+            "processes": 1.0
+          },
+          "live": {
+            "phys": 25764488.0,
+            "rss": 49020928.0,
+            "processes": 1.0
+          },
+          "closed": {
+            "phys": 24142472.0,
+            "rss": 47398912.0,
+            "processes": 1.0
+          }
+        }
+      }
+    }
+  },
+  "system_compression": {
+    "page_bytes": 16384,
+    "deltas_pages": {
+      "Compressions": 0,
+      "Decompressions": 642,
+      "Pages stored in compressor": -825,
+      "Pages occupied by compressor": -266,
+      "Swapins": 0,
+      "Swapouts": 0
+    }
+  },
+  "optimized_pair": {
+    "pyfast": {
+      "tag": "pyfast",
+      "programs": {
+        "empty_tuples": {
+          "backend": "wasix",
+          "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+          "start_ns": {
+            "n": 6,
+            "mean": 15028,
+            "p50": 15583.5,
+            "p95": 17542,
+            "p99": 17542
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 1210434361.17,
+            "p50": 1215305937.5,
+            "p95": 1240143750,
+            "p99": 1240143750
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 1210450576.5,
+            "p50": 1215322687.5,
+            "p95": 1240154959,
+            "p99": 1240154959
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 50128162.4,
+            "p50": 49987166.5,
+            "p95": 51078041,
+            "p99": 52845000
+          },
+          "warm_checkouts_s": 19.95,
+          "close_ns": {
+            "n": 6,
+            "mean": 7037673.67,
+            "p50": 5702000.5,
+            "p95": 13676958,
+            "p99": 13676958
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 217129860.0,
+              "rss": 333963264.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 440214704.0,
+              "rss": 668065792.0,
+              "processes": 1.0
+            },
+            "live": {
+              "phys": 439649504.0,
+              "rss": 668737536.0,
+              "processes": 1.0
+            },
+            "closed": {
+              "phys": 392963296.0,
+              "rss": 636977152.0,
+              "processes": 1.0
+            }
+          }
+        },
+        "pair_tuples": {
+          "backend": "wasix",
+          "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+          "start_ns": {
+            "n": 6,
+            "mean": 13416.67,
+            "p50": 13708.5,
+            "p95": 15333,
+            "p99": 15333
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 1232649770.67,
+            "p50": 1230557729.0,
+            "p95": 1284472625,
+            "p99": 1284472625
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 1232664361,
+            "p50": 1230572083.0,
+            "p95": 1284484625,
+            "p99": 1284484625
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 64962509.73,
+            "p50": 64946688.0,
+            "p95": 66234416,
+            "p99": 67995625
+          },
+          "warm_checkouts_s": 15.39,
+          "close_ns": {
+            "n": 6,
+            "mean": 8083750,
+            "p50": 5848125.0,
+            "p95": 13304208,
+            "p99": 13304208
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 217596816.0,
+              "rss": 331440128.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 448521440.0,
+              "rss": 669933568.0,
+              "processes": 1.0
+            },
+            "live": {
+              "phys": 449701112.0,
+              "rss": 669982720.0,
+              "processes": 1.0
+            },
+            "closed": {
+              "phys": 392275132.0,
+              "rss": 637280256.0,
+              "processes": 1.0
+            }
+          }
+        }
+      }
+    },
+    "listfast": {
+      "tag": "listfast",
+      "programs": {
+        "empty_tuples": {
+          "backend": "wasm",
+          "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+          "start_ns": {
+            "n": 6,
+            "mean": 14805.5,
+            "p50": 14812.5,
+            "p95": 17083,
+            "p99": 17083
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 2490458.17,
+            "p50": 2375395.5,
+            "p95": 3416542,
+            "p99": 3416542
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 2506555.33,
+            "p50": 2391479.0,
+            "p95": 3431042,
+            "p99": 3431042
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 356020.73,
+            "p50": 325937.5,
+            "p95": 543167,
+            "p99": 562416
+          },
+          "warm_checkouts_s": 2808.83,
+          "close_ns": {
+            "n": 6,
+            "mean": 39937.5,
+            "p50": 39604.0,
+            "p95": 49250,
+            "p99": 49250
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 22757988.0,
+              "rss": 40099840.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 24724104.0,
+              "rss": 47906816.0,
+              "processes": 1.0
+            },
+            "live": {
+              "phys": 24732296.0,
+              "rss": 47906816.0,
+              "processes": 1.0
+            },
+            "closed": {
+              "phys": 23913096.0,
+              "rss": 47128576.0,
+              "processes": 1.0
+            }
+          }
+        },
+        "pair_tuples": {
+          "backend": "wasm",
+          "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+          "start_ns": {
+            "n": 6,
+            "mean": 14028,
+            "p50": 14167.0,
+            "p95": 15625,
+            "p99": 15625
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 2855562.5,
+            "p50": 2860417.0,
+            "p95": 3752625,
+            "p99": 3752625
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 2870722.33,
+            "p50": 2875146.0,
+            "p95": 3767167,
+            "p99": 3767167
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 630163.9,
+            "p50": 607833.5,
+            "p95": 775791,
+            "p99": 780000
+          },
+          "warm_checkouts_s": 1586.89,
+          "close_ns": {
+            "n": 6,
+            "mean": 46868,
+            "p50": 45645.5,
+            "p95": 58750,
+            "p99": 58750
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 22872664.0,
+              "rss": 40222720.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 25551496.0,
+              "rss": 48742400.0,
+              "processes": 1.0
+            },
+            "live": {
+              "phys": 25559688.0,
+              "rss": 48750592.0,
+              "processes": 1.0
+            },
+            "closed": {
+              "phys": 23937672.0,
+              "rss": 47169536.0,
+              "processes": 1.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "independent_controls": {
+    "monty17": {
+      "tag": "monty17",
+      "sha256_sources_and_answers": "4ca5e6ac016f15219319290616133f145db5645ec7b527b116b21cd544c2cabe",
+      "by_case": {
+        "count_integers": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1038135.5,
+            "p50": 1039541.5,
+            "p95": 1046042,
+            "p99": 1046042
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 1035466.15,
+            "p50": 1025875.0,
+            "p95": 1103875,
+            "p99": 1275959
+          },
+          "warm_checkouts_s": 965.75
+        },
+        "count_triples": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 2314000.25,
+            "p50": 2258125.0,
+            "p95": 2600917,
+            "p99": 2600917
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 1923258.56,
+            "p50": 1910895.5,
+            "p95": 2014541,
+            "p99": 2020416
+          },
+          "warm_checkouts_s": 519.95
+        },
+        "modulus_total": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 663593.5,
+            "p50": 658812.5,
+            "p95": 701041,
+            "p99": 701041
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 635730.83,
+            "p50": 630250.0,
+            "p95": 667583,
+            "p99": 721834
+          },
+          "warm_checkouts_s": 1572.99
+        },
+        "sum_affine": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1959614.75,
+            "p50": 1808083.5,
+            "p95": 2479250,
+            "p99": 2479250
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 1766324.58,
+            "p50": 1753270.5,
+            "p95": 1832333,
+            "p99": 2206042
+          },
+          "warm_checkouts_s": 566.15
+        },
+        "tuple_offsets": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 8307479.25,
+            "p50": 1859041.5,
+            "p95": 29011042,
+            "p99": 29011042
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 465860.27,
+            "p50": 456646.0,
+            "p95": 515958,
+            "p99": 565416
+          },
+          "warm_checkouts_s": 2146.57
+        },
+        "varying_bounds": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1554520.75,
+            "p50": 1602250.0,
+            "p95": 2885958,
+            "p99": 2885958
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 246039.94,
+            "p50": 149708.0,
+            "p95": 679209,
+            "p99": 713958
+          },
+          "warm_checkouts_s": 4064.38
+        }
+      },
+      "warm_checkouts_s": 988.03
+    },
+    "pyfast": {
+      "tag": "pyfast",
+      "sha256_sources_and_answers": "4ca5e6ac016f15219319290616133f145db5645ec7b527b116b21cd544c2cabe",
+      "by_case": {
+        "count_integers": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 50016083.25,
+            "p50": 50003812.5,
+            "p95": 50129250,
+            "p99": 50129250
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 50300433.08,
+            "p50": 49997979.0,
+            "p95": 52847625,
+            "p99": 55297084
+          },
+          "warm_checkouts_s": 19.88
+        },
+        "count_triples": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 53480448.5,
+            "p50": 53457438.0,
+            "p95": 53731709,
+            "p99": 53731709
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 53216889.81,
+            "p50": 53229187.5,
+            "p95": 53807292,
+            "p99": 54051667
+          },
+          "warm_checkouts_s": 18.79
+        },
+        "modulus_total": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 49473885.25,
+            "p50": 48806625.0,
+            "p95": 52918166,
+            "p99": 52918166
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 47819979.21,
+            "p50": 47678187.5,
+            "p95": 49210208,
+            "p99": 50673000
+          },
+          "warm_checkouts_s": 20.91
+        },
+        "sum_affine": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 51256000.25,
+            "p50": 51262416.5,
+            "p95": 51654959,
+            "p99": 51654959
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 51176545.25,
+            "p50": 51122479.5,
+            "p95": 51797000,
+            "p99": 52015750
+          },
+          "warm_checkouts_s": 19.54
+        },
+        "tuple_offsets": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 635392021,
+            "p50": 635128542.0,
+            "p95": 1223506708,
+            "p99": 1223506708
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 48262251.02,
+            "p50": 47999624.5,
+            "p95": 50214125,
+            "p99": 50861875
+          },
+          "warm_checkouts_s": 20.72
+        },
+        "varying_bounds": {
+          "backend": "wasix",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 630776197.75,
+            "p50": 625433854.0,
+            "p95": 1225370458,
+            "p99": 1225370458
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 47184346.25,
+            "p50": 47079624.5,
+            "p95": 48541208,
+            "p99": 48695167
+          },
+          "warm_checkouts_s": 21.19
+        }
+      },
+      "warm_checkouts_s": 20.14
+    },
+    "listfast": {
+      "tag": "listfast",
+      "sha256_sources_and_answers": "4ca5e6ac016f15219319290616133f145db5645ec7b527b116b21cd544c2cabe",
+      "by_case": {
+        "count_integers": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1850000.25,
+            "p50": 1886813.0,
+            "p95": 1918958,
+            "p99": 1918958
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 121723.96,
+            "p50": 118583.5,
+            "p95": 140584,
+            "p99": 165750
+          },
+          "warm_checkouts_s": 8215.31
+        },
+        "count_triples": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1764062.75,
+            "p50": 1615854.5,
+            "p95": 2296459,
+            "p99": 2296459
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 234424.44,
+            "p50": 232542.0,
+            "p95": 274000,
+            "p99": 289041
+          },
+          "warm_checkouts_s": 4265.77
+        },
+        "modulus_total": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1782687.5,
+            "p50": 1689645.5,
+            "p95": 2180417,
+            "p99": 2180417
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 150710.12,
+            "p50": 148645.5,
+            "p95": 166625,
+            "p99": 179833
+          },
+          "warm_checkouts_s": 6635.25
+        },
+        "sum_affine": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 2324875.25,
+            "p50": 2369042.0,
+            "p95": 2632833,
+            "p99": 2632833
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 601856.83,
+            "p50": 587916.5,
+            "p95": 661625,
+            "p99": 692750
+          },
+          "warm_checkouts_s": 1661.52
+        },
+        "tuple_offsets": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 2508125,
+            "p50": 2508854.0,
+            "p95": 3221417,
+            "p99": 3221417
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 65763.88,
+            "p50": 64020.5,
+            "p95": 76208,
+            "p99": 111208
+          },
+          "warm_checkouts_s": 15205.92
+        },
+        "varying_bounds": {
+          "backend": "wasm",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 2516062.5,
+            "p50": 2454916.5,
+            "p95": 3501250,
+            "p99": 3501250
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 59338.54,
+            "p50": 43625.0,
+            "p95": 157417,
+            "p99": 180125
+          },
+          "warm_checkouts_s": 16852.45
+        }
+      },
+      "warm_checkouts_s": 4862.95
+    },
+    "monty18": {
+      "tag": "monty18",
+      "sha256_sources_and_answers": "4ca5e6ac016f15219319290616133f145db5645ec7b527b116b21cd544c2cabe",
+      "by_case": {
+        "count_integers": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1138916.75,
+            "p50": 1147958.5,
+            "p95": 1152584,
+            "p99": 1152584
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 1152651.04,
+            "p50": 1152124.5,
+            "p95": 1215167,
+            "p99": 1250250
+          },
+          "warm_checkouts_s": 867.57
+        },
+        "count_triples": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 2473937.5,
+            "p50": 2458937.5,
+            "p95": 2613375,
+            "p99": 2613375
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 2046416.73,
+            "p50": 2042604.5,
+            "p95": 2130209,
+            "p99": 2143500
+          },
+          "warm_checkouts_s": 488.66
+        },
+        "modulus_total": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 621270.75,
+            "p50": 615000.0,
+            "p95": 657708,
+            "p99": 657708
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 594831.58,
+            "p50": 591062.5,
+            "p95": 621250,
+            "p99": 628416
+          },
+          "warm_checkouts_s": 1681.15
+        },
+        "sum_affine": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1853489.75,
+            "p50": 1763354.5,
+            "p95": 2211500,
+            "p99": 2211500
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 1730063.25,
+            "p50": 1724875.0,
+            "p95": 1781750,
+            "p99": 1834958
+          },
+          "warm_checkouts_s": 578.01
+        },
+        "tuple_offsets": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 8547531.25,
+            "p50": 1827604.0,
+            "p95": 30122500,
+            "p99": 30122500
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 423272.6,
+            "p50": 416583.0,
+            "p95": 469917,
+            "p99": 490916
+          },
+          "warm_checkouts_s": 2362.54
+        },
+        "varying_bounds": {
+          "backend": "monty",
+          "first_use_ns": {
+            "n": 4,
+            "mean": 1501260.25,
+            "p50": 1559166.5,
+            "p95": 2762375,
+            "p99": 2762375
+          },
+          "warm_ns": {
+            "n": 48,
+            "mean": 242839.38,
+            "p50": 164770.5,
+            "p95": 662125,
+            "p99": 678750
+          },
+          "warm_checkouts_s": 4117.95
+        }
+      },
+      "warm_checkouts_s": 969.29
+    }
+  },
+  "competitor_comparisons": [
+    {
+      "version": "1.7.0",
+      "tag": "monty17",
+      "programs": {
+        "empty_tuples": {
+          "backend": "monty",
+          "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+          "start_ns": {
+            "n": 6,
+            "mean": 454902.83,
+            "p50": 454916.5,
+            "p95": 589709,
+            "p99": 589709
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 4667889,
+            "p50": 4614396.5,
+            "p95": 4861000,
+            "p99": 4861000
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 5124451.33,
+            "p50": 5167958.5,
+            "p95": 5208833,
+            "p99": 5208833
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 1999722.3,
+            "p50": 1990875.0,
+            "p95": 2138250,
+            "p99": 2151667
+          },
+          "warm_checkouts_s": 500.07,
+          "close_ns": {
+            "n": 6,
+            "mean": 511743,
+            "p50": 516416.5,
+            "p95": 529458,
+            "p99": 529458
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 25936388.0,
+              "rss": 38715392.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 30884800.0,
+              "rss": 48431104.0,
+              "processes": 2.0
+            },
+            "live": {
+              "phys": 31171520.0,
+              "rss": 48726016.0,
+              "processes": 2.0
+            },
+            "closed": {
+              "phys": 26092060.0,
+              "rss": 39542784.0,
+              "processes": 1.0
+            }
+          }
+        },
+        "pair_tuples": {
+          "backend": "monty",
+          "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+          "start_ns": {
+            "n": 6,
+            "mean": 454833.67,
+            "p50": 442729.5,
+            "p95": 619292,
+            "p99": 619292
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 8064139,
+            "p50": 8070562.5,
+            "p95": 8286834,
+            "p99": 8286834
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 8520666.83,
+            "p50": 8480667.0,
+            "p95": 8908042,
+            "p99": 8908042
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 4866188.77,
+            "p50": 4853791.5,
+            "p95": 5048458,
+            "p99": 5053708
+          },
+          "warm_checkouts_s": 205.5,
+          "close_ns": {
+            "n": 6,
+            "mean": 627770.67,
+            "p50": 627917.0,
+            "p95": 684875,
+            "p99": 684875
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 25829904.0,
+              "rss": 38600704.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 42992588.0,
+              "rss": 60538880.0,
+              "processes": 2.0
+            },
+            "live": {
+              "phys": 43434956.0,
+              "rss": 60981248.0,
+              "processes": 2.0
+            },
+            "closed": {
+              "phys": 26108444.0,
+              "rss": 39550976.0,
+              "processes": 1.0
+            }
+          }
+        }
+      }
+    },
+    {
+      "version": "1.8.0b.4",
+      "tag": "monty18",
+      "programs": {
+        "empty_tuples": {
+          "backend": "monty",
+          "source_sha256": "ac37480d24706b17b7ea0c01856a95ae4c70b900e805bfa2d7a75ff19d79cb43",
+          "start_ns": {
+            "n": 6,
+            "mean": 462805.67,
+            "p50": 467521.0,
+            "p95": 591583,
+            "p99": 591583
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 4816173.67,
+            "p50": 4721062.5,
+            "p95": 5073584,
+            "p99": 5073584
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 5280590.5,
+            "p50": 5273729.5,
+            "p95": 5640708,
+            "p99": 5640708
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 2311387.5,
+            "p50": 2118291.0,
+            "p95": 2739875,
+            "p99": 6119667
+          },
+          "warm_checkouts_s": 432.64,
+          "close_ns": {
+            "n": 6,
+            "mean": 532083.5,
+            "p50": 514625.0,
+            "p95": 629875,
+            "p99": 629875
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 25936388.0,
+              "rss": 38715392.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 31048640.0,
+              "rss": 48758784.0,
+              "processes": 2.0
+            },
+            "live": {
+              "phys": 31351744.0,
+              "rss": 49061888.0,
+              "processes": 2.0
+            },
+            "closed": {
+              "phys": 26206736.0,
+              "rss": 39641088.0,
+              "processes": 1.0
+            }
+          }
+        },
+        "pair_tuples": {
+          "backend": "monty",
+          "source_sha256": "0d5c4004900de86ef21219ab57448608e0f3286e9b1a0c81265d1f7136506f0d",
+          "start_ns": {
+            "n": 6,
+            "mean": 471604.33,
+            "p50": 466416.5,
+            "p95": 639709,
+            "p99": 639709
+          },
+          "first_ns": {
+            "n": 6,
+            "mean": 7493243,
+            "p50": 7520916.5,
+            "p95": 7647334,
+            "p99": 7647334
+          },
+          "ready_to_first_ns": {
+            "n": 6,
+            "mean": 7967208.33,
+            "p50": 8000999.5,
+            "p95": 8288709,
+            "p99": 8288709
+          },
+          "later_ns": {
+            "n": 30,
+            "mean": 4248227.77,
+            "p50": 4244062.5,
+            "p95": 4421000,
+            "p99": 4443750
+          },
+          "warm_checkouts_s": 235.39,
+          "close_ns": {
+            "n": 6,
+            "mean": 614326.5,
+            "p50": 620396.0,
+            "p95": 659417,
+            "p99": 659417
+          },
+          "median_tree_bytes": {
+            "base": {
+              "phys": 26132996.0,
+              "rss": 38912000.0,
+              "processes": 1.0
+            },
+            "first": {
+              "phys": 43148224.0,
+              "rss": 60891136.0,
+              "processes": 2.0
+            },
+            "live": {
+              "phys": 43533248.0,
+              "rss": 61259776.0,
+              "processes": 2.0
+            },
+            "closed": {
+              "phys": 26214928.0,
+              "rss": 39649280.0,
+              "processes": 1.0
+            }
+          }
+        }
+      }
+    }
+  ],
+  "correctness_checks": [
+    {
+      "name": "One changed SDK file",
+      "passed": true,
+      "detail": "The pyfast and listfast manifests differ only in _numeric.py. Binary SHA-256 fda985be6fd121b59325c70628eca8c4add2013e032b27ad7bc16ff1456a3f48 and candidate source SHA-256 6107ce941652ff95b261759eac46b66fbe50f994faab7c3c73b935b65ce49881."
+    },
+    {
+      "name": "Identical programs, inputs and answers",
+      "passed": true,
+      "detail": "Six programs with four first and 48 warm checkouts each per implementation. Input SHA-256 366ec5417c4344a2734ed70a9ca04d4766e92acf8b528b2d68d57c36bf415e82. Combined source and answer SHA-256 4ca5e6ac016f15219319290616133f145db5645ec7b527b116b21cd544c2cabe."
+    },
+    {
+      "name": "Independent value and scope checks on listmain",
+      "passed": true,
+      "detail": "CPython oracle and retained binding matched across signed, changing and empty ranges. SHA-256 f614973e996622caf4e7c5454481e4c196db40b14ea1d8491df81570072b23f0."
+    },
+    {
+      "name": "Compiler tests on listmain",
+      "passed": true,
+      "detail": "All 79 tests in test_compiled, test_compiled_lists, test_compiled_loops and test_compiled_records passed."
+    },
+    {
+      "name": "Original tuple workloads on listmain",
+      "passed": true,
+      "detail": "Both original assertion-only sources completed in Wasm under the existing fuel limit."
+    },
+    {
+      "name": "Independent value and scope checks on listfast",
+      "passed": true,
+      "detail": "CPython oracle and retained binding matched across signed, changing and empty ranges. SHA-256 f614973e996622caf4e7c5454481e4c196db40b14ea1d8491df81570072b23f0."
+    },
+    {
+      "name": "Compiler tests on listfast",
+      "passed": true,
+      "detail": "All 79 tests in test_compiled, test_compiled_lists, test_compiled_loops and test_compiled_records passed."
+    },
+    {
+      "name": "Original tuple workloads on listfast",
+      "passed": true,
+      "detail": "Both original assertion-only sources completed in Wasm under the existing fuel limit."
+    },
+    {
+      "name": "One changed installed file on the original build",
+      "passed": true,
+      "detail": "Only _numeric.py changed in the main and listmain SDKs. Native SHA-256 025dd5f8731558a6e9319d0a5862ef917ba1d94ce454ab37b568d6f4e8d8dbe0."
+    },
+    {
+      "name": "Original Monty assertions and source",
+      "passed": true,
+      "detail": "Each side ran six process rounds of both unchanged programs with six new checkouts each. Every assertion completed and each result was None. The SHA-256 values in programs are source hashes."
+    }
+  ],
+  "verdict": "PASS"
+}

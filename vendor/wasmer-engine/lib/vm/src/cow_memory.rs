@@ -1333,6 +1333,10 @@ impl CowLinearMemory {
     pub fn snapshot_cow(&self) -> Result<Arc<CowMemoryBuffer>, MemoryError> {
         let g = self.inner.state.lock().unwrap();
         g.refuse_if_shared("snapshot")?;
+        #[cfg(target_os = "linux")]
+        if let Some(retained) = g.buf.retain_private() {
+            return Ok(Arc::new(retained));
+        }
         Ok(Arc::new(g.buf.fork_cow()?))
     }
 

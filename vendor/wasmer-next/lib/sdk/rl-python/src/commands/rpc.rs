@@ -249,7 +249,7 @@ pub(super) fn execute(
         effects,
     };
     let (result, output) = py.detach(|| {
-        runner.runtime.block_on(async {
+        runner.host.runtime.block_on(async {
             let mut process = runner
                 .sandbox
                 .command("python")

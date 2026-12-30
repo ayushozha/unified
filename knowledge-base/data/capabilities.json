@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T04:00:00Z",
+  "updated_at_utc": "2026-12-30T09:19:52Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -117,9 +117,11 @@
       ],
       "evidence": [
         "bench2_real_python_cliff.json (Cranelift 7.7x faster than Singlepass)",
-        "records/ENG-06/02-experiment-and-benchmark.json (Cranelift default priority Cranelift > LLVM > Singlepass > V8 validated: 35.01x faster Forge-1M 16,384-arm 3D physics at 84.36 ms vs 2,953.17 ms with bitwise FNV-1a parity; 54.36x faster ML LogReg+SVD at 2.39 ms vs 130.13 ms with bit-exact IEEE-754 parity; 8.62 ms warm Mach-O .wasmu load = 95.7x faster than cold compile + 54.98 ms 40x 64x64 NumPy SVD + sklearn IntFloatDict + SQLite on unmodified python313.wasm)"
+        "records/ENG-06/02-experiment-and-benchmark.json (Cranelift default priority Cranelift > LLVM > Singlepass > V8 validated: 35.01x faster Forge-1M 16,384-arm 3D physics at 84.36 ms vs 2,953.17 ms with bitwise FNV-1a parity; 54.36x faster ML LogReg+SVD at 2.39 ms vs 130.13 ms with bit-exact IEEE-754 parity; 8.62 ms warm Mach-O .wasmu load = 95.7x faster than cold compile + 54.98 ms 40x 64x64 NumPy SVD + sklearn IntFloatDict + SQLite on unmodified python313.wasm)",
+        "records/ENG-06e/02-experiment-and-benchmark.json",
+        "records/ENG-06g/02-experiment-and-benchmark.json"
       ],
-      "gaps": ""
+      "gaps": " ENG-06e is a local experiment. Check compiler tiers and native Linux performance before promotion. Six tiny labels improved. The 16 to 1024 function sweep showed no clear default gain. The zero-frame division trap also reproduced on unchanged main. ENG-06g is a local experiment. Check compiler tiers and native Linux performance before promotion. Keep the 19-input memory increase visible. The median sampled process peak rose by 2.28 MiB of footprint and 2.34 MiB of resident memory."
     },
     {
       "id": "ENG-07",
@@ -2830,9 +2832,19 @@
         "benchmarks/forge-1m/"
       ],
       "evidence": [
-        "records/INF-09a/02-experiment-and-benchmark.json"
+        "records/INF-09a/02-experiment-and-benchmark.json",
+        "records/RT-01f/02-experiment-and-benchmark.json",
+        "records/RT-01g/02-experiment-and-benchmark.json",
+        "records/RT-01h/02-experiment-and-benchmark.json",
+        "records/RT-01i/02-experiment-and-benchmark.json",
+        "records/RT-01k/02-experiment-and-benchmark.json",
+        "records/RT-01j/02-experiment-and-benchmark.json",
+        "records/RT-01e/02-experiment-and-benchmark.json",
+        "records/RT-01l/02-experiment-and-benchmark.json",
+        "records/RT-01n/02-experiment-and-benchmark.json",
+        "records/RT-01o/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01f is a local experiment. Check Linux and other compiler tiers before promoting borrowed name lookup. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Investigate the slower suspendable and synchronous control rows before promotion. RT-01k is a local experiment. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5. RT-01j is a local experiment. Deferred calls still trailed alpha 5 and one control regressed against main. RT-01e is a local experiment. Investigate three call regressions and the remaining gap to alpha 5 on callbacks reading host state. RT-01l is a local experiment. Check compiler tiers and native Linux performance before promotion. Recheck the 0.95% regression in the typed addition control. The environment path still took 2.47% longer than alpha 5. RT-01n is a local experiment. Check 20-argument performance before promotion. It was 3.03% slower than main. The new stack frame uses 16 extra bytes on this macOS build. Verify LLVM and Singlepass. RT-01o is an isolated local experiment. Singlepass still fails a host-error test on macOS arm64. A 256-byte read against alpha 5 and both large frame copies remain inconclusive in the official test."
     },
     {
       "id": "RT-02",
@@ -4133,16 +4145,42 @@
         "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
         "vendor/wasmer-next/lib/sdk/world/reactor.md",
         "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
-        "benchmarks/wlk/reactor_sessions.py"
+        "benchmarks/wlk/reactor_sessions.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_session_host.py",
+        "benchmarks/wlk/checkout_phases.py",
+        "vendor/wasmer-next/lib/wasix/exec/src/table_analysis.rs",
+        "vendor/wasmer-next/lib/sdk/native/src/wasix/compiler.rs",
+        "vendor/wasmer-next/lib/sdk/native/src/wasix/mod.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/forward.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/mod.rs",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty_scope.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_lists.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_state.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_strings.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_conditional_text.py",
+        "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_dictionaries.py"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
         "records/INT-02a/02-experiment-and-benchmark.json",
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
-        "records/INT-02d/02-experiment-and-benchmark.json"
+        "records/INT-02d/02-experiment-and-benchmark.json",
+        "records/INT-02i/02-experiment-and-benchmark.json",
+        "records/INT-02j/02-experiment-and-benchmark.json",
+        "records/INT-02k/02-experiment-and-benchmark.json",
+        "records/INT-02l/02-experiment-and-benchmark.json",
+        "records/INT-02r/02-experiment-and-benchmark.json",
+        "records/INT-02n/02-experiment-and-benchmark.json",
+        "records/INT-02m/02-experiment-and-benchmark.json",
+        "records/INT-02o/02-experiment-and-benchmark.json",
+        "records/INT-02p/02-experiment-and-benchmark.json",
+        "records/INT-02s/02-experiment-and-benchmark.json",
+        "records/INT-02t/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The WASIX Python pool reuses compiled modules, but every checkout still starts a fresh interpreter. Native WASIX reuses one immutable executable scan per compilation owner. Dynamic libraries still require separate preparation. Native SDK clients share immutable library preparation within 64 MiB of charged entries. New clients still pay for compilation and preparation. The SDK shares generated forwarding code within its library cache. Each store still binds a fresh table and a cold client still compiles. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout. The local lookup experiment skips the Python callback only before the first external grant. The optional compiler supports a small integer list or one literal-derived string, including conditional extension by literals and indexed characters. New branch-local names, aliases and arbitrary string operations still use WASIX. The optional compiler supports a small integer list, one literal-derived string or the size of a temporary integer dictionary. Persisting dictionaries, aliases and arbitrary string operations still use WASIX."
     },
     {
       "id": "INT-03",

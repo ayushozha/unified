@@ -1,0 +1,67 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+async_import,async_import/cranelift/async_import/call,jointfinal,dynamic,4,160,96895.4897670419,96738.0763298242,0.9983754307079085,unclear/unclear/loss/win,unclear
+async_import,async_import/cranelift/async_import/call_async,jointfinal,dynamic,4,160,149285.74872411194,149645.777076359,1.0024116726166032,win/win/loss/loss,unclear
+async_import,async_import/cranelift/deferred_import/call,jointfinal,dynamic,4,160,57743.65245635596,58403.24402937463,1.0114227546225485,unclear/loss/unclear/loss,unclear
+async_import,async_import/cranelift/deferred_import/call_async,jointfinal,dynamic,4,160,58259.820797307184,58521.50209596937,1.0044916255333605,loss/unclear/win/loss,unclear
+async_import,async_import/cranelift/sync_import/call,jointfinal,dynamic,4,160,42044.479505228664,42125.65749929914,1.001930764633687,win/unclear/loss/unclear,unclear
+async_import,async_import/cranelift/sync_import/call_async,jointfinal,dynamic,4,160,42108.39044326075,42093.624834662216,0.9996493428401536,unclear/loss/loss/unclear,unclear
+call_paths,call_paths/from_guest/import_dynamic,jointfinal,dynamic,4,160,29.641706661220148,28.01279550749031,0.94504664753798,win/win/win/win,win
+call_paths,call_paths/from_guest/import_dynamic_with_env,jointfinal,dynamic,4,160,30.483777750908978,29.063809115098067,0.9534188758554188,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed,jointfinal,dynamic,4,160,4.360165286087762,4.342632031776144,0.9959787638400861,unclear/win/win/win,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest,jointfinal,dynamic,4,160,23.085467021166878,23.14971048614983,1.002782853165762,unclear/unclear/loss/unclear,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest_on_wasm_stack,jointfinal,dynamic,4,160,42.651964342928856,39.74191122732218,0.9317721197502331,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_on_wasm_stack,jointfinal,dynamic,4,160,3.004096782072211,3.004665434238637,1.0001892922258098,unclear/win/loss/unclear,unclear
+call_paths,call_paths/from_guest/import_typed_with_env,jointfinal,dynamic,4,160,5.714435358641637,5.6669060341106885,0.9916825860215441,win/loss/win/unclear,unclear
+call_paths,call_paths/from_guest/import_typed_with_env_on_wasm_stack,jointfinal,dynamic,4,160,3.7919974145460587,3.7851749792374947,0.9982008333438221,win/loss/win/win,unclear
+call_paths,call_paths/into_guest/function_call_add,jointfinal,dynamic,4,160,41.30421623241165,41.09390400974134,0.9949082141763224,win/loss/win/win,unclear
+call_paths,call_paths/into_guest/function_call_noop,jointfinal,dynamic,4,160,17.970126435103694,17.9699201817916,0.9999885224340053,unclear/win/unclear/unclear,unclear
+call_paths,call_paths/into_guest/typed_call_add,jointfinal,dynamic,4,160,13.523911356643733,13.597474432404933,1.005439482248977,loss/loss/unclear/loss,unclear
+call_paths,call_paths/into_guest/typed_call_no_args,jointfinal,dynamic,4,160,12.667295086940573,12.674080956569174,1.0005356999724113,unclear/loss/unclear/unclear,unclear
+static_and_dynamic_functions,basic dynfunc cranelift,jointfinal,dynamic,4,160,41.283320624690745,44.78653068947375,1.0848577588181656,loss/loss/win/loss,unclear
+static_and_dynamic_functions,basic dynfunc with many args cranelift,jointfinal,dynamic,4,160,87.1396394654212,86.0388512193086,0.9873675372899676,win/win/win/unclear,unclear
+static_and_dynamic_functions,basic static func cranelift,jointfinal,dynamic,4,160,13.26054620438846,13.174220909794748,0.9934900649442975,win/win/loss/win,unclear
+static_and_dynamic_functions,basic static func with many args cranelift,jointfinal,dynamic,4,160,24.749588631515543,24.80165611767397,1.0021037717811652,unclear/unclear/win/unclear,unclear
+async_import,async_import/cranelift/async_import/call,alpha5,dynamic,4,160,124204.24413730804,96738.0763298242,0.7788628883154755,win/win/win/win,win
+async_import,async_import/cranelift/async_import/call_async,alpha5,dynamic,4,160,124665.09938911472,149645.777076359,1.2003822866997649,loss/loss/loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call,alpha5,dynamic,4,160,46035.90175153571,58403.24402937463,1.268645596312803,loss/loss/loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call_async,alpha5,dynamic,4,160,45961.86622545084,58521.50209596937,1.2732620953403277,loss/loss/loss/loss,loss
+async_import,async_import/cranelift/sync_import/call,alpha5,dynamic,4,160,43100.0791153584,42125.65749929914,0.9773916513366205,win/win/win/win,win
+async_import,async_import/cranelift/sync_import/call_async,alpha5,dynamic,4,160,43124.311250574494,42093.624834662216,0.9760996434256431,win/win/loss/win,unclear
+call_paths,call_paths/from_guest/import_dynamic,alpha5,dynamic,4,160,27.49043729868322,28.01279550749031,1.0190014514186034,loss/loss/loss/loss,loss
+call_paths,call_paths/from_guest/import_dynamic_with_env,alpha5,dynamic,4,160,28.38298636656146,29.063809115098067,1.0239870019223452,loss/loss/loss/loss,loss
+call_paths,call_paths/from_guest/import_typed,alpha5,dynamic,4,160,4.306927677797466,4.342632031776144,1.008289982244823,loss/win/loss/loss,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest,alpha5,dynamic,4,160,24.617979071139192,23.14971048614983,0.9403578750007678,unclear/unclear/unclear/unclear,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest_on_wasm_stack,alpha5,dynamic,4,160,35.54749305889448,39.74191122732218,1.1179947672112476,loss/loss/loss/loss,loss
+call_paths,call_paths/from_guest/import_typed_on_wasm_stack,alpha5,dynamic,4,160,3.2401374763969777,3.004665434238637,0.9273265273854415,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_with_env,alpha5,dynamic,4,160,5.817591697632238,5.6669060341106885,0.9740982744487072,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_with_env_on_wasm_stack,alpha5,dynamic,4,160,4.062461132237028,3.7851749792374947,0.9317442939209504,win/win/win/win,win
+call_paths,call_paths/into_guest/function_call_add,alpha5,dynamic,4,160,38.67719401137265,41.09390400974134,1.0624841087918135,loss/loss/loss/loss,loss
+call_paths,call_paths/into_guest/function_call_noop,alpha5,dynamic,4,160,16.818081818651763,17.9699201817916,1.0684880936815526,loss/loss/loss/loss,loss
+call_paths,call_paths/into_guest/typed_call_add,alpha5,dynamic,4,160,13.737442325483075,13.597474432404933,0.9898112115951526,win/win/win/win,win
+call_paths,call_paths/into_guest/typed_call_no_args,alpha5,dynamic,4,160,12.686854818697988,12.674080956569174,0.9989931419322315,unclear/unclear/unclear/unclear,unclear
+static_and_dynamic_functions,basic dynfunc cranelift,alpha5,dynamic,4,160,36.660971224750064,44.78653068947375,1.221640594705196,loss/loss/loss/loss,loss
+static_and_dynamic_functions,basic dynfunc with many args cranelift,alpha5,dynamic,4,160,82.04842283602107,86.0388512193086,1.0486350406913079,loss/loss/loss/loss,loss
+static_and_dynamic_functions,basic static func cranelift,alpha5,dynamic,4,160,13.515326395743887,13.174220909794748,0.9747615798567353,win/win/loss/win,unclear
+static_and_dynamic_functions,basic static func with many args cranelift,alpha5,dynamic,4,160,25.077840410252275,24.80165611767397,0.9889869188071955,win/win/loss/win,unclear
+async_import,async_import/cranelift/async_import/call,unified,dynamic,4,160,162418.11949384597,96738.0763298242,0.5956113556251931,win/win/win/win,win
+async_import,async_import/cranelift/async_import/call_async,unified,dynamic,4,160,162747.39238407108,149645.777076359,0.9194972336220706,win/win/win/win,win
+async_import,async_import/cranelift/deferred_import/call,unified,dynamic,4,160,85194.30836604055,58403.24402937463,0.6855298804521411,win/win/win/win,win
+async_import,async_import/cranelift/deferred_import/call_async,unified,dynamic,4,160,85327.67670389061,58521.50209596937,0.6858443163647161,win/win/win/win,win
+async_import,async_import/cranelift/sync_import/call,unified,dynamic,4,160,87225.64814414318,42125.65749929914,0.4829503522826811,win/win/win/win,win
+async_import,async_import/cranelift/sync_import/call_async,unified,dynamic,4,160,86502.28999943263,42093.624834662216,0.48661861824627195,win/win/win/win,win
+call_paths,call_paths/from_guest/import_dynamic,unified,dynamic,4,160,32.43656595741736,28.01279550749031,0.863617793087759,win/win/win/win,win
+call_paths,call_paths/from_guest/import_dynamic_with_env,unified,dynamic,4,160,34.235664300181526,29.063809115098067,0.8489336985041054,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed,unified,dynamic,4,160,4.449215906505394,4.342632031776144,0.976044346471609,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest,unified,dynamic,4,160,27.880768600248736,23.14971048614983,0.830311058424096,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest_on_wasm_stack,unified,dynamic,4,160,42.33243589821944,39.74191122732218,0.9388052065530625,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_on_wasm_stack,unified,dynamic,4,160,3.3125045440213317,3.004665434238637,0.9070675660390243,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_with_env,unified,dynamic,4,160,9.582813072199514,5.6669060341106885,0.5913614291977398,win/win/win/win,win
+call_paths,call_paths/from_guest/import_typed_with_env_on_wasm_stack,unified,dynamic,4,160,7.520905812248962,3.7851749792374947,0.5032871137772726,win/win/win/win,win
+call_paths,call_paths/into_guest/function_call_add,unified,dynamic,4,160,40.552872448684234,41.09390400974134,1.013341386895385,loss/unclear/win/loss,unclear
+call_paths,call_paths/into_guest/function_call_noop,unified,dynamic,4,160,17.913378563175343,17.9699201817916,1.0031563905388843,unclear/win/loss/loss,unclear
+call_paths,call_paths/into_guest/typed_call_add,unified,dynamic,4,160,13.694578930618933,13.597474432404933,0.9929092746329798,win/win/win/unclear,unclear
+call_paths,call_paths/into_guest/typed_call_no_args,unified,dynamic,4,160,12.80233327385583,12.674080956569174,0.9899821138425943,win/win/win/win,win
+static_and_dynamic_functions,basic dynfunc cranelift,unified,dynamic,4,160,40.85222329053778,44.78653068947375,1.0963058331233404,loss/loss/loss/loss,loss
+static_and_dynamic_functions,basic dynfunc with many args cranelift,unified,dynamic,4,160,85.4670036886315,86.0388512193086,1.0066908573601157,win/win/loss/loss,unclear
+static_and_dynamic_functions,basic static func cranelift,unified,dynamic,4,160,13.200334223514245,13.174220909794748,0.9980217687463564,win/win/loss/win,unclear
+static_and_dynamic_functions,basic static func with many args cranelift,unified,dynamic,4,160,24.63036262513437,24.80165611767397,1.0069545664084052,loss/unclear/loss/unclear,unclear

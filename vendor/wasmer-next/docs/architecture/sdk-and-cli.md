@@ -196,6 +196,14 @@ engine, the SDK uses the features the package records for the module, or the
 defaults. Engines enable every feature their compiler supports, and compiling a
 module validates it.
 
+On native `sys` builds the WASIX runner shares one in-memory
+[`DylinkCache`](../../lib/wasix/dylink/README.md) per client. It prepares
+dynamic library metadata on demand and evicts the least recently used
+entries to stay within a 64 MiB accounting budget. This limit covers the
+cache's charges. It does not cap the process's resident memory. Commands
+with their own engine configuration skip this cache. Each sandbox still
+binds fresh imports, memory, globals, function tables and thread-local state.
+
 `EngineFactory` (`WasmerConfig::engine`) is called once per distinct feature set,
 and may return a different backend per set; the CLI uses this so that an `execve`d
 image can compile on another backend than the program. A command whose
@@ -212,6 +220,13 @@ force conservative reflection. The CLI's audited wasm C-API extension guarantees
 preserves guest table signatures, so ordinary CLI commands can cache reflected signatures.
 The lifetime promise and late-library restriction are described under
 [function table stability](execution.md#function-table-stability).
+
+For `execve`, the native SDK keeps the last table scan in each `CompilationOwner`.
+The engine, compiled module, immutable byte range and live byte owner must all
+match. A weak reference lets the package go away. Concurrent loads of the same
+image share the scan. Every launch still validates the module and checks its
+own hooks. Loaders without a `Loader::table_analysis_cache` and files read into
+private buffers scan the original bytes on each launch.
 
 Compiled sys artifacts hold code pointers into the engine that compiled them, so
 the compiler state drops the module cache before its engines.

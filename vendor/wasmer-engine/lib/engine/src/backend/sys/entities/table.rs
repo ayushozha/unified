@@ -59,7 +59,7 @@ fn set_table_item(
 fn value_to_table_element(
     store: &mut impl AsStoreMut,
     table_ty: wasmer_types::Type,
-    val: Value,
+    val: &Value,
 ) -> Result<wasmer_vm::TableElement, TableError> {
     if !val.is_from_store(store) {
         return Err(TableError::DifferentStores);
@@ -71,12 +71,12 @@ fn value_to_table_element(
     }
     let found = val.ty();
     let item = match val {
-        Value::ExternRef(extern_ref) => {
-            wasmer_vm::TableElement::ExternRef(extern_ref.map(|e| e.vm_externref().unwrap_sys()))
-        }
-        Value::FuncRef(func_ref) => {
-            wasmer_vm::TableElement::FuncRef(func_ref.map(|f| f.vm_funcref(store).unwrap_sys()))
-        }
+        Value::ExternRef(extern_ref) => wasmer_vm::TableElement::ExternRef(
+            extern_ref.as_ref().map(|e| e.vm_externref().unwrap_sys()),
+        ),
+        Value::FuncRef(func_ref) => wasmer_vm::TableElement::FuncRef(
+            func_ref.as_ref().map(|f| f.vm_funcref(store).unwrap_sys()),
+        ),
         _ => {
             return Err(TableError::TypeMismatch {
                 expected: table_ty,
@@ -108,7 +108,9 @@ impl Table {
         ty: TableType,
         init: Value,
     ) -> Result<Self, TableError> {
-        let item = value_to_table_element(store, ty.ty(), init)?;
+        // Keep the owning Value alive through both collection points.
+        // A raw element is invisible to the store until the table is installed.
+        let item = value_to_table_element(store, ty.ty(), &init)?;
         let mut store = store.as_store_mut();
         // Reclaim any dropped tables before charging the store's table-element budget.
         store.objects_mut().as_sys_mut().reclaim_pending_if_idle();
@@ -173,7 +175,7 @@ impl Table {
         index: u32,
         val: Value,
     ) -> Result<(), TableError> {
-        let item = value_to_table_element(store, self.ty(store).ty(), val)?;
+        let item = value_to_table_element(store, self.ty(store).ty(), &val)?;
         let objects = store.objects_mut().as_sys_mut();
         set_table_item(self.handle.get_mut(objects), index, item)?;
         objects.notify_funcref_table_mutated();
@@ -192,7 +194,7 @@ impl Table {
         delta: u32,
         init: Value,
     ) -> Result<u32, TableError> {
-        let item = value_to_table_element(store, self.ty(store).ty(), init)?;
+        let item = value_to_table_element(store, self.ty(store).ty(), &init)?;
         let objects = store.objects_mut().as_sys_mut();
         let current = self.handle.get(objects).size();
 
@@ -208,7 +210,7 @@ impl Table {
         val: Value,
         len: u32,
     ) -> Result<(), TableError> {
-        let item = value_to_table_element(store, self.ty(store).ty(), val)?;
+        let item = value_to_table_element(store, self.ty(store).ty(), &val)?;
         let objects = store.objects_mut().as_sys_mut();
         let table = self.handle.get_mut(objects);
         let end = range_end(dst_index, len, table.size())?;
@@ -242,7 +244,12 @@ impl Table {
             );
             VMTable::copy(dst_table, src_table, dst_index, src_index, len)
         }
-        .map_err(trap_error)
+        .map_err(trap_error)?;
+        store
+            .objects_mut()
+            .as_sys_mut()
+            .notify_funcref_table_mutated();
+        Ok(())
     }
 
     pub(crate) fn from_vm_extern(store: &mut impl AsStoreMut, vm_extern: VMExternTable) -> Self {

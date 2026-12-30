@@ -171,6 +171,53 @@ fn a_deferred_import_that_is_ready_allocates_as_a_sync_one() {
     assert_eq!(*env.as_ref(&store), 4);
 }
 
+#[test]
+fn resolving_a_matching_function_allocates_only_the_import_array() {
+    use std::cell::UnsafeCell;
+    use wasmer_types::{FunctionType, Type, entity::PrimaryMap};
+    use wasmer_vm::{
+        InternalStoreHandle, MaybeInstanceOwned, StoreObjects, VMCallerCheckedAnyfunc, VMExtern,
+        VMFunction, VMFunctionKind,
+    };
+
+    let module = Module::new(&Store::default(), GUEST).unwrap();
+    let mut objects = StoreObjects::default();
+    // Only resolve the declaration. No trampoline or function body is called.
+    let handle = InternalStoreHandle::new(
+        &mut objects,
+        VMFunction {
+            anyfunc: MaybeInstanceOwned::Host(Box::new(UnsafeCell::new(
+                VMCallerCheckedAnyfunc::null(),
+            ))),
+            signature: FunctionType::new([Type::I32], [Type::I32]),
+            kind: VMFunctionKind::Static,
+            host_data: Box::new(()),
+        },
+    );
+    let mut resolve = |info: &wasmer_types::ModuleInfo| {
+        wasmer_compiler::resolve_imports(
+            info,
+            &[VMExtern::Function(handle)],
+            &mut objects,
+            &PrimaryMap::new().into_boxed_slice(),
+            &PrimaryMap::new(),
+            &PrimaryMap::new(),
+        )
+    };
+    let (count, result) = allocations(|| resolve(module.info()));
+    let imports = result.unwrap();
+    assert_eq!(imports.functions.len(), 1);
+    assert_eq!(imports.functions.values().next().unwrap().handle, handle);
+    assert_eq!(count, 1, "matching signatures should stay borrowed");
+
+    let mut incomplete = module.info().clone();
+    incomplete.signatures.clear();
+    assert!(matches!(
+        resolve(&incomplete),
+        Err(wasmer_compiler::LinkError::Resource(_))
+    ));
+}
+
 /// Nor does a typed call that a host function makes of a guest of its own
 /// store, as a callback is called: with or without host interrupts, the store
 /// is running already.
@@ -210,4 +257,72 @@ fn a_typed_call_made_by_a_host_function_allocates_nothing() {
     assert_eq!(ready(run.call_async(&mut store, 20, 2)).unwrap(), 42);
     assert_eq!(ready(run.call_async(&mut store, 20, 2)).unwrap(), 42);
     assert_eq!(env.as_ref(&store).allocations, 0);
+}
+
+#[test]
+fn resolving_native_imports_allocates_only_the_result() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+        (import "a" "bc" (func))
+        (import "ab" "c" (func))
+        (import "a" "bc" (func))
+        (import "" "δ" (func))
+    )"#,
+    )
+    .unwrap();
+    let first = Function::new_typed(&mut store, || ());
+    let second = Function::new_typed(&mut store, || ());
+    let mut names = wasmer_engine::Imports::new();
+    names.define("a", "bc", first.clone());
+    names.define("ab", "c", second.clone());
+    names.define("", "δ", second.clone());
+    names.define("", "δ", first.clone());
+
+    let (count, resolved) = allocations(|| names.imports_for_module(&module));
+    let resolved = resolved.unwrap();
+    assert_eq!(resolved.len(), 4);
+    assert_eq!(resolved[0], first.clone().into());
+    assert_eq!(resolved[1], second.clone().into());
+    assert_eq!(resolved[2], first.clone().into());
+    assert_eq!(resolved[3], first.clone().into());
+    assert_eq!(count, 1, "only the vector of handles is needed");
+
+    let (count, hit) = allocations(|| names.get_export("", "δ"));
+    assert_eq!(hit, Some(first.into()));
+    assert_eq!(count, 0);
+    let (count, missing) =
+        allocations(|| names.exists("a", "c") || names.get_export("ab", "bc").is_some());
+    assert!(!missing);
+    assert_eq!(count, 0);
+}
+
+#[test]
+fn first_missing_import_preserves_its_signature() {
+    let mut store = Store::default();
+    let module = Module::new(
+        &store,
+        r#"(module
+        (import "a" "ok" (func))
+        (import "a" "next" (func (param f32 i64) (result i32)))
+        (import "a" "last" (memory 1))
+    )"#,
+    )
+    .unwrap();
+    let names = imports! {"a"=>{"ok"=>Function::new_typed(&mut store, || ())}};
+    let expected = module.imports().nth(1).unwrap();
+    let error = names.imports_for_module(&module).unwrap_err();
+    match error {
+        wasmer_engine::LinkError::Import(
+            module,
+            field,
+            wasmer_types::ImportError::UnknownImport(ty),
+        ) => {
+            assert_eq!(module, expected.module());
+            assert_eq!(field, expected.name());
+            assert_eq!(&ty, expected.ty());
+        }
+        other => panic!("unexpected error {other:?}"),
+    }
 }

@@ -1,0 +1,57 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+async_import,async_import/cranelift/async_import/call,unified,sync2,2,80,162205.398356011,164271.76916130306,1.0127392233935197,unclear/loss,unclear
+async_import,async_import/cranelift/async_import/call_async,unified,sync2,2,80,163748.26238482384,163161.60721017767,0.9964173349622026,unclear/unclear,unclear
+async_import,async_import/cranelift/deferred_import/call,unified,sync2,2,80,85633.82205245615,85576.96592686042,0.9993360552614258,unclear/unclear,unclear
+async_import,async_import/cranelift/deferred_import/call_async,unified,sync2,2,80,85517.64542955486,86252.66521353144,1.008594948800152,loss/unclear,unclear
+async_import,async_import/cranelift/sync_import/call,unified,sync2,2,80,86300.7248528175,44680.00233945903,0.5177245314643536,win/win,win
+async_import,async_import/cranelift/sync_import/call_async,unified,sync2,2,80,86464.05936984083,44755.156858421615,0.5176157259397941,win/win,win
+call_paths,call_paths/from_guest/import_dynamic,unified,sync2,2,80,32.44960270196263,31.230894810167754,0.9624430566072487,win/win,win
+call_paths,call_paths/from_guest/import_dynamic_with_env,unified,sync2,2,80,34.33092246450871,34.044982046796534,0.9916710534647655,win/win,win
+call_paths,call_paths/from_guest/import_typed,unified,sync2,2,80,4.494251876741305,4.448136475982835,0.9897390261998606,unclear/win,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest,unified,sync2,2,80,27.937610407041667,24.37657447968037,0.8725361304893944,win/win,win
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest_on_wasm_stack,unified,sync2,2,80,42.87460566854547,39.850263698517544,0.9294607630118286,win/win,win
+call_paths,call_paths/from_guest/import_typed_on_wasm_stack,unified,sync2,2,80,3.27330841635991,3.2882606656879023,1.0045679317149772,loss/win,unclear
+call_paths,call_paths/from_guest/import_typed_with_env,unified,sync2,2,80,9.730785627410214,7.2700818367544535,0.7471217756843482,win/win,win
+call_paths,call_paths/from_guest/import_typed_with_env_on_wasm_stack,unified,sync2,2,80,7.571138974621517,5.171187560806646,0.6830131606539629,win/win,win
+call_paths,call_paths/into_guest/function_call_add,unified,sync2,2,80,40.20772935979732,40.67978361773777,1.0117403858774587,loss/loss,loss
+call_paths,call_paths/into_guest/function_call_noop,unified,sync2,2,80,17.979056597001552,17.95924188812445,0.9988979005227445,unclear/unclear,unclear
+call_paths,call_paths/into_guest/typed_call_add,unified,sync2,2,80,13.76180646261627,13.702368356484662,0.9956809372161227,unclear/win,unclear
+call_paths,call_paths/into_guest/typed_call_no_args,unified,sync2,2,80,12.770196928243537,12.914345923517896,1.0112879226596379,loss/loss,loss
+host_guest,host_guest/identity/wasmer/llvm,unified,sync2,2,80,4205889.584620596,4200967.249909665,0.9988296566964264,unclear/unclear,unclear
+host_guest,host_guest/with_env/wasmer/llvm,unified,sync2,2,80,147363.332032786,115160.25770162915,0.7814715921054758,win/win,win
+host_guest,host_guest/without_env/wasmer/llvm,unified,sync2,2,80,60320.091283847796,59739.78972282812,0.9903796305895999,unclear/win,unclear
+static_and_dynamic_functions,basic dynfunc cranelift,unified,sync2,2,80,41.95372670331428,40.89171824880948,0.9746861950544932,unclear/win,unclear
+static_and_dynamic_functions,basic dynfunc with many args cranelift,unified,sync2,2,80,86.27985786903744,85.34127941372304,0.9891216967842129,win/win,win
+static_and_dynamic_functions,basic static func cranelift,unified,sync2,2,80,13.256367127967208,13.535312013125555,1.0210423325233542,loss/loss,loss
+static_and_dynamic_functions,basic static func with many args cranelift,unified,sync2,2,80,25.051860765089344,25.073715868190014,1.00087239440238,loss/unclear,unclear
+async_import,async_import/cranelift/async_import/call,alpha5,sync2,2,80,123267.12483288166,164271.76916130306,1.332648663494124,loss/loss,loss
+async_import,async_import/cranelift/async_import/call_async,alpha5,sync2,2,80,124073.27684168925,163161.60721017767,1.3150422989018256,loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call,alpha5,sync2,2,80,46203.85140912887,85576.96592686042,1.8521608765703952,loss/loss,loss
+async_import,async_import/cranelift/deferred_import/call_async,alpha5,sync2,2,80,46241.978500877776,86252.66521353144,1.8652459953004425,loss/loss,loss
+async_import,async_import/cranelift/sync_import/call,alpha5,sync2,2,80,43452.177866399856,44680.00233945903,1.028256914459715,loss/loss,loss
+async_import,async_import/cranelift/sync_import/call_async,alpha5,sync2,2,80,43389.705465617524,44755.156858421615,1.0314694782587563,loss/loss,loss
+call_paths,call_paths/from_guest/import_dynamic,alpha5,sync2,2,80,27.52875497316586,31.230894810167754,1.1344826469853293,loss/loss,loss
+call_paths,call_paths/from_guest/import_dynamic_with_env,alpha5,sync2,2,80,28.487347867940457,34.044982046796534,1.1950913157876173,loss/loss,loss
+call_paths,call_paths/from_guest/import_typed,alpha5,sync2,2,80,4.319862920999967,4.448136475982835,1.0296938947667293,loss/loss,loss
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest,alpha5,sync2,2,80,24.696754945001913,24.37657447968037,0.9870355248681634,unclear/unclear,unclear
+call_paths,call_paths/from_guest/import_typed_calling_back_into_the_guest_on_wasm_stack,alpha5,sync2,2,80,35.62022113638297,39.850263698517544,1.118753966909373,loss/loss,loss
+call_paths,call_paths/from_guest/import_typed_on_wasm_stack,alpha5,sync2,2,80,3.2871815007526304,3.2882606656879023,1.0003282949040158,loss/win,unclear
+call_paths,call_paths/from_guest/import_typed_with_env,alpha5,sync2,2,80,5.844429358629949,7.2700818367544535,1.2439335631663286,loss/loss,loss
+call_paths,call_paths/from_guest/import_typed_with_env_on_wasm_stack,alpha5,sync2,2,80,4.251057728909269,5.171187560806646,1.2164472680857858,loss/loss,loss
+call_paths,call_paths/into_guest/function_call_add,alpha5,sync2,2,80,38.65307482645139,40.67978361773777,1.0524333135303234,loss/loss,loss
+call_paths,call_paths/into_guest/function_call_noop,alpha5,sync2,2,80,16.850959764280752,17.95924188812445,1.0657696736178162,loss/loss,loss
+call_paths,call_paths/into_guest/typed_call_add,alpha5,sync2,2,80,13.757105192264252,13.702368356484662,0.9960211952286031,unclear/win,unclear
+call_paths,call_paths/into_guest/typed_call_no_args,alpha5,sync2,2,80,12.69648193609224,12.914345923517896,1.0171593980539078,loss/loss,loss
+host_guest,host_guest/identity/wasmer/llvm,alpha5,sync2,2,80,4091268.3324751584,4200967.249909665,1.0268129363610186,loss/loss,loss
+host_guest,host_guest/with_env/wasmer/llvm,alpha5,sync2,2,80,81059.3208781362,115160.25770162915,1.4206911241553573,loss/loss,loss
+host_guest,host_guest/without_env/wasmer/llvm,alpha5,sync2,2,80,52830.386100372954,59739.78972282812,1.1307846512673203,loss/loss,loss
+static_and_dynamic_functions,basic dynfunc cranelift,alpha5,sync2,2,80,36.174793291189005,40.89171824880948,1.1303925891062208,loss/loss,loss
+static_and_dynamic_functions,basic dynfunc with many args cranelift,alpha5,sync2,2,80,82.97481143963599,85.34127941372304,1.028520317588292,loss/unclear,unclear
+static_and_dynamic_functions,basic static func cranelift,alpha5,sync2,2,80,13.581259776515468,13.535312013125555,0.996616826115839,unclear/unclear,unclear
+static_and_dynamic_functions,basic static func with many args cranelift,alpha5,sync2,2,80,25.116650464940847,25.073715868190014,0.9982905922582805,win/unclear,unclear
+host_guest,host_guest/identity/wasmtime,unified,sync2,2,80,2666500.60298103,2679826.949186992,1.004997691052859,unclear/loss,unclear
+host_guest,host_guest/with_env/wasmtime,unified,sync2,2,80,31444.731957616357,31207.705780247677,0.9924621339533706,win/unclear,unclear
+host_guest,host_guest/without_env/wasmtime,unified,sync2,2,80,29495.749791838934,29310.19293269024,0.9937090306075204,win/unclear,unclear
+host_guest,host_guest/identity/wasmtime,alpha5,sync2,2,80,2709744.6253387537,2679826.949186992,0.9889592266843147,unclear/win,unclear
+host_guest,host_guest/with_env/wasmtime,alpha5,sync2,2,80,31199.52960261512,31207.705780247677,1.000262060926453,unclear/unclear,unclear
+host_guest,host_guest/without_env/wasmtime,alpha5,sync2,2,80,29430.316839218976,29310.19293269024,0.995918361763314,win/loss,unclear

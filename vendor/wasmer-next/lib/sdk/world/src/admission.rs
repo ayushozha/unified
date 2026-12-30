@@ -147,7 +147,7 @@ fn memory_bytes() -> io::Result<u64> {
 }
 
 #[cfg(target_os = "macos")]
-fn memory_counters() -> io::Result<[u64; 2]> {
+pub(crate) fn memory_counters() -> io::Result<[u64; 2]> {
     let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: This process supplies aligned, exclusive space for one v2 result.
     // Only read the initialized fields when Darwin reports success.

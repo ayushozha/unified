@@ -1,0 +1,8 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+compile,medium_benches/exec/cranelift/argon2,buckets,workerpair,2,80,11445160.8325,11298190.517500002,0.9871587374654748,unclear/win,unclear
+compile,small_benches/exec/cranelift/bulk_ops,buckets,workerpair,2,120,197323.14761211217,204573.6155421578,1.0367441327476603,loss/loss,loss
+compile,small_benches/exec/cranelift/counter,buckets,workerpair,2,120,176217.26499732258,180522.9282412694,1.0244338331094416,unclear/loss,unclear
+compile,small_benches/exec/cranelift/fib_iter,buckets,workerpair,2,120,184187.89853791264,189525.36772795016,1.0289783923504554,loss/loss,loss
+compile,small_benches/exec/cranelift/fib_rec,buckets,workerpair,2,120,182876.72699498714,188262.8065641512,1.0294519683158574,loss/loss,loss
+compile,small_benches/exec/cranelift/matmul,buckets,workerpair,2,120,221571.1742993271,227168.97291017475,1.025264110408538,unclear/loss,unclear
+compile,small_benches/exec/cranelift/primes,buckets,workerpair,2,120,174259.13008109626,182599.3220306643,1.0478608606945685,loss/loss,loss

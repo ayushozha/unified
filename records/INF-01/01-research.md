@@ -1,0 +1,11 @@
+# Run one bounded worker transcript as a restricted Kubernetes Job
+
+The private main 81d8d91 has no deployment chart. Neither the local scripts, private PR history, Linear tickets nor the domains index point to a Kubernetes job template. The new `benchmarks/omniworld/deploy/static_worker.py::package` stages the Linux executable with its four immutable inputs. `engine/src/incident.rs::serve` (174) still accepts only the trusted trainer's stdin. A noninteractive Job receives EOF immediately. Running a shell pipeline would require extra programs in the minimal image. The current handler returns a structured error for a malformed request, which a batch caller must treat as failure.
+
+## Plan
+
+Reuse the same bounded worker protocol from a mounted request file. Read only the specified file, reject an empty or incomplete input, and return an error for protocol faults. Keep streaming stdin and normal negative tool outcomes unchanged. Use an offline scratch image and a single non-root [Kubernetes Job](https://kubernetes.io/docs/concepts/workloads/controllers/job/). Follow the [restricted security standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/), [namespace enforcement guidance](https://kubernetes.io/docs/tasks/configure-pod-container/enforce-standards-namespace-labels/) and [Helm values conventions](https://helm.sh/docs/chart_best_practices/values/). Use an existing Secret for requests, read-only root, one bounded temporary volume, no service token, no Linux capabilities, no privilege escalation and no workload network access with a supporting policy controller. Use one job per release and avoid implicit retries. Preserve input privacy in the chart and failure messages.
+
+## Checks
+
+Exercise missing and bad values, rendered structure and shell-free input handling. Use a fresh offline Linux guest with a dedicated control plane and enforce restricted policy. Check actual pod admission separately from Helm rendering and job execution. Never use an existing kubeconfig or submit to shared infrastructure. Compare equivalent file and pipe requests and verify ordered results and clean exit on macOS. Report the local virtualization and resource constraints. No production throughput or external access claim.

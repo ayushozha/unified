@@ -121,7 +121,7 @@ pub struct Cranelift {
     pub(crate) opt_level: CraneliftOptLevel,
     pub(crate) host_interrupts: bool,
     pub(crate) fuel_metering: bool,
-    /// The number of threads to use for compilation.
+    /// Maximum number of threads in each compilation's private pool.
     pub num_threads: NonZero<usize>,
     /// The middleware chain.
     pub(crate) middlewares: Vec<Arc<dyn ModuleMiddleware>>,
@@ -175,7 +175,7 @@ impl Cranelift {
         self
     }
 
-    /// Set the number of threads to use for compilation.
+    /// Limit the threads in each compilation's private pool. Small modules may use fewer.
     pub fn num_threads(&mut self, num_threads: NonZero<usize>) -> &mut Self {
         self.num_threads = num_threads;
         self
@@ -259,8 +259,37 @@ impl Cranelift {
         builder.finish(self.flags(target))
     }
 
+    // This is a property of the compilation policy. The engine's cache
+    // identifier must be stable across hosts, including for cross builds.
+    pub(crate) fn may_omit_leaf_frames(&self) -> bool {
+        self.debugger.is_none()
+            && !self.enable_perfmap
+            && self.debug_info_level != DebugInfoLevel::Source
+            && !self.fuel_metering
+            && !self.host_interrupts
+    }
+
+    pub(crate) fn leaf_isa(
+        &self,
+        target: &Target,
+        full: &dyn TargetIsa,
+    ) -> CodegenResult<Option<Arc<dyn TargetIsa>>> {
+        if !self.may_omit_leaf_frames()
+            || !matches!(target.triple().architecture, Architecture::Aarch64(_))
+        {
+            return Ok(None);
+        }
+        cranelift_codegen::isa::Builder::from_target_isa(full)
+            .finish(self.frame_flags(target, false))
+            .map(Some)
+    }
+
     /// Generates the flags for the compiler
     pub fn flags(&self, target: &Target) -> settings::Flags {
+        self.frame_flags(target, true)
+    }
+
+    fn frame_flags(&self, target: &Target, preserve: bool) -> settings::Flags {
         let mut flags = settings::builder();
 
         // Enable probestack
@@ -279,7 +308,10 @@ impl Cranelift {
 
         // Cranelift's tail-call lowering requires frame pointers.
         flags
-            .enable("preserve_frame_pointers")
+            .set(
+                "preserve_frame_pointers",
+                if preserve { "true" } else { "false" },
+            )
             .expect("should be a valid flag");
 
         // These trampolines are always reachable through short jumps.

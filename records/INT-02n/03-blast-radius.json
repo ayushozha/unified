@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02n",
+  "timestamp_utc": "2026-12-30T03:07:46+00:00",
+  "touched_crates": ["wasmer-rl-python"],
+  "touched_files": [
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_monty_guest.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_monty_scope.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/monty.md"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The guest holds one method reference until activation and keeps one dictionary for the checkout. No native memory interface changed.",
+      "verification": "The nine controls report six current-process physical footprint and RSS snapshots each. This does not measure a memory peak or long-term leaks."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Each checkout defines its own class and dictionary. A guest override observed at a feed boundary or the first grant ends automatic changes.",
+      "verification": "The original and candidate both passed ten controls including closure identity, per-function builtins, aliases, guest overrides and a fresh checkout."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Every call still uses the current binding map in the guest and the existing host dispatcher. No new imports, host functions or grants are added.",
+      "verification": "Saved callable aliases fail after revocation. Tests also cover cancellation, late grants and failed feeds."
+    },
+    "cross_platform_parity": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "The control measurements use macOS arm64 and the pinned WASIX CPython package.",
+      "verification": "The combined Python session suite was not measured on Linux x86_64 or Linux arm64."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only the guest Python source changes. All three controls use the same native extension.",
+      "verification": "The manifests identify the shared binary. No LLVM or Singlepass parity claim."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Public signatures and the wire format stay unchanged. The private globals class has no default missing-key method before activation. Reading or deleting that method can raise AttributeError.",
+      "verification": "The SDK docs explain reflection. Both builds passed direct dictionary lookup, guest descriptor, override and audit controls."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Warm unbound builtin loops improved. No claim about general Python execution, first checkout or performance after the first grant.",
+      "verification": "Four wins and five unclear comparisons in the nine controls. Upper percentiles and per-case medians are in the experiment record."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The experiment has no persistent data, migration or ABI change.",
+      "verification": "The binary diff from 2cff8de2 through 4700cf26 passed a reverse application check."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "tools/sdk-tests.sh scope3 tests/test_monty_scope.py tests/test_monty.py tests/test_cancel.py tests/test_compiled.py",
+      "passed": true,
+      "summary": "All 52 tests passed against the combined build at f82c45d1."
+    },
+    {
+      "command": "python -m pytest tests/test_monty_scope.py",
+      "passed": true,
+      "summary": "The same ten new controls passed on the original main package."
+    }
+  ],
+  "revert_strategy": "In the isolated branch, stage the inverse with git diff --binary 2cff8de2 HEAD | git apply --reverse --index.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}

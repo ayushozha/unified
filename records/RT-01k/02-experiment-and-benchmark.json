@@ -1,0 +1,279 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01k",
+  "capability_ids": [
+    "RT-01"
+  ],
+  "timestamp_utc": "2026-12-30T03:07:08+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 (26B131), arm64"
+  },
+  "reproduce_command": "bash records/RT-01k/reproduce.sh",
+  "objective": "Remove one future from the heap path of a native typed async callback. Compare with the identical parent configuration and no RT-01k change.",
+  "protocol": [
+    "Requires the local frozen macOS benchmark bundle. Set UNIFIED_PERF_ROOT to relocate it. The runner verifies inputs and creates a new output directory beside the bundle.",
+    "Criterion used a 0.5 second warmup, 2 seconds of measurement and 40 samples per process. The point estimate is the median of the estimates from two opposite process orders.",
+    "A win or loss requires disjoint confidence intervals in the same direction in both orders. PASS applies only to the primary case versus the direct baseline. Control regressions and release blockers are tracked separately.",
+    "Each async_import iteration makes 10,000 imports. Batch statistics pool 80 per-iteration averages. The median is p50. The p95 and p99 are nearest ranks. These do not describe the tails of individual imports.",
+    "Process memory uses the maximum observed every 250 ms with proc_pid_rusage across the driver. Physical footprint and RSS are separate. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs.",
+    "The comparison ran the frozen jointfinal and typedfuture binaries. The parent SHA in the table is the binary digest prefix. The candidate ref identifies the local source and tests over RT-01i. Applying its changes to the combined parent reproduced the two measured files exactly."
+  ],
+  "baseline_metrics": {
+    "ref": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+    ],
+    "driver": "async_import",
+    "case": "async_import/cranelift/async_import/call_async",
+    "criterion_point_ns": 149373.37962697272,
+    "batches": 80,
+    "p50_ns": 150453.14579107505,
+    "p95_ns": 152795.03676470587,
+    "p99_ns": 156535.5588235294,
+    "median_iterations_per_second": 6646.587512291953,
+    "max_sampled_ri_phys_footprint_mib": 20.45360565185547,
+    "max_sampled_rss_mib": 30.21875,
+    "binary_sha256": "38472c53e53ad4933fe67564f819597dd79cd298c2923e56d8f8ef1139df182d",
+    "driver_sha256": "2cf51113b6d2ed12793d18483b939215e5d6a2b3a84df0a77e9b898ae3cd3fd9"
+  },
+  "candidate_metrics": {
+    "ref": [
+      "18dbeac2c39ee30205f17c4c4d756930e02dab51"
+    ],
+    "driver": "async_import",
+    "case": "async_import/cranelift/async_import/call_async",
+    "criterion_point_ns": 142364.58743985096,
+    "batches": 80,
+    "p50_ns": 142692.2074074074,
+    "p95_ns": 147045.48039215687,
+    "p99_ns": 147378.9176470588,
+    "median_iterations_per_second": 7008.0911786924125,
+    "max_sampled_ri_phys_footprint_mib": 20.32860565185547,
+    "max_sampled_rss_mib": 30.109375,
+    "binary_sha256": "b690a7eb8aab02faea4b20c22a6b92a92c6131b7d40429961d6b8f6863503b81",
+    "driver_sha256": "2cf51113b6d2ed12793d18483b939215e5d6a2b3a84df0a77e9b898ae3cd3fd9",
+    "frozen_inputs": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6",
+      "18dbeac2c39ee30205f17c4c4d756930e02dab51"
+    ],
+    "patch_sha256": "d04bc20da8b7af7b7563c69ff6fd3eecb3632a02829581b5e0f1def93ead4708"
+  },
+  "competitor_comparisons": [
+    {
+      "name": "Combined parent",
+      "metrics": {
+        "ref": [
+          "2cff8de29af3993493ab646fd029f4b62b29ae37",
+          "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+          "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+          "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+          "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+          "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+          "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+          "127a5eb59e745e18308fcccbb292f9b3434aa807",
+          "23055ce06629bc02b241f5c346a845411869cf90",
+          "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+        ],
+        "driver": "async_import",
+        "case": "async_import/cranelift/async_import/call_async",
+        "criterion_point_ns": 149373.37962697272,
+        "batches": 80,
+        "p50_ns": 150453.14579107505,
+        "p95_ns": 152795.03676470587,
+        "p99_ns": 156535.5588235294,
+        "median_iterations_per_second": 6646.587512291953,
+        "max_sampled_ri_phys_footprint_mib": 20.45360565185547,
+        "max_sampled_rss_mib": 30.21875,
+        "binary_sha256": "38472c53e53ad4933fe67564f819597dd79cd298c2923e56d8f8ef1139df182d",
+        "driver_sha256": "2cf51113b6d2ed12793d18483b939215e5d6a2b3a84df0a77e9b898ae3cd3fd9"
+      },
+      "results": {
+        "win": 3,
+        "loss": 1,
+        "unclear": 14
+      }
+    },
+    {
+      "name": "Wasmer Engine 8.0.0-alpha.5",
+      "metrics": {
+        "ref": [
+          "073cda172436825f980e22821117ce7f2299ee22"
+        ],
+        "driver": "async_import",
+        "case": "async_import/cranelift/async_import/call_async",
+        "criterion_point_ns": 124295.6014453478,
+        "batches": 80,
+        "p50_ns": 123865.98408385093,
+        "p95_ns": 126763.3445945946,
+        "p99_ns": 133342.1875,
+        "median_iterations_per_second": 8073.241474617044,
+        "max_sampled_ri_phys_footprint_mib": 19.18798065185547,
+        "max_sampled_rss_mib": 28.8125,
+        "binary_sha256": "a6af2b2da772fecaeca621b98f4c602a51048fdf3e6f8f7d8098313717b50bf7",
+        "driver_sha256": "2cf51113b6d2ed12793d18483b939215e5d6a2b3a84df0a77e9b898ae3cd3fd9"
+      },
+      "results": {
+        "win": 7,
+        "loss": 8,
+        "unclear": 3
+      }
+    }
+  ],
+  "findings": [
+    "On 10,000 ready imports through call_async, the modified build took 142.36 µs and the combined parent took 149.37 µs (4.69% less time). Alpha 5 took 124.30 µs.",
+    "Both orders improved the primary case. It still took 14.54% longer than alpha 5. The synchronous import control rose from 42.018 to 42.227 µs per 10,000 calls (0.50%). Two other controls improved and fourteen were inconclusive. The two deferred rows remained 25.56–26.16% slower than alpha 5."
+  ],
+  "correctness_checks": [
+    {
+      "name": "Release tests",
+      "passed": true,
+      "detail": "98 engine and 98 async checks passed. Seven checks run in both suites. No failures or ignored cases.",
+      "distinct_release_tests": 189,
+      "additional_tests": [
+        "a_typed_import_preserves_its_host_error_on_resume",
+        "a_typed_import_can_swap_its_environment_before_waiting"
+      ]
+    },
+    {
+      "name": "Guest output parity",
+      "passed": true,
+      "detail": "Seven guest modules ran twice for each frozen variant. All 14 output lines matched byte for byte.",
+      "sha256": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+    },
+    {
+      "name": "Benchmark source parity",
+      "passed": true,
+      "detail": "The Cranelift async_import benchmark source matched across every comparison.",
+      "sha256": "2cf51113b6d2ed12793d18483b939215e5d6a2b3a84df0a77e9b898ae3cd3fd9"
+    },
+    {
+      "name": "Measured source parity",
+      "passed": true,
+      "detail": "Applying only the branch Rust and test changes to the measured parent produced the two frozen candidate files byte for byte.",
+      "files_sha256": {
+        "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs": "8ee3dd4877e3e5200656805afca0f8fdc1acf06c7130b13d5dbfd7507300c45d",
+        "vendor/wasmer-engine/lib/engine/tests/async_contract.rs": "88bebeb4e36def0e41fcc135fc2b9121570c45f25715b83a944120f3e8430469"
+      }
+    },
+    {
+      "name": "AsyncEnv docs",
+      "passed": true,
+      "detail": "Four cases passed, including the check that AsyncEnv cannot be sent across threads."
+    },
+    {
+      "name": "Sync-only configuration",
+      "passed": true,
+      "detail": "The native synchronous configuration compiled."
+    },
+    {
+      "name": "Engine and VM release suites",
+      "passed": true,
+      "detail": "Full native release suites for the engine and VM passed 460 checks with 0 ignored. These checks overlap the targeted suites."
+    }
+  ],
+  "test_logs_sha256": {
+    "logs/test-engine-typedfuture.log": "2512795cbfd39db8575c8d818f37dc120053bfe53ec8fca40d8a0ca4a62c6cf7",
+    "logs/async-tests-typedfuture.log": "7653732567c7e7c3373909a1259def249e523508d16cbd858907e2809a5c2bf4",
+    "logs/doc-typedfuture.log": "49cb63db05a1f7f99f154905ef650336dce3348eb78f9ed54e7a115d69ab8556",
+    "logs/sync-only-typedfuture.log": "f10f9a41ca606ffee91706f0176c8ed2adfb0acdb9d9349643e68e868f5ea5eb",
+    "logs/full-engine-typedfuture.log": "a1d40056672608ee5bb717f202882d637c0c690371e59cac5d1ab7ca8196acb9"
+  },
+  "inputs_sha256": {
+    "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+    "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+    "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+    "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+    "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+    "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+    "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+    "bin/jointfinal/manifest.json": "2851af7db353cda3a8e1f7da5595b17782e425a4ccd1f8f3311ed23f1800903a",
+    "bin/jointfinal/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/jointfinal.sha": "f3b3069cc85675cba522434af595213f13a4a9242c0ce713398accd59ecf064e",
+    "bin/typedfuture/manifest.json": "d96d080017e63aef24266c87afaf9604335104dc00161723c211df750dd9a99a",
+    "bin/typedfuture/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+    "sources/typedfuture.sha": "d3140a448f740640629f61c8b61ce4e3a407f133b67fea6286543949e9358548",
+    "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac"
+  },
+  "records_sha256": {
+    "comparisons.csv": "441b8ebb703531324218c9539a8e33f637d50c1f30f075ac1a66514e4af2bc72",
+    "process-memory.csv": "a7fd99a4b3be331fcb2881c7aab1f0280f0fcd5ca7394f594a7807cb6b64147b",
+    "batches.csv": "09217898dd16dd7ae0b205d3321b33105a3d4aa11b59fffe86ff781dbd7c7f70",
+    "reproduce.sh": "a9e51779ccfcacaf22ec3f8604d7e2c839ad2bcce6eb3b5516b1ab51e1d134da"
+  },
+  "verdict": "PASS",
+  "system_vm_counters": {
+    "before": {
+      "page_size": 16384,
+      "sha256": "1635beaf6d6e2bad5fb5aa47a4092706bbc9bffaae0bb05437f7c17b40873e0b",
+      "counts": {
+        "Pages stored in compressor": 1008867,
+        "Pages occupied by compressor": 515657,
+        "Decompressions": 6184394,
+        "Compressions": 12178978,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "after": {
+      "page_size": 16384,
+      "sha256": "9d6a58cccf3a10db41f09fd0eb69783dcff8805755ca15963d648aca9237c6d5",
+      "counts": {
+        "Pages stored in compressor": 1004198,
+        "Pages occupied by compressor": 514249,
+        "Decompressions": 6188892,
+        "Compressions": 12178978,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    },
+    "delta": {
+      "Pages stored in compressor": -4669,
+      "Pages occupied by compressor": -1408,
+      "Decompressions": 4498,
+      "Compressions": 0,
+      "Swapins": 0,
+      "Swapouts": 0
+    }
+  },
+  "compiled_observation": {
+    "driver": "async_import",
+    "architecture": "arm64",
+    "baseline_bytes": 96,
+    "candidate_bytes": 72,
+    "baseline_state_offsets": [
+      "0x5d",
+      "0x24",
+      "0x1c"
+    ],
+    "candidate_state_offsets": [
+      "0x45",
+      "0xc"
+    ],
+    "baseline_poll": "0x100013d0c",
+    "candidate_poll": "0x100011730",
+    "baseline_size_check": "0x100012c04",
+    "candidate_size_check": "0x1000105c8",
+    "method": "Read the FutureBlock layout comparison and state loads in xcrun llvm-objdump -d -C on the two frozen benchmark binaries. Byte counts apply to the one-argument host callback in this benchmark."
+  }
+}

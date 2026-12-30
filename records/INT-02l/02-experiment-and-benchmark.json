@@ -1,0 +1,498 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02l",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "timestamp_utc": "2026-12-30T02:29:58+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64",
+    "host_python": "3.14.7",
+    "backend": "Cranelift"
+  },
+  "setup": "For each side start with a separate clean source copy of 2cff8de29af3993493ab646fd029f4b62b29ae37. Apply one patch per SHA in the corresponding overlay_order list, in order. Each patch is git diff --binary 2cff8de29af3993493ab646fd029f4b62b29ae37..$SHA -- vendor/wasmer-next/lib, applied from the copy root with git apply. In each vendor/wasmer-next/lib/sdk/rl-python run maturin build --offline --locked --release, unpack the two wheels into separate absolute directories, and set WASMER_TEST_FILES to the fixture directory. Reproduction uses the local wrapper from INT-02i and its pinned programs. No test-only helper patch is present in these builds.",
+  "overlay_order": {
+    "baseline": [
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "603e870f22b06a4f31752720fc51e37bf36de9b5"
+    ],
+    "candidate": [
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90"
+    ]
+  },
+  "source_note": "The INT-02l source commit includes the earlier INT-02k implementation. Apply its combined patch to the shared pool and image-analysis base once.",
+  "measured_with": {
+    "driver": "checkout-phase.py",
+    "driver_sha256": "a9fe299bd9df2720ec21eae17259501ed29fb5f8a4fd39745ce82ef06ad43ee9",
+    "reproduction_wrapper_sha256": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+    "guest_source_sha256": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+    "checked_programs_sha256": {
+      "first": "b87a558d44b83ac059f4a0580535cc02af0486ea8638cb2d1537a79b272c126a",
+      "advance": "3b879590107970fb9c95544bc106f6f791ca02ceb775059caa06dcf273fcda5f"
+    },
+    "fixture": "examples/python--python@3.13.5.webc",
+    "fixture_sha256": "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab",
+    "guest_version": "3.13.0rc2",
+    "wheel_sdk_version": "8.0.0a1",
+    "reproduction_files_sha256": {
+      "benchmarks/wlk/checkout_phases.py": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+      "benchmarks/wlk/python_world.py": "31a65c58602a7260a2981f793449df88ea66e6e64eaa9d94c4f1b315fb44b340",
+      "benchmarks/wlk/measure.py": "ed6cb2ec11d561dd96802850f0662cd5488a83b81345e71da9515e3e35b2cbf5",
+      "benchmarks/wlk/latency.py": "49e2417ba58c55b80880946adc5d3bf321c4fe6ef2b244f81a69fd18d123282e"
+    }
+  },
+  "reproduce_command": "RUN_DIR=$(mktemp -d) && git archive 5672c37c462bc77151d48de2dd492f7133692605 benchmarks/wlk/checkout_phases.py benchmarks/wlk/python_world.py benchmarks/wlk/measure.py benchmarks/wlk/latency.py | tar -x -C \"$RUN_DIR\" -f - && python3.14 -B \"$RUN_DIR/benchmarks/wlk/checkout_phases.py\" \"$BASELINE_WHEEL_DIR\" \"$CANDIDATE_WHEEL_DIR\"",
+  "method": "Two fresh host processes per build. In each process one Python pool served 16 separate WASIX sandboxes. The first launch was cold. Timing covered checkout through the ready prompt, initializing a private file and global, five checked feeds and close. Pool setup, package reads, garbage collection and pool destruction were outside that interval. Per build there were 30 warm checkouts and 150 later feeds. Percentiles use nearest rank except the median. Checkout p99 is the sample maximum. Throughput using the mean covers timed work only.",
+  "order": "Both builds ran in the same measurement window. In the first pass both64 preceded final64. The reverse pass ran final64 before both64.",
+  "memory": "Memory pairs are Darwin ri_phys_footprint and RSS in bytes, sampled after collection. vm_stat recorded zero new system compression events in the six source runs. These are short process snapshots. They cannot establish peak memory or long-term retention.",
+  "reported_metrics_sha256": {
+    "latency": "19ecc1c51a75cf92a3c5303d0c3c65607d6e5f5bc7a761ee0e98b463e4f7e1ee",
+    "memory": "266747a519433e17c67059fcc8baba34c9de5357499ffccedb79018cf422b2fe"
+  },
+  "baseline_metrics": {
+    "artifact": "both64",
+    "source_commits": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "603e870f22b06a4f31752720fc51e37bf36de9b5"
+    ],
+    "overlaid_patches_sha256": [
+      "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "98e2d7f8d37a6f3e959df9f3232ad76c1349f134dcaed2167874c15154477aa2"
+    ],
+    "wheel_sha256": "b31bc6838f962f6f52d478521c9e696b5fc530a519b7cb6cd67bd78807eceb1c",
+    "native_sha256": "1e92fd698996ce6370ff71c594e7d9e0e29bcf2ed771d8e90246f055780dfa5e",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T02:29:23+00:00",
+        "result_sha256": "8457107113bb4af92d48c10d1cc8e6e459f4d382f2419501f4f08a7dd5b899e7",
+        "first_open_ns": 1200440833,
+        "first_complete_ns": 1208615917,
+        "warm_p50_open_ns": 71583959,
+        "warm_p50_complete_ns": 78900709,
+        "process_start_bytes": [
+          15958592,
+          27082752
+        ],
+        "after_session_1_bytes": [
+          466126024,
+          681426944
+        ],
+        "after_session_16_bytes": [
+          494077224,
+          709312512
+        ],
+        "after_pool_close_bytes": [
+          467944720,
+          683278336
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T02:29:55+00:00",
+        "result_sha256": "98284d97f0924e20f609050012a589dc50e844ba1e00e6cf4a2b73c3d8cd1d7c",
+        "first_open_ns": 1186383750,
+        "first_complete_ns": 1193889334,
+        "warm_p50_open_ns": 72203458,
+        "warm_p50_complete_ns": 79879292,
+        "process_start_bytes": [
+          15974976,
+          27099136
+        ],
+        "after_session_1_bytes": [
+          472597728,
+          688570368
+        ],
+        "after_session_16_bytes": [
+          499647784,
+          715587584
+        ],
+        "after_pool_close_bytes": [
+          473515280,
+          689553408
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 2,
+        "mean_ns": 1193412291.5,
+        "p50_ns": 1193412291.5,
+        "p95_ns": 1200440833,
+        "p99_ns": 1200440833,
+        "operations_per_measured_second": 0.8379,
+        "reciprocal_median_per_second": 0.8379
+      },
+      "seed": {
+        "n": 2,
+        "mean_ns": 624563,
+        "p50_ns": 624563.0,
+        "p95_ns": 702542,
+        "p99_ns": 702542,
+        "operations_per_measured_second": 1601.1195,
+        "reciprocal_median_per_second": 1601.1195
+      },
+      "feed": {
+        "n": 10,
+        "mean_ns": 268674.9,
+        "p50_ns": 265646.0,
+        "p95_ns": 331041,
+        "p99_ns": 331041,
+        "operations_per_measured_second": 3721.9703,
+        "reciprocal_median_per_second": 3764.4083
+      },
+      "close": {
+        "n": 2,
+        "mean_ns": 5867333.5,
+        "p50_ns": 5867333.5,
+        "p95_ns": 6073542,
+        "p99_ns": 6073542,
+        "operations_per_measured_second": 170.4352,
+        "reciprocal_median_per_second": 170.4352
+      },
+      "all": {
+        "n": 2,
+        "mean_ns": 1201252625.5,
+        "p50_ns": 1201252625.5,
+        "p95_ns": 1208615917,
+        "p99_ns": 1208615917,
+        "operations_per_measured_second": 0.8325,
+        "reciprocal_median_per_second": 0.8325
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 30,
+        "mean_ns": 72155154.167,
+        "p50_ns": 71863417.0,
+        "p95_ns": 74198959,
+        "p99_ns": 75609250,
+        "operations_per_measured_second": 13.859,
+        "reciprocal_median_per_second": 13.9153
+      },
+      "seed": {
+        "n": 30,
+        "mean_ns": 501363.933,
+        "p50_ns": 496083.5,
+        "p95_ns": 622958,
+        "p99_ns": 636708,
+        "operations_per_measured_second": 1994.5591,
+        "reciprocal_median_per_second": 2015.7897
+      },
+      "feed": {
+        "n": 150,
+        "mean_ns": 237018.393,
+        "p50_ns": 230750.0,
+        "p95_ns": 313333,
+        "p99_ns": 343208,
+        "operations_per_measured_second": 4219.0818,
+        "reciprocal_median_per_second": 4333.6945
+      },
+      "close": {
+        "n": 30,
+        "mean_ns": 5634832.033,
+        "p50_ns": 5581124.5,
+        "p95_ns": 6311959,
+        "p99_ns": 6483875,
+        "operations_per_measured_second": 177.4676,
+        "reciprocal_median_per_second": 179.1754
+      },
+      "all": {
+        "n": 30,
+        "mean_ns": 79480337.6,
+        "p50_ns": 79176688.0,
+        "p95_ns": 82057042,
+        "p99_ns": 84066750,
+        "operations_per_measured_second": 12.5817,
+        "reciprocal_median_per_second": 12.63
+      }
+    }
+  },
+  "candidate_metrics": {
+    "artifact": "final64",
+    "source_commits": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90"
+    ],
+    "overlaid_patches_sha256": [
+      "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7"
+    ],
+    "wheel_sha256": "6f02321e5d94bb93bd78ff30055d3cdd09cb28753a70f4aa4e6befafb8816c25",
+    "native_sha256": "7c1a53ba09a61f754b6991eab2808d829d15ed6379c5a91a6f04980c783cab51",
+    "runs": [
+      {
+        "start_utc": "2026-12-30T02:29:26+00:00",
+        "result_sha256": "fc9811ac740498bd3c3b4acf8c6cca85997244591d4b272f2f8a05722990d981",
+        "first_open_ns": 1212556291,
+        "first_complete_ns": 1219998083,
+        "warm_p50_open_ns": 47926042,
+        "warm_p50_complete_ns": 54649583,
+        "process_start_bytes": [
+          16237120,
+          27344896
+        ],
+        "after_session_1_bytes": [
+          487228640,
+          695877632
+        ],
+        "after_session_16_bytes": [
+          512197928,
+          720797696
+        ],
+        "after_pool_close_bytes": [
+          485934352,
+          694632448
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      },
+      {
+        "start_utc": "2026-12-30T02:29:53+00:00",
+        "result_sha256": "3f3b3b1116f3e253384b3e6b28f6eb0ad943397a0af5068f019b5bcf1972a543",
+        "first_open_ns": 1190023042,
+        "first_complete_ns": 1197641125,
+        "warm_p50_open_ns": 48037792,
+        "warm_p50_complete_ns": 54732083,
+        "process_start_bytes": [
+          15909440,
+          27017216
+        ],
+        "after_session_1_bytes": [
+          486622456,
+          702578688
+        ],
+        "after_session_16_bytes": [
+          511624512,
+          727531520
+        ],
+        "after_pool_close_bytes": [
+          485360936,
+          701366272
+        ],
+        "open_fds": [
+          4,
+          10,
+          4
+        ],
+        "system_compressions_delta": 0
+      }
+    ],
+    "cold": {
+      "open": {
+        "n": 2,
+        "mean_ns": 1201289666.5,
+        "p50_ns": 1201289666.5,
+        "p95_ns": 1212556291,
+        "p99_ns": 1212556291,
+        "operations_per_measured_second": 0.8324,
+        "reciprocal_median_per_second": 0.8324
+      },
+      "seed": {
+        "n": 2,
+        "mean_ns": 598167,
+        "p50_ns": 598167.0,
+        "p95_ns": 602792,
+        "p99_ns": 602792,
+        "operations_per_measured_second": 1671.7739,
+        "reciprocal_median_per_second": 1671.7739
+      },
+      "feed": {
+        "n": 10,
+        "mean_ns": 242670.7,
+        "p50_ns": 222896.0,
+        "p95_ns": 342125,
+        "p99_ns": 342125,
+        "operations_per_measured_second": 4120.8106,
+        "reciprocal_median_per_second": 4486.3972
+      },
+      "close": {
+        "n": 2,
+        "mean_ns": 5713708,
+        "p50_ns": 5713708.0,
+        "p95_ns": 5793291,
+        "p99_ns": 5793291,
+        "operations_per_measured_second": 175.0177,
+        "reciprocal_median_per_second": 175.0177
+      },
+      "all": {
+        "n": 2,
+        "mean_ns": 1208819604,
+        "p50_ns": 1208819604.0,
+        "p95_ns": 1219998083,
+        "p99_ns": 1219998083,
+        "operations_per_measured_second": 0.8273,
+        "reciprocal_median_per_second": 0.8273
+      }
+    },
+    "warm": {
+      "open": {
+        "n": 30,
+        "mean_ns": 48096133.367,
+        "p50_ns": 47949499.5,
+        "p95_ns": 48789625,
+        "p99_ns": 51969625,
+        "operations_per_measured_second": 20.7917,
+        "reciprocal_median_per_second": 20.8553
+      },
+      "seed": {
+        "n": 30,
+        "mean_ns": 450430.567,
+        "p50_ns": 436021.0,
+        "p95_ns": 525416,
+        "p99_ns": 569875,
+        "operations_per_measured_second": 2220.098,
+        "reciprocal_median_per_second": 2293.4675
+      },
+      "feed": {
+        "n": 150,
+        "mean_ns": 217997.533,
+        "p50_ns": 212812.5,
+        "p95_ns": 276917,
+        "p99_ns": 310250,
+        "operations_per_measured_second": 4587.2079,
+        "reciprocal_median_per_second": 4698.9721
+      },
+      "close": {
+        "n": 30,
+        "mean_ns": 5168438.9,
+        "p50_ns": 5155604.0,
+        "p95_ns": 5382500,
+        "p99_ns": 5382625,
+        "operations_per_measured_second": 193.482,
+        "reciprocal_median_per_second": 193.9637
+      },
+      "all": {
+        "n": 30,
+        "mean_ns": 54808493.133,
+        "p50_ns": 54722312.5,
+        "p95_ns": 55377584,
+        "p99_ns": 59105625,
+        "operations_per_measured_second": 18.2453,
+        "reciprocal_median_per_second": 18.2741
+      }
+    }
+  },
+  "cache_diagnostics": {
+    "scope": "Separate untimed instrumented builds. At 32 MiB only the main and side libraries participated. At 64 MiB the combined diagnostic also retained two generated modules. Charges include accounting overhead and differ between variants. These probes explain eligibility and eviction. Use the release pairs for latency.",
+    "driver_sha256": "c6bdd8acbeb73b91a521ca13217c705430dedf9e81609e9effb0cb4937ce10d3",
+    "library_32_mib": {
+      "log_sha256": "4257369be1fb0dd67a4ccf2c51fc7fbf72416bf889ab4701fb601e6e3664147a",
+      "native_sha256": "8cd476ad7b47656195de9db5c34493135eae94487791c4ec40ed82eb1f9b543f",
+      "patches_sha256": [
+        "55dc9984149daa94feb5c2ef9f07a2082bb294ea8f40afba70b11d617ca7e251",
+        "350ecff73ee3e8faade4cc06c018de0b30ac9830b2bd2f544e24d4515fb01477"
+      ],
+      "checkouts": 5,
+      "budget_bytes": 33554432,
+      "first_checkout_charges_bytes": [
+        20760407,
+        10297203,
+        2983172,
+        18477576
+      ],
+      "exact_reuses": 0,
+      "fills": 20,
+      "evictions": 17,
+      "residents": 3,
+      "retained_charge_bytes": 31757951
+    },
+    "combined_64_mib": {
+      "log_sha256": "9da4b1c533565bb1869318ae3368dbf69645a6ac892af2cdb7fdbeb37252dca5",
+      "native_sha256": "248f655d935fb35b0ae378c3959b45aaca0b784882a17d3170ab7c7f9a82e483",
+      "patches_sha256": [
+        "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+        "55dc9984149daa94feb5c2ef9f07a2082bb294ea8f40afba70b11d617ca7e251",
+        "068adca60e2c271265ef955738ba3ce79e844deb69fabf029dfe5a46b75e9997",
+        "92fe75b8a3e399224a82e76ca1f4542edd4716f46a8dc45c9f7f3d379b66b49c",
+        "350ecff73ee3e8faade4cc06c018de0b30ac9830b2bd2f544e24d4515fb01477"
+      ],
+      "checkouts": 5,
+      "budget_bytes": 67108864,
+      "first_checkout_charges_bytes": [
+        20760415,
+        10297211,
+        2983180,
+        18477584,
+        219126,
+        69194
+      ],
+      "exact_reuses": 24,
+      "fills": 6,
+      "evictions": 0,
+      "residents": 6,
+      "retained_charge_bytes": 52806710
+    },
+    "residual_observations": [
+      {
+        "build": "triple64",
+        "sample_sha256": "db19ce6a58859107643c016211996901711bba72fb44f498feff766777e30cb7",
+        "run_next_stack_samples": 5786,
+        "asyncify_instrumented_stack_samples": 136
+      },
+      {
+        "build": "triple96",
+        "sample_sha256": "464c405a5979876e06021e7aba7576f34ad29555248a2ef91aeb9b4778662263",
+        "run_next_stack_samples": 5845,
+        "asyncify_instrumented_stack_samples": 143
+      }
+    ],
+    "residual_scope": "Separate warm diagnostic stacks with 64 and 96 MiB budgets. Counts are exclusive sample weights summed over guest run_next stacks containing asyncify::instrumented. It checks up to five names with repeated module export iteration. This accounts for about 2.4 percent of observed stacks. No change to these checks was timed or implemented."
+  },
+  "correctness_checks": [
+    {
+      "name": "Interpreter and request parity",
+      "passed": true,
+      "detail": "The verified package digest, guest and Python SDK source hashes matched. The package is labeled 3.13.5 and the guest reported Python 3.13.0rc2. Each measured module hash matched its release manifest."
+    },
+    {
+      "name": "Private guest state",
+      "passed": true,
+      "detail": "All 64 sessions started without a prior global or file. All 64 seed results and 320 later values matched live assertions. Raw timing files do not include individual output digests."
+    },
+    {
+      "name": "Owner cleanup",
+      "passed": true,
+      "detail": "All 64 session weak references cleared and all four shared hosts cleared after pool close. Each process ended with four descriptors and one Python thread."
+    },
+    {
+      "name": "Native SDK isolation",
+      "passed": true,
+      "detail": "The candidate returned 17 from each independent counter, including a custom-engine command that left the cache unchanged. Replacing the side module returned 31 and produced a miss. A second client stayed empty."
+    },
+    {
+      "name": "Forwarder reuse and rebinding",
+      "passed": true,
+      "detail": "Separate engine tests used a test-only compatibility patch described in the blast-radius record. An unchanged forwarding module in the same engine compiled once and called two different live tables, yielding 12 and 22. Changing the slot or engine required compilation. Invalid bytes failed compilation. A valid module whose charge exceeded an eight-byte budget was used without retention."
+    }
+  ],
+  "conclusion": "Reusing validated generated modules cut warm open p50 from 71.86 to 47.95 ms, down 33.3 percent. Complete checkout p50 fell from 79.18 to 54.72 ms, down 30.9 percent. Later feeds had no clear change. Two forwarder entries in the separate instrumented diagnostic charged a combined 288,320 bytes.",
+  "limitations": "The median of the two after-session-16 snapshots rose from 473.85 to 488.20 MiB in physical footprint and from 679.45 to 690.62 MiB in RSS. The instrumented cache charge covers only the budgeted objects. Only two cold opens per build, around 1.2 seconds, on one macOS arm64 host running Cranelift and one guest package. This comparison establishes a warm checkout improvement within Unified. It does not establish a fresh-process improvement or a lead over Monty.",
+  "verdict": "PASS"
+}

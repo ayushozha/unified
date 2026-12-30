@@ -21,11 +21,11 @@ use itertools::Itertools;
 use object::write::{Object, Relocation, SymbolId};
 use rayon::prelude::{IntoParallelRefIterator, ParallelIterator};
 use std::sync::Arc;
-use wasmer_compiler::WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE;
 use wasmer_compiler::elf::CompileOutput;
 use wasmer_compiler::elf::{add_libcall_symbol, add_undefined_symbol};
 use wasmer_compiler::misc::{CompiledFunctionExt, CompiledKind};
 use wasmer_compiler::types::{function::Compilation, module::CompileModuleInfo};
+use wasmer_compiler::{WASM_LARGE_FUNCTION_THRESHOLD, WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE};
 
 use wasmer_compiler::progress::ProgressContext;
 use wasmer_compiler::{
@@ -66,6 +66,27 @@ impl CraneliftCompiler {
         &self.config
     }
 
+    // libwild 0.11 keeps the low eight bits of FileId for the file within a
+    // group. Its default MAX_FILES_PER_GROUP is private. Symbols or explicit
+    // linker settings can split a group earlier, so this is an estimate.
+    const LINK_FILES_PER_GROUP: usize = 1 << u8::BITS;
+
+    fn worker_count(&self, module: &ModuleInfo, body_buckets: usize) -> usize {
+        // Each local body, imported function and signature contributes an
+        // object. The metadata object keeps even an empty module nonempty.
+        let link_files = module
+            .functions
+            .len()
+            .saturating_add(module.signatures.len())
+            .saturating_add(1);
+        // These stages run in sequence. Keep capacity for the widest one.
+        let jobs = body_buckets
+            .max(module.signatures.len())
+            .max(module.num_imported_functions)
+            .max(link_files.div_ceil(Self::LINK_FILES_PER_GROUP));
+        self.config.num_threads.get().min(jobs)
+    }
+
     // Helper function to create an easy scope boundary for the thread pool used
     // in [`Self::compile_module`].
     fn compile_module_internal(
@@ -85,13 +106,18 @@ impl CraneliftCompiler {
             .config()
             .isa(target)
             .map_err(|error| CompileError::Codegen(error.to_string()))?;
+        let leaf_isa = self
+            .config
+            .leaf_isa(target, &*isa)
+            .map_err(|error| CompileError::Codegen(error.to_string()))?;
         let frontend_config = isa.frontend_config();
         let memory_styles = &compile_info.memory_styles;
         let table_styles = &compile_info.table_styles;
         let module = &compile_info.module;
-        let num_threads = self.config.num_threads.get();
+        let buckets =
+            build_function_buckets(&function_body_inputs, WASM_LARGE_FUNCTION_THRESHOLD / 3);
         let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(num_threads)
+            .num_threads(self.worker_count(module, buckets.len()))
             .build()
             .unwrap();
         let source_map = Arc::new(
@@ -190,9 +216,15 @@ impl CraneliftCompiler {
 
             let mut code_buf: Vec<u8> = Vec::new();
             let mut ctrl_plane = Default::default();
+            // Choose after translation and middleware. Both code generation
+            // and unwind emission must use the same target for this body.
+            let isa = leaf_isa
+                .as_deref()
+                .filter(|_| simple_leaf(&context.func))
+                .unwrap_or(&*isa);
             let func_name_map = context.func.params.user_named_funcs().clone();
             let result = context
-                .compile(&*isa, &mut ctrl_plane)
+                .compile(isa, &mut ctrl_plane)
                 .map_err(|error| CompileError::Codegen(format!("{error:#?}")))?;
             code_buf.extend_from_slice(result.code_buffer());
 
@@ -243,7 +275,7 @@ impl CraneliftCompiler {
             };
 
             let object = crate::elf::emit_local_function(
-                &*isa,
+                isa,
                 target,
                 *i,
                 &compile_info.module.get_function_name(func_index),
@@ -262,22 +294,16 @@ impl CraneliftCompiler {
             })
         };
 
-        let object_files = {
-            use wasmer_compiler::WASM_LARGE_FUNCTION_THRESHOLD;
-
-            let buckets =
-                build_function_buckets(&function_body_inputs, WASM_LARGE_FUNCTION_THRESHOLD / 3);
-            let largest_bucket = buckets.first().map(|b| b.size).unwrap_or_default();
-            tracing::debug!(buckets = buckets.len(), largest_bucket, "buckets built");
-
-            translate_function_buckets(
-                &pool,
-                || FuncTranslator::new(self.config.allow_experimental_unaligned_memory_accesses),
-                |func_translator, i, input| compile_function(func_translator, i, input),
-                progress.clone(),
-                &buckets,
-            )?
-        };
+        let largest_bucket = buckets.first().map(|b| b.size).unwrap_or_default();
+        tracing::debug!(buckets = buckets.len(), largest_bucket, "buckets built");
+        let object_files = translate_function_buckets(
+            &pool,
+            || FuncTranslator::new(self.config.allow_experimental_unaligned_memory_accesses),
+            |func_translator, i, input| compile_function(func_translator, i, input),
+            progress.clone(),
+            &buckets,
+        )?;
+        drop(buckets);
 
         let module_hash = module.hash_string();
 
@@ -367,6 +393,26 @@ impl CraneliftCompiler {
     }
 }
 
+// Cranelift still handles stack arguments, probes, and spills. Its call
+// predicate includes tail calls, try_call, and stack switches. Memory can
+// trap even if the instruction has no explicit trap code.
+fn simple_leaf(func: &ir::Function) -> bool {
+    func.layout
+        .blocks()
+        .flat_map(|block| func.layout.block_insts(block))
+        .all(|inst| {
+            let op = func.dfg.insts[inst].opcode();
+            !(op.is_call()
+                || op.can_trap()
+                || op.can_load()
+                || op.can_store()
+                || matches!(
+                    op,
+                    ir::Opcode::GetFramePointer | ir::Opcode::GetReturnAddress
+                ))
+        })
+}
+
 impl Compiler for CraneliftCompiler {
     fn kind(&self) -> wasmer_types::CompilerKind {
         wasmer_types::CompilerKind::Cranelift
@@ -423,6 +469,11 @@ impl Compiler for CraneliftCompiler {
         components
             .into_iter()
             .map(|component| component.to_string())
+            .chain(
+                self.config
+                    .may_omit_leaf_frames()
+                    .then(|| "arm64leaf".to_string()),
+            )
             .collect_vec()
             .join("-")
     }
@@ -537,4 +588,61 @@ fn translate_ir_trapcode(trap: ir::TrapCode) -> TrapCode {
     } else {
         unimplemented!("Trap code {trap:?} not supported")
     }
+}
+
+#[test]
+fn worker_count_respects_code_objects_and_configured_limit() {
+    use std::num::NonZero;
+    use wasmer_types::FunctionType;
+
+    let mut config = Cranelift::new();
+    config.num_threads(NonZero::new(4).unwrap());
+    let compiler = CraneliftCompiler::new(config);
+    let mut module = ModuleInfo::new();
+    assert_eq!(compiler.worker_count(&module, 0), 1);
+
+    let signature = module.signatures.push(FunctionType::new([], []));
+    module.functions.push(signature);
+    module.num_imported_functions = 1;
+    assert_eq!(compiler.worker_count(&module, 0), 1);
+
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 1), 1);
+    module.functions.push(signature);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 3), 3);
+    module.functions.push(signature);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 5), 4);
+}
+
+#[test]
+fn worker_count_preserves_import_signature_and_linker_parallelism() {
+    use std::num::NonZero;
+    use wasmer_types::{FunctionType, Type};
+
+    let mut config = Cranelift::new();
+    config.num_threads(NonZero::new(4).unwrap());
+    let compiler = CraneliftCompiler::new(config);
+    let mut imports = ModuleInfo::new();
+    let shared = imports.signatures.push(FunctionType::new([], []));
+    for _ in 0..3 {
+        imports.functions.push(shared);
+        imports.num_imported_functions += 1;
+    }
+    assert_eq!(compiler.worker_count(&imports, 0), 3);
+
+    let mut module = ModuleInfo::new();
+    let signature = module.signatures.push(FunctionType::new([], []));
+    // A signature and the metadata occupy two file slots in the first group.
+    for _ in 0..CraneliftCompiler::LINK_FILES_PER_GROUP - 2 {
+        module.functions.push(signature);
+    }
+    assert_eq!(compiler.worker_count(&module, 1), 1);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 1), 2);
+
+    module.signatures.push(FunctionType::new([Type::I32], []));
+    module.signatures.push(FunctionType::new([Type::I64], []));
+    assert_eq!(compiler.worker_count(&module, 1), 3);
 }
