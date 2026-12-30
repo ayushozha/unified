@@ -1,6 +1,8 @@
 //! Async host functions: [`AsyncEnv`], [`AsyncHostFunction`] and
 //! [`AsyncDynamicHostFunction`].
 
+#[cfg(feature = "sys")]
+use std::rc::Rc;
 use std::{future::Future, marker::PhantomData};
 
 use wasmer_types::StoreId;
@@ -47,15 +49,34 @@ use crate::{
 /// outlives the borrow its function was given: the one of
 /// [`Deferred::pending`]. No two handles have the store at once: `with`
 /// panics inside another `with`.
+///
+/// Even a clone stays on the owning thread.
+///
+/// ```compile_fail,E0277
+/// fn require_send<T: Send>() {}
+/// require_send::<wasmer_engine::AsyncEnv<()>>();
+/// ```
 pub struct AsyncEnv<T> {
-    env: FunctionEnv<T>,
+    env: AsyncOwner<T>,
     store_id: StoreId,
     _not_send: PhantomData<*mut ()>,
 }
 
+enum AsyncOwner<T> {
+    Owned(FunctionEnv<T>),
+    // A suspended call or an escaped clone can outlive the registration.
+    // Share its tracked owner, never the store or an active borrow of it.
+    #[cfg(feature = "sys")]
+    Registered(Rc<FunctionEnv<T>>),
+}
+
 impl<T> Clone for AsyncEnv<T> {
     fn clone(&self) -> Self {
-        Self::new(self.env.clone(), self.store_id)
+        match &self.env {
+            AsyncOwner::Owned(env) => Self::new(env.clone(), self.store_id),
+            #[cfg(feature = "sys")]
+            AsyncOwner::Registered(env) => Self::registered(env, self.store_id),
+        }
     }
 }
 
@@ -81,7 +102,16 @@ pub struct ReturnsDeferred;
 impl<T> AsyncEnv<T> {
     pub(crate) fn new(env: FunctionEnv<T>, store_id: StoreId) -> Self {
         Self {
-            env,
+            env: AsyncOwner::Owned(env),
+            store_id,
+            _not_send: PhantomData,
+        }
+    }
+
+    #[cfg(feature = "sys")]
+    pub(crate) fn registered(env: &Rc<FunctionEnv<T>>, store_id: StoreId) -> Self {
+        Self {
+            env: AsyncOwner::Registered(Rc::clone(env)),
             store_id,
             _not_send: PhantomData,
         }
@@ -209,7 +239,12 @@ impl<T> AsyncEnv<T> {
         // Safety: the slice is the only holder of the store until it drops,
         // after `f`, and `f` cannot keep a borrow it was given.
         let store = unsafe { StoreMut::from_raw(slice.ptr()) };
-        f(self.env.0.on_store(store))
+        let env: &FunctionEnv<T> = match &self.env {
+            AsyncOwner::Owned(env) => env,
+            #[cfg(feature = "sys")]
+            AsyncOwner::Registered(env) => env,
+        };
+        f(env.0.on_store(store))
     }
 }
 

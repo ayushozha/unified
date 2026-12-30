@@ -1,0 +1,7 @@
+pass_id,side,driver,n,max_observed_footprint_mib,max_observed_rss_mib
+r1,alpha5,async_import,53,20.32860565185547,29.953125
+r1,asynch,async_import,53,20.32860565185547,30.15625
+r1,unified,async_import,54,19.14110565185547,28.96875
+r2,alpha5,async_import,52,18.96923065185547,28.59375
+r2,asynch,async_import,52,20.31298065185547,30.140625
+r2,unified,async_import,53,19.04735565185547,28.875

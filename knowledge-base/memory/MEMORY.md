@@ -141,3 +141,6 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-420-inference-bridge.md](mem-420-inference-bridge.md) | **ACC-01** · Park worlds in memory and share streamed HTTP calls to one inference server. Resend only what the server did not run. Measured on a stand-in server only. |
 | [mem-516-import-resolution.md](mem-516-import-resolution.md) | **RT-01f** · Native resolution can use both name slices without allocating owned lookup keys. Preserve exact tuple hashing and the first missing import error. |
 | [mem-517-import-signatures.md](mem-517-import-signatures.md) | **RT-01g** · Matching functions can compare borrowed signatures. A mismatch still needs the original diagnostic, including both expected and supplied types. |
+| [mem-518-typed-async-owner.md](mem-518-typed-async-owner.md) | **RT-01h** · A typed async registration holds one tracked environment. The callback and escaped handles share it on the owner thread. |
+| [mem-519-bounded-first-poll.md](mem-519-bounded-first-poll.md) | **RT-01i** · A small async wrapper can borrow its callback for a single synchronous poll. A pending result must trap and drop the future inside the poll scope. |
+| [mem-521-typed-future.md](mem-521-typed-future.md) | **RT-01k** · On the native heap path, one future can hold both owners, invoke the typed callback and convert its result. |
