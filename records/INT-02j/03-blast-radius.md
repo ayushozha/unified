@@ -1,6 +1,6 @@
 # INT-02j · Reusing one immutable image scan
 
-Local experiment. Native unit tests and independent platform checks remain pending. No publication or merge approval.
+Local experiment. The analysis unit tests passed on later combined builds. Independent platform checks remain pending. No publication or merge approval.
 
 | Area | Exposure | Evidence |
 | --- | --- | --- |
@@ -18,6 +18,9 @@ Local experiment. Native unit tests and independent platform checks remain pendi
 - Both measured wheels built on the same pool source 4a53cb9b. The candidate applied only the vendor diff from main 2cff8de2 through 127a5eb5.
 - The driver checked 64 private sessions and 384 outputs for the primary comparison. Both pairs of raw runs match the reported percentiles, native binary hashes and Python source hashes.
 - Five fresh sessions on a separate 32 MiB library cache diagnostic passed the output and clean-global checks. The cache logged 0 hits, 20 misses and 17 evictions.
+- Both later combined releases at both64 and final64 included this exact source delta. Each passed 118 exec tests with two ignored, including hook changes, concurrent admissions, different bytes under an equal recorded hash, and changes to owner, engine and module.
+- Both combined releases passed all 189 SDK tests, including owner separation and validation on a cached module. The original poolproof wheel was timed separately.
+- Clippy completed with warnings on main and final64. The SDK emitted 112 and 114 warnings respectively. Two new style warnings refer to Default::default() in the analysis cache constructors.
 
 The pool baseline ran about 32 minutes before the candidate. A second comparison in the same measurement window held a 32 MiB library cache constant. Adding only the main analysis cache reduced open p50 from 172.66 to 145.56 ms. The library cache and generated forwarder experiments are separate local overlays. A separate untimed trace found that main, SQLite, SSL and crypto together cost 50.09 MiB under the conservative cache accounting rules. Each new main admission displaced all three side libraries. None of those diagnostic overlays ships in INT-02j.
 

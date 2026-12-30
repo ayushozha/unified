@@ -13,7 +13,7 @@
     "host_python": "3.14.7",
     "backend": "Cranelift"
   },
-  "reproduce_command": "RUN_DIR=$(mktemp -d) && git show 5672c37c462bc77151d48de2dd492f7133692605:benchmarks/wlk/checkout_phases.py > \"$RUN_DIR/checkout_phases.py\" && python3.14 -B \"$RUN_DIR/checkout_phases.py\" \"$BASELINE_WHEEL_DIR\" \"$CANDIDATE_WHEEL_DIR\"",
+  "reproduce_command": "RUN_DIR=$(mktemp -d) && git archive 5672c37c462bc77151d48de2dd492f7133692605 benchmarks/wlk/checkout_phases.py benchmarks/wlk/python_world.py benchmarks/wlk/measure.py benchmarks/wlk/latency.py | tar -x -C \"$RUN_DIR\" -f - && python3.14 -B \"$RUN_DIR/benchmarks/wlk/checkout_phases.py\" \"$BASELINE_WHEEL_DIR\" \"$CANDIDATE_WHEEL_DIR\"",
   "setup": "Use two clean copies of INT-02i at 4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3. Apply git diff --binary 2cff8de29af3993493ab646fd029f4b62b29ae37..127a5eb59e745e18308fcccbb292f9b3434aa807 -- vendor/wasmer-next only to the candidate with git apply. The SHA-256 of that patch is e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a. In each vendor/wasmer-next/lib/sdk/rl-python build with maturin build --offline --locked --release and unzip the wheel into the corresponding absolute directory. Point WASMER_TEST_FILES to the verified fixture directory. The command uses a separate local INT-02i commit for the two-order reproduction wrapper. Both INT-02i commits must be available. No dylink or forwarder patch is needed for this pair.",
   "measured_with": {
     "driver": "checkout-phase.py",
@@ -27,7 +27,13 @@
     "fixture": "examples/python--python@3.13.5.webc",
     "fixture_sha256": "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab",
     "guest_version": "3.13.0rc2",
-    "wheel_sdk_version": "8.0.0a1"
+    "wheel_sdk_version": "8.0.0a1",
+    "reproduction_files_sha256": {
+      "benchmarks/wlk/checkout_phases.py": "436ec83b001fa60057d999055f9526e6f0097832d444048ebd28ede289d1e9ce",
+      "benchmarks/wlk/python_world.py": "31a65c58602a7260a2981f793449df88ea66e6e64eaa9d94c4f1b315fb44b340",
+      "benchmarks/wlk/measure.py": "ed6cb2ec11d561dd96802850f0662cd5488a83b81345e71da9515e3e35b2cbf5",
+      "benchmarks/wlk/latency.py": "49e2417ba58c55b80880946adc5d3bf321c4fe6ef2b244f81a69fd18d123282e"
+    }
   },
   "method": "Each release ran in two fresh host processes. Each process held one pool for 16 fresh WASIX sandboxes. First opens are cold. A sample starts at checkout, waits for the ready prompt, writes a private file and a global, checks the file and global on five further calls and closes the session. There are 30 warm checkouts and 150 later feeds per wheel. Pool creation, package reads, collection and pool destruction are outside the timer. Percentiles use nearest rank except the median. For full checkouts p99 is the sample maximum. Throughput uses timed work alone.",
   "order": "The plain pool measurements preceded the four variants by about 32 minutes. The variants ran in forward and reverse order. The first pass ran pooldyn, poolproof, poolboth and pooltriple, then the second reversed this sequence. Comparing pooldyn with poolboth isolates the same source change within that later window. The reproduction wrapper interleaves the two primary builds in opposite orders.",
