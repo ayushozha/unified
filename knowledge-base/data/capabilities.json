@@ -2835,9 +2835,10 @@
         "records/RT-01g/02-experiment-and-benchmark.json",
         "records/RT-01h/02-experiment-and-benchmark.json",
         "records/RT-01i/02-experiment-and-benchmark.json",
-        "records/RT-01k/02-experiment-and-benchmark.json"
+        "records/RT-01k/02-experiment-and-benchmark.json",
+        "records/RT-01j/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01f is a local experiment. Check Linux and other compiler tiers before promoting borrowed name lookup. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Investigate the slower suspendable and synchronous control rows before promotion. RT-01k is a local experiment. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01f is a local experiment. Check Linux and other compiler tiers before promoting borrowed name lookup. RT-01g is a local experiment. Check Linux and other compilers. Isolated signature changes still trailed alpha 5 for 10 and 1,000 imports. RT-01h is a local experiment. Check Linux and other compiler tiers. Both async and deferred calls still trailed alpha 5. RT-01i is a local experiment. Investigate the slower suspendable and synchronous control rows before promotion. RT-01k is a local experiment. Check Linux and compiler tiers before promotion. The synchronous import control regressed 0.50% and the suspendable case still trails alpha 5. RT-01j is a local experiment. Deferred calls still trailed alpha 5 and one control regressed against main."
     },
     {
       "id": "RT-02",

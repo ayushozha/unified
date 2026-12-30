@@ -491,6 +491,31 @@ fn a_deferred_function_that_is_ready_never_waits() {
     assert_eq!(env.as_ref(&store).value, 3);
 }
 
+/// The caller can exchange its registered handle for a direct one.
+#[test]
+fn a_deferred_callback_can_swap_its_environment() {
+    let mut store = Store::default();
+    let original = FunctionEnv::new(&mut store, 11_i32);
+    let replacement = FunctionEnv::new(&mut store, 29_i32);
+    let saved = Rc::new(RefCell::new(replacement.async_env()));
+    let slot = saved.clone();
+    let run = Function::new_typed_async(&mut store, &original, move |cx: &mut AsyncEnv<i32>| {
+        std::mem::swap(cx, &mut *slot.borrow_mut());
+        Deferred::ready(cx.with(|env| *env.data()))
+    });
+    drop(original);
+    drop(replacement);
+    let result = run.call(&mut store, &[]).unwrap();
+    assert_eq!(result[0].unwrap_i32(), 29);
+    drop(run);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_functions, 0);
+    assert_eq!(store.object_stats().live_function_environments, 1);
+    drop(saved);
+    store.reclaim();
+    assert_eq!(store.object_stats().live_function_environments, 0);
+}
+
 /// The last escaped clone must keep its slot live after the registered
 /// function is gone, even if its suspended call was cancelled.
 #[test]

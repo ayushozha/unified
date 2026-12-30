@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47959` · **Functions:** `2536` (`1501` public)
+- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `47973` · **Functions:** `2537` (`1502` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -48,7 +48,7 @@
 | `src/backend/sys/entities/exception.rs` | 108 | 7 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Exception` implementation. |
 | `src/backend/sys/entities/external.rs` | 76 | 6 (6) | `unsafe` | Data types, functions and traits for `sys` runtime's `ExternRef` implementation. |
 | `src/backend/sys/entities/function/env.rs` | 196 | 22 (13) | `unsafe`, `panics` | An opaque reference to a function environment. |
-| `src/backend/sys/entities/function/mod.rs` | 1892 | 57 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
+| `src/backend/sys/entities/function/mod.rs` | 1894 | 57 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
 | `src/backend/sys/entities/global.rs` | 114 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
 | `src/backend/sys/entities/instance.rs` | 263 | 12 (8) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
@@ -102,7 +102,7 @@
 | `src/entities/external/extref/mod.rs` | 84 | 7 (6) | `unsafe`, `panics` | An opaque reference to some data. This reference can be passed through Wasm. |
 | `src/entities/external/mod.rs` | 131 | 12 (4) | — | Converts a `VMExtern` to an [`Extern`] of the given store. |
 | `src/entities/function/async_call.rs` | 504 | 17 (4) | `unsafe` | The future of an async call, and what can make one. |
-| `src/entities/function/async_host.rs` | 514 | 14 (6) | `unsafe` | Async host functions: [`AsyncEnv`], [`AsyncHostFunction`] and |
+| `src/entities/function/async_host.rs` | 526 | 15 (7) | `unsafe` | Async host functions: [`AsyncEnv`], [`AsyncHostFunction`] and |
 | `src/entities/function/call_wrapper.rs` | 134 | 15 (2) | — | Host code that runs around a call into WebAssembly. |
 | `src/entities/function/deferred.rs` | 77 | 4 (3) | — | [`Deferred`]: the results of a call, or a future for them. |
 | `src/entities/function/env/inner.rs` | 218 | 16 (11) | — | An opaque reference to a function environment. |

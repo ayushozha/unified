@@ -144,3 +144,4 @@ Fast-loading verified facts for coding agents working in `ayushozha/unified`. Re
 | [mem-518-typed-async-owner.md](mem-518-typed-async-owner.md) | **RT-01h** · A typed async registration holds one tracked environment. The callback and escaped handles share it on the owner thread. |
 | [mem-519-bounded-first-poll.md](mem-519-bounded-first-poll.md) | **RT-01i** · A small async wrapper can borrow its callback for a single synchronous poll. A pending result must trap and drop the future inside the poll scope. |
 | [mem-521-typed-future.md](mem-521-typed-future.md) | **RT-01k** · On the native heap path, one future can hold both owners, invoke the typed callback and convert its result. |
+| [mem-520-deferred-drop.md](mem-520-deferred-drop.md) | **RT-01j** · A deferred callback may exchange its registered handle for a direct one. Drop the actual owner left by the callback after preparing the outcome. |
