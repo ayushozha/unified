@@ -690,6 +690,8 @@ async fn start(
     let providers = this.sandbox.inner.provider_runtime.fork();
     let client = &this.sandbox.inner.client.inner;
     // The command's own engines, if its extensions asked to change them.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    let client_engines = engines.is_empty();
     let loader = NativeLoader::new(client, engines);
     // What a package records of a command's module picks its engine, as its recorded hash
     // keys it in the cache: neither reads the module again.
@@ -717,6 +719,11 @@ async fn start(
     let mut builder = wasix_runtime::MachineBuilder::new(client.services.host())
         .wasix1_initial_command(initial_command)
         .loader(loader.clone());
+    // Extension-specific engines keep their command-local preparation.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    if client_engines {
+        builder = builder.dylink_cache(client.wasix.dylink_cache.clone());
+    }
     #[cfg(feature = "sys")]
     if let Some(executor) =
         guest_stack_size.and_then(|bytes| machine::GuestStacks::executor(&client.services, bytes))

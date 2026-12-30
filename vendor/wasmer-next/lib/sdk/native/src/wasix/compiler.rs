@@ -128,12 +128,21 @@ impl EngineSelect for CompilationOwner {
     }
 }
 
+// The native cross-machine fixture uses 8 MiB. Allow space for multiple
+// library sources and their parsed metadata, still bounded per client.
+#[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+const DYLINK_CACHE_BYTES: usize = 64 * 1024 * 1024;
+
 /// What the WASIX runner keeps for a client, across its sandboxes and runs.
 pub(crate) struct ClientState {
     /// Where the client's runs keep compiled modules: the runtime's. Dropped before the
     /// engines that compiled them. A command with engines of its own keeps its own
     /// ([`command_cache`]).
     pub(crate) module_cache: Arc<dyn ModuleCache>,
+    /// Only immutable library preparation is shared. Every guest still binds its
+    /// own imports, memory, function tables, globals and thread-local storage.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    pub(super) dylink_cache: Arc<wasix_runtime::DylinkCache>,
     /// What compiles modules for every run of the client, once per module and engine.
     pub(crate) compiler: Arc<WasixCompiler>,
     pub(crate) compilation: Arc<CompilationOwner>,
@@ -157,6 +166,13 @@ impl ClientState {
     ) -> Self {
         Self {
             module_cache: runtime.module_cache(),
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            dylink_cache: Arc::new(wasix_runtime::DylinkCache::new(
+                wasix_runtime::DylinkCacheConfig {
+                    max_bytes: DYLINK_CACHE_BYTES,
+                    ..Default::default()
+                },
+            )),
             compiler: client_compiler(host, observer),
             compilation: CompilationOwner::new(runtime.clone()),
             compiled_cache,
