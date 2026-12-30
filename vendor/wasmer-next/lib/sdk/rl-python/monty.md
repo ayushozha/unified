@@ -29,6 +29,10 @@ with Monty(request_timeout=30) as pool:
 
 The guest compiles statements and returns the last expression, or `None` when there is none. Inputs bind immediately. A missing name in `external_lookup` resolves on demand, with a cached value or a callable. Functions and previously bound values persist in a session. A callable must be granted again on each feed that invokes it, even when the guest kept an alias. Treat all supplied functions and values as available to that feed. Validate arguments inside each tool. Host exceptions become a generic error in the guest. Catch `MontySyntaxError` and `MontyRuntimeError` from this module.
 
+The guest keeps the same globals dictionary throughout a checkout. An explicit global takes precedence over an external binding, which takes precedence over a builtin. Before the first external binding, CPython handles ordinary missing names without calling a Python method. For example, `len(items)` can use the builtin while `globals()["len"]` raises `KeyError`.
+
+This affects guest code that inspects the implementation of the globals dictionary. Its class initially has no `__missing__` method. The adapter installs the method once on the first feed with external bindings unless it has seen a guest override at a feed boundary. Later feeds use the same method to check their own bindings.
+
 Use `print_callback(stream, text)` for text output. The default forwards output to the matching host stream. Treat output as untrusted. Protect `session.tape` after checkout ends. It includes code, inputs and replies, even when a later feed fails. Never automatically retry a failed tool call.
 
 ## Limits and differences

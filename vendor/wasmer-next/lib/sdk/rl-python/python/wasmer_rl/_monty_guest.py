@@ -36,6 +36,12 @@ class Scope(dict):
         return self[name]
 
 
+# Until the first grant, let CPython resolve builtins without a Python
+# callback on every missing global. Keep the same class and globals object.
+_pending_hook = Scope.__missing__
+del Scope.__missing__
+
+
 class Stream:
     def __init__(self, name):
         self.name = name
@@ -73,6 +79,14 @@ scope = Scope(__name__="__main__")
 response = b""
 while request := lookup("feed", response):
     code, inputs, bindings, filename, *cell = json.loads(request)
+    if _pending_hook is not None:
+        # Leave guest overrides alone, including descriptors. Once installed,
+        # the hook checks the current feed's grants and needs no more edits.
+        if "__missing__" in Scope.__dict__:
+            _pending_hook = None
+        elif bindings:
+            Scope.__missing__ = _pending_hook
+            _pending_hook = None
     scope.update(inputs)
     events = []
     remaining = LIMIT
