@@ -1226,10 +1226,10 @@ impl<F> DynamicFunction<F>
 where
     F: Fn(*mut RawValue) -> HostCallOutcome + 'static,
 {
-    // This function wraps our func, to make it compatible with the
-    // reverse trampoline signature
+    // A host call can re-enter this same callback. The registration is
+    // shared, while each call gets its own store borrow and values.
     unsafe extern "C-unwind" fn func_wrapper(
-        this: &mut VMDynamicFunctionContext<Self>,
+        this: &VMDynamicFunctionContext<Self>,
         values_vec: *mut RawValue,
     ) {
         // Asked here, on the Wasm stack: whether this is the stack of a
@@ -1330,10 +1330,10 @@ where
         _body: VMFunctionCallback,
         args: *mut RawValue,
     ) {
-        // The VMFunctionCallback is null here: it is only filled in later
-        // by the engine linker.
+        // SAFETY: the registered function owns the boxed dynamic context
+        // throughout the call. Nested calls can share this read-only view.
         unsafe {
-            let dynamic_function = &mut *(vmctx as *mut VMDynamicFunctionContext<Self>);
+            let dynamic_function = &*vmctx.cast::<VMDynamicFunctionContext<Self>>();
             Self::func_wrapper(dynamic_function, args);
         }
     }
