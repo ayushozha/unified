@@ -1,0 +1,337 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02n",
+  "capability_ids": [
+    "INT-02"
+  ],
+  "timestamp_utc": "2026-12-30T03:07:46+00:00",
+  "hardware": {
+    "cpu": "Apple M3 Max",
+    "cores": 16,
+    "ram_gb": 64,
+    "os": "macOS 27.2.1 arm64",
+    "timing_host_python": "3.14",
+    "guest": "WASIX CPython 3.13.5"
+  },
+  "reproduce_command": "bash records/INT-02n/reproduce.sh",
+  "provenance": {
+    "main": "2cff8de29af3993493ab646fd029f4b62b29ae37",
+    "scope3_source": "1acea0eacef26926563085c3d6c1ab9aba26df37",
+    "stack": [
+      "2cff8de29af3993493ab646fd029f4b62b29ae37",
+      "7518b2b424d22c92980e7e1217012b6d6a3bc2a5",
+      "27bc66fa67c978cde8ee14cd42e15afd36018cda",
+      "601f61e4faaeceaaa60dcdc8165358a155ce88b8",
+      "3a8b404db2c47f65ce32ae5752efb88fb77aa4a4",
+      "165bf31363f9dc413331ae3dfdd87bb208027a6c",
+      "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
+      "127a5eb59e745e18308fcccbb292f9b3434aa807",
+      "23055ce06629bc02b241f5c346a845411869cf90",
+      "b2f22ae1dadc644cf9986a30498c313298de9ed6"
+    ],
+    "overlay_revisions": {
+      "scope2": "236ea7866cd4b71b60c6e2fc28e5ebf0b77a19ef",
+      "scope3": "f82c45d16fc0b44f2d5b9562f468172c33594f7e"
+    },
+    "patches": {
+      "jointfix-7518b2b42.patch": "25531bab0513ec767ffd0e105481fe3bde9ac32e84b9ca87a8e82c9cea42e93d",
+      "jointfix-27bc66fa6.patch": "348be5ca9e97680ef8de9fc3610c16304956e8d2eb0d2de45067f05dd934cc13",
+      "jointfix-601f61e4f.patch": "a6aeaa66e205032c4eacdaa2b74acfa340704f732a62f128f18b495d3c9c9207",
+      "jointfix-3a8b404db.patch": "c0fe8d707504667b6cadd35d934ff0940f4ed5b3a89ae3def410d7d3a5a09253",
+      "engine-host-inline.patch": "7af91ed3dd86b5aa92dfa36f01eff21350660a138fb66ca722a09f9d89fb9dad",
+      "engine-interrupt-inline.patch": "498158fbd9c62ab05273163a1b89ab67179ce3a7d24bbd1da1830e07011cde30",
+      "engine-async-combined.patch": "e377a19fc6906787bd8bdc39a0377b5b7d457492eb16c82ff1a78982fd46a188",
+      "engine-bounded-borrow.patch": "f2a5e949f1bbea88e3c3c8726d6b3a4ce43d606be74e7e271f9ff87e58a460f7",
+      "engine-ownership.patch": "7db15b2d5aecae0838339735e69471a1a090585e1a7a7e282e914d982c53b2fe",
+      "final64-4a53cb9b8.patch": "20a52073c6225795fa03d54a6b44e58401c15e75a72422eb995172e2a876173e",
+      "final64-127a5eb59.patch": "e48bf5817920194776024113677647df61afc6cf9170d22a142ca8277694499a",
+      "final64-23055ce06.patch": "39b4f70a16c3cc48a5d937a5064ce5e25eade87b9f67cc5dc7b763d3195883b7",
+      "engine-export-lookup.patch": "12d7ff6bfb4057ac54a3a60a7e6d33d00196377750a37f83a6a3bd3065a98782",
+      "sdk-slot-apply.patch": "0fee75fa05fac5fe8c9ac7910ce0c490bf57326e845cc9261c8510bf94972e81",
+      "sdk-slot-graph.patch": "1cb6dad803b0d34c1a8798d03b3dc7d3ef847abafcb75e87b07a3d8bb56e2410",
+      "sdk-dylink-test-compat.patch": "693faf17b13dcd5b3f9584443e8ceba22ebc0d9fe9360a6ea23a75274c51780d",
+      "listfast-list.patch": "18a6f2f5c92056e6f94500afe63629e55ee3217f5e4a9b8576b7f18ab561fa03",
+      "scope3-scope.patch": "3838f5ab8d564ec3ba1b835288eb9ba8e15b2547732e79d60093740586e24e88"
+    },
+    "native_sha256": "1996e66ccf7df3550196170b419bc853d875935ca21927f2d5b8959d5dfeacc7",
+    "guest_sha256": {
+      "jointfinal": "44eeea2c549d705b7c33ec2eaad890b43439cdec9259ede70541d18a22c0cbdd",
+      "scope2": "4c6d7db6662761e4648941d86b2b53d78578f314dea38c4a8a25011b22f25468",
+      "scope3": "1bfa2bf6772eb7166a5975d8cfccf0e6881f586d726cd43bbb5d83d17bb2b4b8"
+    },
+    "package_sha256": "c03ebe0946e66edf598fd7a1f192101f60e4e9c0095aecd04e049989692bdcab",
+    "input_sha256": {
+      "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+      "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+      "tools/import_phases.py": "2e18846ce30b1bb42b1e6590d6b7a11e07dca69379a5d4447914d97cd97de93c",
+      "tools/scope-controls.py": "922df0b1aace4f6f6121db7f5bdb0fe2d49b81c4770acb971b304a168e165d3a",
+      "tools/scope-stats.py": "c6b7277d7d7282df510fdb017c415531c4d258be5c8473205d87e91837c04e87",
+      "raw/python/binary-jointfinal.json": "a743e6eac826af49700fce403e27bdda7661321aa08192ce0fbdaa7b0369d4f8",
+      "raw/python/binary-scope2.json": "dc485c73ab229baa9cc354202049af565fe986076bfd22617bb789415e5d719d",
+      "raw/python/binary-scope3.json": "439cde9a5ee164b33967298f0e8fdf3ac45e9c9b8decf725407bf5c48496000a"
+    },
+    "raw_sha256": {
+      "jointfinal-scope-controls-1.json": "c0798567b90a9c26064d420b27e43fcaa456a4a3cba47ce34416958df279a234",
+      "jointfinal-scope-controls-2.json": "e1471edaedfc46bf918f54a64467ce09610da50ead34d7bdf8e2bae6d3ec2f51",
+      "jointfinal-scope-controls-3.json": "462389a7a4cfa85b1b3144f0b13b3503e155294fbdf21ac56ebdcf6235258f56",
+      "jointfinal-scope-controls-4.json": "b4dc4e268815abf56b37e82ab5ada3bae6e6f3f46465522a760e0f2876d4422a",
+      "jointfinal-scope-controls-5.json": "a67fa2c6a636134d88ef5c23f6567e8791730158463ca504b18e26b6fa82b7e6",
+      "jointfinal-scope-controls-6.json": "4e4614fbc8e5df411641a7f7688541271aed869c179286b78116adbceb0359e2",
+      "scope2-scope-controls-1.json": "5e00b7a268460d524e34d048e399d586b6805061c241b338e887842ca971a8b5",
+      "scope2-scope-controls-2.json": "c8f17ee59a976176d672b594736ce17ae8ddddacd6b4a8a59da52282302f8038",
+      "scope2-scope-controls-3.json": "732037c827fe5f88f618458cf4b8bca942725526c425ff3b78e06bf07fd597dd",
+      "scope2-scope-controls-4.json": "95ea63863ab55372fe5248b9403df1eed92e62b4b6b56e761663b41494aa878e",
+      "scope2-scope-controls-5.json": "50cb08075d26e2133d4e848aba6710e66e9476ca82bced6e6b4d9eb1296a9c67",
+      "scope2-scope-controls-6.json": "db004ab651946e32d141dc88f1cdebdd1b76382a54284da8e2c757d0d6a3d431",
+      "scope3-scope-controls-1.json": "9e87027a36b35432536ae5baecc50a48a25c67349c1b6a6c35b53069df56f529",
+      "scope3-scope-controls-2.json": "e53790fdc22345039ce327662ca9d6d299cd5675a3a108fd7ba1f63e9f678d58",
+      "scope3-scope-controls-3.json": "85b5a073828f5bb75389150c0ee07aa3374c73014c5a2004e4f5a7bc7ae6b8fb",
+      "scope3-scope-controls-4.json": "0386b1cdbe35cb880cbb636b99f3c85b32281d6092559673a587527dd2e38c1e",
+      "scope3-scope-controls-5.json": "80b62d7bab61a6a2a61b58be7a32eccb1c2e917c3bc7ef0061472221910f5c78",
+      "scope3-scope-controls-6.json": "15b92e5c836da9f9cbfa5c92805437b012e525d9cb0dac81534aef8a3577e4aa"
+    },
+    "case_sha256": {
+      "abs_global": "3a7c91e63918ee68e28242d440ff5e693ebb70d01d6e9ffc26457ff30cae572e",
+      "len_global": "598fce73b7bea993fa1af6e7d38951ad285f3cdc9644f7973e8593d15e69054d",
+      "max_global": "24589114e58b222bc6ceb336f8b8a1cf1766f65d6a73c5a393cc55a918f274f1",
+      "int_global": "7467c0c3ef6693deb80976dc108578bd03e38384d20dd08e6e697cd7eff4f10c",
+      "local_alias": "fe59ba52d869e742894d20810023d27725935240fe2aeaffa6cda24b4a9023f2",
+      "no_builtin": "d75828a48f592909f6cce03bd60db7f82e588e020e26c08a1f3473b5daddd1e3",
+      "sort_and_sum": "2310923d11ef1e8f9795e9ef7ae7a6fd4f6de26f6b5207a410e0e7eb797fddb4",
+      "unused_grant": "c32ecda648e411ea9e594812041b9e3299cc60cd161005589a6488138423bb27",
+      "after_grant": "98af03437b49697f94c6f27a0763ec9291446134a946c5900050d31fb2b251c9"
+    }
+  },
+  "scope": "WASIX name resolution in an existing checkout. These nine mechanism controls are excluded from the Monty comparison.",
+  "method": "Three variants use all six process orders. Each case has its own live checkout with the same inputs. Each process records one first call separately and 12 subsequent feeds, yielding 72 warm samples per case and variant. The loop controls have 2,048 items. Every result must be an exact integer matching an independent Python answer. The score uses disjoint nonparametric median intervals and a consistent direction in all six process pairs. Upper percentiles are nearest rank. Throughput divides 72 feeds by total warm time.",
+  "memory": "Median of six current-process Darwin proc_pid_rusage snapshots per case, taken inside the checkout after all 13 feeds. Values are physical footprint and resident set size. No peak, incremental attribution or system compression claim. No dedicated compressor snapshot was captured for this control trial.",
+  "baseline_metrics": {
+    "label": "jointfinal",
+    "cases": {
+      "abs_global": {
+        "first_p50_us": 1695.3125,
+        "p50_us": 1634.7085,
+        "p95_us": 1755.833,
+        "p99_us": 1839.875,
+        "feeds_per_measured_second": 605.841,
+        "phys_footprint_mib": 470.73559951782227,
+        "rss_mib": 677.359375
+      },
+      "len_global": {
+        "first_p50_us": 1570.8335,
+        "p50_us": 1567.771,
+        "p95_us": 1670.375,
+        "p99_us": 1757.792,
+        "feeds_per_measured_second": 635.324,
+        "phys_footprint_mib": 469.4543266296387,
+        "rss_mib": 676.8828125
+      },
+      "max_global": {
+        "first_p50_us": 1655.1455,
+        "p50_us": 1638.0415,
+        "p95_us": 1750.125,
+        "p99_us": 1766.0,
+        "feeds_per_measured_second": 606.405,
+        "phys_footprint_mib": 467.3058891296387,
+        "rss_mib": 674.734375
+      },
+      "int_global": {
+        "first_p50_us": 1560.8335,
+        "p50_us": 1521.6875,
+        "p95_us": 1597.0,
+        "p99_us": 1645.625,
+        "feeds_per_measured_second": 655.676,
+        "phys_footprint_mib": 468.36841201782227,
+        "rss_mib": 676.3046875
+      },
+      "local_alias": {
+        "first_p50_us": 848.6665,
+        "p50_us": 803.917,
+        "p95_us": 880.125,
+        "p99_us": 1169.75,
+        "feeds_per_measured_second": 1236.397,
+        "phys_footprint_mib": 470.13402557373047,
+        "rss_mib": 677.0703125
+      },
+      "no_builtin": {
+        "first_p50_us": 801.3545,
+        "p50_us": 754.5005,
+        "p95_us": 817.541,
+        "p99_us": 912.125,
+        "feeds_per_measured_second": 1316.893,
+        "phys_footprint_mib": 468.6496391296387,
+        "rss_mib": 677.140625
+      },
+      "sort_and_sum": {
+        "first_p50_us": 258.083,
+        "p50_us": 200.0415,
+        "p95_us": 264.833,
+        "p99_us": 308.625,
+        "feeds_per_measured_second": 4803.696,
+        "phys_footprint_mib": 468.3215141296387,
+        "rss_mib": 676.3125
+      },
+      "unused_grant": {
+        "first_p50_us": 1678.9165,
+        "p50_us": 1650.4375,
+        "p95_us": 1846.5,
+        "p99_us": 2005.125,
+        "feeds_per_measured_second": 595.313,
+        "phys_footprint_mib": 469.08715057373047,
+        "rss_mib": 675.9921875
+      },
+      "after_grant": {
+        "first_p50_us": 1678.5,
+        "p50_us": 1637.625,
+        "p95_us": 1766.458,
+        "p99_us": 1805.583,
+        "feeds_per_measured_second": 606.339,
+        "phys_footprint_mib": 468.7668266296387,
+        "rss_mib": 676.5859375
+      }
+    }
+  },
+  "candidate_metrics": {
+    "label": "scope3",
+    "cases": {
+      "abs_global": {
+        "first_p50_us": 1217.1255,
+        "p50_us": 1072.375,
+        "p95_us": 1203.917,
+        "p99_us": 1296.417,
+        "feeds_per_measured_second": 916.309,
+        "phys_footprint_mib": 470.00122451782227,
+        "rss_mib": 678.1875
+      },
+      "len_global": {
+        "first_p50_us": 1047.1045,
+        "p50_us": 1003.042,
+        "p95_us": 1194.792,
+        "p99_us": 1256.125,
+        "feeds_per_measured_second": 981.674,
+        "phys_footprint_mib": 468.0715141296387,
+        "rss_mib": 676.9921875
+      },
+      "max_global": {
+        "first_p50_us": 1116.521,
+        "p50_us": 1071.8335,
+        "p95_us": 1131.583,
+        "p99_us": 1144.667,
+        "feeds_per_measured_second": 930.355,
+        "phys_footprint_mib": 465.36840057373047,
+        "rss_mib": 674.640625
+      },
+      "int_global": {
+        "first_p50_us": 1002.7505,
+        "p50_us": 964.6875,
+        "p95_us": 1153.25,
+        "p99_us": 1380.166,
+        "feeds_per_measured_second": 1018.61,
+        "phys_footprint_mib": 466.02465057373047,
+        "rss_mib": 676.21875
+      },
+      "local_alias": {
+        "first_p50_us": 831.229,
+        "p50_us": 767.0,
+        "p95_us": 868.75,
+        "p99_us": 1018.667,
+        "feeds_per_measured_second": 1283.601,
+        "phys_footprint_mib": 467.0715141296387,
+        "rss_mib": 676.984375
+      },
+      "no_builtin": {
+        "first_p50_us": 836.563,
+        "p50_us": 768.1875,
+        "p95_us": 841.5,
+        "p99_us": 879.708,
+        "feeds_per_measured_second": 1294.186,
+        "phys_footprint_mib": 467.0871391296387,
+        "rss_mib": 677.5703125
+      },
+      "sort_and_sum": {
+        "first_p50_us": 262.7085,
+        "p50_us": 204.542,
+        "p95_us": 268.791,
+        "p99_us": 278.542,
+        "feeds_per_measured_second": 4731.303,
+        "phys_footprint_mib": 465.63402557373047,
+        "rss_mib": 676.2265625
+      },
+      "unused_grant": {
+        "first_p50_us": 1768.7085,
+        "p50_us": 1648.875,
+        "p95_us": 1770.708,
+        "p99_us": 1793.5,
+        "feeds_per_measured_second": 603.364,
+        "phys_footprint_mib": 468.09496307373047,
+        "rss_mib": 675.90625
+      },
+      "after_grant": {
+        "first_p50_us": 1724.604,
+        "p50_us": 1634.6875,
+        "p95_us": 1780.75,
+        "p99_us": 1849.708,
+        "feeds_per_measured_second": 608.504,
+        "phys_footprint_mib": 469.72777557373047,
+        "rss_mib": 677.0703125
+      }
+    }
+  },
+  "outcomes": {
+    "abs_global": {
+      "result": "win",
+      "time_change_percent": -34.4
+    },
+    "len_global": {
+      "result": "win",
+      "time_change_percent": -36.02
+    },
+    "max_global": {
+      "result": "win",
+      "time_change_percent": -34.57
+    },
+    "int_global": {
+      "result": "win",
+      "time_change_percent": -36.6
+    },
+    "local_alias": {
+      "result": "unclear",
+      "time_change_percent": -4.59
+    },
+    "no_builtin": {
+      "result": "unclear",
+      "time_change_percent": 1.81
+    },
+    "sort_and_sum": {
+      "result": "unclear",
+      "time_change_percent": 2.25
+    },
+    "unused_grant": {
+      "result": "unclear",
+      "time_change_percent": -0.09
+    },
+    "after_grant": {
+      "result": "unclear",
+      "time_change_percent": -0.18
+    }
+  },
+  "excluded_alternative": "The reversible scope2 emits an additional guest audit event. On no_builtin it took 784.23 microseconds at the median versus 754.50 for jointfinal. The final one-way candidate retains the original hook after a grant.",
+  "correctness_checks": [
+    {
+      "name": "Same native image and Python package",
+      "passed": true,
+      "detail": "Frozen installed SDK manifests differ only in _monty_guest.py. The driver also checks the running native module and guest source hashes."
+    },
+    {
+      "name": "Control parity",
+      "passed": true,
+      "detail": "All 18 processes succeeded. Each control shared a digest of the case name, source, inputs and result across all three variants and six orders."
+    },
+    {
+      "name": "SDK controls",
+      "passed": true,
+      "detail": "52 checks passed against scope3 at f82c45d1, including the ten lookup controls. The same ten passed against unmodified main."
+    }
+  ],
+  "verdict": "PASS"
+}
