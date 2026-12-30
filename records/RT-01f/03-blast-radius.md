@@ -12,7 +12,11 @@ The primary case had p50, p95 and p99 batch averages of 314788.366, 319681.585 a
 
 Together, RT-01f and RT-01g reduced setup time by 44.17%, 48.96% and 47.40% against main and by 25.22%, 36.87% and 33.84% against alpha 5. These figures belong to the combined build only. The combined release suite passed 90 tests.
 
-At 100,000 instances with ten imports each, median memory before dropping the store was 5.24 MiB physical and 13.83 MiB RSS on main, 5.34 and 13.85 MiB with both changes, and 122.61 and 131.14 MiB on alpha 5. The lower memory use already existed on main. The four-run fixed-volume experiment observed no additional system compression. Only the separate fixed-volume file contains those results. The equal-volume measurement is in [fixed-volume-context.csv](fixed-volume-context.csv). The reproduction script also runs `tools/link_volume.py` for this check. This context was measured separately from the focused driver. It does not measure either patch in isolation.
+The [equal-work check](fixed-volume-context.csv) ran four processes per build. Each created and dropped 100,000 instances with ten imports while keeping a single store open. Median batch time per instance was 4.586 µs on main, 2.430 µs with both changes and 3.418 µs on alpha 5. The replay script runs this check separately with `tools/link_volume.py`. It measures the combined changes only.
+
+Before the store closed, median physical footprint and resident memory were 5.24 and 13.83 MiB on main, 5.34 and 13.85 MiB with both changes, and 122.61 and 131.14 MiB on alpha 5. No additional system compression was observed. After closing the store, alpha 5's physical footprint fell to 9.42 MiB while resident memory stayed at 131.19 MiB.
+
+This memory advantage predates both patches. Alpha 5 retains instances until the store closes, as documented in [its module implementation](https://github.com/wasmerio/wasmer-engine/blob/073cda172436825f980e22821117ce7f2299ee22/lib/engine/src/backend/sys/entities/module.rs#L217-L226). On main, dropping the final tracked handle queues reclamation. Before another instance is allocated, [the compiler](../../vendor/wasmer-engine/lib/compiler/src/engine/artifact.rs#L835) asks the store to reclaim eligible instances. [The arena](../../vendor/wasmer-engine/lib/vm/src/store.rs#L417-L438) can reuse their slots.
 
 ## Impact review
 
