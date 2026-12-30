@@ -136,6 +136,76 @@ fn call_wrapped_reenters_with_the_original_arguments() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(all(
+    feature = "sys",
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn plain_calls_copy_empty_inline_and_spilled_result_types() -> anyhow::Result<()> {
+    fn values() -> [Value; 9] {
+        [
+            Value::I32(1),
+            Value::I64(-2),
+            Value::F32(3.25),
+            Value::F64(-4.5),
+            Value::V128(1 << 120),
+            Value::I64(6),
+            Value::I32(7),
+            Value::F32(8.5),
+            Value::F64(9.75),
+        ]
+    }
+
+    let mut store = Store::default();
+    let expected = values();
+    // The native call path keeps up to eight result types inline.
+    for count in [0, 1, 8, 9] {
+        let types: Vec<_> = expected[..count].iter().map(Value::ty).collect();
+        let f = Function::new(&mut store, FunctionType::new([], types), move |_| {
+            Ok(values()[..count].to_vec())
+        });
+        assert_eq!(&*f.call(&mut store, &[])?, &expected[..count]);
+    }
+    Ok(())
+}
+
+#[cfg(all(
+    feature = "sys",
+    not(feature = "v8-default"),
+    not(target_arch = "wasm32")
+))]
+#[test]
+fn wrapped_results_survive_nested_calls_and_function_list_growth() -> anyhow::Result<()> {
+    let mut store = Store::default();
+    let pass = Function::new(
+        &mut store,
+        (
+            [Type::I32, Type::ExternRef],
+            [Type::I64, Type::I32, Type::ExternRef],
+        ),
+        |args| Ok(vec![Value::I64(9), args[0].clone(), args[1].clone()]),
+    );
+    let slots = store.object_stats().capacity_functions;
+    let mut twice = |call: &mut WasmCall<'_>| -> Result<(), RuntimeError> {
+        call.invoke()?;
+        // Keep the new functions live so their slots cannot be recycled.
+        let more: Vec<_> = (0..=slots)
+            .map(|_| Function::new_typed(call, || 17_i32))
+            .collect();
+        assert_eq!(more[0].call(call, &[])?[0], Value::I32(17));
+        call.invoke()
+    };
+    let reference = ExternRef::new(&mut store, 31_i32);
+    let args = [Value::I32(7), Value::ExternRef(Some(reference))];
+    let results = pass.call_wrapped(&mut store, &mut twice, &args)?;
+    assert!(store.object_stats().capacity_functions > slots);
+    assert_eq!(&results[..2], &[Value::I64(9), Value::I32(7)]);
+    let returned = results[2].unwrap_externref().as_ref().unwrap();
+    assert_eq!(returned.downcast::<i32>(&store), Some(&31));
+    Ok(())
+}
+
 /// The wrapper holds the store between entries, so nothing may take it from
 /// the store context then.
 #[engine_test]
