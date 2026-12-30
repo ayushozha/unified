@@ -172,3 +172,8 @@ The native SDK can reuse a scan of the same executable while checking validation
 2026-12-29 · Local branch `feat/int-02k-sdk-dylink`
 
 With the same Python pool and executable analysis, median warm opening time fell from 146.03 to 71.86 ms. Complete checkout time fell from 155.46 to 79.18 ms. The baseline ran about 85 minutes earlier. Later feeds showed no clear change and the first open remained around 1.2 seconds. [Release evidence](../records/INT-02k/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.
+## INT-02l · Reuse compiled forwarding modules
+
+2026-12-29 · Local branch `feat/int-02l-forwarders`
+
+With library reuse on both sides, median time to open a warm Python sandbox fell from 71.86 to 47.95 ms. A complete checkout fell from 79.18 to 54.72 ms. Median physical footprint after 16 sessions rose by 14.35 MiB. The first open remained around 1.2 seconds. [Release evidence](../records/INT-02l/02-experiment-and-benchmark.json) covers 30 warm sessions per build. No capability status changed.

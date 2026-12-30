@@ -389,11 +389,14 @@ impl Root {
             table_stability: wasix_exec::table_analysis::TableStability::new(proven),
             policy,
             #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+            forward_code: Arc::new(forward::Cache::with_shared(cache.clone())),
+            #[cfg(not(all(feature = "sys", not(target_arch = "wasm32"))))]
+            forward_code: Arc::default(),
+            #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
             cache,
             declarations: OnceLock::new(),
             owner: Arc::new(()),
             artifacts: Mutex::default(),
-            forward_code: Arc::default(),
             cleanup: Mutex::default(),
             gate: OnceLock::new(),
             host: OnceLock::new(),
