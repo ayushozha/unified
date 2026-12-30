@@ -281,68 +281,78 @@ impl CraneliftCompiler {
 
         let module_hash = module.hash_string();
 
-        // function call trampolines (only for local functions, by signature)
-        let trampoline_objects = module
-            .signatures
-            .iter()
-            .collect_vec()
-            .par_iter()
-            .map_init(FunctionBuilderContext::new, |cx, (sig_index, sig)| {
-                let kind = wasmer_compiler::misc::CompiledKind::FunctionCallTrampoline(
-                    *sig_index,
-                    (*sig).clone(),
-                );
-                let trampoline = make_trampoline_function_call(
-                    &self.config().callbacks,
-                    &*isa,
-                    target.triple().architecture,
-                    cx,
-                    &kind,
-                    sig,
-                    &module_hash,
-                )?;
-                if let Some(progress) = progress.as_ref() {
-                    progress.notify_steps(WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE)?;
-                }
-                Ok(CompileOutput {
-                    object: wasmer_compiler::elf::emit_function_body(target, &kind, &trampoline)?,
-                    maximum_stack_usage: None,
-                })
-            })
-            .collect::<Result<Vec<_>, CompileError>>()?;
+        let (trampoline_objects, dynamic_trampoline_objects) =
+            self.with_trampoline_pool(&pool, progress.as_ref(), || {
+                // function call trampolines (only for local functions, by signature)
+                let trampoline_objects = module
+                    .signatures
+                    .iter()
+                    .collect_vec()
+                    .par_iter()
+                    .map_init(FunctionBuilderContext::new, |cx, (sig_index, sig)| {
+                        let kind = wasmer_compiler::misc::CompiledKind::FunctionCallTrampoline(
+                            *sig_index,
+                            (*sig).clone(),
+                        );
+                        let trampoline = make_trampoline_function_call(
+                            &self.config().callbacks,
+                            &*isa,
+                            target.triple().architecture,
+                            cx,
+                            &kind,
+                            sig,
+                            &module_hash,
+                        )?;
+                        if let Some(progress) = progress.as_ref() {
+                            progress.notify_steps(WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE)?;
+                        }
+                        Ok(CompileOutput {
+                            object: wasmer_compiler::elf::emit_function_body(
+                                target,
+                                &kind,
+                                &trampoline,
+                            )?,
+                            maximum_stack_usage: None,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, CompileError>>()?;
 
-        use wasmer_types::VMOffsets;
-        let offsets = VMOffsets::new_for_trampolines(frontend_config.pointer_bytes());
-        // dynamic function trampolines (only for imported functions)
-        let dynamic_trampoline_objects = module
-            .imported_function_types()
-            .enumerate()
-            .collect_vec()
-            .par_iter()
-            .map_init(FunctionBuilderContext::new, |cx, (index, func_type)| {
-                let kind = wasmer_compiler::misc::CompiledKind::DynamicFunctionTrampoline(
-                    FunctionIndex::from_u32(*index as u32),
-                    func_type.clone(),
-                );
-                let context = make_trampoline_dynamic_function(
-                    &self.config().callbacks,
-                    &*isa,
-                    target.triple().architecture,
-                    &offsets,
-                    cx,
-                    &kind,
-                    func_type,
-                    &module_hash,
-                )?;
-                if let Some(progress) = progress.as_ref() {
-                    progress.notify_steps(WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE)?;
-                }
-                Ok(CompileOutput {
-                    object: crate::elf::emit_dynamic_trampoline(&*isa, target, &kind, &context)?,
-                    maximum_stack_usage: None,
-                })
-            })
-            .collect::<Result<Vec<_>, CompileError>>()?;
+                use wasmer_types::VMOffsets;
+                let offsets = VMOffsets::new_for_trampolines(frontend_config.pointer_bytes());
+                // dynamic function trampolines (only for imported functions)
+                let dynamic_trampoline_objects = module
+                    .imported_function_types()
+                    .enumerate()
+                    .collect_vec()
+                    .par_iter()
+                    .map_init(FunctionBuilderContext::new, |cx, (index, func_type)| {
+                        let kind = wasmer_compiler::misc::CompiledKind::DynamicFunctionTrampoline(
+                            FunctionIndex::from_u32(*index as u32),
+                            func_type.clone(),
+                        );
+                        let context = make_trampoline_dynamic_function(
+                            &self.config().callbacks,
+                            &*isa,
+                            target.triple().architecture,
+                            &offsets,
+                            cx,
+                            &kind,
+                            func_type,
+                            &module_hash,
+                        )?;
+                        if let Some(progress) = progress.as_ref() {
+                            progress.notify_steps(WASM_TRAMPOLINE_ESTIMATED_BODY_SIZE)?;
+                        }
+                        Ok(CompileOutput {
+                            object: crate::elf::emit_dynamic_trampoline(
+                                &*isa, target, &kind, &context,
+                            )?,
+                            maximum_stack_usage: None,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, CompileError>>()?;
+                Ok::<_, CompileError>((trampoline_objects, dynamic_trampoline_objects))
+            })?;
 
         let module_hash = module.hash_string();
         compile_info.function_max_stack_usage = function_max_stack_usage;
@@ -364,6 +374,24 @@ impl CraneliftCompiler {
             module_hash,
         )?;
         Ok(compilation)
+    }
+
+    fn with_trampoline_pool<T: Send>(
+        &self,
+        pool: &rayon::ThreadPool,
+        progress: Option<&ProgressContext>,
+        compile: impl FnOnce() -> T + Send,
+    ) -> T {
+        // Keep the caller's installed pool and the original callback context.
+        // Otherwise par_iter would start a global pool beside the compiler's own.
+        if progress.is_some()
+            || self.config.callbacks.is_some()
+            || rayon::current_thread_index().is_some()
+        {
+            compile()
+        } else {
+            pool.install(compile)
+        }
     }
 }
 
