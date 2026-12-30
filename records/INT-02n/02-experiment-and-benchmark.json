@@ -333,5 +333,37 @@
       "detail": "52 checks passed against scope3 at f82c45d1, including the ten lookup controls. The same ten passed against unmodified main."
     }
   ],
-  "verdict": "PASS"
+  "verdict": "PASS",
+  "external_suite_context": {
+    "scope": "Separate original suite. The local replay command above reproduces the nine lookup controls only.",
+    "jointfinal": {
+      "source_report": "scope3-vs-jointfinal.csv",
+      "sha256": "110c687f8eef3fa233d3f5c7e8c025838730aec3c514dc1d1566cae59a19cc64",
+      "matched": 52,
+      "outcomes": {
+        "unclear": 32,
+        "loss": 1,
+        "win": 19
+      }
+    },
+    "monty17": {
+      "source_report": "scope3-vs-monty17.csv",
+      "sha256": "60b934de9797a57b75980f4d56d036852a62c400a2f6b01bf9ae36974823ad37",
+      "matched": 51,
+      "outcomes": {
+        "win": 8,
+        "loss": 42,
+        "unclear": 1
+      }
+    },
+    "monty18": {
+      "source_report": "scope3-vs-monty18.csv",
+      "sha256": "3f229afd6551e7cd051c4d9c21728fba0cbd4525969b1225b4e79e1e251ee143",
+      "matched": 51,
+      "outcomes": {
+        "win": 8,
+        "loss": 43
+      }
+    }
+  }
 }

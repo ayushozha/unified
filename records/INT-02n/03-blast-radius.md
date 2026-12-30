@@ -18,6 +18,12 @@ The native binary was identical across the combined baseline, the reversible tri
 
 The nine candidate controls measured median physical footprints of 465.37–470.00 MiB and RSS of 674.64–678.19 MiB. These are live process snapshots. The control driver did not sample system compression or peaks. The [experiment record](02-experiment-and-benchmark.json) includes the baseline, distributions, measurement method, hashes and local replay command.
 
+## Check against the full program suite
+
+The independent 52-row comparison against the combined baseline found 18 faster standalone programs, one faster file case, 32 unclear comparisons and one slower compiled session case. The slower case changed from 5.292 to 5.416 µs. Its compiled backend does not run the modified guest lookup code, so this measurement alone cannot attribute the difference to the hook. The 18 standalone gains ranged from 1.19% to 25.02%.
+
+There were 51 matched cases against each Monty release. Scope3 won eight against each, matching the prior combined candidate's win count. It lost 42 with one unclear result against 1.7.0 and lost 43 against 1.8 beta 4. Neither Monty wheel could import `gc` in the additional unmatched case. Improving the lookup cost did not add a Monty win here.
+
 The combined build passed 52 checks. All 10 new lookup tests also passed on main. Linux and alternate compiler parity are unverified. Merge approval remains false.
 
 To stage reversal in this isolated branch, run `git diff --binary 2cff8de2 HEAD | git apply --reverse --index`.
