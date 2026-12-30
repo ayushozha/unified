@@ -482,13 +482,15 @@ impl Graph {
             }
         }
         for export in lib.metadata.exports().values() {
-            if matches!(export.ty, ExternType::Function(_)) && !slots.contains_key(&export.index) {
+            if matches!(export.ty, ExternType::Function(_))
+                && let std::collections::btree_map::Entry::Vacant(entry) = slots.entry(export.index)
+            {
                 let slot = self.cursor;
                 self.cursor = self
                     .cursor
                     .checked_add(1)
                     .ok_or_else(|| failure("table overflow"))?;
-                slots.insert(export.index, slot);
+                entry.insert(slot);
             }
         }
         self.libraries[index].slots = slots;
@@ -913,6 +915,34 @@ mod tests {
         graph.assign_slots(index).unwrap();
         index
     }
+    #[test]
+    fn export_slots_follow_name_order_and_advance_only_for_new_functions() {
+        let mut graph = missing_direct();
+        let source = crate::tests::bytes(
+            r#"(module
+                (import "env" "__indirect_function_table" (table 3 funcref))
+                (global (export "0") i32 (i32.const 7))
+                (func (export "z") (export "b"))
+                (func (export "a"))
+                (func $placed (export "c"))
+                (elem (i32.const 3) func $placed))"#,
+            [0, 0, 1, 0],
+            &[],
+            &[],
+            &[],
+        );
+        graph.libraries[1] = Library::new(source, None).unwrap();
+        graph.cursor = u32::MAX - 2;
+        graph.assign_slots(1).unwrap();
+        let slots = BTreeMap::from([(0, u32::MAX - 1), (1, u32::MAX - 2), (2, 3)]);
+        assert_eq!(graph.libraries[1].slots, slots);
+        assert_eq!(graph.cursor, u32::MAX);
+        let error = graph.assign_slots(1).unwrap_err();
+        assert!(error.to_string().contains("table overflow"));
+        assert_eq!(graph.libraries[1].slots, slots);
+        assert_eq!(graph.cursor, u32::MAX);
+    }
+
     #[test]
     fn unpublished_dependency_order_preserves_old_handles_and_terminates_cycles() {
         let mut graph = missing_direct();
