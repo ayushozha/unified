@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-engine` (`vendor/wasmer-engine/lib/engine`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `48031` · **Functions:** `2539` (`1502` public)
+- **Source tree:** `wasmer-engine` · **Files:** `152` · **Lines:** `48060` · **Functions:** `2540` (`1502` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -48,18 +48,18 @@
 | `src/backend/sys/entities/exception.rs` | 108 | 7 (6) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Exception` implementation. |
 | `src/backend/sys/entities/external.rs` | 76 | 6 (6) | `unsafe` | Data types, functions and traits for `sys` runtime's `ExternRef` implementation. |
 | `src/backend/sys/entities/function/env.rs` | 233 | 24 (13) | `unsafe`, `panics` | An opaque reference to a function environment. |
-| `src/backend/sys/entities/function/mod.rs` | 1915 | 57 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
+| `src/backend/sys/entities/function/mod.rs` | 1918 | 57 (24) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Function` implementation |
 | `src/backend/sys/entities/function/typed.rs` | 233 | 4 (3) | `unsafe` | Enters `anyfunc` once through its call trampoline, with the store |
-| `src/backend/sys/entities/global.rs` | 114 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
+| `src/backend/sys/entities/global.rs` | 120 | 8 (7) | `unsafe`, `globals` | Data types, functions and traits for `sys` runtime's `Global` implementation. |
 | `src/backend/sys/entities/instance.rs` | 263 | 12 (8) | `panics` | Data types, functions and traits for `sys` runtime's `Instance` implementation. |
 | `src/backend/sys/entities/memory/copy.rs` | 339 | 14 (2) | `unsafe` | Copies between host buffers and guest memory that other threads may be |
-| `src/backend/sys/entities/memory/mod.rs` | 463 | 37 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
+| `src/backend/sys/entities/memory/mod.rs` | 476 | 38 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Memory` implementation. |
 | `src/backend/sys/entities/memory/view.rs` | 230 | 16 (16) | `unsafe`, `panics` | A WebAssembly `memory` view. |
 | `src/backend/sys/entities/mod.rs` | 12 | 0 (0) | — | — |
 | `src/backend/sys/entities/module.rs` | 315 | 24 (21) | `unsafe`, `panics` | Data types, functions and traits for `sys` runtime's `Module` implementation. |
 | `src/backend/sys/entities/store/mod.rs` | 121 | 13 (7) | `panics` | Data types, functions and traits for `sys` runtime's `Store` implementation. |
 | `src/backend/sys/entities/store/obj.rs` | 27 | 3 (3) | `panics` | Consume store objects into [`crate::backend::sys::store::StoreObjects`]. |
-| `src/backend/sys/entities/table.rs` | 415 | 27 (21) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
+| `src/backend/sys/entities/table.rs` | 422 | 27 (21) | `unsafe`, `tables`, `panics` | Data types, functions and traits for `sys` runtime's `Table` implementation. |
 | `src/backend/sys/entities/tag.rs` | 76 | 6 (5) | `unsafe` | Data types, functions and traits for `sys` runtime's `Tag` implementation. |
 | `src/backend/sys/error.rs` | 25 | 2 (0) | `panics` | — |
 | `src/backend/sys/mod.rs` | 32 | 0 (0) | — | Data types, functions and traits for the `sys` runtime. |

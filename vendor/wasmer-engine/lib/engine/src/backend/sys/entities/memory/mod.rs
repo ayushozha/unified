@@ -244,13 +244,26 @@ pub(crate) struct MemoryBuffer<'a> {
     pub(crate) marker: PhantomData<&'a MemoryView<'a>>,
 }
 
+// Keep tracing's stack space off successful copies. Each invocation retains
+// its own callsite, including the two reads with identical messages.
+macro_rules! warn_out_of_bounds {
+    ($message:literal, $bytes:expr, $end:expr, $limit:expr) => {{
+        #[cold]
+        #[inline(never)]
+        fn report(bytes: usize, end: u64, limit: usize) {
+            warn!($message, bytes, end, limit);
+        }
+        report($bytes, $end, $limit);
+    }};
+}
+
 impl MemoryBuffer<'_> {
     pub(crate) fn read(&self, offset: u64, buf: &mut [u8]) -> Result<(), MemoryAccessError> {
         let end = offset
             .checked_add(buf.len() as u64)
             .ok_or(MemoryAccessError::Overflow)?;
         if end > self.len.try_into().unwrap() {
-            warn!(
+            warn_out_of_bounds!(
                 "attempted to read ({} bytes) beyond the bounds of the memory view ({} > {})",
                 buf.len(),
                 end,
@@ -273,7 +286,7 @@ impl MemoryBuffer<'_> {
             .checked_add(buf.len() as u64)
             .ok_or(MemoryAccessError::Overflow)?;
         if end > self.len.try_into().unwrap() {
-            warn!(
+            warn_out_of_bounds!(
                 "attempted to read ({} bytes) beyond the bounds of the memory view ({} > {})",
                 buf.len(),
                 end,
@@ -294,7 +307,7 @@ impl MemoryBuffer<'_> {
             .checked_add(data.len() as u64)
             .ok_or(MemoryAccessError::Overflow)?;
         if end > self.len.try_into().unwrap() {
-            warn!(
+            warn_out_of_bounds!(
                 "attempted to write ({} bytes) beyond the bounds of the memory view ({} > {})",
                 data.len(),
                 end,

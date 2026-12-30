@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01o",
+  "timestamp_utc": "2026-12-30T09:19:52+00:00",
+  "touched_crates": [
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/memory/mod.rs",
+    "vendor/wasmer-engine/lib/engine/tests/memory.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only three integer arguments cross a cold call boundary. There is no new reference, allocation on successful calls, raw memory operation or change in ownership.",
+      "verification": "Peak process physical footprint / RSS in MiB was 148.41 / 150.33 for main and 148.50 / 150.44 for the isolated patch, 148.39 / 150.31 and 148.42 / 150.34 for the combined pair. During the official suite macOS recorded 0 page compressions and 0 swap-outs across the machine. During the alignment suite macOS recorded 0 page compressions and 0 swap-outs across the machine."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The helpers have no mutable state. Each existing read and write still has a distinct warning site.",
+      "verification": "Shared and private boundary tests verify exact ends and untouched bytes after refusal. The 64-position host sweep checks both host and guest guard regions."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Overflow and range checks still run before guest memory access. The warning receives only the lengths and computed end already exposed by the original message.",
+      "verification": "The added test distinguishes arithmetic overflow from an out-of-range address. The native volatile copy file matches both Wasmer references and each Unified build."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only native sys memory is affected. Page alignment is independent of the formatting code.",
+      "verification": "Combined Linux ARM64 guest, 219 passed, 0 failed, 0 ignored. Linux x86_64 guest, 219 passed, 0 failed, 0 ignored. Each ran 20 suites under QEMU including the memory tests. These are correctness checks. Native Linux speed remains unknown."
+    },
+    "compiler_tier_compatibility": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Cranelift, LLVM and Singlepass use the same native memory checks. The patch does not touch code generation.",
+      "verification": "Combined macOS Cranelift engine and VM, 467 passed, 0 failed, 0 ignored. Selected engine suites under LLVM, 200 passed, 0 failed, 0 ignored. Singlepass, 199 passed, 1 failed, 0 ignored. Singlepass failed host_functions_fail_with_their_own_error at emitter_arm64.rs:3042 on main, the combined parent and the combined trial. Main also failed table_copy and table_fill, which already passed in the combined parent. Both new memory tests passed even on Singlepass. Timing used Cranelift."
+    },
+    "api_and_abi_stability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Each private helper keeps the message, target and warning level. Source line numbers move. No signature, ABI, exported symbol or state layout changed.",
+      "verification": "A scoped subscriber verified the messages, three events, level, module target and distinct read callsites. The engine index still counts 1,498 public functions."
+    },
+    "hot_path_latency_impact": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Moving warning formatting into cold functions reduced a 24-byte read from 1.878 to 1.595 ns on main (15.08%) and from 1.934 to 1.597 ns on the combined build (17.45%).",
+      "verification": "Across the 12 Wasmer memory tests, 8 wins, 0 losses, 4 unclear against main and 9 wins, 0 losses, 3 unclear for the combined build against its parent. Each paired trial was faster for 30 of 32 groups and inconclusive for two. Both improved 24-byte and 256-byte reads at all 192 matched offsets. The median 256-byte reduction was 9.53% in isolation and 13.60% in the combined build. Against alpha 5, the combined trial was faster in 26 groups and inconclusive in six. At 256 bytes, it read faster at 186 of 192 offsets with a 5.24% median reduction. This follow-up does not change the official result. The combined build beat alpha 5 on eight of twelve official memory cases with four inconclusive and no clear loss. The 256-byte read was 6.116 ns against 6.047 ns on alpha 5. Its difference was inconclusive, as were both frame copies and the 4,096-byte write. The 4,096-byte write point estimate rose 5.66% against the combined parent, also inconclusive. In the separate boundary check, all six valid operations got faster and all six failed operations got slower in every pass. On main, exact-end copies saved 0.18–0.61 ns and one-byte overruns cost an additional 0.70–0.88 ns. In the combined pair, valid copies saved 0.17–0.61 ns and overruns cost an extra 0.70–0.86 ns. These times exclude a tracing subscriber."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "Run git revert --no-edit 0a781b06 on this isolated local branch to restore the original warning calls. Keep the regression tests. A later non-fast-forward merge could be reverted with git revert -m 1 and its merge SHA.",
+      "verification": "The entire vendor change applies to both original source snapshots and passes the reverse application check against this branch."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cargo +nightly test --locked --release --offline -p wasmer-engine --lib --test memory",
+      "passed": true,
+      "summary": "Main memory suite with engine unit tests, 63 passed, 0 failed, 0 ignored. The isolated patch in the same suite, 65 passed, 0 failed, 0 ignored. Combined build with the patch across engine and VM, 467 passed, 0 failed, 0 ignored."
+    },
+    {
+      "command": "cargo +nightly test --locked --release -p wasmer-engine -p wasmer-vm --lib --tests --no-fail-fast",
+      "passed": true,
+      "summary": "Combined build, 467 passed, 0 failed, 0 ignored."
+    },
+    {
+      "command": "tools/tier-memory.sh readcold llvm",
+      "passed": true,
+      "summary": "200 passed, 0 failed, 0 ignored"
+    },
+    {
+      "command": "tools/tier-memory.sh readcold singlepass",
+      "passed": false,
+      "summary": "Combined macOS Cranelift engine and VM, 467 passed, 0 failed, 0 ignored. Selected engine suites under LLVM, 200 passed, 0 failed, 0 ignored. Singlepass, 199 passed, 1 failed, 0 ignored. Singlepass failed host_functions_fail_with_their_own_error at emitter_arm64.rs:3042 on main, the combined parent and the combined trial. Main also failed table_copy and table_fill, which already passed in the combined parent. Both new memory tests passed even on Singlepass. Timing used Cranelift."
+    },
+    {
+      "command": "tools/cross-test-memory.sh aarch64 engine readcold && tools/cross-test-memory.sh x86_64 engine readcold",
+      "passed": true,
+      "summary": "Combined Linux ARM64 guest, 219 passed, 0 failed, 0 ignored. Linux x86_64 guest, 219 passed, 0 failed, 0 ignored. Each ran 20 suites under QEMU including the memory tests. These are correctness checks. Native Linux speed remains unknown."
+    },
+    {
+      "command": "python3.14 -B tools/memory-results.py",
+      "passed": true,
+      "summary": "In the separate boundary check, all six valid operations got faster and all six failed operations got slower in every pass. On main, exact-end copies saved 0.18–0.61 ns and one-byte overruns cost an additional 0.70–0.88 ns. In the combined pair, valid copies saved 0.17–0.61 ns and overruns cost an extra 0.70–0.86 ns. These times exclude a tracing subscriber."
+    },
+    {
+      "command": "tools/mem-assess.sh",
+      "passed": true,
+      "summary": "The original frozen suite and the alignment probe both completed with checked outputs. Moving warning formatting into cold functions reduced a 24-byte read from 1.878 to 1.595 ns on main (15.08%) and from 1.934 to 1.597 ns on the combined build (17.45%)."
+    },
+    {
+      "command": "git diff 2cff8de2 cfdc2d3a -- vendor | git apply --check --reverse -",
+      "passed": true,
+      "summary": "The isolated source and test diff reverse-check passed without changing files."
+    },
+    {
+      "command": "git diff 2cff8de2 cfdc2d3a --check",
+      "passed": true,
+      "summary": "No whitespace errors. rustfmt reports only the two formatting differences already present on main."
+    }
+  ],
+  "revert_strategy": "Run git revert --no-edit 0a781b06 on this isolated local branch to restore the original warning calls. Keep the regression tests. A later non-fast-forward merge could be reverted with git revert -m 1 and its merge SHA.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}

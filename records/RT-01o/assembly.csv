@@ -1,0 +1,13 @@
+tag,operation,binary_sha,start,stop,frame_bytes,initial_saved_pairs,span_bytes,report_functions,bundle_listing
+alpha5,read,96bed76d45c1473cc5dfe0d007deabf9495a05757884e325bb4b74db6ffd4a02,0x100025584,0x1000259ac,224,4,1064,0,reports/memory-assembly/alpha5-read.txt
+alpha5,write,96bed76d45c1473cc5dfe0d007deabf9495a05757884e325bb4b74db6ffd4a02,0x1000259ac,0x100025ddc,224,4,1072,0,reports/memory-assembly/alpha5-write.txt
+alpha4,read,f30bd6a99a8516719652c1a70c3e2b0b84452ab7fb2fb6e1ca539fb166e4e716,0x100025bb4,0x100025fd4,224,4,1056,0,reports/memory-assembly/alpha4-read.txt
+alpha4,write,f30bd6a99a8516719652c1a70c3e2b0b84452ab7fb2fb6e1ca539fb166e4e716,0x100025fd4,0x1000263fc,224,4,1064,0,reports/memory-assembly/alpha4-write.txt
+unified,read,6c7017978521f6a1a409db15a9dcbf584a6daf372bbf01d7aab57c70f007ebf6,0x100029270,0x100029690,224,4,1056,0,reports/memory-assembly/unified-read.txt
+unified,write,6c7017978521f6a1a409db15a9dcbf584a6daf372bbf01d7aab57c70f007ebf6,0x100029690,0x100029ab8,224,4,1064,0,reports/memory-assembly/unified-write.txt
+memsolo,read,b1b0a50871e93299943d0e07881b13fa30033f59a678c12d52372029161beda6,0x100029274,0x10002945c,16,1,488,1,reports/memory-assembly/memsolo-read.txt
+memsolo,write,b1b0a50871e93299943d0e07881b13fa30033f59a678c12d52372029161beda6,0x10002945c,0x100029688,64,3,556,1,reports/memory-assembly/memsolo-write.txt
+best,read,f5fdeb113afb7c9034c37cfac06ef820d5e9171821a287f0bc79b999ecb6495f,0x1000270b0,0x1000274d0,224,4,1056,0,reports/memory-assembly/best-read.txt
+best,write,f5fdeb113afb7c9034c37cfac06ef820d5e9171821a287f0bc79b999ecb6495f,0x1000274d0,0x1000278f8,224,4,1064,0,reports/memory-assembly/best-write.txt
+readcold,read,333c3897d29eee1f0943bd04d06f5ebb069e1565dbef6aa807b6a14a13d69816,0x1000296f4,0x1000298dc,16,1,488,1,reports/memory-assembly/readcold-read.txt
+readcold,write,333c3897d29eee1f0943bd04d06f5ebb069e1565dbef6aa807b6a14a13d69816,0x1000298dc,0x100029b08,64,3,556,1,reports/memory-assembly/readcold-write.txt

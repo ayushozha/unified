@@ -1,0 +1,13 @@
+category,case,reference,tested,rounds,n,reference_ns,tested_ns,ratio,judgments,result
+memory_view,memory_view/frame/memcpy-read,unified,memsolo,4,192,51998.82216705239,51912.65269250999,0.9983428571850037,win/unclear/unclear/unclear,unclear
+memory_view,memory_view/frame/memcpy-write,unified,memsolo,4,192,47396.90698688144,47686.537025348516,1.0061107371109097,unclear/loss/loss/unclear,unclear
+memory_view,memory_view/frame/memcpy-read,alpha5,memsolo,4,192,53226.7863670971,51912.65269250999,0.9753106703545142,win/win/unclear/unclear,unclear
+memory_view,memory_view/frame/memcpy-write,alpha5,memsolo,4,192,48597.37096983806,47686.537025348516,0.9812575469348979,win/win/win/loss,unclear
+memory_view,memory_view/frame/memcpy-read,best,readcold,4,192,52021.44025720598,52524.489539764356,1.009670037585872,unclear/loss/loss/unclear,unclear
+memory_view,memory_view/frame/memcpy-write,best,readcold,4,192,47163.982126141855,47521.30171961499,1.0075761116293673,loss/unclear/unclear/loss,unclear
+memory_view,memory_view/frame/memcpy-read,alpha5,readcold,4,192,53226.7863670971,52524.489539764356,0.9868055752513574,win/win/loss/win,unclear
+memory_view,memory_view/frame/memcpy-write,alpha5,readcold,4,192,48597.37096983806,47521.30171961499,0.9778574595960976,win/win/win/unclear,unclear
+memory_view,memory_view/frame/memcpy-read,alpha4,memsolo,4,192,52289.86134756995,51912.65269250999,0.9927861989812392,win/win/unclear/win,unclear
+memory_view,memory_view/frame/memcpy-write,alpha4,memsolo,4,192,48049.79212300613,47686.537025348516,0.9924400276961096,win/win/unclear/loss,unclear
+memory_view,memory_view/frame/memcpy-read,alpha4,readcold,4,192,52289.86134756995,52524.489539764356,1.0044870685472818,win/loss/loss/win,unclear
+memory_view,memory_view/frame/memcpy-write,alpha4,readcold,4,192,48049.79212300613,47521.30171961499,0.9890011927202885,win/win/unclear/loss,unclear

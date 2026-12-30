@@ -1,6 +1,6 @@
 # Wasmer 8 — Unified Execution Infrastructure Master Specification
 
-**Total Capabilities Tracked:** `350` (`220` baseline + `130` extended, zero features cut) · **Benchmark Suites:** `24` · **Last Updated:** `2026-12-30T07:37:09Z`
+**Total Capabilities Tracked:** `350` (`220` baseline + `130` extended, zero features cut) · **Benchmark Suites:** `24` · **Last Updated:** `2026-12-30T09:19:52Z`
 
 > Machine-readable source of truth: [`knowledge-base/data/capabilities.json`](knowledge-base/data/capabilities.json). Re-render with `python3 tools/render_gap_audit.py`.
 
