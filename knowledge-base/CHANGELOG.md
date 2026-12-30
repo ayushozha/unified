@@ -151,3 +151,7 @@ Replaced the project introduction with a simulation example, scoped inference me
 `feat/int-02m-list-reductions` adds bounded temporary list reductions to the optional Monty compiler. Both the main native extension and the experimental build passed all 79 compiler tests and all 600 independent result and variable binding checks. INT-02 keeps its existing status.
 
 On the unchanged main native extension, repeat checkouts for the original empty tuple and pair programs took 314 µs and 619 µs at the median. They beat both Monty versions on first and repeat checkouts. [The measurements](../records/INT-02m/03-blast-radius.md) separate those two programs from the six independent controls.
+
+## 2026-12-30 · INT-02o · Local persistent integer list experiment
+
+`feat/int-02o-session-lists` adds one named list per feed to the optional integer compiler. Each append and ordered reduction runs on the full list in a fresh Wasm page. Larger lists and aliases stay in WASIX. The existing INT-02 status is unchanged.
