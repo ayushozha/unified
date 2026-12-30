@@ -5,10 +5,9 @@ import json
 from dataclasses import dataclass
 
 from ._native import Program
-from ._numeric import FUEL, Lower, Plan, Unsupported, integer, name
+from ._numeric import FUEL, MAX_ARGS, Lower, Plan, Unsupported, integer, name
 
 MAX_COLUMNS = 8
-MAX_ARGS = 64
 
 
 class Columns(Lower):
@@ -29,7 +28,7 @@ class Columns(Lower):
                 raise Unsupported
             index = self.keys.setdefault(node.slice.value, len(self.keys))
             return f"(local.get {index + 1})"
-        if isinstance(node, ast.Name):
+        if isinstance(node, (ast.Name, ast.Call)):
             raise Unsupported
         return super().expr(node)
 

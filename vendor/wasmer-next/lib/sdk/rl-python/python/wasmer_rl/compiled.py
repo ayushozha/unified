@@ -180,6 +180,12 @@ class Session:
                 if plan is None or len(scope) + len(plan.writes) + extra > MAX_GLOBALS:
                     raise Unsupported
                 updates, values = plan.run(scope, bindings)
+                if plan.array:
+                    # Keep the updated state transferable to the usual guest.
+                    try:
+                        sdk._request(code, scope | updates, bindings, print_callback, self._filename)
+                    except sdk.MessageLimitError as exc:
+                        raise Unsupported from exc
             except TooManyCalls:
                 self._closed = True
                 raise sdk.MontyRuntimeError("call limit") from None
