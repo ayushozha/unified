@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "RT-01n",
+  "timestamp_utc": "2026-12-30T07:37:09+00:00",
+  "touched_crates": [
+    "wasmer-engine"
+  ],
+  "touched_files": [
+    "vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs",
+    "vendor/wasmer-engine/lib/engine/tests/call_wrapper.rs"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The same eight-slot capacity bounds the zeroed local array. A wider call uses a vector with the exact slot count. Both paths borrow the larger of the argument and result counts.",
+      "verification": "The driver reached sampled peaks of 20.92 MiB physical and 30.72 MiB RSS. RT-01l parent reached 20.92 and 30.66 MiB. macOS recorded no new page compression during the paired run. The system recorded 0 swap-outs. The measured stack frame grew 16 bytes, from 928 to 944 bytes including register saves."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Every invocation owns its storage and copies its result types before entering the guest. A retry still restores the original inputs. No state moves into a cache or thread-local variable.",
+      "verification": "The tests cover empty, one, eight and nine values in both directions. Vector results exercise all 16 bytes. An invalid ninth argument failed before guest entry. A second test caught an unreachable trap, entered a nested call and retried the original twice."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The patch adds no unsafe operations or permissions. Existing access checks stay in force.",
+      "verification": "Wrong-store access, pending cancellation and late environment reclamation passed in the release suite."
+    },
+    "cross_platform_parity": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "Correctness was checked on macOS arm64 and both Linux guests.",
+      "verification": "Linux arm64 and x86_64 each passed 199 engine checks under QEMU. Only macOS has native timings."
+    },
+    "compiler_tier_compatibility": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "The changed path is native guest entry.",
+      "verification": "Cranelift passed. LLVM and Singlepass remain unverified."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The public API, return conversion and wrapper contracts are unchanged. Async, typed and raw call paths retain their existing storage.",
+      "verification": "The Rust release checks passed. Separate C API and WASIX checks remain outstanding."
+    },
+    "hot_path_latency_impact": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "A two-input addition through Function::call took 36.720 ns, compared with 41.094 ns for the RT-01l parent (10.64% less time). Alpha 5 took 38.677 ns. For the no-op the times were 17.815 ns for the trial, 17.970 ns for the parent and 16.818 ns for alpha 5. The 20-argument case took 2.35% longer than RT-01l, with three losses and one inconclusive pass. Against main it lost all four passes (+3.03%). The basic static call also lost 0.72% against main. Keep both controls under review. Against alpha 5, addition used 5.06% less time with only three clear passes. The empty call was 5.93% slower.",
+      "verification": "The primary case had p50, p95 and p99 batch averages of 36.813, 38.857, 39.073 ns, respectively. RT-01l parent measured 40.905, 41.942, 42.168 ns. Individual call tails remain unmeasured."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "This isolated branch starts at RT-01l. There is no persistent state to migrate.",
+      "verification": "The complete source and test diff applied in reverse using git apply --reverse --check. No rollback was executed."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine --lib --test function_env --test async_allocations --test import_function --test instance --test call_wrapper --test dynamic_function_results --test typed_functions --test host_call_stack",
+      "passed": true,
+      "summary": "102 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --release --locked -p wasmer-engine --test async_contract --test async_owning_thread --test async_activation --test interrupt_async --test async_regressions --test async_allocations",
+      "passed": true,
+      "summary": "96 checks passed in the release profile."
+    },
+    {
+      "command": "cd vendor/wasmer-engine && cargo +nightly test --locked --release -p wasmer-engine -p wasmer-vm --lib --tests --no-fail-fast",
+      "passed": true,
+      "summary": "Full native release suites for the engine and VM passed 462 checks with 0 ignored. These checks overlap the targeted suites."
+    },
+    {
+      "command": "git diff bd7efd9a8214563da6125eec8b3e4b4977565601...88a07721bb6aab8ff9851d92bd2bc8ab9c009bc2 | git apply --reverse --check",
+      "passed": true,
+      "summary": "The complete isolated code and test diff applied in reverse without writing files."
+    },
+    {
+      "command": "rustfmt +stable --check --config skip_children=true --edition 2024 vendor/wasmer-engine/lib/engine/src/backend/sys/entities/function/mod.rs vendor/wasmer-engine/lib/engine/tests/call_wrapper.rs",
+      "passed": true,
+      "summary": "The initial nightly formatter was unavailable. Stable rustfmt 1.11.0 passed on all 2 Rust files in this change. Three other files in the combined build failed the aggregate Rust formatting check."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh aarch64 engine scratchcall",
+      "passed": true,
+      "summary": "Linux aarch64 passed 199 checks in 19 engine suites under QEMU (HVF). No failures or ignored tests. This checks correctness only."
+    },
+    {
+      "command": "bash tools/cross-test-extra.sh x86_64 engine scratchcall",
+      "passed": true,
+      "summary": "Linux x86_64 passed 199 checks in 19 engine suites under QEMU (TCG). No failures or ignored tests. This checks correctness only."
+    }
+  ],
+  "revert_strategy": "With a clean isolated branch, stage a rollback using git revert --no-commit bd7efd9a8214563da6125eec8b3e4b4977565601..HEAD. After an eventual merge revert the merge commit against its first parent.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}
