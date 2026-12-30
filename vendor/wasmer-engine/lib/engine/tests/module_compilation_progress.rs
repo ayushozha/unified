@@ -121,3 +121,62 @@ fn test_module_compilation_abort(engine: Engine) {
         }
     }
 }
+
+#[cfg(all(feature = "cranelift", feature = "wat", not(target_arch = "wasm32")))]
+#[test]
+fn cranelift_trampoline_progress_can_reenter_and_abort_on_the_caller() {
+    // SIMPLE_WAT has just one imported function. Its final trampoline reports
+    // progress on the caller, as it did before the private pool optimization.
+    let caller = std::thread::current().id();
+    let cb = wasmer_types::CompilationProgressCallback::new(move |p| {
+        if p.phase_name() == Some("cranelift::functions") && p.phase_step() == p.phase_step_count()
+        {
+            assert_eq!(std::thread::current().id(), caller);
+            let nested = Engine::from(wasmer_engine::sys::Cranelift::new());
+            wasmer_engine::Module::new(&nested, SIMPLE_WAT).expect("nested compilation");
+            return Err(UserAbort::new("stop at the last trampoline"));
+        }
+        Ok(())
+    });
+    let engine = Engine::from(wasmer_engine::sys::Cranelift::new());
+    let error = engine
+        .new_module_with_progress(SIMPLE_WAT.as_bytes(), cb)
+        .expect_err("the final abort must be reported");
+    assert!(
+        matches!(error, CompileError::Aborted(e) if e.reason() == "stop at the last trampoline")
+    );
+    wasmer_engine::Module::new(&engine, SIMPLE_WAT).expect("retry after cancellation");
+}
+
+#[cfg(all(feature = "cranelift", feature = "wat", not(target_arch = "wasm32")))]
+#[test]
+fn private_trampolines_keep_dynamic_imports_and_fuel_traps() -> anyhow::Result<()> {
+    use std::num::NonZero;
+    use wasmer_engine::{Function, Instance, Module, Store, Type, Value, imports};
+    use wasmer_types::TrapCode;
+
+    let source = r#"(module
+        (import "env" "id" (func $id (param i32) (result i32)))
+        (func (export "run") (result i32) i32.const 42 call $id))"#;
+    for width in [1, 2] {
+        let mut config = wasmer_engine::sys::Cranelift::new();
+        config.num_threads(NonZero::new(width).unwrap());
+        config.enable_fuel_metering(true);
+        config.enable_host_interrupts(true);
+        let mut store = Store::new(Engine::from(config));
+        assert!(Module::new(&store, "(module (func (result i64) i32.const 0))").is_err());
+        let module = Module::new(&store, source)?;
+        let id = Function::new(&mut store, ([Type::I32], [Type::I32]), |args| {
+            Ok(args.to_vec())
+        });
+        let instance = Instance::new(&mut store, &module, &imports! { "env" => { "id" => id } })?;
+        let run = instance.exports.get_function("run")?;
+        store.set_fuel(0);
+        let err = run.call(&mut store, &[]).expect_err("fuel exhausted");
+        assert_eq!(err.to_trap(), Some(TrapCode::OutOfFuel));
+        store.set_fuel(100);
+        assert_eq!(&*run.call(&mut store, &[])?, &[Value::I32(42)]);
+        assert!(store.consumed_fuel() > 0);
+    }
+    Ok(())
+}

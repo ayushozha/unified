@@ -395,6 +395,28 @@ impl CraneliftCompiler {
     }
 }
 
+#[cfg(all(test, feature = "std", not(target_arch = "wasm32")))]
+#[test]
+fn trampoline_dispatch_keeps_private_and_caller_pools_separate()
+-> Result<(), rayon::ThreadPoolBuildError> {
+    let compiler = CraneliftCompiler::new(Cranelift::new());
+    let private = rayon::ThreadPoolBuilder::new().num_threads(1).build()?;
+    let caller = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
+    compiler.with_trampoline_pool(&private, None, || {
+        assert_eq!(private.current_thread_index(), Some(0));
+        assert_eq!(rayon::current_num_threads(), 1);
+    });
+    caller.install(|| {
+        let entry = std::thread::current().id();
+        compiler.with_trampoline_pool(&private, None, || {
+            assert_eq!(std::thread::current().id(), entry);
+            assert!(caller.current_thread_index().is_some());
+            assert_eq!(rayon::current_num_threads(), 2);
+        });
+    });
+    Ok(())
+}
+
 impl Compiler for CraneliftCompiler {
     fn kind(&self) -> wasmer_types::CompilerKind {
         wasmer_types::CompilerKind::Cranelift
