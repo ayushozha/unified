@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "updated_at_utc": "2026-12-21T04:00:00Z",
+  "updated_at_utc": "2026-12-30T06:35:22Z",
   "total_capabilities": 350,
   "capabilities": [
     {
@@ -2830,9 +2830,10 @@
         "benchmarks/forge-1m/"
       ],
       "evidence": [
-        "records/INF-09a/02-experiment-and-benchmark.json"
+        "records/INF-09a/02-experiment-and-benchmark.json",
+        "records/RT-01m/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Eliminate remaining stdout string parsing via binary buffers."
+      "gaps": "Eliminate remaining stdout string parsing via binary buffers. RT-01m is a local experiment. Exclude this trial from promotion. Addition took 11.83% longer against the parent and 11.92% longer when added to RT-01l."
     },
     {
       "id": "RT-02",
