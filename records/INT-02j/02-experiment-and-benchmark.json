@@ -32,7 +32,7 @@
   "method": "Each release ran in two fresh host processes. Each process held one pool for 16 fresh WASIX sandboxes. First opens are cold. A sample starts at checkout, waits for the ready prompt, writes a private file and a global, checks the file and global on five further calls and closes the session. There are 30 warm checkouts and 150 later feeds per wheel. Pool creation, package reads, collection and pool destruction are outside the timer. Percentiles use nearest rank except the median. For full checkouts p99 is the sample maximum. Throughput uses timed work alone.",
   "order": "The plain pool measurements preceded the four variants by about 32 minutes. The variants ran in forward and reverse order. The first pass ran pooldyn, poolproof, poolboth and pooltriple, then the second reversed this sequence. Comparing pooldyn with poolboth isolates the same source change within that later window. The reproduction wrapper interleaves the two primary builds in opposite orders.",
   "memory": "Each pair reports Darwin ri_phys_footprint and RSS in bytes measured after collection. No vm_stat compression events occurred during the observed runs. These snapshots do not measure peak memory. File descriptor counts cover the initial process, the open pool after 16 sessions and the closed pool.",
-  "profiling": "A separate 10-second macOS sample used 1 ms intervals during repeated warm guest launches. Counts inside run_next are stack observations. A table scan is nested in either library preparation or main image analysis. The share of a stack is independent evidence of the mechanism and cannot be read as a latency saving.",
+  "profiling": "A separate 10-second macOS sample used 1 ms intervals during repeated warm guest launches. Counts inside run_next are stack observations. A table scan is nested in either library preparation or main image analysis. The share of a stack is independent evidence of the mechanism and cannot be read as a latency saving. Forwarder compilation is counted inside instantiate_targets when the sample includes the native module constructor or code generator. It is disjoint from the two source preparation paths.",
   "baseline_metrics": {
     "source": "4a53cb9b83a3fb6695dbabf1702ff9d4b2fa20e3",
     "overlaid_patches_sha256": [],
@@ -200,7 +200,9 @@
       "main_image_analysis": 898,
       "main_table_scan": 896,
       "library_build": 2352,
-      "side_table_scan": 967
+      "side_table_scan": 967,
+      "forwarder_compilation": 823,
+      "profile_sha256": "92ed834968045031b072087295a326703f8749632644909d926eab1d1b72292e"
     }
   },
   "candidate_metrics": {
@@ -372,7 +374,9 @@
       "main_image_analysis": 0,
       "main_table_scan": 0,
       "library_build": 2396,
-      "side_table_scan": 969
+      "side_table_scan": 969,
+      "forwarder_compilation": 835,
+      "profile_sha256": "70b5bae00582d042353e7c4d5d6d721decc4264f57944c78557642d506f06f88"
     },
     "latency_report_sha256": "a475cf2c5583600558d57e2f564481831ac04416ee1af88f1ce7d4cc5238b6f8",
     "memory_report_sha256": "3affc30dd3b30364ccb17a440572213afea03489ff73cb071fd4164779c4211c"
@@ -392,7 +396,9 @@
         "main_image_analysis": 805,
         "main_table_scan": 803,
         "library_build": 2098,
-        "side_table_scan": 852
+        "side_table_scan": 852,
+        "forwarder_compilation": 717,
+        "profile_sha256": "2dfafb94304571d94d5af4bdfddda90ffe442af3982f751f482b8cbd90cd4875"
       },
       "warm_p50_open_ns_by_pass": [
         173811166,
@@ -430,7 +436,9 @@
         "main_image_analysis": 0,
         "main_table_scan": 0,
         "library_build": 2376,
-        "side_table_scan": 960
+        "side_table_scan": 960,
+        "forwarder_compilation": 810,
+        "profile_sha256": "1a0fae69d6b36786eb6e2384cc706a59b8606c48ff6519806f1d03135487ca21"
       },
       "warm_p50_open_ns_by_pass": [
         145312250,
@@ -469,7 +477,9 @@
         "main_image_analysis": 0,
         "main_table_scan": 0,
         "library_build": 2468,
-        "side_table_scan": 992
+        "side_table_scan": 992,
+        "forwarder_compilation": 815,
+        "profile_sha256": "d21d81e6f1bf906551d07a8ba11800e38062c7f13eb6e06ee4fe60d206338059"
       },
       "warm_p50_open_ns_by_pass": [
         145036084,
@@ -512,5 +522,29 @@
   ],
   "conclusion": "Reusing just the main image analysis cut warm open p50 by 26.54 ms, or 15.4 percent. Complete checkout p50 fell from 181.92 to 155.46 ms. The contemporary 32 MiB cache pair independently improved from 172.66 to 145.56 ms for open. Main image analysis occupied 898 of 5,538 baseline stack samples and zero of 4,746 with reuse. Separate library work persisted. Enabling the 32 MiB cache alone or adding forwarders at that capacity gave no clear open improvement.",
   "limitations": "One macOS host with Cranelift, one guest image and two cold opens per wheel. Median after-session-16 footprint rose from 474.44 to 485.90 MiB and RSS from 686.88 to 688.78 MiB. The two candidate observations bracketed the two baseline observations for both measures. Later feeds had no clear change. This measured a pool that shares compilation across sessions. No direct speedup on a fresh host or win over Monty follows from this test.",
-  "verdict": "PASS"
+  "verdict": "PASS",
+  "library_cache_trace": {
+    "scope": "Five untimed fresh WASIX sessions on the pool with the 32 MiB library cache and trace logging. No INT-02j or forwarder overlay.",
+    "driver_sha256": "c6bdd8acbeb73b91a521ca13217c705430dedf9e81609e9effb0cb4937ce10d3",
+    "trace_sha256": "4257369be1fb0dd67a4ccf2c51fc7fbf72416bf889ab4701fb601e6e3664147a",
+    "native_sha256": "8cd476ad7b47656195de9db5c34493135eae94487791c4ec40ed82eb1f9b543f",
+    "patches_sha256": [
+      "55dc9984149daa94feb5c2ef9f07a2082bb294ea8f40afba70b11d617ca7e251",
+      "350ecff73ee3e8faade4cc06c018de0b30ac9830b2bd2f544e24d4515fb01477"
+    ],
+    "cache_budget_bytes": 33554432,
+    "charged_bytes": {
+      "main": 20760407,
+      "libsqlite3.so": 10297203,
+      "libssl.so": 2983172,
+      "libcrypto.so": 18477576
+    },
+    "total_charge_bytes": 52518358,
+    "side_charge_bytes": 31757951,
+    "hits": 0,
+    "misses": 20,
+    "evictions": 17,
+    "end_entries": 3,
+    "conclusion": "The four charges total 50.09 MiB. Each SSL insertion removes the main entry. Admitting main at the next checkout removes all three side entries. All 15 side requests used the same engine and visibility policy on shared images. These are conservative cache charges. They do not estimate process memory or prove reuse at another budget."
+  }
 }

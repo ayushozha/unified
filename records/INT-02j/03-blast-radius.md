@@ -17,7 +17,8 @@ Local experiment. Native unit tests and independent platform checks remain pendi
 
 - Both measured wheels built on the same pool source 4a53cb9b. The candidate applied only the vendor diff from main 2cff8de2 through 127a5eb5.
 - The driver checked 64 private sessions and 384 outputs for the primary comparison. Both pairs of raw runs match the reported percentiles, native binary hashes and Python source hashes.
+- Five fresh sessions on a separate 32 MiB library cache diagnostic passed the output and clean-global checks. The cache logged 0 hits, 20 misses and 17 evictions.
 
-The pool baseline ran about 32 minutes before the candidate. A second comparison in the same measurement window held a 32 MiB library cache constant. Adding only the main analysis cache reduced open p50 from 172.66 to 145.56 ms. The library cache and generated forwarder experiments are separate local overlays.
+The pool baseline ran about 32 minutes before the candidate. A second comparison in the same measurement window held a 32 MiB library cache constant. Adding only the main analysis cache reduced open p50 from 172.66 to 145.56 ms. The library cache and generated forwarder experiments are separate local overlays. A separate untimed trace found that main, SQLite, SSL and crypto together cost 50.09 MiB under the conservative cache accounting rules. Each new main admission displaced all three side libraries. None of those diagnostic overlays ships in INT-02j.
 
 After a non-fast-forward merge use `git revert -m 1 <merge_sha>`.
