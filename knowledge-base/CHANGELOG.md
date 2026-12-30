@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02q · Stage each slot and its optional table write together
+
+2026-12-30 · Local branch `feat/int-02q-staged-slots`
+
+Warm open p50 moved from 40.92 to 39.96 ms. Complete checkout moved from 47.81 to 46.64 ms. The standalone trial did not establish a speedup. Open and complete checkout medians improved in five of six passes but the paired comparison was inconclusive. Median footprint after 16 sessions moved from 479.16 to 478.10 MiB and RSS from 690.71 to 682.37 MiB. These are process observations. See the [measurement record](../records/INT-02q/02-experiment-and-benchmark.json).
