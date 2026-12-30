@@ -2,7 +2,7 @@ use super::{Result, failure};
 use crate::{BindingMode, BindingTarget, ExternType, Fixup, Module, Plan};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
-    sync::Arc,
+    sync::{Arc, OnceLock, Weak},
 };
 use wasmparser::{Operator, Parser, Payload, SymbolFlags};
 
@@ -12,6 +12,24 @@ pub(super) struct LazyFunction {
     pub slot: u32,
     pub root: usize,
     pub target: Option<(usize, u32)>,
+}
+
+type SlotMap = Arc<BTreeMap<u32, u32>>;
+
+/// One successful assignment per charged template. The weak owner binds both
+/// the size bound and the result to the original, immutable metadata.
+struct SlotCache {
+    metadata: Weak<Module>,
+    ready: OnceLock<SlotLayout>,
+}
+
+struct SlotLayout {
+    base: u32,
+    table: u32,
+    incoming: u32,
+    outgoing: u32,
+    slots: SlotMap,
+    placed: SlotMap,
 }
 
 #[derive(Clone)]
@@ -37,19 +55,41 @@ pub(super) struct Library {
     pub base: u32,
     pub table: u32,
     /// The table slot of each function that has one.
-    pub slots: BTreeMap<u32, u32>,
+    pub slots: SlotMap,
     /// The slots the module's own element segments fill, and with which function.
-    pub placed: BTreeMap<u32, u32>,
+    pub placed: SlotMap,
+    slot_cache: Option<Arc<SlotCache>>,
     pub tls_size: u32,
     pub tls_align: u32,
 }
 impl Library {
     #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
-    pub fn retained_bytes(&self) -> usize {
-        size_of::<Self>()
+    pub(super) fn prepare_for_cache(&mut self, budget: usize) -> usize {
+        const ARC_HEADER: usize = 2 * size_of::<usize>();
+        const MAP: usize = ARC_HEADER + size_of::<BTreeMap<u32, u32>>();
+        let bytes = size_of::<Self>()
             + self.source.capacity()
             + self.metadata.retained_bytes()
             + size_of_val(self.function_imports.as_ref())
+            + 2 * MAP; // Empty maps held by the template.
+
+        // Each active slot falls inside the reservation and contributes at most
+        // one entry to each map. Each export adds at most one more function.
+        // As in Module::retained_bytes, charge a whole node per entry.
+        const NODE: usize = 12 * size_of::<(u32, u32, usize)>() + size_of::<(usize, u16, u16)>();
+        let extra = (self.metadata.memory_info().table_size as usize)
+            .saturating_mul(2)
+            .saturating_add(self.metadata.exports().len())
+            .saturating_mul(NODE)
+            .saturating_add(ARC_HEADER + size_of::<SlotCache>() + 2 * MAP);
+        if extra > budget.saturating_sub(bytes) {
+            return bytes;
+        }
+        self.slot_cache = Some(Arc::new(SlotCache {
+            metadata: Arc::downgrade(&self.metadata),
+            ready: OnceLock::new(),
+        }));
+        bytes + extra
     }
 
     fn fixup(&self, ordinal: usize) -> Option<&Fixup> {
@@ -156,8 +196,9 @@ impl Library {
             lazy: BTreeMap::new(),
             base: 0,
             table: 3,
-            slots: BTreeMap::new(),
-            placed: BTreeMap::new(),
+            slots: Default::default(),
+            placed: Default::default(),
+            slot_cache: None,
             tls_size,
             tls_align,
         })
@@ -449,7 +490,22 @@ impl Graph {
         }
     }
     pub fn assign_slots(&mut self, index: usize) -> Result<()> {
-        let lib = &self.libraries[index];
+        let lib = &mut self.libraries[index];
+        let incoming = self.cursor;
+        let cache = lib
+            .slot_cache
+            .as_ref()
+            .filter(|cache| std::ptr::eq(cache.metadata.as_ptr(), Arc::as_ptr(&lib.metadata)));
+        if let Some(layout) = cache.and_then(|cache| cache.ready.get())
+            && layout.base == lib.base
+            && layout.table == lib.table
+            && layout.incoming == incoming
+        {
+            lib.slots = layout.slots.clone();
+            lib.placed = layout.placed.clone();
+            self.cursor = layout.outgoing;
+            return Ok(());
+        }
         let globals = lib
             .metadata
             .initial_globals(infrastructure(lib, 0, 0))
@@ -493,8 +549,20 @@ impl Graph {
                 entry.insert(slot);
             }
         }
-        self.libraries[index].slots = slots;
-        self.libraries[index].placed = occupied;
+        lib.slots = Arc::new(slots);
+        lib.placed = Arc::new(occupied);
+        if let Some(cache) = cache {
+            // Concurrent misses may compute independently. Publish only the first
+            // successful result, never a partial assignment or a live table.
+            cache.ready.get_or_init(|| SlotLayout {
+                base: lib.base,
+                table: lib.table,
+                incoming,
+                outgoing: self.cursor,
+                slots: lib.slots.clone(),
+                placed: lib.placed.clone(),
+            });
+        }
         Ok(())
     }
 
@@ -935,11 +1003,11 @@ mod tests {
         graph.cursor = u32::MAX - 2;
         graph.assign_slots(1).unwrap();
         let slots = BTreeMap::from([(0, u32::MAX - 1), (1, u32::MAX - 2), (2, 3)]);
-        assert_eq!(graph.libraries[1].slots, slots);
+        assert_eq!(*graph.libraries[1].slots, slots);
         assert_eq!(graph.cursor, u32::MAX);
         let error = graph.assign_slots(1).unwrap_err();
         assert!(error.to_string().contains("table overflow"));
-        assert_eq!(graph.libraries[1].slots, slots);
+        assert_eq!(*graph.libraries[1].slots, slots);
         assert_eq!(graph.cursor, u32::MAX);
     }
 

@@ -59,12 +59,13 @@ pub(super) enum Key {
 }
 
 impl Key {
-    fn heap_bytes(&self) -> usize {
-        match self {
+    fn entry_bytes(&self) -> usize {
+        let heap = match self {
             Self::Main(id, _) => id.capacity(),
             Self::Side(..) => 0,
             Self::Forward(_, profile, bytes) => profile.capacity().saturating_add(bytes.len()),
-        }
+        };
+        size_of::<(Self, Resident, Payload)>().saturating_add(heap)
     }
 }
 
@@ -252,9 +253,14 @@ impl DylinkCache {
         if !self.enabled() {
             return prepare();
         }
+        let budget = self
+            .shared
+            .config
+            .max_bytes
+            .saturating_sub(key.entry_bytes());
         let value = self.get_or_prepare(key, owner, || {
-            let library = prepare()?;
-            let bytes = library.retained_bytes();
+            let mut library = prepare()?;
+            let bytes = library.prepare_for_cache(budget);
             Ok((Payload::Library(Box::new(library)), Some(bytes)))
         })?;
         match value.as_ref() {
@@ -324,9 +330,8 @@ impl DylinkCache {
         state.flights.remove(&key);
         let (value, bytes) = output?;
         let value = Arc::new(value);
-        if let Some(bytes) = bytes.map(|bytes| {
-            bytes.saturating_add(size_of::<(Key, Resident, Payload)>() + key.heap_bytes())
-        }) && bytes <= config.max_bytes
+        if let Some(bytes) = bytes.map(|bytes| bytes.saturating_add(key.entry_bytes()))
+            && bytes <= config.max_bytes
             && config.time_to_idle != Some(Duration::ZERO)
         {
             while state.stats.bytes > config.max_bytes - bytes
