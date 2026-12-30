@@ -10,3 +10,7 @@ The measured macOS arm64 build passed 189 distinct targeted release tests. The f
 - `a_nested_dynamic_call_preserves_the_outer_reference`
 
 See the [four-pass experiment](../../records/RT-01l/02-experiment-and-benchmark.json) and [limitations](../../records/RT-01l/03-blast-radius.md). The result applies to the combined benchmark overlay from the local branch `feat/rt-01l-dynamic-arguments` at `25934d6aef`. The 19 engine suites passed 197 checks on each Linux guest, arm64 and x86_64. Linux timings remain unmeasured.
+
+## Follow-up
+
+The repeat improved both dynamic imports against the combined parent in every pass. Both still took longer than alpha 5. The earlier typed addition regression did not repeat consistently. The basic dynamic guest call lost all four passes against main, with 9.63% more time in the overall estimate. It was inconclusive against the combined parent. See the [second four-pass study](../../records/RT-01l/04-confirmation.md).

@@ -286,7 +286,12 @@
     "batches.csv": "f0259194e8ef046938df1fcbbbed8027bf6a5f5bc208bffc9b41fb1005c2f671",
     "reproduce.sh": "f88d3b48091b1aa9da7e471adb85806d7fe8f4edeb748c9036b78c1f67db2ec1",
     "arity.csv": "24d72b1ad51ec86e8aa3347e98289efe19249e70c73d4565cb3f4edb1742ad7d",
-    "arity-memory.csv": "e28ec7bd1514efa64e3f68401c8bc980b97217c347e3c13c44eae23c227318be"
+    "arity-memory.csv": "e28ec7bd1514efa64e3f68401c8bc980b97217c347e3c13c44eae23c227318be",
+    "confirmation-batches.csv": "43e13d5fa556195fc63f59455ff089510623096d89f8b2068672755a09f4a8c4",
+    "confirmation-process-memory.csv": "fbdbf965ef272ae308132d5cb69f6c5c126c04c71b9f69adcd7827b51a9998e6",
+    "confirmation-comparisons.csv": "39d5292a5506e9ffec4b26bf68ed24b4956960da98cdf3b1810a45a785666aac",
+    "confirm.sh": "593770548f93ed62ebda2ba4347a47017e0e304f93b305ebd64aba03da0c66b6",
+    "04-confirmation.md": "e385d5b1986ee167bbbce2aad63a116149ca564171b232276f442c9a7d82e4a9"
   },
   "verdict": "PASS",
   "system_vm_counters": {
@@ -381,6 +386,91 @@
         "Pages stored in compressor": -2062,
         "Pages occupied by compressor": -894,
         "Decompressions": 1853,
+        "Compressions": 0,
+        "Swapins": 0,
+        "Swapouts": 0
+      }
+    }
+  },
+  "confirmation": {
+    "name": "callconfirm",
+    "timestamp_utc": "2026-12-30T07:37:09+00:00",
+    "reproduce_command": "bash records/RT-01l/confirm.sh",
+    "results": {
+      "jointfinal": {
+        "win": 3,
+        "loss": 0,
+        "unclear": 19
+      },
+      "alpha5": {
+        "win": 6,
+        "loss": 10,
+        "unclear": 6
+      },
+      "unified": {
+        "win": 15,
+        "loss": 1,
+        "unclear": 6
+      }
+    },
+    "finding": "The repeat improved both dynamic imports against the combined parent in every pass. Both still took longer than alpha 5. The earlier typed addition regression did not repeat consistently. The basic dynamic guest call lost all four passes against main, with 9.63% more time in the overall estimate. It was inconclusive against the combined parent.",
+    "inputs_sha256": {
+      "tools/engine_suite.py": "b7fa5f4436e18ee74a6a92dab175d85faf767e2fdec80c1f94506132a45225ee",
+      "tools/qa-record.py": "c5895d70471e9f28785e090ea912345e0b15df998b2f08b18c586f4627a8e0a4",
+      "tools/score.py": "f32aaff6306ea4bddd396a309cb542602c2f5a2fbfa52cae5b62dd7467ca04bc",
+      "tools/serial.py": "938bd5852d8d277a2d82f2b0a3f9f6950592224a81d7c744ad996120834ba0b5",
+      "tools/criterion_rows.py": "085d6a538080e63f84e2ad4e832947b78d8395ce56cf816aee210d6c15eec1cd",
+      "bin/alpha5/manifest.json": "411ea207456be4b566e4a495f4c24de4219dc572c947dcd0b287495ae1cf7536",
+      "bin/alpha5/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/alpha5.sha": "e603499ff944668ad83ba662843be76b9f22ee0d99bc0e293977565d2d131de9",
+      "bin/unified/manifest.json": "fe575c51f6184b046bc8bf9e0be0b3b40f2072cc6903331c92a958ab01871c8a",
+      "bin/unified/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/unified.sha": "674d16bb0402027b67061e70b855cd452ae551e71d7629515faba500a66bd317",
+      "bin/jointfinal/manifest.json": "2851af7db353cda3a8e1f7da5595b17782e425a4ccd1f8f3311ed23f1800903a",
+      "bin/jointfinal/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/jointfinal.sha": "f3b3069cc85675cba522434af595213f13a4a9242c0ce713398accd59ecf064e",
+      "bin/dynamic/manifest.json": "4025cd1977b1990c26690fb2bc0a06d5c01a2e3f17db9a8a8cedfc21be0abfef",
+      "bin/dynamic/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/dynamic.sha": "cef592ffe1c369bf622e24679eb03f9867979e90044ca52e4c0fb8631e7c986a",
+      "bin/scratchcall/manifest.json": "ae4eb000280b2d321ec6d962ebc12ea3b28ea9ee8ff4ea178fa670e81e3c3408",
+      "bin/scratchcall/checked.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/scratchcall.sha": "fa4f0786d3d074f6cfabfdd7ed449a2b112bee4ceff70e824e46315f7c6e0b2c",
+      "tools/check-scratch.sh": "e52ed03c9e1af62696a254316a28720f88f14bf3667360d78e8b2da7af2f06ef",
+      "sources/expected-engine.csv": "a971e1109d1cc5b49633b5d92436d8de99decccdc89228699da432fe86e20aac",
+      "sources/scratchcall.json": "b6e46937bba148abc492e6df130a421d98f38bb1a2e1221a4692bb5b84797993",
+      "sources/scratchcall-extra1.patch": "6bb29de9a719df3c3b2243e66c33cf44066e26ff6872824fd3eae35f0a074f60",
+      "sources/dynamic.json": "59304edb25f542cb04cdba01eecb1945ba3c5b8b2d360f3da9b955b3330893bf",
+      "sources/dynamic-extra1.patch": "c94f204f46d57a86eb395b7b030845e68bcbbc928bdd21013d8a5ad2496ff2a4"
+    },
+    "system_vm_counters": {
+      "before": {
+        "page_size": 16384,
+        "sha256": "599dfa2f569c239860867c441db534e67342861bb912c38c06dba51a85dedfe3",
+        "counts": {
+          "Pages stored in compressor": 1196737,
+          "Pages occupied by compressor": 620639,
+          "Decompressions": 7302684,
+          "Compressions": 14097744,
+          "Swapins": 0,
+          "Swapouts": 0
+        }
+      },
+      "after": {
+        "page_size": 16384,
+        "sha256": "b6ecba8599d815e931e5dd785b9e65cda50b6ee40f89d2fcf1633e9f3e371a2d",
+        "counts": {
+          "Pages stored in compressor": 1127130,
+          "Pages occupied by compressor": 597143,
+          "Decompressions": 7364648,
+          "Compressions": 14097744,
+          "Swapins": 0,
+          "Swapouts": 0
+        }
+      },
+      "delta": {
+        "Pages stored in compressor": -69607,
+        "Pages occupied by compressor": -23496,
+        "Decompressions": 61964,
         "Compressions": 0,
         "Swapins": 0,
         "Swapouts": 0

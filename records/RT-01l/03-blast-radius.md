@@ -58,3 +58,7 @@ Only the two Rust files changed by `25934d6aef` over RT-01e were overlaid on the
 Run `bash records/RT-01l/reproduce.sh` with the frozen bundle. Use `--check-inputs` to verify the manifests and scripts without timing. Promotion remains blocked until the outstanding checks and any regressions are resolved.
 
 To stage a rollback in this worktree, run `git revert --no-commit 01731d1cbeaf4f8bc1278130274544fd7f1f83a3..HEAD`. After a merge, use `git revert -m 1 <merge_sha>`.
+
+## Follow-up
+
+The repeat improved both dynamic imports against the combined parent in every pass. Both still took longer than alpha 5. The earlier typed addition regression did not repeat consistently. The basic dynamic guest call lost all four passes against main, with 9.63% more time in the overall estimate. It was inconclusive against the combined parent. See the [second four-pass study](04-confirmation.md).
