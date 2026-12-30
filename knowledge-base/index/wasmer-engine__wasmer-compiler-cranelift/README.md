@@ -1,12 +1,12 @@
 # Crate Index: `wasmer-compiler-cranelift` (`vendor/wasmer-engine/lib/compiler-cranelift`)
 
-- **Source tree:** `wasmer-engine` · **Files:** `21` · **Lines:** `11715` · **Functions:** `314` (`152` public)
+- **Source tree:** `wasmer-engine` · **Files:** `21` · **Lines:** `11765` · **Functions:** `316` (`152` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
 | `src/abi.rs` | 353 | 17 (9) | `panics` | Native return-value ABI lowering for Cranelift. |
 | `src/address_map.rs` | 41 | 1 (1) | `panics` | — |
-| `src/compiler.rs` | 541 | 15 (2) | `tables`, `panics` | Support for compiling with Cranelift. |
+| `src/compiler.rs` | 591 | 17 (2) | `tables`, `panics` | Support for compiling with Cranelift. |
 | `src/config.rs` | 410 | 32 (16) | `tables`, `panics` | Callbacks to the different Cranelift compilation phases. |
 | `src/debug/address_map.rs` | 34 | 0 (0) | — | Data structures to provide transformation of the source |
 | `src/debug/mod.rs` | 4 | 0 (0) | — | — |
