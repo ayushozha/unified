@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-sdk` (`vendor/wasmer-next/lib/sdk/native`)
 
-- **Source tree:** `wasmer-next` · **Files:** `46` · **Lines:** `27329` · **Functions:** `1561` (`344` public)
+- **Source tree:** `wasmer-next` · **Files:** `46` · **Lines:** `27454` · **Functions:** `1563` (`344` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -30,13 +30,13 @@
 | `src/service.rs` | 635 | 42 (17) | `locks`, `panics` | One client-owned service thread for facade services; the facade owns guest threads. |
 | `src/stream.rs` | 555 | 23 (3) | `locks`, `panics` | — |
 | `src/terminal.rs` | 23 | 2 (1) | — | Initial dimensions for an interactive terminal. |
-| `src/wasix/compiler.rs` | 568 | 39 (9) | `locks`, `panics` | Compiled modules retain their allocating feature engines through one owner, and every |
+| `src/wasix/compiler.rs` | 585 | 39 (9) | `locks`, `panics` | Compiled modules retain their allocating feature engines through one owner, and every |
 | `src/wasix/fetch/tests.rs` | 531 | 27 (0) | `panics` | Tests of the HTTP/1.1 client, answered from the guest's end of an in-memory connection. |
 | `src/wasix/fetch.rs` | 331 | 11 (2) | — | The HTTP/1.1 client of [`crate::Sandbox::fetch`]: one request to a guest program's |
 | `src/wasix/guest_fs.rs` | 931 | 58 (1) | `locks`, `panics` | Live SDK provider mounts behind the canonical kernel VFS. |
 | `src/wasix/http1.rs` | 612 | 31 (18) | — | The parts of HTTP/1.1 that the SDK's server and its client share. The server answers |
 | `src/wasix/machine.rs` | 362 | 8 (3) | — | What each command's machine gets from its sandbox (host mounts, extra commands, network |
-| `src/wasix/mod.rs` | 1314 | 45 (7) | `locks`, `panics` | WASIX, the system interface a sandbox gives its programs, as the sandbox's runner: each |
+| `src/wasix/mod.rs` | 1422 | 47 (7) | `locks`, `panics` | WASIX, the system interface a sandbox gives its programs, as the sandbox's runner: each |
 | `src/wasix/module.rs` | 110 | 8 (3) | `panics` | What [`Wasix`] tells of a module outside a sandbox: whether it is written for it, and |
 | `src/wasix/policy_layer/held.rs` | 463 | 39 (3) | `locks`, `panics` | A connection that is open for the guest before the policy has decided where it goes, |
 | `src/wasix/policy_layer/names.rs` | 514 | 25 (5) | — | The host name a connection's first bytes are for: the server name of a TLS |
