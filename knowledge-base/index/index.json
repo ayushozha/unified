@@ -126,8 +126,8 @@
       "tree": "wasmer-engine",
       "path": "vendor/wasmer-engine/lib/compiler-cranelift",
       "files": 21,
-      "lines": 11715,
-      "fns": 314,
+      "lines": 11748,
+      "fns": 316,
       "pub_fns": 152,
       "flag_file_counts": {
         "unsafe": 0,
