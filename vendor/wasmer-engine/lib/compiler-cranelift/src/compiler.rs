@@ -580,3 +580,34 @@ fn worker_count_respects_code_objects_and_configured_limit() {
     module.functions.push(signature);
     assert_eq!(compiler.worker_count(&module, 5), 4);
 }
+
+#[test]
+fn worker_count_preserves_import_signature_and_linker_parallelism() {
+    use std::num::NonZero;
+    use wasmer_types::{FunctionType, Type};
+
+    let mut config = Cranelift::new();
+    config.num_threads(NonZero::new(4).unwrap());
+    let compiler = CraneliftCompiler::new(config);
+    let mut imports = ModuleInfo::new();
+    let shared = imports.signatures.push(FunctionType::new([], []));
+    for _ in 0..3 {
+        imports.functions.push(shared);
+        imports.num_imported_functions += 1;
+    }
+    assert_eq!(compiler.worker_count(&imports, 0), 3);
+
+    let mut module = ModuleInfo::new();
+    let signature = module.signatures.push(FunctionType::new([], []));
+    // A signature and the metadata occupy two file slots in the first group.
+    for _ in 0..CraneliftCompiler::LINK_FILES_PER_GROUP - 2 {
+        module.functions.push(signature);
+    }
+    assert_eq!(compiler.worker_count(&module, 1), 1);
+    module.functions.push(signature);
+    assert_eq!(compiler.worker_count(&module, 1), 2);
+
+    module.signatures.push(FunctionType::new([Type::I32], []));
+    module.signatures.push(FunctionType::new([Type::I64], []));
+    assert_eq!(compiler.worker_count(&module, 1), 3);
+}
