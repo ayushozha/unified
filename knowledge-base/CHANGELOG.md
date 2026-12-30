@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02u · Check Asyncify export names directly on native modules
+
+2026-12-30 · Local branch `feat/int-02u-asyncify-exports`
+
+Warm open p50 moved from 40.92 to 40.78 ms and complete checkout from 47.81 to 47.74 ms. The standalone trial did not establish a speedup. The open median decreased in four of six passes and the complete median in three of six. All phase comparisons were inconclusive. Median footprint after 16 sessions moved from 479.16 to 471.35 MiB and RSS from 690.71 to 675.42 MiB. These are process observations. See the [measurement record](../records/INT-02u/02-experiment-and-benchmark.json).
