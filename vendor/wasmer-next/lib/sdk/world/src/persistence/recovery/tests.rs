@@ -238,3 +238,31 @@ fn reject_invalid_requests_before_executing_a_worker() -> Result<(), Error> {
     ));
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_descriptor_inherited_by_another_child_does_not_keep_the_lock() -> Result<(), Error> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    let (_dir, path, mut w) = start()?;
+    let mut inherited = None;
+    // Another thread that forks during supervision briefly owns a copy of every
+    // descriptor. Hold one here so that the overlap does not depend on timing.
+    let first = w.supervise(&path, 0, LIMIT, |p, _| {
+        for entry in std::fs::read_dir("/proc/self/fd").unwrap().flatten() {
+            let target = std::fs::read_link(entry.path()).unwrap_or_default();
+            if target.starts_with(p.parent().unwrap()) && target.extension() == Some("lock".as_ref())
+            {
+                let fd = entry.file_name().to_str().unwrap().parse().unwrap();
+                // SAFETY: `dup` returns a new descriptor that only this test owns.
+                let copy = unsafe { libc::dup(fd) };
+                assert!(copy >= 0);
+                inherited = Some(unsafe { OwnedFd::from_raw_fd(copy) });
+            }
+        }
+        worker(p, "fail")
+    });
+    assert!(matches!(first, Err(Error::State(_))));
+    assert!(inherited.is_some());
+    assert_eq!(w.supervise(&path, 0, LIMIT, |p, _| worker(p, "finish"))?, 0);
+    Ok(())
+}

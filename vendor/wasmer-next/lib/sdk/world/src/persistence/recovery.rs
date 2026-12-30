@@ -44,6 +44,7 @@ impl World {
             .truncate(false)
             .open(sibling)?;
         lock.try_lock().map_err(io::Error::from)?;
+        let _lock = Lock(lock);
         self.restore(&path)?;
         if self.episode.done {
             return Ok(0);
@@ -78,6 +79,16 @@ impl World {
                 _ => attempt += 1,
             }
         }
+    }
+}
+
+/// Releases the lock explicitly. Closing the file is not enough, because a child
+/// forked by another thread holds a copy of the descriptor until it calls exec.
+struct Lock(File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
     }
 }
 
