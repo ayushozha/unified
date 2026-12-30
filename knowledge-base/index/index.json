@@ -886,8 +886,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/sdk/native",
       "files": 46,
-      "lines": 27329,
-      "fns": 1561,
+      "lines": 27366,
+      "fns": 1563,
       "pub_fns": 344,
       "flag_file_counts": {
         "unsafe": 0,
@@ -1066,9 +1066,9 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/wasix/exec",
       "files": 35,
-      "lines": 36346,
-      "fns": 1692,
-      "pub_fns": 395,
+      "lines": 36555,
+      "fns": 1703,
+      "pub_fns": 397,
       "flag_file_counts": {
         "unsafe": 7,
         "mmap-cow": 6,
@@ -1076,7 +1076,7 @@
         "tables": 0,
         "dlopen": 3,
         "asyncify": 15,
-        "locks": 15,
+        "locks": 16,
         "panics": 27
       }
     },

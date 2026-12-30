@@ -1,6 +1,6 @@
 # Crate Index: `wasmer-sdk` (`vendor/wasmer-next/lib/sdk/native`)
 
-- **Source tree:** `wasmer-next` · **Files:** `46` · **Lines:** `27329` · **Functions:** `1561` (`344` public)
+- **Source tree:** `wasmer-next` · **Files:** `46` · **Lines:** `27366` · **Functions:** `1563` (`344` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
@@ -30,7 +30,7 @@
 | `src/service.rs` | 635 | 42 (17) | `locks`, `panics` | One client-owned service thread for facade services; the facade owns guest threads. |
 | `src/stream.rs` | 555 | 23 (3) | `locks`, `panics` | — |
 | `src/terminal.rs` | 23 | 2 (1) | — | Initial dimensions for an interactive terminal. |
-| `src/wasix/compiler.rs` | 568 | 39 (9) | `locks`, `panics` | Compiled modules retain their allocating feature engines through one owner, and every |
+| `src/wasix/compiler.rs` | 605 | 41 (9) | `locks`, `panics` | Compiled modules retain their allocating feature engines through one owner, and every |
 | `src/wasix/fetch/tests.rs` | 531 | 27 (0) | `panics` | Tests of the HTTP/1.1 client, answered from the guest's end of an in-memory connection. |
 | `src/wasix/fetch.rs` | 331 | 11 (2) | — | The HTTP/1.1 client of [`crate::Sandbox::fetch`]: one request to a guest program's |
 | `src/wasix/guest_fs.rs` | 931 | 58 (1) | `locks`, `panics` | Live SDK provider mounts behind the canonical kernel VFS. |
