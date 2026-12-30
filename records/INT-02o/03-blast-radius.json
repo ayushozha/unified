@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0.0",
+  "subfeature_id": "INT-02o",
+  "timestamp_utc": "2026-12-30T03:14:59+00:00",
+  "touched_crates": ["wasmer-rl-python"],
+  "touched_files": [
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_numeric.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/_records.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/python/wasmer_rl/compiled.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/tests/test_compiled_state.py",
+    "vendor/wasmer-next/lib/sdk/rl-python/compiled.md"
+  ],
+  "public_symbols_added_or_changed": [],
+  "dimensions": {
+    "memory_and_mmu_safety": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "One page holds the list for one run. The input and guest independently enforce the count. The 64-parameter budget reserves 32 scalar slots and a count.",
+      "verification": "Tests inspect rows, fresh snapshots, exact capacity, excessive counts and guest fuel. Six density rounds record process-tree physical footprint and RSS."
+    },
+    "determinism_and_branch_isolation": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Each execution gets a new guest and all prior active rows. Only successful private copies enter checkout state. Returned lists have no shared mutable storage.",
+      "verification": "Mixed checkouts, cleared results, six independent case digests and 3,073 oracle comparisons passed."
+    },
+    "security_and_escape_surface": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "Only generated identifiers and bounded integers enter Wasm. Mixed effects and shadowed reductions delegate before calling a host function.",
+      "verification": "The tests cover invalid prior values, cancellation, callback count, fuel and the exchange cap."
+    },
+    "cross_platform_parity": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "The native observations use macOS arm64.",
+      "verification": "No Linux x86_64 or Linux arm64 SDK measurements."
+    },
+    "compiler_tier_compatibility": {
+      "status": "MITIGATED",
+      "risk": "MEDIUM",
+      "analysis": "The checked tier emits an ordinary metered Wasm program and reads its snapshot. The engine itself did not change.",
+      "verification": "The frozen native package passed the compiler suite. LLVM and Singlepass are unverified."
+    },
+    "api_and_abi_stability": {
+      "status": "MITIGATED",
+      "risk": "LOW",
+      "analysis": "The opt-in compiler handles more list feeds. JSON state transfer and existing program limits still apply. Aliases and unsupported representations use WASIX.",
+      "verification": "The test suite covers retained state after failed assertions and widened arithmetic, independent return values and signed integer behavior."
+    },
+    "hot_path_latency_impact": {
+      "status": "BLOCKED",
+      "risk": "MEDIUM",
+      "analysis": "Density and warm update medians favored the candidate. First-use compilation raises checkout latency.",
+      "verification": "The six held-out cases all had worse checkout p95 against each Monty version. Upper update percentiles improved in every case."
+    },
+    "clean_revertability": {
+      "status": "SAFE",
+      "risk": "LOW",
+      "analysis": "The change has no persisted state or external schema migration.",
+      "verification": "The isolated diff from 7dcb2fcf through 2d6c1d82 passed git apply --reverse --check."
+    }
+  },
+  "regression_tests_run": [
+    {
+      "command": "tools/sdk-tests.sh state tests/test_compiled{,_loops,_lists,_records,_state}.py",
+      "passed": true,
+      "summary": "90 tests passed in 23.95 seconds."
+    },
+    {
+      "command": "tools/check-properties.sh state",
+      "passed": true,
+      "summary": "600 integer comparisons across 12 families matched Python."
+    },
+    {
+      "command": "PYTHONPATH=sdk/state python3.14 -B tools/state-oracles.py state",
+      "passed": true,
+      "summary": "3,073 checks passed. There were 3,067 Wasm runs and six deliberate WASIX fallbacks."
+    }
+  ],
+  "revert_strategy": "From the isolated branch run git diff --binary 7dcb2fcf HEAD | git apply --reverse --index.",
+  "overall_risk_level": "MEDIUM",
+  "approved_for_merge": false
+}
