@@ -196,6 +196,14 @@ engine, the SDK uses the features the package records for the module, or the
 defaults. Engines enable every feature their compiler supports, and compiling a
 module validates it.
 
+On native `sys` builds the WASIX runner shares one in-memory
+[`DylinkCache`](../../lib/wasix/dylink/README.md) per client. It prepares
+dynamic library metadata on demand and evicts the least recently used
+entries to stay within a 64 MiB accounting budget. This limit covers the
+cache's charges. It does not cap the process's resident memory. Commands
+with their own engine configuration skip this cache. Each sandbox still
+binds fresh imports, memory, globals, function tables and thread-local state.
+
 `EngineFactory` (`WasmerConfig::engine`) is called once per distinct feature set,
 and may return a different backend per set; the CLI uses this so that an `execve`d
 image can compile on another backend than the program. A command whose
