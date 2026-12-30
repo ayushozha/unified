@@ -1,12 +1,12 @@
 # Crate Index: `wasix-exec` (`vendor/wasmer-next/lib/wasix/exec`)
 
-- **Source tree:** `wasmer-next` · **Files:** `35` · **Lines:** `36346` · **Functions:** `1692` (`395` public)
+- **Source tree:** `wasmer-next` · **Files:** `35` · **Lines:** `36397` · **Functions:** `1694` (`395` public)
 
 | File | Lines | Fns (`pub`) | Hazard / Capability Flags | Summary |
 | --- | ---: | ---: | --- | --- |
 | `src/abi.rs` | 891 | 87 (24) | `dlopen`, `asyncify`, `panics` | Guest ABIs: which imports an instance gets, and how the engine enters it, ends it and |
 | `src/abort.rs` | 40 | 5 (3) | — | Host aborts: a [`RuntimeError`] that ends a guest invocation for host control flow. |
-| `src/asyncify.rs` | 2418 | 106 (38) | `mmap-cow`, `asyncify`, `locks`, `panics` | The asyncify build configuration: binaryen's `--asyncify` lets the host unwind the guest's |
+| `src/asyncify.rs` | 2469 | 108 (38) | `mmap-cow`, `asyncify`, `locks`, `panics` | The asyncify build configuration: binaryen's `--asyncify` lets the host unwind the guest's |
 | `src/base.rs` | 410 | 16 (6) | `unsafe`, `mmap-cow`, `panics` | The frozen image under a linear memory, which fork children share copy-on-write. |
 | `src/cancellation.rs` | 1046 | 49 (21) | `locks`, `panics` | Abandoning the outer waiter cancels its guest on the original owning worker. |
 | `src/cancellation_tests.rs` | 1683 | 84 (0) | `unsafe`, `locks`, `panics` | Match instantiation's native-scope subprocess proofs, using a real LoaderControl. |

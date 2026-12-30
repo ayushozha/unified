@@ -1066,8 +1066,8 @@
       "tree": "wasmer-next",
       "path": "vendor/wasmer-next/lib/wasix/exec",
       "files": 35,
-      "lines": 36346,
-      "fns": 1692,
+      "lines": 36397,
+      "fns": 1694,
       "pub_fns": 395,
       "flag_file_counts": {
         "unsafe": 7,
