@@ -72,16 +72,22 @@ const STACK_POINTER: &str = "__stack_pointer";
 /// module that keeps the stack pointer to itself runs as an uninstrumented one, since neither
 /// a saved stack nor a fork child could get its stack pointer back.
 pub(crate) fn instrumented(module: &Module) -> bool {
-    let has = |name: &str| module.exports().any(|export| export.name() == name);
-    [
+    let required = [
         START_UNWIND,
         STOP_UNWIND,
         START_REWIND,
         STOP_REWIND,
         STACK_POINTER,
-    ]
-    .into_iter()
-    .all(has)
+    ];
+    // Native exports() builds a typed descriptor for each key in this same map.
+    #[cfg(all(feature = "sys", not(target_arch = "wasm32")))]
+    if module.sys_artifact().is_some() {
+        let exports = &module.info().exports;
+        return required.into_iter().all(|name| exports.contains_key(name));
+    }
+    required
+        .into_iter()
+        .all(|name| module.exports().any(|export| export.name() == name))
 }
 
 /// A finite external entry's identity. This carries no Store or root authority.
