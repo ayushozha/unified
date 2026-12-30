@@ -93,3 +93,44 @@ def test_already_checked_out_compiled_session_can_fall_back_after_pool_exit():
         assert session.feed_run("total = 9\ntotal") == 9
         pool.__exit__(None, None, None)
         assert session.feed_run("import math\nmath.sqrt(total)") == 3
+
+
+@pytest.mark.parametrize("reenter", [False, True])
+def test_exit_during_checkout_keeps_the_original_session_owner(monkeypatch, reenter):
+    # A caller's str subclass can let another task close the pool at the exact
+    # point between checkout admission and creating a lazy Python session.
+    pool = compiled.Monty()
+    pool.__enter__()
+    owner = pool._sessions
+    opened = []
+    checkout = monty._Sessions.checkout
+
+    def remember(self, *args):
+        opened.append(self)
+        return checkout(self, *args)
+
+    monkeypatch.setattr(monty._Sessions, "checkout", remember)
+
+    class CloseDuringValidation(str):
+        closed = False
+
+        def __contains__(self, item):
+            if not self.closed:
+                self.closed = True
+                pool.__exit__(None, None, None)
+                if reenter:
+                    pool.__enter__()
+            return super().__contains__(item)
+
+    try:
+        with pool.checkout(script_name=CloseDuringValidation("script.py")) as active:
+            assert active.feed_run("import sys\nsys.platform") == "wasix"
+            assert opened == [owner]
+        if reenter:
+            assert pool._sessions is not owner
+        else:
+            with pytest.raises(RuntimeError, match="closed"), pool.checkout():
+                pass
+    finally:
+        if reenter:
+            pool.__exit__(None, None, None)
