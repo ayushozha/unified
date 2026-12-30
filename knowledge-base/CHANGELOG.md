@@ -145,3 +145,9 @@ Chronological log of baseline imports, repository audits, and merged atomic sub-
 ## DOC-01 · Unified overview
 
 Replaced the project introduction with a simulation example, scoped inference measurements and links to experiment records. No capability status changed.
+
+## INT-02r · Reuse a checked table layout on matching library copies
+
+2026-12-30 · Local branch `feat/int-02r-slot-layout`
+
+Warm open p50 fell from 40.92 to 37.93 ms and complete checkout from 47.81 to 44.35 ms. Warm open and complete checkout medians decreased in all six passes. The changes cleared the comparison rule for both phases. No later-feed speedup was established. Median footprint after 16 sessions moved from 479.16 to 473.84 MiB and RSS from 690.71 to 678.66 MiB. These are process observations. See the [measurement record](../records/INT-02r/02-experiment-and-benchmark.json).

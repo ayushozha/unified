@@ -4133,16 +4133,20 @@
         "vendor/wasmer-next/lib/sdk/world/tests/reactor.rs",
         "vendor/wasmer-next/lib/sdk/world/reactor.md",
         "vendor/wasmer-next/lib/sdk/world/tests/measure.rs",
-        "benchmarks/wlk/reactor_sessions.py"
+        "benchmarks/wlk/reactor_sessions.py",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/cache.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/graph.rs",
+        "vendor/wasmer-next/lib/wasix/dylink/src/runtime/mod.rs"
       ],
       "evidence": [
         "records/INT-02/02-experiment-and-benchmark.json",
         "records/INT-02a/02-experiment-and-benchmark.json",
         "records/INT-02b/02-experiment-and-benchmark.json",
         "records/INT-02c/02-experiment-and-benchmark.json",
-        "records/INT-02d/02-experiment-and-benchmark.json"
+        "records/INT-02d/02-experiment-and-benchmark.json",
+        "records/INT-02r/02-experiment-and-benchmark.json"
       ],
-      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI."
+      "gaps": "Mounted sessions still copy state on displacement. A shared executor is thread local and boot requires a dedicated ABI. The local layout trial still initializes each interpreter separately. Reordered modules can miss the cached layout."
     },
     {
       "id": "INT-03",
