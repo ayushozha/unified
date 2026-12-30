@@ -106,6 +106,113 @@ fn test_shared_memory_disable_atomics() {
     assert_eq!(err, AtomicsError::AtomicsDisabled);
 }
 
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn test_memory_view_checks_ranges_before_copying() {
+    use std::mem::MaybeUninit;
+    use wasmer_engine::MemoryAccessError::{HeapOutOfBounds, Overflow};
+
+    for shared in [false, true] {
+        let mut store = Store::default();
+        let memory = Memory::new(&mut store, memory_type(1, 1, shared)).unwrap();
+        let view = memory.view(&store);
+        let end = view.data_size();
+        let mut buf = [0; 2];
+        let mut uninit = [MaybeUninit::uninit(); 2];
+
+        view.write(end - 2, b"ok").unwrap();
+        assert_eq!(view.read_uninit(end - 2, &mut uninit).unwrap(), b"ok");
+        view.read(end, &mut []).unwrap();
+        view.read_uninit(end, &mut []).unwrap();
+        view.write(end, &[]).unwrap();
+
+        for error in [
+            view.read(end - 1, &mut buf).unwrap_err(),
+            view.read_uninit(end - 1, &mut uninit).unwrap_err(),
+            view.write(end - 1, b"no").unwrap_err(),
+            view.read(end + 1, &mut []).unwrap_err(),
+            view.read_uninit(end + 1, &mut []).unwrap_err(),
+            view.write(end + 1, &[]).unwrap_err(),
+        ] {
+            assert!(matches!(error, HeapOutOfBounds));
+        }
+        for error in [
+            view.read(u64::MAX, &mut buf).unwrap_err(),
+            view.read_uninit(u64::MAX, &mut uninit).unwrap_err(),
+            view.write(u64::MAX, b"no").unwrap_err(),
+        ] {
+            assert!(matches!(error, Overflow));
+        }
+
+        assert_eq!(buf, [0; 2]);
+        view.read(end - 2, &mut buf).unwrap();
+        assert_eq!(&buf, b"ok");
+    }
+}
+
+#[cfg(all(feature = "sys", not(feature = "v8-default")))]
+#[test]
+fn test_memory_view_bounds_warnings() {
+    use std::{fmt::Debug, mem::MaybeUninit, sync::mpsc};
+    use tracing::{Event, Level, Metadata, Subscriber, field::Field, span};
+
+    // Observe this thread only. The two read methods have different tracing
+    // callsites, even though their warning text is identical.
+    struct Capture(mpsc::Sender<(&'static Metadata<'static>, String)>);
+    impl Subscriber for Capture {
+        fn enabled(&self, meta: &Metadata<'_>) -> bool {
+            meta.is_event() && meta.target() == "wasmer_engine::backend::sys::entities::memory"
+        }
+        fn event(&self, event: &Event<'_>) {
+            event.record(&mut |field: &Field, value: &dyn Debug| {
+                if field.name() == "message" {
+                    self.0
+                        .send((event.metadata(), format!("{value:?}")))
+                        .unwrap();
+                }
+            });
+        }
+        fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
+            unreachable!("only memory events are enabled")
+        }
+        fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
+        fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+        fn enter(&self, _: &span::Id) {}
+        fn exit(&self, _: &span::Id) {}
+    }
+
+    let mut store = Store::default();
+    let memory = Memory::new(&mut store, memory_type(1, 1, false)).unwrap();
+    let view = memory.view(&store);
+    let limit = view.data_size();
+    let (tx, rx) = mpsc::channel();
+    tracing::subscriber::with_default(Capture(tx), || {
+        for offset in [limit - 2, u64::MAX, limit - 1] {
+            let _ = view.read(offset, &mut [0; 2]);
+            let _ = view.read_uninit(offset, &mut [MaybeUninit::uninit(); 2]);
+            let _ = view.write(offset, &[0; 2]);
+        }
+    });
+    let warnings = rx.try_iter().collect::<Vec<_>>();
+    if tracing::level_filters::STATIC_MAX_LEVEL < Level::WARN {
+        assert!(warnings.is_empty());
+        return;
+    }
+    assert_eq!(warnings.len(), 3);
+    assert_ne!(warnings[0].0.callsite(), warnings[1].0.callsite());
+    for ((meta, message), op) in warnings.iter().zip(["read", "read", "write"]) {
+        assert_eq!(meta.level(), &Level::WARN);
+        assert_eq!(meta.module_path(), Some(meta.target()));
+        assert_eq!(
+            message,
+            &format!(
+                "attempted to {op} (2 bytes) beyond the bounds of the memory view ({} > {limit})",
+                limit + 1
+            )
+        );
+    }
+}
+
 #[cfg(feature = "sys")]
 #[test]
 fn test_shared_memory_copy_is_independent() {
